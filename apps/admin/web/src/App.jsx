@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2, CalendarClock, CalendarCheck, CalendarX, CheckCircle2, Circle, Car, ArrowLeftRight,
-  BarChart3, ClipboardCheck, Flag, LayoutDashboard, Loader2, Menu, X, Wallet, ReceiptPoundSterling, ReceiptText, Search,
-  ShieldCheck, Users,
+  BarChart3, Calculator, ClipboardCheck, Flag, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
+  ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench,
 } from "lucide-react";
 import { api } from "./api.js";
 import { Badge, Select, useLoad } from "./components/ui.jsx";
 import { AppCtx } from "./context.js";
-import { currentPage, interceptLinks } from "./router.js";
+import { currentPage, interceptLinks, navigate } from "./router.js";
 import { plural, shortDate } from "./format.js";
 import HomePage from "./pages/HomePage.jsx";
 import ReturnPage from "./pages/ReturnPage.jsx";
@@ -24,17 +24,59 @@ import BusinessPage, { BusinessForm } from "./pages/BusinessPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import UsersPage from "./pages/UsersPage.jsx";
 import ApprovalsPage from "./pages/ApprovalsPage.jsx";
+import DealerHomePage from "./pages/dealer/DealerHomePage.jsx";
+import BuyPage from "./pages/dealer/BuyPage.jsx";
+import CustomersPage from "./pages/dealer/CustomersPage.jsx";
+import DeliveriesPage from "./pages/dealer/DeliveriesPage.jsx";
+import AftersalesPage from "./pages/dealer/AftersalesPage.jsx";
 
-const PAGES = [
+// The two sides of the sidebar switch. Accounts is the website as it was; Dealer kit is the
+// showroom tools. Each side has its own pages and its own home.
+const ACCOUNTS_PAGES = [
   { id: "home", label: "Home", icon: LayoutDashboard, Component: HomePage },
-  { id: "stock", label: "Stock Book", icon: Car, Component: StockPage },
-  { id: "invoices", label: "Create Invoice", icon: ReceiptPoundSterling, Component: InvoicesPage },
   { id: "expenses", label: "Add Expenses", icon: Wallet, Component: ExpensesPage },
   { id: "bank", label: "Bank", icon: ArrowLeftRight, Component: BankPage },
   { id: "return", label: "VAT Return", icon: ReceiptText, Component: ReturnPage },
   { id: "reports", label: "Reports", icon: BarChart3, Component: ReportsPage },
   { id: "approvals", label: "Approvals", icon: ClipboardCheck, Component: ApprovalsPage },
 ];
+
+const DEALER_PAGES = [
+  { id: "dealer", label: "Dealer home", icon: LayoutGrid, Component: DealerHomePage },
+  { id: "stock", label: "Stock Book", icon: Car, Component: StockPage },
+  { id: "invoices", label: "Create Invoice", icon: ReceiptPoundSterling, Component: InvoicesPage },
+  { id: "buy", label: "Cars to Buy", icon: Calculator, Component: BuyPage },
+  { id: "customers", label: "Customers", icon: Users, Component: CustomersPage },
+  { id: "deliveries", label: "Deliveries", icon: Truck, Component: DeliveriesPage },
+  { id: "aftersales", label: "Services and MOT", icon: Wrench, Component: AftersalesPage },
+];
+
+const SIDES = {
+  accounts: { label: "Accounts", home: "/admin/home", pages: ACCOUNTS_PAGES },
+  dealer: { label: "Dealer kit", home: "/admin/dealer", pages: DEALER_PAGES },
+};
+
+// Which side a page belongs to; null for the pages reached from the top bar (business, users, flags).
+function sideOfPage(id) {
+  if (/^car\/\d+$/.test(id)) return "dealer"; // one car's own page, under the Stock Book
+  if (/^expense\/\d+$/.test(id) || /^flag\/\d+$/.test(id)) return "accounts";
+  if (DEALER_PAGES.some((p) => p.id === id)) return "dealer";
+  if (ACCOUNTS_PAGES.some((p) => p.id === id)) return "accounts";
+  return null;
+}
+
+// The last side used, kept per browser. A page on neither side (business, users, flags) keeps it.
+function readStoredSide() {
+  try {
+    return localStorage.getItem("admin-side") === "dealer" ? "dealer" : "accounts";
+  } catch {
+    return "accounts";
+  }
+}
+
+function writeStoredSide(side) {
+  try { localStorage.setItem("admin-side", side); } catch { /* storage unavailable */ }
+}
 
 // Reached from the icons beside the bell (Building: the business; People: your account, and users
 // for admins), not the sidebar.
@@ -55,7 +97,7 @@ function usePathPage() {
     const id = currentPage();
     if (/^car\/\d+$/.test(id)) return id; // one car's own page, under the Stock book
     if (/^expense\/\d+$/.test(id)) return id; // one expense's own page, under Expenses
-    return [...PAGES, ...TOP_PAGES].some((p) => p.id === id) ? id : DEFAULT_PAGE;
+    return [...ACCOUNTS_PAGES, ...DEALER_PAGES, ...TOP_PAGES].some((p) => p.id === id) ? id : DEFAULT_PAGE;
   };
   const [page, setPage] = useState(read);
   useEffect(() => {
@@ -114,8 +156,9 @@ function SidebarLogo({ name, hasLogo }) {
 
 const KIND_SHORT = { quarter: "Quarter", year: "Year", tax_year: "Tax year", financial_year: "Fin. year", all: "All time" };
 
-function Sidebar({ page, business, quarter, period, periods, setPeriodId, version, me, open = false, onClose }) {
+function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, version, me, open = false, onClose }) {
   const isAdmin = me.role === "admin";
+  const navPages = SIDES[side].pages;
   const name = business.trading_name || business.company_name;
   const kinds = Object.keys(KIND_SHORT).filter((k) => (periods.options[k] || []).length);
   const options = periods.options[period.kind] || [];
@@ -142,8 +185,19 @@ function Sidebar({ page, business, quarter, period, periods, setPeriodId, versio
         </div>
       </div>
 
+      <div className="segmented side-seg" role="group" aria-label="Choose side">
+        {Object.entries(SIDES).map(([key, s]) => (
+          <button key={key} type="button" className={side === key ? "active" : ""}
+            aria-pressed={side === key} onClick={() => navigate(s.home)}>{s.label}</button>
+        ))}
+      </div>
+      <style>{`
+        .side-seg { display: flex; width: 100%; }
+        .side-seg button { flex: 1; justify-content: center; white-space: nowrap; padding: 7px 8px; }
+      `}</style>
+
       <nav className="nav" aria-label="Main">
-        {PAGES.filter((p) => allowed(me, p.id)).map((p) => (
+        {navPages.filter((p) => allowed(me, p.id)).map((p) => (
           <a key={p.id} href={`/admin/${p.id}`} className={page === p.id ? "active" : ""}
             aria-current={page === p.id ? "page" : undefined}>
             <p.icon size={18} />
@@ -209,6 +263,10 @@ function StaleBanner() {
 
 function Dashboard() {
   const page = usePathPage();
+  // The sidebar side follows the page; a page on neither side (business, users, flags) keeps the last side.
+  const [lastSide, setLastSide] = useState(readStoredSide);
+  const side = sideOfPage(page) || lastSide;
+  useEffect(() => { setLastSide(side); writeStoredSide(side); }, [side]);
   const [version, setVersion] = useState(0);
   const [search, setSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -318,11 +376,12 @@ function Dashboard() {
   const flagId = page.startsWith("flag/") ? Number(page.slice(5)) : null;
   // A user who opens an admin page (an old link, a typed address) lands on Home instead.
   const shown = carId || expenseId || flagId || allowed(me, page) ? page : DEFAULT_PAGE;
-  const Current = carId || expenseId || flagId ? null : [...PAGES, ...TOP_PAGES].find((p) => p.id === shown).Component;
+  const Current = carId || expenseId || flagId ? null : [...ACCOUNTS_PAGES, ...DEALER_PAGES, ...TOP_PAGES].find((p) => p.id === shown).Component;
   return (
     <AppCtx.Provider value={ctx}>
       <div className="shell">
-        <Sidebar page={carId ? "stock" : expenseId || flagId ? "expenses" : shown} business={business} quarter={quarter} period={period}
+        <Sidebar page={carId ? "stock" : expenseId || flagId ? "expenses" : shown} side={side}
+          business={business} quarter={quarter} period={period}
           periods={periods} setPeriodId={setPeriodId} version={version} me={me}
           open={menuOpen} onClose={() => setMenuOpen(false)} />
         <div className="content">
