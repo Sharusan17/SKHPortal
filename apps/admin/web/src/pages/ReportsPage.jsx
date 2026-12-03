@@ -1,11 +1,22 @@
 import { useState } from "react";
-import { Download, Landmark, PiggyBank, TrendingUp } from "lucide-react";
+import { Car, Download, Landmark, PiggyBank, TrendingUp } from "lucide-react";
 import { Alert, Button, Card, PageHeader, Segmented, useLoad } from "../components/ui.jsx";
 import { useApp } from "../context.js";
 import { api } from "../api.js";
-import { money, plural } from "../format.js";
+import { money, plural, ukDate } from "../format.js";
 
-const SPLITS = [{ value: "month", label: "By month" }, { value: "quarter", label: "By VAT quarter" }];
+const SPLITS = [{ value: "month", label: "By month" }, { value: "quarter", label: "By VAT quarter" },
+  { value: "car", label: "By car" }];
+
+// The By car table: [key, heading, "minus" for money going out, "total" for the profit].
+const CAR_COLS = [
+  ["sale_price", "Sale price"],
+  ["vat", "VAT", "minus"],
+  ["sale_net", "Sale before VAT"],
+  ["cost", "Car cost", "minus"],
+  ["expenses", "Expenses", "minus"],
+  ["profit", "Profit", "total"],
+];
 
 // [key, label, how it's shown]: "sub" a line that feeds the total below it, "total" a result line
 // (bold, green or red), "minus" shown as money going out.
@@ -53,15 +64,24 @@ export default function ReportsPage() {
   const { period, version } = useApp();
   const [by, setBy] = useState("month");
   const load = useLoad(() => api.get("/admin/api/report", { p: period.id, by }), [period.id, by, version]);
-  const d = load.data;
-  const cols = d ? [...d.columns, { ...d.total, label: "Total", isTotal: true }] : [];
+  const d = load.data && (load.data.by === "car") === (by === "car") ? load.data : null;
+  const cols = d?.columns ? [...d.columns, { ...d.total, label: "Total", isTotal: true }] : [];
 
   const csv = () => {
-    const lines = [["", ...cols.map((c) => c.label)]];
-    SECTIONS.forEach((s) => {
-      lines.push([s.title]);
-      s.rows.forEach(([k, label, kind]) => lines.push([label, ...cols.map((c) => (kind === "minus" ? -Number(c[k]) : Number(c[k])).toFixed(2))]));
-    });
+    const num = (v, kind) => (v === null || v === undefined ? "" : (kind === "minus" ? -Number(v) : Number(v)).toFixed(2));
+    const lines = [];
+    if (by === "car") {
+      lines.push(["Reg", "Car", "Sold", "Scheme", ...CAR_COLS.map(([, h]) => h)]);
+      d.cars.forEach((r) => lines.push([r.reg, r.make_model, ukDate(r.sale_date), r.scheme,
+        ...CAR_COLS.map(([k, , kind]) => num(r[k], kind))]));
+      lines.push(["Total", plural(d.total.cars_sold, "car"), "", "", ...CAR_COLS.map(([k, , kind]) => num(d.total[k], kind))]);
+    } else {
+      lines.push(["", ...cols.map((c) => c.label)]);
+      SECTIONS.forEach((s) => {
+        lines.push([s.title]);
+        s.rows.forEach(([k, label, kind]) => lines.push([label, ...cols.map((c) => num(c[k], kind))]));
+      });
+    }
     const text = lines.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -81,8 +101,9 @@ export default function ReportsPage() {
         } />
       {load.error && <Alert tone="error">{load.error.message}</Alert>}
       {!d && !load.error && <p className="muted">Loading…</p>}
-      {d && d.columns.length === 0 && <Alert tone="info">Nothing to show for {period.label}.</Alert>}
-      {d && d.columns.length > 0 && SECTIONS.map((s) => (
+      {d && by === "car" && <CarTable d={d} />}
+      {d?.columns && d.columns.length === 0 && <Alert tone="info">Nothing to show for {period.label}.</Alert>}
+      {d?.columns && d.columns.length > 0 && SECTIONS.map((s) => (
         <Card key={s.title} title={s.title} icon={s.icon}>
           <p className="small muted" style={{ marginTop: -6 }}>{s.note}</p>
           <div className="table-wrap report-wrap">
@@ -116,12 +137,65 @@ export default function ReportsPage() {
           </div>
         </Card>
       ))}
-      {d && d.columns.length > 0 && (
+      {d?.columns && d.columns.length > 0 && (
         <p className="small muted">
           {plural(d.columns.length, by === "month" ? "month" : "quarter")} from the period picked at the top, up to today.
           Cash flow counts bank lines only (cash and personal-card expenses aren't in the bank).
         </p>
       )}
     </div>
+  );
+}
+
+// One row per car sold in the period: what it sold for, the VAT, what it cost and the profit.
+function CarTable({ d }) {
+  if (!d.cars.length) return <Alert tone="info">No cars sold in {d.period.label}.</Alert>;
+  const cell = (v, kind) => (v === null || v === undefined ? <span className="muted">-</span> : show(v, kind));
+  return (
+    <Card title="Profit by car" icon={Car}>
+      <p className="small muted" style={{ marginTop: -6 }}>
+        Each car sold in {d.period.label}. Sale price includes VAT, after any discount by credit note; car cost
+        and expenses leave out VAT reclaimed. The totals match the profit and loss by month.
+      </p>
+      <div className="table-wrap report-wrap">
+        <table className="table report-table">
+          <thead>
+            <tr>
+              <th>Car</th>
+              <th>Sold</th>
+              {CAR_COLS.map(([k, h]) => <th key={k} className="r">{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {d.cars.map((r) => (
+              <tr key={r.id}>
+                <td>
+                  <strong>{r.reg || "No reg"}</strong>
+                  <div className="small muted">{[r.make_model, r.scheme].filter(Boolean).join(" · ")}</div>
+                </td>
+                <td>{ukDate(r.sale_date)}</td>
+                {CAR_COLS.map(([k, , kind]) => (
+                  <td key={k} className="r" style={{ color: kind === "total" ? tone(r[k]) : undefined }}>
+                    {cell(r[k], kind)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr className="report-sum">
+              <td>Total</td>
+              <td>{plural(d.total.cars_sold, "car")}</td>
+              {CAR_COLS.map(([k, , kind]) => (
+                <td key={k} className="r report-total" style={{ color: kind === "total" ? tone(d.total[k]) : undefined }}>
+                  {show(d.total[k], kind)}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {d.cars.some((r) => r.profit === null) && (
+        <p className="small muted">A dash means the purchase price isn't in the stock book yet, so the profit can't be worked out.</p>
+      )}
+    </Card>
   );
 }
