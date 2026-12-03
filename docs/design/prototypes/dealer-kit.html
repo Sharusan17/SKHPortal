@@ -1,0 +1,1223 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}</style>
+<title>SKH Dealer Kit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap">
+<style>
+/* Layout: the SKH admin app's own look (Outfit, soft grey-blue canvas, white cards, black buttons, navy money card),
+   carrying the dealer-kit layout: white sidebar, bento home, one hash view per tool. Light only, like the app. */
+:root{
+  color-scheme:light;
+  --bg:#EEF0F6; --surface:#FFFFFF; --surface-2:#F5F6FA; --sunk:#ECEEF4; --line:#EAEAEA; --line-2:#DADADA;
+  --ink:#111111; --ink-2:#3A3A3A; --muted:#6F6F6F; --placeholder:#9A9A9A;
+  --accent:#1C2D6B; --accent-ink:#1E3A8A; --accent-soft:#DCE8FB;
+  --navy:#1C2D6B; --ace-navy:#14244F; --sage:#E3EAFE; --blush:#D3E0FD; --sand:#EEF2FF;
+  --grad:#14244F;
+  --good:#14532D; --good-soft:#DDF2E4; --warn:#7C3A0B; --warn-soft:#FCE7D0; --bad:#A3221B; --bad-soft:#FBE1DE;
+  --plate:#FFD23F; --plate-ink:#111;
+  --card-line:rgba(28,45,107,.06);
+  --sh:0 1px 2px rgba(17,17,17,.04),0 4px 14px rgba(28,45,107,.05);
+  --sh-hi:0 2px 4px rgba(17,17,17,.05),0 12px 28px rgba(28,45,107,.10);
+  --ring-hole:var(--surface);
+  --focus:0 0 0 2px rgba(17,17,17,.15);
+  --font:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r:16px; --r-sm:10px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;text-wrap:balance;letter-spacing:-.01em;line-height:1.25;font-weight:500}
+b,strong{font-weight:600}
+p{margin:0}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.sm{width:15px;height:15px}.ic.lg{width:22px;height:22px}
+:focus-visible{outline:none;box-shadow:var(--focus);border-radius:8px}
+.num{font-variant-numeric:tabular-nums}
+
+/* shell */
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;background:#FFFFFF;color:var(--muted);display:flex;flex-direction:column;gap:2px;padding:24px 16px 20px;padding-left:max(16px,env(safe-area-inset-left,0px));border-right:1px solid rgba(28,45,107,.08)}
+.brand{display:flex;align-items:baseline;gap:8px;color:var(--ink);padding:0 8px 14px!important}
+.brand-mark{font-style:italic;font-weight:600;font-size:24px;letter-spacing:-.02em;line-height:1.1;color:var(--ink)}
+.brand-txt{font-size:13px;color:var(--muted);font-weight:500}
+.brand-txt small{display:none}
+.side .grp{font-size:12px;font-weight:500;color:var(--muted);padding:14px 12px 4px}
+.side a:not(.brand){display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:var(--r-sm);color:var(--muted);font-weight:400;white-space:nowrap;transition:background .15s,color .15s}
+.side a:not(.brand):hover{background:#FAFAFA;color:var(--ink)}
+.side a.on{background:var(--sunk);color:var(--ink);font-weight:500}
+.side a .badge{margin-left:auto;font-size:12px;font-weight:500;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:0 8px;line-height:20px}
+.side-foot{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-radius:var(--r-sm);background:var(--surface-2);color:var(--ink)}
+.side-foot .av{background:var(--navy)!important}
+.side-foot small{display:block;color:var(--muted);font-size:11px}
+
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(238,240,246,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.topbar-in{display:flex;align-items:center;gap:10px;padding-block:18px 10px;padding-left:32px;padding-right:max(32px,env(safe-area-inset-right,0px))}
+.crumb{font-weight:500;color:var(--ink);white-space:nowrap}
+.crumb span{color:var(--muted);font-weight:400}
+.kbar{margin-left:auto;display:flex;align-items:center;gap:8px;width:min(340px,40vw);height:38px;padding:0 8px 0 12px;background:var(--sunk);border:0;border-radius:var(--r-sm);color:var(--placeholder);cursor:text;min-width:0}
+.kbar:hover{color:var(--muted)}
+.kbar span:first-of-type{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+kbd{font-family:var(--font);font-size:11px;border:1px solid var(--line-2);border-radius:6px;padding:0 6px;background:#fff;color:var(--muted)}
+.me{width:38px;height:38px;border-radius:var(--r-sm);background:var(--sunk);color:var(--ink);display:grid;place-items:center;font-weight:500;font-size:13px;flex:none}
+.mock-tag{font-size:12px;font-weight:500;color:var(--muted);background:var(--surface);padding:3px 10px;border-radius:999px;white-space:nowrap}
+
+main{padding-block:18px 64px;padding-left:32px;padding-right:max(32px,env(safe-area-inset-right,0px));max-width:1400px;width:100%}
+.view-in>*{animation:rise .35s ease-out both}
+.view-in>*:nth-child(2){animation-delay:.03s}.view-in>*:nth-child(3){animation-delay:.06s}.view-in>*:nth-child(n+4){animation-delay:.09s}
+@keyframes rise{from{opacity:.001;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* type */
+.kicker{font-size:13px;font-weight:500;color:var(--muted)}
+h1{font-size:24px;font-weight:500}
+.lede{color:var(--muted);margin-top:4px;max-width:64ch}
+.page-head{margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.sec-title{font-size:16px;font-weight:500;margin:32px 0 12px}
+.muted{color:var(--muted)}.small{font-size:13px}
+
+/* surfaces */
+.card{background:var(--surface);border:1px solid var(--card-line);border-radius:var(--r);box-shadow:var(--sh);min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 12px}
+.card-h h2{font-size:16px;font-weight:500}
+.card-b{padding:4px 20px 20px}
+.lift{transition:transform .18s ease,box-shadow .18s,filter .15s}
+.lift:hover{transform:translateY(-2px);box-shadow:var(--sh-hi)}
+.icb{width:40px;height:40px;border-radius:50%;border:1px solid var(--ink);background:transparent;display:grid;place-items:center;color:var(--ink);flex:none}
+.icb.blue{border-color:var(--ink);color:var(--ink)}
+.icb.red{border-color:var(--bad);color:var(--bad)}
+.icb.amber{border-color:var(--warn);color:var(--warn)}
+.icb.green{border-color:var(--good);color:var(--good)}
+
+/* buttons: 40px, 10px radius, black primary */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;border:1px solid transparent;border-radius:var(--r-sm);padding:0 16px;font-weight:500;font-size:14px;cursor:pointer;background:var(--ink);color:#fff;transition:background .15s,color .15s,transform .1s;white-space:nowrap}
+.btn:hover{background:#2A2A2A}
+.btn:active{transform:translateY(1px)}
+.btn.blue{background:var(--ink);color:#fff}
+.btn.ghost{background:var(--sunk);color:var(--ink)}
+.btn.ghost:hover{background:#E3E5EC}
+.btn.sm{height:32px;padding:0 12px;font-size:13px}
+.btn.icon{padding:0;width:32px}
+.link{color:var(--muted);font-weight:500;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+.link:hover{color:var(--ink);text-decoration:underline}
+
+/* badges */
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.info{background:var(--accent-soft);color:var(--accent-ink)}
+.pill.grey{background:#ECECEC;color:#333}
+.pill .d{display:none}
+.plate{display:inline-block;background:var(--plate);color:var(--plate-ink);font-weight:600;letter-spacing:.03em;border-radius:6px;padding:1px 8px;font-size:12.5px;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.plate.lg{font-size:20px;padding:4px 14px;border-radius:8px}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.b-hero{grid-column:span 8;grid-row:span 2;padding:22px 24px;display:flex;flex-direction:column}
+.b-cta{grid-column:span 4;padding:20px;background:var(--ace-navy);color:#fff;border:0;position:relative;overflow:hidden;display:flex;flex-direction:column;cursor:pointer}
+.b-cta::after{content:"";position:absolute;right:-50px;bottom:-70px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.07)}
+.b-cta::before{content:"";position:absolute;right:50px;bottom:-100px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.05)}
+.b-cta .icb{color:#fff!important;border-color:rgba(255,255,255,.6)!important}
+.b-cta h3{font-size:20px;font-weight:500;margin:14px 0 4px;color:#fff}
+.b-cta p{color:#BDBDBD;max-width:30ch}
+.b-cta .go{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;font-weight:500;background:#fff;color:var(--ink);border-radius:var(--r-sm);padding:9px 14px;position:relative;z-index:1}
+.b-cta .go{margin-top:16px}
+.b-calls{grid-column:span 4;padding:18px 20px}
+.b-3{grid-column:span 4;padding:18px 20px}
+.b-wide{grid-column:span 12}
+.big{font-size:40px;font-weight:600;line-height:1.1}
+.mid{font-size:22px;font-weight:600;line-height:1.2}
+.chart{flex:1;min-height:170px;margin-top:14px;position:relative}
+.chart svg{width:100%;height:100%;display:block;overflow:visible}
+.stats-row{display:flex;gap:28px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.stats-row b{display:block;font-size:18px;font-weight:600}
+.stats-row span{color:var(--muted);font-size:13px}
+.ring{--p:50;--c:#15803D;width:64px;height:64px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(17,17,17,.08) 0);display:grid;place-items:center;flex:none}
+.ring::before{content:"";grid-area:1/1;width:50px;height:50px;border-radius:50%;background:var(--ring-hole)}
+.ring b{grid-area:1/1;font-size:13px;font-weight:600;z-index:1}
+.ring.sm{width:44px;height:44px}.ring.sm::before{width:34px;height:34px}.ring.sm b{font-size:11px}
+.avs{display:flex}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:500;font-size:13px;color:#fff;flex:none;border:2px solid var(--surface)}
+.avs .av+.av{margin-left:-10px}
+.av.lg{width:64px;height:64px;font-size:20px;border:0}
+
+/* tools grid */
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tool{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:var(--r)}
+.tool h3{font-size:15px;font-weight:500}
+.tool p{color:var(--muted);font-size:13px;margin-top:2px}
+.tool .tag{margin-left:6px;font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;vertical-align:2px}
+.tag.new{background:var(--accent-soft);color:var(--accent-ink)}
+.tag.live{background:#ECECEC;color:#333}
+
+.tool.c-blue{background:#EEF4FF}.tool.c-blue .icb{background:#2F6FD0;border-color:#2F6FD0;color:#fff}
+.tool.c-navy{background:#EEF0F8}.tool.c-navy .icb{background:#14244F;border-color:#14244F;color:#fff}
+.tool.c-green{background:#EDF7F0}.tool.c-green .icb{background:#15803D;border-color:#15803D;color:#fff}
+.tool.c-amber{background:#FDF5E8}.tool.c-amber .icb{background:#B45309;border-color:#B45309;color:#fff}
+.tool[class*="c-"] .tag.live{background:rgba(255,255,255,.8)}.tool[class*="c-"] .tag.new{background:#fff}
+
+/* area colours carried onto each page */
+.head-area{display:flex;gap:14px;align-items:center;min-width:0}
+.area-chip{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#fff;flex:none}
+.area-chip.c-blue{background:#2F6FD0}.area-chip.c-navy{background:#14244F}.area-chip.c-green{background:#15803D}.area-chip.c-amber{background:#B45309}
+.wcard{box-shadow:inset 4px 0 0 var(--strip,transparent),var(--sh)}
+.wcard.on{box-shadow:inset 4px 0 0 var(--strip,transparent),0 0 0 1px var(--ink)}
+.wcard .body{padding:10px 16px 16px 20px}
+.wcard>div:first-child{padding-left:20px!important}
+.banner{height:72px;position:relative;overflow:hidden}
+.banner.c-green{background:#EDF7F0}
+.banner::after,.car-hero:not(.has-img)::before{content:"";position:absolute;right:-40px;top:-60px;width:180px;height:180px;border-radius:50%;background:rgba(21,128,61,.08)}
+.car-hero:not(.has-img)::before{background:rgba(47,111,208,.10);top:auto;bottom:-80px;right:-30px;width:240px;height:240px}
+.three>.card>.card-h{background:#FDF5E8;border-radius:var(--r) var(--r) 0 0;border-bottom:1px solid #F6E7CC}
+.three>.card>.card-h .btn{background:#B45309}
+.col h3::before{content:"";width:8px;height:8px;border-radius:50%;background:#15803D;margin-right:8px}
+.col h3{justify-content:flex-start}.col h3 span{margin-left:auto}
+.calc>.card-h{background:#EEF4FF;border-radius:var(--r) var(--r) 0 0;border-bottom:1px solid #DCE6FB}
+.tiles3+.card>.card-h{border-bottom:1px solid var(--line)}
+@media (max-width:640px){.area-chip{width:40px;height:40px;border-radius:12px}.page-head h1{font-size:22px}.dcard{margin-bottom:8px}.board{grid-template-columns:repeat(6,minmax(240px,1fr))}}
+
+/* tables: hairlines, 48px rows */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--muted);font-weight:500;text-align:left;padding:0 20px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{height:48px;padding:6px 20px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#FAFAFA}
+.r{text-align:right}
+
+/* buy */
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.wcard{padding:0;overflow:hidden;cursor:pointer;text-align:left}
+.wcard.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.wcard .pic{aspect-ratio:16/9;background:var(--sunk);position:relative}
+.wcard .pic svg{width:100%;height:100%;display:block}
+.wcard .pic .pill{position:absolute;top:10px;left:10px}
+.wcard .body{padding:14px 16px;display:flex;gap:12px;align-items:center}
+.wcard .t{font-weight:500;line-height:1.3}
+.gauge{width:72px;flex:none;text-align:center}
+.gauge svg{width:72px;height:42px;display:block}
+.gauge b{font-size:13px;font-weight:600;display:block;margin-top:-6px}
+.calc{position:sticky;top:calc(76px + env(safe-area-inset-top,0px))}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field label{display:block;font-size:13px;font-weight:500;color:var(--ink-2);margin-bottom:6px}
+.input{width:100%;height:40px;border:1px solid var(--line);background:var(--surface-2);border-radius:var(--r-sm);padding:0 12px;min-width:0;transition:border-color .15s,box-shadow .15s}
+.input:focus{outline:none;border-color:var(--ink);box-shadow:var(--focus)}
+.input::placeholder{color:var(--placeholder)}
+.money-in{display:flex;align-items:center;height:40px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2);transition:border-color .15s,box-shadow .15s}
+.money-in span{padding-left:12px;color:var(--muted);display:flex}
+.money-in input{border:0;padding:0 12px 0 6px;height:100%;width:100%;background:transparent;min-width:0}
+.money-in:focus-within{border-color:var(--ink);box-shadow:var(--focus)}
+.money-in input:focus{outline:none;box-shadow:none}
+.seg{display:inline-flex;width:100%;background:var(--sunk);border-radius:12px;padding:4px;gap:2px}
+.seg button{flex:1;border:0;background:none;padding:6px 12px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;border-radius:9px}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.result{margin-top:18px;border-radius:var(--r);background:var(--surface-2);padding:6px 16px}
+.result .row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.result .row:last-of-type{border-bottom:0}
+.profit-box{margin-top:12px;border-radius:var(--r);padding:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line)}
+.profit-box b.num{font-size:32px;font-weight:600}
+.maxbid{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:var(--r);background:var(--surface-2);color:var(--ink);flex-wrap:wrap}
+.maxbid .money-in{background:#fff}
+.maxbid b{font-size:20px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+
+/* car page */
+.ph .slot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;color:var(--muted);font-size:12.5px;border:2px dashed var(--line-2);border-radius:inherit}
+.car-hero{position:relative;border-radius:var(--r);overflow:hidden;min-height:180px;background:#EEF4FF;border:1px solid #DCE6FB;color:var(--ink);display:flex;align-items:flex-end}
+.car-hero.has-img{color:#fff;border:0;min-height:280px}
+.car-hero .bgimg{position:absolute;inset:0}
+.car-hero .bgimg svg,.car-hero .bgimg img{width:100%;height:100%;object-fit:cover;display:block}
+.car-hero.has-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,36,79,0) 35%,rgba(20,36,79,.88) 100%)}
+.car-hero .in{position:relative;z-index:1;padding:22px 24px;width:100%;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.car-hero h1{font-size:clamp(22px,2.6vw,30px);color:inherit}
+.car-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.car-meta span{background:rgba(17,17,17,.06);border-radius:999px;padding:3px 10px;font-size:12px}
+.hero-price{text-align:right}
+.hero-price small{display:block;color:var(--muted);font-size:13px}
+.has-img .car-meta span{background:rgba(255,255,255,.14)}
+.has-img .hero-price small{color:#BDBDBD}
+.hero-price b{font-size:30px;font-weight:600}
+.car-hero.has-img .btn.ghost{background:rgba(255,255,255,.14);color:#fff}
+.car-hero.has-img .btn.blue{background:#fff;color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:16px}
+.kpi{padding:16px 18px;background:var(--surface-2);border:0;box-shadow:none}
+.kpi span{display:block;font-size:13px;color:var(--muted);font-weight:500}
+.kpi b{font-size:22px;font-weight:600}
+.kpi.hi{background:var(--surface);border:1px solid var(--line)}
+.tabs{display:inline-flex;gap:2px;background:var(--sunk);padding:4px;border-radius:12px;margin:20px 0 16px;overflow-x:auto;max-width:100%}
+.tabs button{border:0;background:none;padding:7px 14px;border-radius:9px;font-weight:500;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.tabs .count{font-size:12px;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:0 7px}
+.status-opts{display:flex;gap:6px;flex-wrap:wrap}
+.opt{border:1px solid var(--line);border-radius:999px;padding:6px 14px;display:flex;align-items:center;cursor:pointer;background:var(--surface);font-weight:500;font-size:13px;color:var(--muted);transition:all .15s}
+.opt:hover{color:var(--ink)}
+.opt.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.two-col{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+.stack{display:grid;gap:16px}
+
+/* gallery */
+.gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.gallery .ph:first-child{grid-column:span 2;grid-row:span 2;aspect-ratio:auto}
+.ph{position:relative;border-radius:var(--r-sm);overflow:hidden;background:var(--sunk);aspect-ratio:4/3;cursor:grab;transition:transform .18s,box-shadow .18s}
+.ph:hover{transform:translateY(-2px);box-shadow:var(--sh-hi)}
+.ph.drag{opacity:.35}
+.ph.over{outline:2px dashed var(--ink);outline-offset:3px}
+.ph svg,.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .n{position:absolute;top:10px;left:10px;background:rgba(17,17,17,.6);color:#fff;font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px}
+.ph .main{position:absolute;top:10px;right:10px;background:var(--ink);color:#fff;font-size:12px;font-weight:500;padding:2px 10px;border-radius:999px}
+.ph .tl{position:absolute;inset:auto 0 0 0;display:flex;gap:6px;justify-content:flex-end;padding:10px;background:linear-gradient(transparent,rgba(17,17,17,.65));opacity:0;transition:opacity .15s}
+.ph:hover .tl,.ph:focus-within .tl{opacity:1}
+.ph .tl button{border:0;background:#fff;color:#111;border-radius:8px;width:30px;height:30px;display:grid;place-items:center;cursor:pointer}
+.ph .tl button.txt{width:auto;padding:0 10px;font-size:12px;font-weight:500}
+.drop{border:2px dashed var(--line-2);border-radius:var(--r-sm);display:grid;place-items:center;text-align:center;aspect-ratio:4/3;color:var(--muted);cursor:pointer;padding:12px;transition:all .15s;background:var(--surface-2)}
+.drop:hover,.drop.over{border-color:var(--ink);color:var(--ink)}
+
+/* steps */
+.steps{display:grid}
+.step{display:grid;grid-template-columns:32px 1fr auto;gap:14px;align-items:center;padding:12px 0;position:relative}
+.step:not(:last-child)::after{content:"";position:absolute;left:15px;top:44px;bottom:-12px;width:2px;background:var(--line)}
+.step.done:not(:last-child)::after{background:var(--ink)}
+.step .c{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--sunk);color:var(--ink);font-weight:500;font-size:13px;z-index:1}
+.step.done .c{background:var(--ink);color:#fff}
+.step.now .c{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.step b{display:block;font-weight:500}
+
+/* board */
+.board{display:grid;grid-template-columns:repeat(6,minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.col{background:var(--sunk);border-radius:var(--r);padding:12px;min-height:260px}
+.col h3{font-size:13px;font-weight:500;color:var(--ink);display:flex;justify-content:space-between;align-items:center;padding:2px 4px 12px}
+.col h3 span{background:#fff;border-radius:999px;padding:0 8px;font-size:12px;color:var(--muted)}
+.dcard{padding:14px;margin-bottom:10px}
+.dcard .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dcard .t{font-weight:500;margin-top:10px}
+.dcard .who{color:var(--muted);font-size:13px}
+.dcard .row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:6px}
+.dcard.late{box-shadow:inset 3px 0 0 var(--bad),var(--sh)}
+
+/* customers */
+.cust-grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}
+.cust{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:var(--r-sm);cursor:pointer;margin:2px 8px}
+.cust:hover{background:#FAFAFA}
+.cust.on{background:var(--sunk)}
+.cust .av{border:0}
+.timeline{display:grid}
+.tli{display:grid;grid-template-columns:32px 1fr;gap:12px;padding:10px 0}
+.tli+.tli{border-top:1px solid var(--line)}
+.tli .icb{width:32px;height:32px}
+
+/* after-sale */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px 20px;border-top:1px solid var(--line)}
+.item .m{flex:1;min-width:0}
+.item .t{font-weight:500}
+.when{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:14px 20px 6px;border-top:1px solid var(--line)}
+.item.done .t{text-decoration:line-through;color:var(--muted)}
+.mini-form{display:grid;gap:8px;padding:16px 20px;border-top:1px solid var(--line);background:var(--surface-2);border-radius:0 0 var(--r) var(--r)}
+.mini-form .two{display:grid;grid-template-columns:1fr auto;gap:8px}
+
+/* invoices */
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-weight:500;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.chip:hover{color:var(--ink)}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tiles3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.tile{padding:18px;border:0;box-shadow:none}
+.tile{background:var(--surface)!important;border:1px solid var(--card-line)!important;box-shadow:var(--sh)!important}
+.tile span{font-size:14px;font-weight:500;color:var(--muted)}
+.tile b{display:block;font-size:24px;font-weight:600;margin-top:14px}
+
+/* search box (Ctrl K) */
+.pal-wrap{position:fixed;inset:0;z-index:40;background:rgba(17,17,17,.35);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
+.pal{width:min(600px,100%);background:#fff;border-radius:var(--r);box-shadow:0 0 40px rgba(17,17,17,.25);overflow:hidden;animation:pop .16s ease-out}
+@keyframes pop{from{opacity:.001;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.pal-in{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.pal-in input{border:0;background:none;width:100%;font-size:16px;outline:none;box-shadow:none}
+.pal-list{max-height:50vh;overflow:auto;padding:8px}
+.pal-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-sm);cursor:pointer}
+.pal-item.on,.pal-item:hover{background:var(--sunk)}
+.pal-item small{margin-left:auto;color:var(--muted)}
+.pal-head{font-size:12px;color:var(--muted);font-weight:500;padding:8px 12px 4px}
+
+/* toast: white box, bottom right, like the app */
+.toast{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateY(10px);background:#fff;color:var(--ink);border:1px solid var(--line);padding:12px 16px;border-radius:var(--r-sm);font-weight:400;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:min(440px,calc(100vw - 32px));display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.toast .ic{color:var(--good)}
+.toast.show{opacity:1;transform:none}
+
+/* Accounts / Dealer kit switch */
+.side-switch{display:flex;background:var(--sunk);border-radius:12px;padding:4px;gap:2px;margin:0 0 14px}
+.side-switch button,.top-switch button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;padding:7px 8px;border-radius:9px;font-weight:500;font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.side-switch button.on,.top-switch button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.top-switch{display:none;background:var(--sunk);border-radius:12px;padding:4px;gap:2px}
+#side-nav{display:flex;flex-direction:column;gap:2px}
+.ink{background:var(--ace-navy);color:#fff;border:0}
+.ink .muted{color:#BDBDBD}
+.stat{padding:18px;border:0;box-shadow:none;display:flex;flex-direction:column;gap:14px}
+.stat .lab{font-size:15px;font-weight:500}
+.stat b{font-size:24px;font-weight:600}
+.stat.sage{background:var(--sage);color:var(--ace-navy)}.stat.blush{background:var(--blush);color:var(--ace-navy)}.stat.sand{background:var(--sand);color:var(--ace-navy)}
+.grid4s{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media (max-width:1100px){.grid4s{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.grid4s{grid-template-columns:1fr}}
+
+.s3{grid-column:span 3}.s4{grid-column:span 4}.s6{grid-column:span 6}.s8{grid-column:span 8}.s12{grid-column:span 12}
+@media (max-width:1200px){.s3{grid-column:span 6}.s4,.s8{grid-column:span 12}}
+@media (max-width:900px){.s3,.s6{grid-column:span 12}}
+@media (max-width:1100px){.pnl-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.acc-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+@media (max-width:800px){.acc-cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:800px){.stage-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* responsive */
+@media (max-width:1200px){
+  .shell{grid-template-columns:76px minmax(0,1fr)}
+  .side{padding:20px 10px}
+  .side .lbl,.side .grp,.brand-txt,.side-foot div,.side a .badge{display:none}
+  .side a:not(.brand){justify-content:center;padding:0}
+  .brand{justify-content:center;padding:0 0 14px!important}
+  .side-foot{justify-content:center;background:none;padding:0}
+  .side-switch{flex-direction:column}
+  .tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .three{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wgrid{grid-template-columns:1fr}
+}
+@media (max-width:900px){
+  .b-hero,.b-cta,.b-calls,.b-3{grid-column:span 12}
+  .split,.cust-grid,.two-col{grid-template-columns:1fr}
+  .calc{position:static}
+  .tiles3{grid-template-columns:1fr}
+  .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mock-tag{display:none}
+  .grid4{grid-template-columns:1fr 1fr}
+}
+@media (max-width:640px){
+  .shell{grid-template-columns:1fr}
+  .side{position:fixed;inset:auto 0 0 0;height:auto;flex-direction:row;justify-content:space-around;padding:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px));z-index:25;border-right:0;border-top:1px solid var(--line)}
+  .brand,.side-foot,.side-switch{display:none!important}
+  #side-nav{flex-direction:row;justify-content:space-around;width:100%}
+  .top-switch{display:flex}
+  .side a:not(.brand){width:44px;height:44px}
+  .topbar-in,main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .topbar-in{padding-block:12px 8px}
+  main{padding-bottom:110px}
+  .kbar{width:auto;flex:1}
+  .kbar kbd,.crumb{display:none}
+  .tools,.fields,.grid4{grid-template-columns:1fr}
+  .kpis{grid-template-columns:1fr 1fr}
+  .stats-row{gap:18px}
+  .toast{right:16px;left:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="i-mot" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/></symbol>
+  <symbol id="i-calc" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 17v-6M13 17V7M18 17v-4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-pound" viewBox="0 0 24 24"><path d="M18 7c0-5.33-8-5.33-8 0v10M6 13h10M6 21h12"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></symbol>
+</svg>
+
+<div class="shell">
+  <aside class="side" aria-label="Main">
+    <a class="brand" href="#home"><span class="brand-mark">SKH</span><span class="brand-txt">Portal</span></a>
+    <div class="side-switch" role="group" aria-label="Choose side">
+      <button type="button" data-act="side" data-v="accounts"><svg class="ic sm"><use href="#i-pound"/></svg><span class="lbl">Accounts</span></button>
+      <button type="button" data-act="side" data-v="dealer"><svg class="ic sm"><use href="#i-car"/></svg><span class="lbl">Dealer kit</span></button>
+    </div>
+    <nav id="side-nav"></nav>
+    <div class="side-foot"><span class="av" style="border:0;width:36px;height:36px">SK</span><div style="min-width:0"><b style="font-size:13px;font-weight:500">SKH Motors</b><small>Owner: San</small></div><svg class="ic sm" style="margin-left:auto;color:var(--muted)"><use href="#i-gear"/></svg></div>
+  </aside>
+
+  <div style="min-width:0">
+    <header class="topbar"><div class="topbar-in">
+      <div class="crumb" id="crumb">Home</div>
+      <div class="top-switch" role="group" aria-label="Choose side"><button type="button" data-act="side" data-v="accounts">Accounts</button><button type="button" data-act="side" data-v="dealer">Dealer kit</button></div>
+      <button class="kbar" id="kbar" type="button" aria-label="Search"><svg class="ic sm"><use href="#i-search"/></svg><span>Search cars, customers, invoices</span><kbd>Ctrl K</kbd></button>
+      <span class="mock-tag">Mockup · example data</span>
+      <span class="me" title="San">SK</span>
+    </div></header>
+    <main id="view"></main>
+  </div>
+</div>
+
+<div class="pal-wrap" id="pal" hidden><div class="pal" role="dialog" aria-label="Search">
+  <div class="pal-in"><svg class="ic"><use href="#i-search"/></svg><input id="pal-q" placeholder="Search cars, customers, invoices or pages" autocomplete="off"><kbd>Esc</kbd></div>
+  <div class="pal-list" id="pal-list"></div>
+</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+const ic = (n, cls = "") => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
+const gbp = (v, dp = 0) => (v < 0 ? "-" : "") + "£" + Math.abs(v).toLocaleString("en-GB", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const $ = (s, r = document) => r.querySelector(s);
+const initials = (n) => n.split(" ").map((x) => x[0]).join("").slice(0, 2);
+
+/* Car picture placeholder until real photos are uploaded. */
+let artN = 0;
+function carArt(color, view = "side", bg = 0, dark = false) {
+  const skies = dark ? [["#2A3A4F", "#0E141D"]] : [["#DCEBFF", "#F4F8FD"], ["#E3E8EE", "#F7F8FA"], ["#EFE4D6", "#FAF6F0"], ["#D7E8E0", "#F3F8F5"]];
+  const [a, b] = skies[bg % skies.length];
+  const id = "g" + (++artN);
+  const ground = dark ? "#0A0F16" : "#C9D1D8";
+  const body = view === "rear"
+    ? `<rect x="92" y="82" width="136" height="70" rx="18" fill="${color}"/><rect x="108" y="64" width="104" height="36" rx="12" fill="${color}"/><rect x="116" y="70" width="88" height="24" rx="6" fill="#0f1720" opacity=".8"/><rect x="100" y="110" width="28" height="9" rx="4" fill="#e2483c"/><rect x="192" y="110" width="28" height="9" rx="4" fill="#e2483c"/><rect x="140" y="124" width="40" height="12" rx="2" fill="#FFD23F"/><rect x="98" y="150" width="22" height="16" rx="4" fill="#111"/><rect x="200" y="150" width="22" height="16" rx="4" fill="#111"/>`
+    : view === "inside"
+    ? `<rect width="320" height="200" fill="#20262d"/><circle cx="110" cy="112" r="44" fill="none" stroke="#0d1115" stroke-width="14"/><circle cx="110" cy="112" r="10" fill="#0d1115"/><rect x="176" y="70" width="110" height="52" rx="8" fill="#0d1115"/><rect x="184" y="78" width="94" height="36" rx="4" fill="#2F7CF6" opacity=".6"/><rect y="160" width="320" height="40" fill="#161b20"/>`
+    : `<ellipse cx="170" cy="164" rx="150" ry="10" fill="#000" opacity=".18"/><path d="M34 142 L44 112 Q56 100 88 97 L120 70 Q130 62 150 62 L208 62 Q228 62 240 74 L264 97 Q292 101 298 116 L300 142 Z" fill="${color}"/><path d="M60 118 L290 118" stroke="#fff" stroke-opacity=".25" stroke-width="2"/><path d="M128 95 L147 74 L178 74 L178 95 Z M186 95 L186 74 L220 74 Q232 76 242 95 Z" fill="#0f1720" opacity=".78"/><circle cx="92" cy="143" r="21" fill="#111"/><circle cx="92" cy="143" r="10" fill="#aab3bb"/><circle cx="250" cy="143" r="21" fill="#111"/><circle cx="250" cy="143" r="10" fill="#aab3bb"/><rect x="284" y="106" width="14" height="7" rx="3" fill="#fff" opacity=".9"/>`;
+  return `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Car photo placeholder"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="200" fill="url(#${id})"/><rect y="152" width="320" height="48" fill="${ground}" opacity=".6"/>${body}</svg>`;
+}
+
+/* ---------- example data ---------- */
+const S = {
+  watch: [
+    { id: 1, title: "2019 Ford Fiesta 1.0 EcoBoost ST-Line", short: "Ford Fiesta ST-Line", miles: 41200, from: "BCA auction, lot 214", color: "#D23A2F", status: "Watching",
+      buy: 7450, fees: 295, transport: 120, prep: 350, valet: 60, mot: 160, warranty: 120, advert: 45, sale: 9995, scheme: "margin" },
+    { id: 2, title: "2018 Volkswagen Golf 1.5 TSI Match", short: "VW Golf 1.5 TSI", miles: 52800, from: "Manheim online", color: "#3E4A56", status: "Offered",
+      buy: 9800, fees: 340, transport: 140, prep: 420, valet: 60, mot: 189, warranty: 120, advert: 45, sale: 12495, scheme: "margin" },
+    { id: 3, title: "2020 Toyota Yaris 1.5 Hybrid Icon", short: "Toyota Yaris Hybrid", miles: 28100, from: "Part-exchange offer", color: "#E4E8EC", status: "Watching",
+      buy: 10900, fees: 0, transport: 0, prep: 180, valet: 60, mot: 160, warranty: 120, advert: 45, sale: 13695, scheme: "margin" },
+    { id: 4, title: "2017 Nissan Qashqai 1.5 dCi N-Connecta", short: "Nissan Qashqai", miles: 68000, from: "Trade seller, Leicester", color: "#6B7A86", status: "Watching",
+      buy: 6200, fees: 0, transport: 110, prep: 650, valet: 60, mot: 189, warranty: 120, advert: 45, sale: 8295, scheme: "margin" },
+    { id: 5, title: "2021 Vauxhall Corsa 1.2 SE", short: "Vauxhall Corsa SE", miles: 22000, from: "Lease return (VAT qualifying)", color: "#2F6FD0", status: "Watching",
+      buy: 8100, fees: 250, transport: 120, prep: 150, valet: 60, mot: 0, warranty: 120, advert: 45, sale: 10495, scheme: "standard" },
+  ],
+  sel: 0, target: 1000,
+  car: { title: "Audi A3 Sportback 1.5 TFSI S line", year: 2018, miles: 46300, fuel: "Petrol", gearbox: "Manual", colour: "Daytona Grey",
+    reg: "LK18 XRT", stockId: "SKH-1042", buy: 11250, sale: 14495, status: "Reserved", vin: "WAUZZZ8V0JA014482", days: 23,
+    costs: [["Prep and smart repair", 285], ["Valet", 60], ["MOT and service", 189], ["Transport", 95], ["Warranty, 12 months", 120]] },
+  carTab: "overview",
+  photos: [
+    { kind: "side", label: "Side", bg: 0 }, { kind: "rear", label: "Rear", bg: 0 }, { kind: "inside", label: "Dashboard", bg: 0 },
+    { kind: "side", label: "Other side", bg: 1 }, { kind: "rear", label: "Boot", bg: 1 }, { kind: "side", label: "Forecourt", bg: 2 },
+  ],
+  carSteps: [["Deposit taken", "£500 on 28 Nov, card"], ["Prep and valet", "Smart repair on rear bumper done"], ["MOT and service", "Booked Fri 4 Dec, 9:00"], ["Paperwork", "V5C, warranty and finance pack"], ["Ready to collect", "Customer told, time agreed"], ["Handed over", "Keys, V5C slip, signed handover sheet"]],
+  carStep: 2,
+  customers: [
+    { name: "Amira Khan", phone: "07700 900184", email: "amira.k@example.com", town: "Barking", color: "#2F7CF6", since: "2023",
+      cars: [["LK18 XRT", "2018 Audi A3 Sportback", "Reserved 28 Nov 2026"], ["YD14 KFE", "2014 Honda Jazz", "Bought Mar 2023, traded in"]],
+      inv: [["SKH-2291", "Deposit", 500, "Paid"], ["SKH-1720", "Sales", 6495, "Paid"]], mot: "—",
+      log: [["phone", "Call: happy with the A3, collecting Sat 5 Dec", "2 Dec"], ["pound", "Deposit £500 taken by card", "28 Nov"], ["note", "Wants a hatchback under £15k, automatic preferred", "21 Nov"]] },
+    { name: "Daniel Okafor", phone: "07700 900321", email: "d.okafor@example.com", town: "Romford", color: "#12A16B", since: "2024",
+      cars: [["EY67 PLN", "2017 Kia Sportage GT-Line", "Bought Jun 2025"]], inv: [["SKH-2240", "Service", 249, "Paid"], ["SKH-1987", "Sales", 8395, "Paid"]], mot: "14 Dec",
+      log: [["mot", "MOT reminder sent by text", "1 Dec"], ["wrench", "Full service, brake fluid", "9 Oct"]] },
+    { name: "Priya Shah", phone: "07700 900457", email: "priya.shah@example.com", town: "Ilford", color: "#E08A0B", since: "2026",
+      cars: [["WR19 DXC", "2019 Ford Fiesta ST-Line", "Sold 1 Dec 2026"]], inv: [["SKH-2296", "Sales", 9995, "Part paid"]], mot: "Jun 2027",
+      log: [["phone", "Call back: finance documents", "Today 14:00"], ["pound", "Finance deposit received", "1 Dec"]] },
+    { name: "Tom Reeves", phone: "07700 900612", email: "tom.reeves@example.com", town: "Dagenham", color: "#E0453B", since: "2022",
+      cars: [["GN16 WTA", "2016 VW Polo SE", "Bought Feb 2022"]], inv: [["SKH-2285", "MOT", 54.85, "Unpaid"]], mot: "9 Dec",
+      log: [["mot", "MOT booked Wed 9 Dec", "30 Nov"]] },
+    { name: "Grace Bennett", phone: "07700 900738", email: "grace.b@example.com", town: "Hornchurch", color: "#7C5CE0", since: "2025",
+      cars: [["BK20 OUZ", "2020 Toyota Aygo X-Play", "Bought Aug 2025"]], inv: [["SKH-2102", "Sales", 7250, "Paid"]], mot: "22 Dec",
+      log: [["note", "Asked about a bigger car next year", "12 Nov"]] },
+    { name: "Lewis Morgan", phone: "07700 900805", email: "lewis.m@example.com", town: "Barking", color: "#475569", since: "2026",
+      cars: [], inv: [], mot: "—", log: [["phone", "Enquiry: VW Golf, wants a test drive", "2 Dec"]] },
+  ],
+  selCust: 0, custQ: "",
+  services: [
+    ["Thu 3 Dec", "10:30", "Daniel Okafor", "EY67 PLN", "Brake pads, front", "In"],
+    ["Thu 3 Dec", "14:00", "Walk-in", "MA12 RTE", "Diagnostic check", "Booked"],
+    ["Fri 4 Dec", "09:00", "Stock car", "LK18 XRT", "MOT and full service", "Booked"],
+    ["Mon 7 Dec", "11:00", "Grace Bennett", "BK20 OUZ", "Interim service", "Booked"],
+    ["Wed 9 Dec", "09:30", "Tom Reeves", "GN16 WTA", "MOT", "Booked"],
+  ],
+  mots: [
+    { who: "Tom Reeves", reg: "GN16 WTA", due: "9 Dec", days: 6, state: "Booked" },
+    { who: "Daniel Okafor", reg: "EY67 PLN", due: "14 Dec", days: 11, state: "Sent" },
+    { who: "Grace Bennett", reg: "BK20 OUZ", due: "22 Dec", days: 19, state: "Not sent" },
+    { who: "Sam Hughes", reg: "LR15 BHV", due: "28 Dec", days: 25, state: "Not sent" },
+    { who: "Nadia Ali", reg: "EF17 MKO", due: "31 Dec", days: 28, state: "Not sent" },
+  ],
+  calls: [
+    { who: "Lewis Morgan", why: "Test drive for the VW Golf", due: "Today 10:00", late: true, done: false },
+    { who: "Priya Shah", why: "Finance documents for the Fiesta", due: "Today 14:00", late: false, done: false },
+    { who: "Amira Khan", why: "Confirm collection time Saturday", due: "Today 16:30", late: false, done: false },
+    { who: "Grace Bennett", why: "Part-exchange value for the Aygo", due: "Fri 4 Dec", late: false, done: false },
+  ],
+  deliveries: [
+    { reg: "LK18 XRT", car: "2018 Audi A3 Sportback", who: "Amira Khan", date: "Sat 5 Dec", step: 2 },
+    { reg: "WR19 DXC", car: "2019 Ford Fiesta ST-Line", who: "Priya Shah", date: "Thu 3 Dec", step: 3, late: true },
+    { reg: "FH68 ZPL", car: "2018 Mini Cooper", who: "Josh Patel", date: "Tue 8 Dec", step: 1 },
+    { reg: "KS20 NBE", car: "2020 Seat Ibiza FR", who: "Ellie Ward", date: "Fri 4 Dec", step: 4 },
+    { reg: "YA17 HGT", car: "2017 Ford Focus Titanium", who: "Mo Rahman", date: "Mon 30 Nov", step: 5 },
+    { reg: "MV19 CXD", car: "2019 Skoda Fabia SE", who: "Ruth Lee", date: "Fri 11 Dec", step: 0 },
+  ],
+  steps: ["Deposit taken", "Prep and valet", "MOT and service", "Paperwork", "Ready to collect", "Handed over"],
+  invoices: [
+    ["SKH-2298", "Purchase", "BCA", "WR19 DXC", "30 Nov", 7745, "Paid"],
+    ["SKH-2296", "Sales", "Priya Shah", "WR19 DXC", "1 Dec", 9995, "Part paid"],
+    ["SKH-2291", "Deposit", "Amira Khan", "LK18 XRT", "28 Nov", 500, "Paid"],
+    ["SKH-2288", "Service", "Daniel Okafor", "EY67 PLN", "3 Dec", 186, "Unpaid"],
+    ["SKH-2285", "MOT", "Tom Reeves", "GN16 WTA", "30 Nov", 54.85, "Unpaid"],
+    ["SKH-2280", "Sales", "Ellie Ward", "KS20 NBE", "27 Nov", 11250, "Paid"],
+    ["SKH-2276", "Purchase", "Manheim", "KS20 NBE", "12 Nov", 8640, "Paid"],
+    ["SKH-2271", "Sales", "Mo Rahman", "YA17 HGT", "20 Nov", 7995, "Paid"],
+  ],
+  invF: "All",
+  /* Profit by day, last 30 days (example figures). */
+  daily: [0, 410, 0, 0, 980, 0, 220, 0, 0, 1240, 0, 0, 160, 0, 610, 0, 0, 0, 1020, 0, 90, 0, 0, 455, 0, 0, 640, 0, 120, 537],
+};
+
+/* ---------- maths ---------- */
+const COST_KEYS = [["fees", "Auction or buyer fee"], ["transport", "Transport"], ["prep", "Prep and repairs"], ["valet", "Valet"], ["mot", "MOT and service"], ["warranty", "Warranty"], ["advert", "Advertising"]];
+function calc(w) {
+  const costs = COST_KEYS.reduce((t, [k]) => t + (+w[k] || 0), 0);
+  const margin = (+w.sale || 0) - (+w.buy || 0);
+  const vat = w.scheme === "margin" ? Math.max(0, margin) / 6 : margin / 6;
+  const profit = (+w.sale || 0) - (+w.buy || 0) - costs - vat;
+  // Highest buy price that still leaves the target profit: profit = (sale - buy) * 5/6 - costs.
+  const maxBuy = (+w.sale || 0) - (S.target + costs) * 6 / 5;
+  return { costs, vat, profit, pct: w.sale ? profit / w.sale * 100 : 0, maxBuy };
+}
+const tone = (p) => (p >= 1000 ? "good" : p >= 400 ? "warn" : "bad");
+const toneVar = (p) => `var(--${tone(p)})`;
+function gauge(p) {
+  const f = Math.max(0, Math.min(1, p / 2000)), a = Math.PI * (1 - f);
+  const x = 36 + 28 * Math.cos(a), y = 36 - 28 * Math.sin(a);
+  return `<div class="gauge"><svg viewBox="0 0 72 42" aria-hidden="true"><path d="M8 36 A28 28 0 0 1 64 36" fill="none" stroke="var(--sunk)" stroke-width="7" stroke-linecap="round"/>
+    ${f > 0 ? `<path d="M8 36 A28 28 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="${toneVar(p)}" stroke-width="7" stroke-linecap="round"/>` : ""}</svg>
+    <b class="num" style="color:${toneVar(p)}">${gbp(p)}</b></div>`;
+}
+
+/* ---------- home ---------- */
+function profitChart() {
+  let run = 0; const pts = S.daily.map((v) => (run += v));
+  const W = 600, H = 170, max = Math.max(...pts) * 1.1;
+  const xy = pts.map((v, i) => [i / (pts.length - 1) * W, H - v / max * H]);
+  const line = xy.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
+  const [lx, ly] = xy[xy.length - 1];
+  const grid = [0.25, 0.5, 0.75].map((g) => `<line x1="0" x2="${W}" y1="${H * g}" y2="${H * g}" stroke="var(--line)" stroke-dasharray="3 5"/>`).join("");
+  return { total: run, svg: `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Profit over the last 30 days, rising to ${gbp(run)}">
+    <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15803D" stop-opacity=".18"/><stop offset="1" stop-color="#15803D" stop-opacity="0"/></linearGradient>
+    <linearGradient id="ln" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#15803D"/><stop offset="1" stop-color="#15803D"/></linearGradient></defs>
+    ${grid}<path d="${line} L${W} ${H} L0 ${H} Z" fill="url(#area)"/>
+    <path class="draw" d="${line}" fill="none" stroke="url(#ln)" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${lx}" cy="${ly}" r="5" fill="#15803D" stroke="var(--surface)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>` };
+}
+function vHome() {
+  const open = S.calls.filter((c) => !c.done), late = open.filter((c) => c.late);
+  const motsOpen = S.mots.filter((m) => m.state === "Not sent").length;
+  const toGo = S.deliveries.filter((d) => d.step < 5), lateDel = toGo.filter((d) => d.late).length;
+  const avgStep = toGo.reduce((t, d) => t + d.step, 0) / Math.max(1, toGo.length) / 5 * 100;
+  const best = S.watch.filter((w) => w.status !== "Bought").map((w, i) => [w, calc(w).profit, S.watch.indexOf(w)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const ch = profitChart();
+  const tool = (to, icon, tint, title, desc, isNew) => `<a class="card tool lift ${tint ? "c-" + tint : ""}" href="#${to === "inapp" ? "home" : to}" ${to === "inapp" ? `data-act="inapp" data-name="${esc(title)}"` : ""}>
+    <span class="icb">${ic(icon)}</span><div><h3>${title}<span class="tag ${isNew ? "new" : "live"}">${isNew ? "New" : "In app"}</span></h3><p>${desc}</p></div></a>`;
+  return `
+  <div class="page-head"><div><p class="kicker">Good morning, San · Thursday 3 December</p><h1>Dealer kit</h1></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" data-act="toast" data-msg="Opens Create invoice">${ic("file", "sm")}New invoice</button><a class="btn blue" href="#buy">${ic("calc", "sm")}Price up a car</a></div></div>
+
+  <div class="bento">
+    <div class="card b-hero">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div><span class="muted small">Profit, last 30 days</span><div class="big num" data-count="${ch.total}">${gbp(ch.total)}</div></div>
+        <span class="pill good"><span class="d"></span>18% up on the 30 days before</span></div>
+      <div class="chart">${ch.svg}</div>
+      <div class="stats-row">
+        <div><b class="num" data-count="9" data-int>9</b><span>cars sold</span></div>
+        <div><b class="num">£124.6k</b><span>sales</span></div>
+        <div><b class="num">23</b><span>days in stock, on average</span></div>
+        <div><b class="num">£720</b><span>profit per car</span></div>
+      </div>
+    </div>
+    <a class="card b-cta lift" href="#buy"><span class="icb" style="color:#fff">${ic("calc")}</span>
+      <h3>Price up a car</h3><p>Put in the price and see what you'd make after prep, fees and VAT.</p>
+      <span class="go">${S.watch.length} cars on your buy list ${ic("arrow", "sm")}</span></a>
+    <a class="card b-calls lift" href="#aftersales">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="muted small">Call backs today</span><span class="icb ${late.length ? "red" : "green"}" style="width:34px;height:34px">${ic("phone", "sm")}</span></div>
+      <div class="mid num" style="margin-top:6px">${open.length}</div>
+      <div class="small" style="color:var(--${late.length ? "bad" : "good"});font-weight:600">${late.length ? `${late.length} overdue: ${esc(late[0].who)}` : "None overdue"}</div>
+      <div style="margin-top:10px;display:grid;gap:6px">${open.slice(0, 2).map((c) => `<div class="small" style="display:flex;justify-content:space-between;gap:8px"><span>${esc(c.who)}</span><span class="muted">${esc(c.due.replace("Today ", ""))}</span></div>`).join("")}</div>
+    </a>
+
+    <a class="card b-3 lift" href="#deliveries" style="display:flex;gap:16px;align-items:center">
+      <div class="ring" style="--p:${avgStep.toFixed(0)};--c:var(--good)"><b>${avgStep.toFixed(0)}%</b></div>
+      <div><span class="muted small">Deliveries</span><div class="mid num">${toGo.length} to hand over</div><div class="small" style="color:var(--${lateDel ? "bad" : "good"});font-weight:600">${lateDel ? lateDel + " past its date" : "All on time"}</div></div></a>
+    <a class="card b-3 lift" href="#aftersales" style="display:flex;gap:16px;align-items:center">
+      <span class="icb amber" style="width:64px;height:64px;border-radius:18px">${ic("mot", "lg")}</span>
+      <div><span class="muted small">MOTs due in December</span><div class="mid num">${S.mots.length}</div><div class="small" style="color:var(--warn);font-weight:600">${motsOpen} not reminded yet</div></div></a>
+    <a class="card b-3 lift" href="#customers" style="display:flex;gap:16px;align-items:center;justify-content:space-between">
+      <div><span class="muted small">Customers</span><div class="mid num">${S.customers.length}</div><div class="small muted">2 new this month</div></div>
+      <div class="avs">${S.customers.slice(0, 4).map((c) => `<span class="av" style="background:${c.color}">${initials(c.name)}</span>`).join("")}</div></a>
+
+    <div class="card b-wide" style="padding:18px 20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="font-size:16px">Best cars on your buy list</h2><a class="link" href="#buy">View all ${ic("arrow", "sm")}</a></div>
+      <div class="tools" style="grid-template-columns:repeat(3,minmax(0,1fr))">${best.map(([w, p, i]) => `
+        <a class="card lift" href="#buy" data-act="pick" data-i="${i}" style="display:flex;gap:14px;align-items:center;padding:12px;border-radius:14px;box-shadow:none">
+          <div style="min-width:0;flex:1"><b style="display:block">${esc(w.short)}</b><span class="small muted">${w.miles.toLocaleString("en-GB")} miles · ${gbp(w.buy)}</span></div>
+          <span class="pill ${tone(p)} num">${gbp(p)}</span></a>`).join("")}</div>
+    </div>
+  </div>
+
+  <div class="sec-title">Dealer kit</div>
+  <div class="tools">
+    ${tool("car", "car", "blue", "Stock Book", "Every car, with photos, costs and invoices.")}
+    ${tool("invoices", "file", "navy", "Create Invoice", "Sales, deposit, purchase, service, MOT.")}
+    ${tool("buy", "calc", "blue", "Cars to Buy", "Buy list and profit calculator.", 1)}
+    ${tool("customers", "users", "green", "Customers", "Cars, invoices, calls and MOTs.", 1)}
+    ${tool("deliveries", "truck", "green", "Deliveries", "Deposit to handover, step by step.", 1)}
+    ${tool("aftersales", "wrench", "amber", "Services", "Workshop bookings by day.", 1)}
+    ${tool("aftersales", "mot", "amber", "MOT and call backs", "Who's due, and who to ring.", 1)}
+    ${tool("accounts", "pound", "navy", "Accounts", "Expenses, bank, VAT return and reports.")}
+  </div>
+
+  <div class="sec-title">Where everything lives</div>
+  <div class="card"><div class="tw"><table>
+    <thead><tr><th>Page</th><th>Side</th><th>Status</th><th>What changes</th></tr></thead><tbody>
+    <tr><td><b>Home, Add Expenses, Bank, VAT Return, Reports, Approvals</b></td><td>Accounts</td><td><span class="pill grey">Same</span></td><td>The current website, as it is today.</td></tr>
+    <tr><td><b>Stock Book</b></td><td>Dealer kit</td><td><span class="pill grey">Moved</span></td><td>Each car opens one page: photos, costs, invoices and delivery steps together.</td></tr>
+    <tr><td><b>Create Invoice</b></td><td>Dealer kit</td><td><span class="pill grey">Moved</span></td><td>Opens on a list of invoices, then Create invoice. Also from the car and the customer.</td></tr>
+    <tr><td><b>Cars to Buy</b></td><td>Dealer kit</td><td><span class="pill info">New</span></td><td>Buy list and profit calculator. Mark as bought moves the car into the Stock Book.</td></tr>
+    <tr><td><b>Customers</b></td><td>Dealer kit</td><td><span class="pill info">New</span></td><td>Cars, invoices, calls and next MOT for each customer.</td></tr>
+    <tr><td><b>Deliveries</b></td><td>Dealer kit</td><td><span class="pill info">New</span></td><td>Every sold car from deposit to handover.</td></tr>
+    <tr><td><b>Services &amp; MOT</b></td><td>Dealer kit</td><td><span class="pill info">New</span></td><td>Workshop bookings, MOT reminders and call backs.</td></tr>
+  </tbody></table></div></div>`;
+}
+
+/* ---------- buy ---------- */
+function vBuy() {
+  const cards = S.watch.map((w, i) => {
+    const r = calc(w);
+    const st = w.status === "Bought" ? "good" : w.status === "Offered" ? "info" : "grey";
+    return `<button type="button" class="card wcard lift ${i === S.sel ? "on" : ""}" data-act="pick" data-i="${i}" style="--strip:var(--${tone(r.profit)})">
+      <div style="padding:14px 16px 0"><span class="pill ${st}">${w.status}</span></div>
+      <div class="body"><div style="flex:1;min-width:0"><div class="t">${esc(w.title)}</div>
+        <div class="small muted" style="margin-top:2px">${w.miles.toLocaleString("en-GB")} miles · ${esc(w.from)}</div>
+        <div class="small" style="margin-top:6px">Asking <b class="num">${gbp(w.buy)}</b> · ${w.scheme === "margin" ? "Margin" : "Standard VAT"}</div></div>
+        <div data-gauge="${i}">${gauge(r.profit)}</div></div></button>`;
+  }).join("");
+  const w = S.watch[S.sel];
+  const f = (k, label) => `<div class="field"><label for="f-${k}">${label}</label><div class="money-in"><span>£</span><input id="f-${k}" inputmode="decimal" data-k="${k}" value="${w[k]}"></div></div>`;
+  return `
+  <div class="page-head"><div><p class="kicker">Buying</p><h1>Cars to buy</h1><p class="lede">Cars you're looking at. Pick one to see what it would make after everything.</p></div>
+    <button class="btn blue" data-act="addwatch">${ic("plus", "sm")}Add a car</button></div>
+  <div class="split">
+    <div class="wgrid">${cards}</div>
+    <div class="card calc">
+      <div class="card-h"><h2>Deal calculator</h2><span class="pill ${w.status === "Bought" ? "good" : "grey"}"><span class="d"></span>${w.status}</span></div>
+      <div class="card-b">
+        <div class="field" style="margin-bottom:12px"><label for="f-title">Car</label><input class="input" id="f-title" data-k="title" value="${esc(w.title)}"></div>
+        <div class="fields">
+          ${f("buy", "Buy price")}${f("sale", "Expected sale price")}
+          ${COST_KEYS.map(([k, l]) => f(k, l)).join("")}
+          <div class="field"><label>VAT scheme</label><div class="seg" role="group" aria-label="VAT scheme">
+            <button type="button" data-act="scheme" data-v="margin" class="${w.scheme === "margin" ? "on" : ""}">Margin</button>
+            <button type="button" data-act="scheme" data-v="standard" class="${w.scheme === "standard" ? "on" : ""}">Standard</button></div></div>
+        </div>
+        <div id="calc-out"></div>
+        <div class="actions">
+          <button class="btn blue" data-act="bought">${ic("check", "sm")}Mark as bought</button>
+          <button class="btn ghost" data-act="offered">Mark as offered</button>
+          <button class="btn ghost icon" data-act="dropwatch" aria-label="Remove from list" title="Remove">${ic("trash", "sm")}</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+function renderCalc() {
+  const w = S.watch[S.sel], r = calc(w);
+  const out = $("#calc-out"); if (!out) return;
+  out.innerHTML = `
+    <div class="result">
+      <div class="row"><span class="muted">Sale price</span><b class="num">${gbp(+w.sale || 0)}</b></div>
+      <div class="row"><span class="muted">Buy price</span><span class="num">-${gbp(+w.buy || 0)}</span></div>
+      <div class="row"><span class="muted">Costs, ${COST_KEYS.filter(([k]) => +w[k]).length} items</span><span class="num">-${gbp(r.costs)}</span></div>
+      <div class="row"><span class="muted">${w.scheme === "margin" ? "VAT on the margin" : "VAT on sale, less VAT on purchase"}</span><span class="num">${r.vat < 0 ? "+" + gbp(-r.vat) : "-" + gbp(r.vat)}</span></div>
+    </div>
+    <div class="profit-box"><div><b style="font-size:14px;letter-spacing:0">Profit</b><div class="small muted">${r.pct.toFixed(1)}% of the sale price</div></div>
+      <b class="num" style="color:var(--${r.profit >= 0 ? "good" : "bad"})">${gbp(r.profit)}</b></div>
+    <div class="maxbid"><div><div class="small muted">Most to pay for a profit of</div>
+      <div class="money-in" style="max-width:150px;margin-top:6px"><span>£</span><input id="f-target" inputmode="decimal" data-target="1" value="${S.target}" aria-label="Target profit"></div></div>
+      <div style="text-align:right"><div class="small muted">Highest bid</div><b class="num">${gbp(Math.max(0, r.maxBuy))}</b></div></div>`;
+  const g = document.querySelector(`[data-gauge="${S.sel}"]`);
+  if (g) g.innerHTML = gauge(r.profit);
+}
+
+/* ---------- car page ---------- */
+function vCar() {
+  const c = S.car;
+  const costs = c.costs.reduce((t, [, v]) => t + v, 0);
+  const vat = Math.max(0, c.sale - c.buy) / 6;
+  const profit = c.sale - c.buy - costs - vat;
+  const p0 = S.photos[0];
+  const tabs = [["overview", "Overview"], ["images", "Images", S.photos.length], ["costs", "Costs", c.costs.length], ["invoices", "Invoices", 3], ["delivery", "Delivery", `${S.carStep}/6`]];
+  return `
+  <div class="car-hero ${p0 && p0.src ? "has-img" : ""}">
+    ${p0 && p0.src ? `<div class="bgimg"><img src="${p0.src}" alt=""></div>` : ""}
+    <div class="in">
+      <div><span class="plate lg">${c.reg}</span><h1 style="margin-top:12px">${c.title}</h1>
+        <div class="car-meta"><span>${c.year}</span><span>${c.miles.toLocaleString("en-GB")} miles</span><span>${c.fuel}</span><span>${c.gearbox}</span><span>${c.colour}</span><span>Stock ${c.stockId}</span></div></div>
+      <div class="hero-price"><small>Sale price</small><b class="num">${gbp(c.sale)}</b>
+        <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end;flex-wrap:wrap"><button class="btn ghost sm" data-act="toast" data-msg="Opens the purchase invoice">Purchase invoice</button><button class="btn blue sm" data-act="toast" data-msg="Opens Create invoice with this car filled in">Sales invoice</button></div></div>
+    </div>
+  </div>
+  <div class="kpis">
+    <div class="card kpi"><span>Purchase price</span><b class="num">${gbp(c.buy)}</b></div>
+    <div class="card kpi"><span>Sale price</span><b class="num">${gbp(c.sale)}</b></div>
+    <div class="card kpi"><span>Costs</span><b class="num">${gbp(costs)}</b></div>
+    <div class="card kpi"><span>VAT on margin</span><b class="num">${gbp(vat)}</b></div>
+    <div class="card kpi hi"><span>Net profit</span><b class="num" data-count="${profit.toFixed(2)}" style="color:var(--${profit >= 0 ? "good" : "bad"})">${gbp(profit)}</b></div>
+    <div class="card kpi"><span>Days in stock</span><b class="num">${c.days}</b></div>
+  </div>
+  <div class="tabs" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" data-act="cartab" data-v="${k}" class="${S.carTab === k ? "on" : ""}">${l}${n !== undefined ? `<span class="count">${n}</span>` : ""}</button>`).join("")}</div>
+  <div class="stack" id="car-panel">${carPanel(costs)}</div>`;
+}
+function carPanel(costs) {
+  const c = S.car;
+  if (S.carTab === "overview") return `
+    <div class="two-col">
+      <div class="card"><div class="card-h"><h2>Status</h2></div><div class="card-b">
+        <div class="status-opts">${["On forecourt", "Awaiting prep", "Reserved", "Sold", "Delivered"].map((s) => `<div class="opt ${c.status === s ? "on" : ""}" data-act="status" data-v="${s}" tabindex="0">${s}</div>`).join("")}</div></div></div>
+      <div class="card"><div class="card-h"><h2>Next step</h2><a class="link" href="#car" data-act="cartab" data-v="delivery">All steps ${ic("arrow", "sm")}</a></div><div class="card-b" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;gap:12px;align-items:center"><div class="ring sm" style="--p:${(S.carStep / 5 * 100).toFixed(0)}"><b>${S.carStep}/5</b></div>
+        <div><b>${S.carSteps[S.carStep][0]}</b><div class="small muted">${S.carSteps[S.carStep][1]}</div></div></div>
+        ${S.carStep < 5 ? `<button class="btn blue sm" data-act="carnext">${ic("check", "sm")}Mark done</button>` : '<span class="pill good">Handed over</span>'}</div></div>
+    </div>
+    <div class="card"><div class="card-h"><h2>Vehicle details</h2><button class="btn sm" data-act="toast" data-msg="Vehicle details saved">Save</button></div><div class="card-b">
+      <div class="grid4">
+        <div class="field"><label for="v1">VIN</label><input class="input" id="v1" value="${c.vin}" style="font-family:var(--mono)"></div>
+        <div class="field"><label for="v2">Mileage</label><input class="input" id="v2" value="${c.miles}"></div>
+        <div class="field"><label for="v3">Year</label><input class="input" id="v3" value="${c.year}"></div>
+        <div class="field"><label for="v4">Colour</label><input class="input" id="v4" value="${c.colour}"></div>
+        <div class="field"><label for="v5">Fuel</label><input class="input" id="v5" value="${c.fuel}"></div>
+        <div class="field"><label for="v6">Gearbox</label><input class="input" id="v6" value="${c.gearbox}"></div>
+        <div class="field"><label for="v7">VAT scheme</label><input class="input" id="v7" value="Margin"></div>
+        <div class="field"><label for="v8">Keys</label><input class="input" id="v8" value="2"></div>
+      </div></div></div>
+    <div class="card"><div class="card-b" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding-top:20px">
+      <span class="av lg" style="background:#2F7CF6">AK</span><div style="flex:1;min-width:0"><span class="small muted">Reserved by</span><h2 style="font-size:18px">Amira Khan</h2><div class="small muted">07700 900184 · amira.k@example.com</div></div>
+      <a class="btn ghost" href="#customers" data-act="opencust" data-i="0">Open customer ${ic("arrow", "sm")}</a></div></div>`;
+  if (S.carTab === "images") return `
+    <div class="card"><div class="card-h"><div><h2>Images</h2><p class="small muted">Drag to reorder. The first photo is the main one on adverts and invoices.</p></div>
+      <label class="btn blue" for="up">${ic("upload", "sm")}Upload photos</label><input id="up" type="file" accept="image/*" multiple hidden></div>
+      <div class="card-b"><div class="gallery" id="gallery">${S.photos.map((p, i) => `
+        <div class="ph" draggable="true" data-i="${i}">
+          ${p.src ? `<img src="${p.src}" alt="${esc(p.label)}">` : `<div class="slot">${ic("image", "lg")}<span>Add ${esc(p.label.toLowerCase())} photo</span></div>`}
+          <span class="n">${i + 1} · ${esc(p.label)}</span>${i === 0 ? '<span class="main">Main photo</span>' : ""}
+          <div class="tl">
+            ${i > 0 ? `<button class="txt" data-act="phmain" data-i="${i}">Make main</button>` : ""}
+            <button data-act="phmove" data-i="${i}" data-d="-1" aria-label="Move left">${ic("left", "sm")}</button>
+            <button data-act="phmove" data-i="${i}" data-d="1" aria-label="Move right">${ic("chev", "sm")}</button>
+            <button data-act="phdel" data-i="${i}" aria-label="Delete">${ic("trash", "sm")}</button>
+          </div></div>`).join("")}
+        <label class="drop" for="up" id="drop"><div>${ic("image", "lg")}<div style="margin-top:6px"><b>Drop photos here</b><div class="small">or click to choose</div></div></div></label>
+      </div></div></div>`;
+  if (S.carTab === "costs") return `
+    <div class="card"><div class="card-h"><h2>Costs on this car</h2><button class="btn blue sm" data-act="toast" data-msg="Opens Add expense with this car picked">${ic("plus", "sm")}Add a cost</button></div>
+      <div class="tw"><table><thead><tr><th>Cost</th><th class="r">Amount</th></tr></thead><tbody>
+      ${c.costs.map(([n, v]) => `<tr><td>${n}</td><td class="r num">${gbp(v, 2)}</td></tr>`).join("")}
+      <tr><td><b>Total</b></td><td class="r num"><b>${gbp(costs, 2)}</b></td></tr></tbody></table></div></div>`;
+  if (S.carTab === "invoices") return `
+    <div class="card"><div class="card-h"><h2>Invoices for ${c.reg}</h2><button class="btn blue sm" data-act="toast" data-msg="Opens Create invoice with this car filled in">${ic("plus", "sm")}New invoice</button></div>
+      <div class="tw"><table><thead><tr><th>Number</th><th>Type</th><th>Who</th><th>Date</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>
+      <tr><td class="num">SKH-2241</td><td>Purchase</td><td>Manheim</td><td>10 Nov</td><td class="r num">${gbp(c.buy, 2)}</td><td>${statusPill("Paid")}</td></tr>
+      <tr><td class="num">SKH-2291</td><td>Deposit</td><td>Amira Khan</td><td>28 Nov</td><td class="r num">£500.00</td><td>${statusPill("Paid")}</td></tr>
+      <tr><td class="muted">Not made yet</td><td>Sales</td><td>Amira Khan</td><td>—</td><td class="r num">${gbp(c.sale, 2)}</td><td><button class="btn sm" data-act="toast" data-msg="Opens the sales invoice, less the £500 deposit">Make invoice</button></td></tr>
+      </tbody></table></div></div>`;
+  return `<div class="card"><div class="card-h"><h2>Delivery to Amira Khan</h2><span class="pill info">Handover Sat 5 Dec</span></div><div class="card-b"><div class="steps">${stepsHtml()}</div></div></div>`;
+}
+function stepsHtml() {
+  return S.carSteps.map(([t, d], i) => {
+    const st = i < S.carStep ? "done" : i === S.carStep ? "now" : "";
+    return `<div class="step ${st}"><span class="c">${i < S.carStep ? ic("check", "sm") : i + 1}</span><div><b>${t}</b><span class="small muted">${d}</span></div>
+      ${i === S.carStep ? `<button class="btn blue sm" data-act="carnext">Mark done</button>` : i < S.carStep ? '<span class="pill good">Done</span>' : '<span class="pill grey">To do</span>'}</div>`;
+  }).join("");
+}
+
+/* ---------- customers ---------- */
+function vCustomers() {
+  const c = S.customers[S.selCust];
+  return `
+  <div class="page-head"><div><p class="kicker">Customer management</p><h1>Customers</h1><p class="lede">Everyone you've sold to or spoken to.</p></div>
+    <button class="btn blue" data-act="toast" data-msg="Opens New customer">${ic("plus", "sm")}New customer</button></div>
+  <div class="cust-grid">
+    <div class="card" style="padding-bottom:8px"><div style="padding:14px"><div class="money-in"><span>${ic("search", "sm")}</span><input id="cq" placeholder="Name, phone or reg" value="${esc(S.custQ)}" aria-label="Search customers" style="font-family:var(--font)"></div></div><div id="cust-list"></div></div>
+    <div class="stack">
+      <div class="card" style="overflow:hidden">
+        <div class="banner c-green"></div>
+        <div class="card-b" style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-top:-32px">
+          <span class="av lg" style="background:${c.color};border:4px solid var(--surface);width:76px;height:76px">${initials(c.name)}</span>
+          <div style="flex:1;min-width:0"><h2 style="font-size:22px;font-weight:700">${c.name}</h2>
+            <div class="small muted">${c.phone} · ${c.email} · ${c.town} · since ${c.since}</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-act="addcall" data-who="${esc(c.name)}">${ic("phone", "sm")}Add call back</button><button class="btn blue sm" data-act="toast" data-msg="Opens Create invoice for ${esc(c.name)}">${ic("file", "sm")}New invoice</button></div></div>
+        <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:0 20px 20px">
+          <div class="card kpi" style="box-shadow:none;background:var(--surface-2)"><span>Cars</span><b class="num">${c.cars.length}</b></div>
+          <div class="card kpi" style="box-shadow:none;background:var(--surface-2)"><span>Spent</span><b class="num">${gbp(c.inv.reduce((t, x) => t + x[2], 0))}</b></div>
+          <div class="card kpi ${/Dec/.test(c.mot) ? "hi" : ""}" style="box-shadow:none;${/Dec/.test(c.mot) ? "" : "background:var(--surface-2)"}"><span>Next MOT</span><b class="num">${c.mot}</b></div></div></div>
+      <div class="two-col">
+        <div class="stack">
+          <div class="card"><div class="card-h"><h2>Cars</h2></div>${c.cars.length ? `<div class="tw"><table><tbody>${c.cars.map(([r, n, d]) => `<tr><td><span class="plate">${r}</span></td><td>${n}<div class="small muted">${d}</div></td></tr>`).join("")}</tbody></table></div>` : '<div class="card-b muted">No cars yet.</div>'}</div>
+          <div class="card"><div class="card-h"><h2>Invoices</h2></div>${c.inv.length ? `<div class="tw"><table><tbody>${c.inv.map(([n, t, a, s]) => `<tr><td class="num">${n}</td><td>${t}</td><td class="r num">${gbp(a, 2)}</td><td>${statusPill(s)}</td></tr>`).join("")}</tbody></table></div>` : '<div class="card-b muted">No invoices yet.</div>'}</div>
+        </div>
+        <div class="card"><div class="card-h"><h2>Calls and notes</h2><button class="btn ghost sm" data-act="toast" data-msg="Note added">${ic("note", "sm")}Add note</button></div><div class="card-b timeline">
+          ${c.log.map(([i, t, d]) => `<div class="tli"><span class="icb">${ic(i, "sm")}</span><div><div>${t}</div><div class="small muted">${d}</div></div></div>`).join("")}</div></div>
+      </div>
+    </div>
+  </div>`;
+}
+function renderCustList() {
+  const q = S.custQ.trim().toLowerCase();
+  const list = S.customers.map((c, i) => [c, i]).filter(([c]) => !q || [c.name, c.phone, ...c.cars.map((x) => x[0])].join(" ").toLowerCase().includes(q));
+  const el = $("#cust-list"); if (!el) return;
+  el.innerHTML = list.length ? list.map(([c, i]) => `<div class="cust ${i === S.selCust ? "on" : ""}" data-act="opencust" data-i="${i}" tabindex="0">
+    <span class="av" style="background:${c.color}">${initials(c.name)}</span>
+    <div style="flex:1;min-width:0"><b>${c.name}</b><div class="small muted">${c.cars[0] ? c.cars[0][0] + " · " + c.cars[0][1] : "Enquiry"}</div></div>
+    ${/Dec/.test(c.mot) ? '<span class="pill warn">MOT</span>' : ""}</div>`).join("") : '<div class="card-b muted">No customers match.</div>';
+}
+const statusPill = (s) => `<span class="pill ${s === "Paid" ? "good" : s === "Unpaid" ? "bad" : "warn"}"><span class="d"></span>${s}</span>`;
+
+/* ---------- after-sale ---------- */
+function vAfter() {
+  let day = "";
+  const svc = S.services.map(([d, t, who, reg, job, st]) => {
+    const head = d !== day ? `<div class="when">${(day = d)}</div>` : "";
+    return head + `<div class="item"><span class="icb ${st === "In" ? "blue" : ""}" style="width:36px;height:36px">${ic("wrench", "sm")}</span><div class="m"><div class="t">${job}</div>
+      <div class="small muted">${t} · ${who} · <span class="plate" style="font-size:11px">${reg}</span></div></div>
+      <span class="pill ${st === "In" ? "info" : "grey"}">${st === "In" ? "In workshop" : st}</span></div>`;
+  }).join("");
+  const mots = S.mots.map((m, i) => `<div class="item"><div class="ring sm" style="--p:${Math.max(4, 100 - m.days / 30 * 100).toFixed(0)};--c:var(--${m.days < 14 ? "bad" : "warn"})"><b>${m.days}d</b></div><div class="m"><div class="t">${m.who}</div><div class="small muted"><span class="plate" style="font-size:11px">${m.reg}</span> · runs out ${m.due}</div></div>
+    ${m.state === "Booked" ? '<span class="pill good">Booked in</span>' : m.state === "Sent" ? `<div style="display:grid;gap:6px;justify-items:end"><span class="pill info">Reminded</span><button class="btn ghost sm" data-act="motbook" data-i="${i}">Book in</button></div>`
+      : `<button class="btn blue sm" data-act="motsend" data-i="${i}">Send reminder</button>`}</div>`).join("");
+  const calls = S.calls.slice().sort((a, b) => a.done - b.done || b.late - a.late).map((c) => {
+    const i = S.calls.indexOf(c);
+    return `<div class="item ${c.done ? "done" : ""}"><span class="icb ${c.done ? "green" : c.late ? "red" : ""}" style="width:36px;height:36px">${ic(c.done ? "check" : "phone", "sm")}</span>
+      <div class="m"><div class="t">${esc(c.who)}</div><div class="small muted">${esc(c.why)}</div>
+      <div class="small" style="margin-top:2px;font-weight:600;color:var(--${c.done ? "muted" : c.late ? "bad" : "ink-2"})">${c.done ? "Done" : esc(c.due) + (c.late ? " · overdue" : "")}</div></div>
+      ${c.done ? "" : `<button class="btn ghost sm" data-act="calldone" data-i="${i}">${ic("check", "sm")}Done</button>`}</div>`;
+  }).join("");
+  return `
+  <div class="page-head"><div><p class="kicker">After-sale</p><h1>Services, MOT and call backs</h1><p class="lede">Workshop bookings, MOTs running out this month, and who to ring today.</p></div></div>
+  <div class="three">
+    <div class="card"><div class="card-h"><h2>Services</h2><button class="btn blue sm" data-act="toast" data-msg="Opens New booking">${ic("plus", "sm")}Book</button></div>${svc}</div>
+    <div class="card"><div class="card-h"><h2>MOT reminders</h2><span class="pill grey">December</span></div>${mots}
+      <div class="mini-form"><span class="small muted">Reminders go by text 30 days and 7 days before the MOT runs out.</span></div></div>
+    <div class="card"><div class="card-h"><h2>Call backs</h2><span class="pill ${S.calls.some((c) => c.late && !c.done) ? "bad" : "good"}"><span class="d"></span>${S.calls.filter((c) => !c.done).length} to do</span></div>${calls}
+      <form class="mini-form" data-form="call">
+        <b class="small">Add a call back</b>
+        <input class="input" id="cb-who" placeholder="Who" required aria-label="Who">
+        <input class="input" id="cb-why" placeholder="What about" aria-label="What about">
+        <div class="two"><select class="input" id="cb-when" aria-label="When"><option>Today 17:00</option><option>Fri 4 Dec</option><option>Mon 7 Dec</option></select><button class="btn blue">${ic("plus", "sm")}Add</button></div>
+      </form></div>
+  </div>`;
+}
+
+/* ---------- deliveries ---------- */
+function vDeliveries() {
+  const cols = S.steps.map((s, si) => {
+    const cards = S.deliveries.map((d, i) => [d, i]).filter(([d]) => d.step === si).map(([d, i]) => `
+      <div class="card dcard lift ${d.late && si < 5 ? "late" : ""}">
+        <div class="top"><span class="plate">${d.reg}</span><div class="ring sm" style="--p:${(si / 5 * 100).toFixed(0)};--c:${d.late && si < 5 ? "var(--bad)" : "#15803D"}"><b>${Math.round(si / 5 * 100)}%</b></div></div>
+        <div class="t">${d.car}</div><div class="who">${d.who} · ${si === 5 ? "handed over" : "handover"} ${d.date}${d.late && si < 5 ? ' · <b style="color:var(--bad)">late</b>' : ""}</div>
+        ${si < 5 ? `<div class="row">${si > 0 ? `<button class="btn ghost sm icon" data-act="dback" data-i="${i}" aria-label="Move back">${ic("left", "sm")}</button>` : "<span></span>"}<button class="btn sm" data-act="dnext" data-i="${i}">${S.steps[si + 1]} ${ic("chev", "sm")}</button></div>` : '<div class="row"><span class="pill good">Done</span></div>'}
+      </div>`).join("");
+    return `<div class="col"><h3>${s}<span>${S.deliveries.filter((d) => d.step === si).length}</span></h3>${cards || '<div class="small muted" style="padding:4px">Nothing here</div>'}</div>`;
+  }).join("");
+  const late = S.deliveries.filter((d) => d.late && d.step < 5).length;
+  return `
+  <div class="page-head"><div><p class="kicker">Handovers</p><h1>Deliveries</h1><p class="lede">Every sold car from deposit to handover. Use the button on a card to move it to the next step.</p></div>
+    ${late ? `<span class="pill bad"><span class="d"></span>${late} past its handover date</span>` : '<span class="pill good"><span class="d"></span>All on time</span>'}</div>
+  <div class="board">${cols}</div>`;
+}
+
+/* ---------- invoices ---------- */
+function vInvoices() {
+  const types = ["All", "Sales", "Deposit", "Purchase", "Service", "MOT"];
+  const rows = S.invoices.filter((r) => S.invF === "All" || r[1] === S.invF);
+  const unpaid = S.invoices.filter((r) => r[6] !== "Paid").reduce((t, r) => t + r[5], 0);
+  const paid = S.invoices.filter((r) => r[6] === "Paid" && r[1] !== "Purchase").reduce((t, r) => t + r[5], 0);
+  return `
+  <div class="page-head"><div><p class="kicker">Invoicing</p><h1>Invoices</h1><p class="lede">Sales, deposit, purchase, service and MOT invoices.</p></div>
+    <button class="btn blue" data-act="toast" data-msg="Opens Create invoice">${ic("plus", "sm")}Create invoice</button></div>
+  <div class="tiles3">
+    <div class="card tile"><span>Waiting to be paid</span><b class="num" style="color:var(--bad)">${gbp(unpaid, 2)}</b></div>
+    <div class="card tile"><span>Paid in, last 30 days</span><b class="num" style="color:var(--good)">${gbp(paid, 2)}</b></div>
+    <div class="card tile"><span>Invoices this month</span><b class="num">${S.invoices.length}</b></div>
+  </div>
+  <div class="card"><div class="card-h"><div class="chips">${types.map((t) => `<button class="chip ${S.invF === t ? "on" : ""}" data-act="invf" data-v="${t}">${t}</button>`).join("")}</div></div>
+    <div class="tw"><table><thead><tr><th>Number</th><th>Type</th><th>Customer or supplier</th><th>Car</th><th>Date</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td class="num"><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td><span class="plate">${r[3]}</span></td><td>${r[4]}</td><td class="r num">${gbp(r[5], 2)}</td><td>${statusPill(r[6])}</td>
+      <td class="r"><button class="btn ghost sm" data-act="toast" data-msg="Opens the PDF for ${r[0]}">PDF</button></td></tr>`).join("")}
+    </tbody></table></div></div>`;
+}
+
+/* ---------- accounts side (the current website) ---------- */
+function artReceipt(bg = "#EEF2FF") {
+  return `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Receipt"><rect width="320" height="200" fill="${bg}"/>
+    <path d="M104 26 H216 V170 l-10 8 -10 -8 -10 8 -10 -8 -10 8 -10 -8 -10 8 -10 -8 -10 8 -10 -8 -10 8 -6 -5 Z" fill="#fff" stroke="#D3E0FD" stroke-width="2"/>
+    <rect x="122" y="46" width="52" height="8" rx="4" fill="#14244F"/><rect x="122" y="70" width="76" height="6" rx="3" fill="#DADADA"/><rect x="122" y="86" width="64" height="6" rx="3" fill="#DADADA"/>
+    <rect x="122" y="102" width="70" height="6" rx="3" fill="#DADADA"/><line x1="122" y1="124" x2="198" y2="124" stroke="#EAEAEA" stroke-width="2" stroke-dasharray="4 4"/>
+    <rect x="122" y="136" width="30" height="8" rx="4" fill="#14244F"/><rect x="166" y="136" width="32" height="8" rx="4" fill="#14244F"/>
+    <circle cx="236" cy="150" r="24" fill="#14244F"/><text x="236" y="159" text-anchor="middle" font-family="Outfit,sans-serif" font-size="26" font-weight="600" fill="#fff">£</text></svg>`;
+}
+function artBank(bg = "#E3EAFE") {
+  return `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Bank card"><rect width="320" height="200" fill="${bg}"/>
+    <rect x="96" y="58" width="160" height="100" rx="14" fill="#D3E0FD"/>
+    <rect x="70" y="40" width="160" height="100" rx="14" fill="#14244F"/><rect x="88" y="62" width="30" height="22" rx="5" fill="#FFD23F"/>
+    <rect x="88" y="104" width="94" height="7" rx="3.5" fill="#fff" opacity=".7"/><rect x="88" y="118" width="54" height="7" rx="3.5" fill="#fff" opacity=".4"/>
+    <circle cx="196" cy="74" r="12" fill="#fff" opacity=".25"/><circle cx="210" cy="74" r="12" fill="#fff" opacity=".4"/></svg>`;
+}
+function artReport(bg = "#EEF2FF") {
+  return `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Report"><rect width="320" height="200" fill="${bg}"/>
+    <rect x="80" y="30" width="160" height="140" rx="12" fill="#fff" stroke="#D3E0FD" stroke-width="2"/>
+    <rect x="102" y="112" width="20" height="40" rx="4" fill="#D3E0FD"/><rect x="132" y="92" width="20" height="60" rx="4" fill="#D3E0FD"/>
+    <rect x="162" y="72" width="20" height="80" rx="4" fill="#14244F"/><rect x="192" y="100" width="20" height="52" rx="4" fill="#D3E0FD"/>
+    <rect x="102" y="48" width="60" height="8" rx="4" fill="#14244F"/></svg>`;
+}
+function vAccounts() {
+  /* The current Home page, as it is today (example figures). */
+  const go = (name) => `data-act="inapp" data-name="${name}"`;
+  const row = (icon, title, sub, value, name, first) => `<a href="#accounts" ${go(name)} style="display:flex;align-items:center;gap:12px;padding:12px 0;${first ? "" : "border-top:1px solid var(--line)"}">
+    ${icon ? `<span style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none">${ic(icon, "sm")}</span>` : ""}
+    <span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-weight:500">${title}</span>${sub ? `<span class="small muted" style="font-size:12px">${sub}</span>` : ""}</span>
+    ${value !== undefined ? `<span class="num" style="font-weight:500;white-space:nowrap">${value}</span>` : ""}</a>`;
+  const panel = (title, action, name, body) => `<div class="card" style="padding:18px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h3 style="font-size:16px">${title}</h3>${action ? `<a href="#accounts" ${go(name)} class="small muted">${action}</a>` : ""}</div>${body}</div>`;
+  const stat = (bg, fg, icon, label, sub, value, name) => `<a href="#accounts" ${go(name)} style="display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:var(--r);background:${bg};color:${fg};min-width:0">
+    <div style="display:flex;gap:12px;align-items:center"><span style="width:34px;height:34px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;flex:none">${ic(icon, "sm")}</span>
+    <div style="min-width:0;display:flex;flex-direction:column"><span style="font-size:15px;font-weight:500">${label}</span><span style="font-size:12px;opacity:.8">${sub}</span></div></div>
+    <span class="num" style="font-size:22px;font-weight:600;margin-top:auto">${value}</span></a>`;
+  const pnl = [["Sales (before VAT)", "£124,473.33", "9 cars · £134,620.00 taken"], ["Profit on cars", "£3,121.13", "After purchase, fees, prep and VAT"], ["Running costs", "-£1,659.02", "Not linked to a car, before VAT"], ["Other income", "£420.00", "Before VAT"]];
+  const stages = [["Bought", 2], ["In prep", 3], ["For sale", 7], ["Sold this quarter", 9]];
+  return `
+  <div class="stack">
+    <div class="page-head" style="margin-bottom:0"><div><h1>Good morning, San</h1><p class="muted" style="margin-top:4px">Thursday 3 December 2026</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" ${go("Add a car")}>${ic("car", "sm")}Add a car</button>
+        <button class="btn" ${go("Create Invoice")}>${ic("file", "sm")}Create Invoice</button>
+        <button class="btn" ${go("Import bank statement")}>${ic("upload", "sm")}Import bank statement</button></div></div>
+
+    <a href="#accounts" ${go("Flagged expenses")} style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;background:#FDECEC;color:#9B2C2C;font-weight:500">
+      ${ic("note", "sm")}<span>2 expenses flagged to look at</span><span style="margin-left:auto;font-weight:600">Review</span></a>
+
+    <div class="grid4s">
+      ${stat("var(--sage)", "var(--ace-navy)", "car", "In stock · incl. VAT", "7 cars · what you paid, VAT included", "£68,940.00", "Stock Book")}
+      ${stat("var(--blush)", "var(--ace-navy)", "chart", "Sold · Oct to Dec 2026 · incl. VAT", "9 cars · profit £3,121.13 after VAT", "£134,620.00", "Stock Book")}
+      <a href="#accounts" ${go("VAT Return")} style="background:var(--ace-navy);color:#fff;border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:18px;min-width:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px"><span style="font-weight:500">Oct to Dec 2026</span><span style="background:rgba(255,255,255,.14);font-size:12px;padding:3px 10px;border-radius:999px">HMRC</span></div>
+        <span class="num" style="font-size:24px;font-weight:600">£4,812.40</span>
+        <div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#BDBDBD"><span>VAT so far</span><span>Due 07/02/2027</span></div></a>
+      ${stat("#111111", "#FFFFFF", "mot", "Next submission date", "Oct to Dec 2026 · 66 days left", "7 February 2027", "VAT Return")}
+    </div>
+
+    ${panel("Profit and loss · Oct to Dec 2026", "", "", `<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px" class="pnl-grid">
+      ${pnl.map(([l, v, sub]) => `<div style="display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:var(--r-sm);background:var(--surface-2)"><span class="small muted">${l}</span><strong class="num" style="font-size:18px">${v}</strong><span class="small muted">${sub}</span></div>`).join("")}
+      <div style="display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:var(--r-sm);background:var(--ace-navy);color:#fff"><span class="small">Net profit</span><strong class="num" style="font-size:18px">£1,882.11</strong><span class="small">Before tax and wages</span></div></div>`)}
+
+    <div class="acc-cols">
+      <div class="stack">
+        ${panel("Needs action", "", "", [["file", "Add the bill for Tyres on LK18 XRT"], ["wrench", "FH68 ZPL has been in prep for 12 days"], ["note", "V5C missing for KS20 NBE"], ["pound", "SKH-2296 part paid: £7,995.00 still to come"], ["bank", "2 bank lines to categorise"]].map(([i, t], n) => row(i, t, "", undefined, "That page", !n)).join(""))}
+        ${panel("Stock by stage", "Stock Book", "Stock Book", `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px" class="stage-grid">${stages.map(([l, n]) => `<a href="#accounts" ${go("Stock Book")} style="display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);min-width:0"><span class="small muted">${l}</span><span style="font-size:22px;font-weight:600">${n}</span></a>`).join("")}</div>`)}
+      </div>
+      <div class="stack">
+        ${panel("Recent invoices", "All invoices", "Create Invoice", [["SKH-2296 · WR19 DXC", "Priya Shah · 1 Dec", "£9,995.00"], ["SKH-2291 · LK18 XRT", "Amira Khan · 28 Nov", "£500.00"], ["SKH-2280 · KS20 NBE", "Ellie Ward · 27 Nov", "£11,250.00"], ["SKH-2274 · YA17 HGT", "Mo Rahman · 20 Nov", '<span class="pill bad">Void</span> <span style="color:var(--muted);text-decoration:line-through">£7,995.00</span>']].map(([t, s2, v], n) => row("file", t, s2, v, "Create Invoice", !n)).join(""))}
+        ${panel("To categorise", "View all", "Bank", [["Shell fuel card", "30/11/2026", "-£86.40"], ["Card payment, D Okafor", "29/11/2026", '<span style="color:var(--good)">£186.00</span>'], ["Amazon Marketplace", "27/11/2026", "-£23.99"]].map(([t, s2, v], n) => row("", t, s2, v, "Bank", !n)).join(""))}
+        ${panel("Quarter checklist", "", "", `<div style="display:flex;flex-direction:column;gap:6px"><div class="small" style="display:flex;justify-content:space-between;color:var(--ink-2)"><span>Bank lines categorised 44 of 50</span><span>88%</span></div>
+          <div style="height:6px;background:#EDEDED;border-radius:999px;overflow:hidden"><div style="width:88%;height:100%;background:var(--ink);border-radius:999px"></div></div></div>
+          <div style="margin-top:8px">${row("clock", "Receipts attached", "", "9/12", "Add Expenses", true)}${row("check", "Checks open", "", "0", "Approvals", false)}</div>`)}
+      </div>
+    </div>
+  </div>`;
+}
+const NAV = {
+  accounts: [["accounts", "home", "Home"], ["x:Add Expenses", "wallet", "Add Expenses"], ["x:Bank", "bank", "Bank"], ["x:VAT Return", "pound", "VAT Return"], ["x:Reports", "chart", "Reports"], ["x:Approvals", "check", "Approvals", "appr"]],
+  dealer: [["home", "home", "Dealer home"], ["car", "car", "Stock Book"], ["invoices", "file", "Create Invoice"], ["buy", "calc", "Cars to Buy", "new"], ["customers", "users", "Customers"], ["deliveries", "truck", "Deliveries", "del"], ["aftersales", "wrench", "Services & MOT", "calls"]],
+};
+function drawNav(r) {
+  const side = r === "accounts" ? "accounts" : "dealer";
+  try { localStorage.setItem("dk-side", side); } catch (_) {}
+  document.querySelectorAll("[data-act='side']").forEach((b) => b.classList.toggle("on", b.dataset.v === side));
+  const open = S.calls.filter((c) => !c.done).length, late = S.deliveries.filter((d) => d.late && d.step < 5).length;
+  const badge = (k) => k === "new" ? '<span class="badge" style="background:var(--accent-soft);color:var(--accent-ink)">New</span>'
+    : k === "calls" && open ? `<span class="badge">${open}</span>` : k === "del" && late ? `<span class="badge">${late}</span>` : k === "appr" ? '<span class="badge">3</span>' : "";
+  $("#side-nav").innerHTML = NAV[side].map(([to, icon, label, b]) => to.startsWith("x:")
+    ? `<a href="#accounts" data-act="inapp" data-name="${to.slice(2)}" title="${label}">${ic(icon)}<span class="lbl">${label}</span>${badge(b)}</a>`
+    : `<a href="#${to}" class="${to === r ? "on" : ""}" title="${label}">${ic(icon)}<span class="lbl">${label}</span>${badge(b)}</a>`).join("");
+  return side;
+}
+
+/* ---------- router ---------- */
+const AREA = { home: ["navy", "home"], buy: ["blue", "calc"], invoices: ["navy", "file"], customers: ["green", "users"], deliveries: ["green", "truck"], aftersales: ["amber", "wrench"] };
+const VIEWS = { accounts: vAccounts, home: vHome, buy: vBuy, car: vCar, customers: vCustomers, aftersales: vAfter, deliveries: vDeliveries, invoices: vInvoices };
+const NAMES = { accounts: "Home", home: "Dealer home", buy: "Cars to Buy", car: "Stock Book", customers: "Customers", aftersales: "Services & MOT", deliveries: "Deliveries", invoices: "Create Invoice" };
+function route() { const h = location.hash.slice(1); return VIEWS[h] ? h : "home"; }
+function render(keepScroll) {
+  const r = route(), y = scrollY, v = $("#view");
+  v.innerHTML = VIEWS[r]();
+  v.classList.toggle("view-in", !keepScroll);
+  const side = drawNav(r);
+  $("#crumb").innerHTML = `<span>${side === "accounts" ? "Accounts" : "Dealer kit"} /</span> ${NAMES[r]}`;
+  const area = AREA[r], ph = area && v.querySelector(".page-head > div:first-child");
+  if (ph) ph.outerHTML = `<div class="head-area"><span class="area-chip c-${area[0]}">${ic(area[1])}</span><div>${ph.innerHTML}</div></div>`;
+  if (r === "buy") renderCalc();
+  if (r === "customers") renderCustList();
+  if (r === "car" && S.carTab === "images") wireGallery();
+  if (keepScroll) scrollTo(0, y); else countUp();
+}
+function countUp() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  document.querySelectorAll("[data-count]").forEach((el) => {
+    const end = +el.dataset.count, isInt = el.hasAttribute("data-int"), t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3), v = end * e;
+      el.textContent = isInt ? Math.round(v) : gbp(v); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+addEventListener("hashchange", () => { closePal(); render(); scrollTo(0, 0); });
+
+let tt;
+function toast(m) { const t = $("#toast"); t.innerHTML = ic("check", "sm") + esc(m); t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2400); }
+
+/* ---------- command palette (Ctrl K) ---------- */
+let palSel = 0, palItems = [];
+function palData() {
+  const out = Object.entries(NAMES).map(([k, n]) => ({ g: "Pages", t: n, s: "", go: () => (location.hash = k), icon: "arrow" }));
+  S.customers.forEach((c, i) => out.push({ g: "Customers", t: c.name, s: c.phone, icon: "users", go: () => { S.selCust = i; route() === "customers" ? render(true) : (location.hash = "customers"); } }));
+  S.deliveries.forEach((d) => out.push({ g: "Cars", t: d.reg + " · " + d.car, s: d.who, icon: "car", go: () => (location.hash = "deliveries") }));
+  S.watch.forEach((w, i) => out.push({ g: "Buy list", t: w.title, s: gbp(w.buy), icon: "calc", go: () => { S.sel = i; route() === "buy" ? render(true) : (location.hash = "buy"); } }));
+  S.invoices.forEach((r) => out.push({ g: "Invoices", t: r[0] + " · " + r[1], s: r[2], icon: "file", go: () => (location.hash = "invoices") }));
+  return out;
+}
+function drawPal() {
+  const q = $("#pal-q").value.trim().toLowerCase();
+  palItems = palData().filter((x) => !q || (x.t + " " + x.s).toLowerCase().includes(q)).slice(0, 12);
+  palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
+  let g = "";
+  $("#pal-list").innerHTML = palItems.length ? palItems.map((x, i) => (x.g !== g ? `<div class="pal-head">${(g = x.g)}</div>` : "") +
+    `<div class="pal-item ${i === palSel ? "on" : ""}" data-pal="${i}">${ic(x.icon, "sm")}<span>${esc(x.t)}</span><small>${esc(x.s)}</small></div>`).join("")
+    : '<div class="pal-head">Nothing matches. Try a name, reg or invoice number.</div>';
+}
+function openPal(q = "") { $("#pal").hidden = false; $("#pal-q").value = q; palSel = 0; drawPal(); $("#pal-q").focus(); }
+function closePal() { $("#pal").hidden = true; }
+$("#kbar").addEventListener("click", () => openPal());
+$("#pal").addEventListener("click", (e) => { if (e.target.id === "pal") closePal(); const it = e.target.closest("[data-pal]"); if (it) { palItems[+it.dataset.pal].go(); closePal(); } });
+$("#pal-q").addEventListener("input", () => { palSel = 0; drawPal(); });
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#pal").hidden ? openPal() : closePal(); return; }
+  if (!$("#pal").hidden) {
+    if (e.key === "Escape") closePal();
+    else if (e.key === "ArrowDown") { e.preventDefault(); palSel = Math.min(palItems.length - 1, palSel + 1); drawPal(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); palSel = Math.max(0, palSel - 1); drawPal(); }
+    else if (e.key === "Enter" && palItems[palSel]) { e.preventDefault(); palItems[palSel].go(); closePal(); }
+    return;
+  }
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-act][tabindex]")) { e.preventDefault(); e.target.click(); }
+});
+
+/* ---------- actions ---------- */
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const a = el.dataset.act, i = +el.dataset.i;
+  const w = S.watch[S.sel];
+  switch (a) {
+    case "inapp": e.preventDefault(); toast(`${el.dataset.name} opens the current page, unchanged`); break;
+    case "side": location.hash = el.dataset.v === "accounts" ? "accounts" : "home"; break;
+    case "toast": e.preventDefault(); toast(el.dataset.msg); break;
+    case "pick": S.sel = i; if (route() === "buy") render(true); break;
+    case "scheme": w.scheme = el.dataset.v; render(true); break;
+    case "bought": w.status = "Bought"; render(true); toast(`${w.short || "Car"} moved into stock with its buy price and costs`); break;
+    case "offered": w.status = "Offered"; render(true); toast("Marked as offered"); break;
+    case "dropwatch": if (S.watch.length > 1) { S.watch.splice(S.sel, 1); S.sel = 0; render(true); toast("Removed from the buy list"); } break;
+    case "addwatch": S.watch.unshift({ id: Date.now(), title: "New car", short: "New car", miles: 0, from: "Add where you found it", color: "#8A98A3", status: "Watching", buy: 0, fees: 0, transport: 0, prep: 0, valet: 60, mot: 0, warranty: 120, advert: 45, sale: 0, scheme: "margin" }); S.sel = 0; render(true); $("#f-title")?.select(); break;
+    case "cartab": e.preventDefault(); S.carTab = el.dataset.v; if (route() !== "car") location.hash = "car"; else render(true); break;
+    case "status": S.car.status = el.dataset.v; render(true); toast(`Status set to ${el.dataset.v}`); break;
+    case "carnext": if (S.carStep < 5) { S.carStep++; render(true); toast(`${S.carSteps[S.carStep - 1][0]}: done`); } break;
+    case "phmain": S.photos.unshift(S.photos.splice(i, 1)[0]); render(true); toast("Main photo changed"); break;
+    case "phmove": { const j = i + +el.dataset.d; if (j >= 0 && j < S.photos.length) { [S.photos[i], S.photos[j]] = [S.photos[j], S.photos[i]]; render(true); } break; }
+    case "phdel": S.photos.splice(i, 1); render(true); toast("Photo removed"); break;
+    case "opencust": S.selCust = i; if (route() !== "customers") { e.preventDefault(); location.hash = "customers"; } else render(true); break;
+    case "addcall": S.calls.push({ who: el.dataset.who, why: "Follow up", due: "Today 17:00", late: false, done: false }); render(true); toast(`Call back added for ${el.dataset.who}`); break;
+    case "calldone": S.calls[i].done = true; render(true); toast(`Call with ${S.calls[i].who} ticked off`); break;
+    case "motsend": S.mots[i].state = "Sent"; render(true); toast(`MOT reminder sent to ${S.mots[i].who}`); break;
+    case "motbook": S.mots[i].state = "Booked"; render(true); toast(`${S.mots[i].who} booked in for an MOT`); break;
+    case "dnext": S.deliveries[i].step++; render(true); toast(`${S.deliveries[i].reg} moved to ${S.steps[S.deliveries[i].step]}`); break;
+    case "dback": S.deliveries[i].step--; render(true); break;
+    case "invf": S.invF = el.dataset.v; render(true); break;
+  }
+});
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.dataset.k) {
+    const w = S.watch[S.sel];
+    if (t.dataset.k === "title") { w.title = w.short = t.value; const el = document.querySelector(`.wcard[data-i="${S.sel}"] .t`); if (el) el.textContent = t.value; }
+    else { w[t.dataset.k] = parseFloat(t.value.replace(/[£,]/g, "")) || 0; renderCalcKeepFocus(); }
+  } else if (t.dataset.target) { S.target = parseFloat(t.value.replace(/[£,]/g, "")) || 0; renderCalcKeepFocus(); }
+  else if (t.id === "cq") { S.custQ = t.value; renderCustList(); }
+});
+function renderCalcKeepFocus() {
+  const id = document.activeElement?.id, pos = document.activeElement?.selectionStart;
+  renderCalc();
+  if (id === "f-target") { const n = $("#f-target"); n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} }
+}
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (e.target.dataset.form === "call") {
+    const who = $("#cb-who").value.trim(); if (!who) return;
+    S.calls.push({ who, why: $("#cb-why").value.trim() || "Call back", due: $("#cb-when").value, late: false, done: false });
+    render(true); toast(`Call back added for ${who}`);
+  }
+});
+
+/* ---------- images: upload and drag to reorder ---------- */
+function addFiles(files) {
+  [...files].filter((f) => f.type.startsWith("image/")).forEach((f) => {
+    const rd = new FileReader();
+    rd.onload = () => { S.photos.push({ src: rd.result, label: f.name.replace(/\.[^.]+$/, "").slice(0, 18) }); render(true); toast("Photo added"); };
+    rd.readAsDataURL(f);
+  });
+}
+function wireGallery() {
+  $("#up")?.addEventListener("change", (e) => addFiles(e.target.files));
+  const drop = $("#drop");
+  let from = null;
+  document.querySelectorAll(".ph").forEach((ph) => {
+    ph.addEventListener("dragstart", (e) => { from = +ph.dataset.i; ph.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; });
+    ph.addEventListener("dragend", () => ph.classList.remove("drag"));
+    ph.addEventListener("dragover", (e) => { e.preventDefault(); ph.classList.add("over"); });
+    ph.addEventListener("dragleave", () => ph.classList.remove("over"));
+    ph.addEventListener("drop", (e) => {
+      e.preventDefault(); ph.classList.remove("over");
+      if (e.dataTransfer.files.length) return addFiles(e.dataTransfer.files);
+      const to = +ph.dataset.i; if (from === null || from === to) return;
+      S.photos.splice(to, 0, S.photos.splice(from, 1)[0]); from = null; render(true);
+    });
+  });
+  drop?.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop?.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop?.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); });
+}
+
+if (!location.hash) { try { if (localStorage.getItem("dk-side") === "accounts") history.replaceState(null, "", "#accounts"); } catch (_) {} }
+render();
+})();
+</script>
