@@ -3213,3 +3213,30 @@ def report(conn, period, by: str = "month", today: date | None = None) -> dict:
     return {"period": {"id": period.id, "label": period.label, "start": start, "end": end},
             "by": by, "columns": columns, "total": total,
             "vat_registered": reg}
+
+
+CAR_REPORT_KEYS = ("sale_price", "vat", "sale_net", "cost", "expenses", "profit")
+
+
+def report_by_car(conn, period, today: date | None = None) -> dict:
+    """Each car sold in the period: what it sold for (VAT included, after any credit-note discount),
+    the VAT on the sale, the sale without VAT, what the car cost, its expenses and the profit. Worked
+    out exactly as the profit and loss by month, so the totals agree."""
+    today = today or date.today()
+    start, end = period.start, min(period.end, today)
+    if end < start:
+        end = start
+    span = Quarter(start, end)
+    rows = []
+    for x in car_overview(conn, today):
+        if not span.contains(x["sale_date"]):
+            continue
+        takings, vat = x["takings"] or ZERO, x["vat_due"] or ZERO
+        rows.append({"id": x["id"], "reg": x["reg"], "make_model": x.get("make_model") or "",
+                     "sale_date": x["sale_date"], "scheme": x["scheme"],
+                     "sale_price": takings, "vat": vat, "sale_net": takings - vat,
+                     "cost": x["bought_for"], "expenses": x["costs_net"] or ZERO, "profit": x["profit"]})
+    rows.sort(key=lambda r: (r["sale_date"], r["reg"] or ""))
+    total = {k: sum((r[k] or ZERO for r in rows), ZERO) for k in CAR_REPORT_KEYS}
+    return {"period": {"id": period.id, "label": period.label, "start": start, "end": end},
+            "by": "car", "cars": rows, "total": {**total, "cars_sold": len(rows)}}

@@ -880,8 +880,10 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     @app.get("/api/report")
     def report(p: str, by: str = "month", conn=Depends(db)):
         """Profit and loss, VAT and cash flow by month or VAT quarter (the Reports page)."""
-        if by not in ("month", "quarter"):
-            bad("Split by month or quarter.")
+        if by not in ("month", "quarter", "car"):
+            bad("Split by month, quarter or car.")
+        if by == "car":
+            return jsonable_encoder(core.report_by_car(conn, period(conn, p)))
         return jsonable_encoder(core.report(conn, period(conn, p), by))
 
     @app.get("/api/period-summary")
