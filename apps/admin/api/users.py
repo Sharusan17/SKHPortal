@@ -27,6 +27,7 @@ PERMISSIONS = {
     "stock": "Add and edit vehicles in the stock book",
     "expenses": "Add and edit expenses",
     "documents": "Attach and remove documents and receipts",
+    "dealer": "Dealer kit: cars to buy, deliveries, bookings, call backs and MOT reminders",
 }
 
 SCHEMA = """
@@ -207,7 +208,8 @@ def who(conn, auth: admin_auth.Auth, email: str | None) -> dict | None:
 
 
 # Pages a user sees (the rest are hidden and refused).
-USER_PAGES = ["home", "stock", "invoices", "expenses", "flags", "reports"]
+USER_PAGES = ["home", "stock", "invoices", "expenses", "flags", "reports",
+              "dealer", "buy", "customers", "deliveries", "aftersales"]
 
 # Reads a user may make. Everything else under /api/ is refused for users.
 _USER_READS = [
@@ -216,7 +218,7 @@ _USER_READS = [
     r"/api/vehicle-lookup", r"/api/documents/\d+/file", r"/api/expenses(/\d+)?",
     r"/api/transactions/\d+/receipts", r"/api/receipts/\d+/file", r"/api/invoices(/.*)?",
     r"/api/credit-notes(/.*)?", r"/api/approvals(/.*)?", r"/api/me(/.*)?",
-    r"/api/flags(/\d+)?", r"/api/people", r"/api/report",
+    r"/api/flags(/\d+)?", r"/api/people", r"/api/report", r"/api/dealer(/.*)?",
 ]
 _USER_READS_BLOCKED = [r"/api/cars/\d+/purchase-payment"]
 
@@ -237,6 +239,8 @@ _USER_WRITES = [
     ("POST", r"/api/invoices", "invoices"), ("PUT", r"/api/invoices/\d+", "invoices"),
     ("POST", r"/api/invoices/\d+/(regenerate|void|payments|credit-notes|refunds)", "invoices"),
     ("DELETE", r"/api/payments/\d+", "invoices"),
+    ("POST", r"/api/dealer/.*", "dealer"), ("PATCH", r"/api/dealer/.*", "dealer"),
+    ("DELETE", r"/api/dealer/.*", "dealer"),
 ]
 
 # Admin-only, whatever the method.

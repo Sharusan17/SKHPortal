@@ -1,0 +1,315 @@
+import { useState } from "react";
+import { FileText, Loader2, Phone, Plus, Search, Users } from "lucide-react";
+import { api } from "../../api.js";
+import { Alert, Badge, Button, Empty, useAction, useLoad } from "../../components/ui.jsx";
+import { useApp } from "../../context.js";
+import { money, shortDate, todayIso } from "../../format.js";
+import { navigate } from "../../router.js";
+
+const AVATAR_COLOURS = ["#2F6FD0", "#14244F", "#15803D", "#B45309", "#7C3A0B", "#6D4AB0"];
+
+const initialsOf = (name = "") =>
+  name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+
+// The same customer always gets the same colour.
+const colourOf = (key = "") => {
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_COLOURS[h % AVATAR_COLOURS.length];
+};
+
+const compact = (s = "") => s.replace(/\s+/g, "").toLowerCase();
+
+// Whole days from today to an ISO date (negative when the date has passed).
+const daysUntil = (iso) => {
+  if (!iso) return null;
+  const a = new Date(`${todayIso()}T00:00:00`);
+  const b = new Date(`${iso.slice(0, 10)}T00:00:00`);
+  return Math.round((b - a) / 86400000);
+};
+
+// MOT due within the next 30 days (not yet passed).
+const motSoon = (iso) => {
+  const d = daysUntil(iso);
+  return d !== null && d >= 0 && d <= 30;
+};
+
+function invoiceStatus(inv) {
+  if (inv.void) return { label: "Void", tone: "gray" };
+  if (Number(inv.owed) <= 0) return { label: "Paid", tone: "green" };
+  if (Number(inv.paid) > 0) return { label: "Part paid", tone: "orange" };
+  return { label: "Unpaid", tone: "red" };
+}
+
+const go = (url) => (e) => {
+  e.preventDefault();
+  navigate(url);
+};
+
+const CSS = `
+  .dk-cust { display: grid; gap: 20px; }
+  .dk-cust-head { display: flex; gap: 14px; align-items: center; }
+  .dk-cust-head h1 { font-size: 28px; }
+  .dk-cust-head p { margin: 4px 0 0; }
+  .dk-cust-chip { width: 48px; height: 48px; border-radius: 14px; background: #15803D; color: #fff;
+    display: grid; place-items: center; flex: none; }
+  .dk-cust-grid { display: grid; grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .dk-cust-list-card { padding: 14px 10px 8px; min-width: 0; }
+  .dk-cust-search { display: flex; align-items: center; gap: 8px; background: var(--panel-2); border-radius: var(--radius-sm);
+    padding: 10px 12px; color: var(--muted); margin: 0 4px 8px; }
+  .dk-cust-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 14px;
+    color: var(--ink); outline: none; padding: 0; }
+  .dk-cust-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .dk-cust-item { width: 100%; display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 0;
+    border-radius: var(--radius-sm); background: transparent; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
+  .dk-cust-item:hover { background: #FAFAFA; }
+  .dk-cust-item.on { background: var(--panel-2); }
+  .dk-cust-item:focus-visible, .dk-cust-row:focus-visible { outline: 2px solid #15803D; outline-offset: 2px; }
+  .dk-cust-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+  .dk-cust-item-text b { font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dk-cust-av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+    font-size: 13px; font-weight: 500; flex: none; }
+  .dk-cust-av.lg { width: 76px; height: 76px; font-size: 24px; border: 4px solid var(--surface); }
+  .dk-cust-plate { display: inline-block; width: fit-content; background: #FFD23F; color: #111; font-weight: 600;
+    letter-spacing: .03em; border-radius: 6px; padding: 1px 8px; font-size: 12.5px; white-space: nowrap;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+  .dk-cust-mot { flex: none; background: var(--orange-bg); color: var(--orange); font-size: 11px; font-weight: 600;
+    border-radius: 999px; padding: 3px 8px; }
+  .dk-cust-none { margin: 8px 12px; }
+  .dk-cust-main { display: grid; gap: 16px; min-width: 0; }
+  .dk-cust-detail { padding: 0; overflow: hidden; min-width: 0; }
+  .dk-cust-banner { height: 72px; background: #EDF7F0; position: relative; overflow: hidden; }
+  .dk-cust-banner::after { content: ""; position: absolute; right: -40px; top: -60px; width: 180px; height: 180px;
+    border-radius: 50%; background: rgba(21, 128, 61, .08); }
+  .dk-cust-id { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; padding: 0 20px 20px; margin-top: -32px;
+    position: relative; }
+  .dk-cust-who { flex: 1; min-width: 0; }
+  .dk-cust-who h2 { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+  .dk-cust-who p { margin: 4px 0 0; overflow-wrap: anywhere; }
+  .dk-cust-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dk-cust-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0 20px 20px; }
+  .dk-cust-fig { background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px 14px; min-width: 0;
+    display: flex; flex-direction: column; gap: 4px; }
+  .dk-cust-fig span { font-size: 12.5px; color: var(--muted); }
+  .dk-cust-fig b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .dk-cust-fig.red b { color: var(--red); }
+  .dk-cust-fig.orange b { color: var(--orange); }
+  .dk-cust-block h3 { font-size: 16px; margin-bottom: 8px; }
+  .dk-cust-rows { list-style: none; margin: 0; padding: 0; }
+  .dk-cust-rows li + li { border-top: 1px solid rgba(28, 45, 107, .08); }
+  .dk-cust-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; color: var(--ink);
+    text-decoration: none; min-width: 0; border-radius: 8px; }
+  .dk-cust-row:hover { background: #FAFAFA; }
+  .dk-cust-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .dk-cust-row-text b { font-weight: 500; overflow-wrap: anywhere; }
+  .dk-cust-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dk-cust-late { color: var(--red); }
+  .dk-cust-soon { color: var(--orange); }
+  @media (max-width: 760px) {
+    .dk-cust-grid { grid-template-columns: minmax(0, 1fr); }
+    .dk-cust-head h1 { font-size: 22px; }
+    .dk-cust-chip { width: 40px; height: 40px; border-radius: 12px; }
+    .dk-cust-id { padding: 0 16px 16px; }
+    .dk-cust-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 16px 16px; }
+    .dk-cust-actions { width: 100%; }
+    .dk-cust-actions .btn { flex: 1 1 auto; justify-content: center; }
+  }
+`;
+
+export default function CustomersPage() {
+  const { version } = useApp();
+  const load = useLoad(() => api.get("/admin/api/dealer/customers"), [version]);
+  const [q, setQ] = useState("");
+  const [picked, setPicked] = useState(null);
+  const [addCall, busy] = useAction();
+
+  const customers = load.data?.customers ?? [];
+  const needle = q.trim().toLowerCase();
+  const needleCompact = compact(needle);
+
+  const matches = (c) => {
+    if (!needle) return true;
+    const texts = [c.name, c.phone, c.email].map((v) => (v || "").toLowerCase());
+    const regs = c.cars.map((car) => compact(car.reg || ""));
+    return texts.some((t) => t.includes(needle) || compact(t).includes(needleCompact))
+      || regs.some((r) => r.includes(needleCompact));
+  };
+  const shown = customers.filter(matches);
+  const selected = customers.find((c) => c.key === picked) || customers[0];
+
+  const callBack = (c) => addCall(async () => {
+    await api.post("/admin/api/dealer/calls", {
+      name: c.name,
+      phone: c.phone || undefined,
+      reason: "Follow up",
+      due_at: `${todayIso()}T17:00`,
+    });
+    return { message: `Call back added for ${c.name}.` };
+  });
+
+  let body;
+  if (load.error) {
+    body = (
+      <Alert tone="error" title="Could not load customers">
+        {load.error.message}{" "}
+        <Button size="sm" onClick={load.reload}>Try again</Button>
+      </Alert>
+    );
+  } else if (!load.data) {
+    body = <div className="muted"><Loader2 size={18} className="spin" /> Loading customers</div>;
+  } else if (customers.length === 0) {
+    body = (
+      <section className="card">
+        <Empty icon={Users} title="No customers yet">
+          Customers appear here once an invoice has a buyer's name on it.
+        </Empty>
+      </section>
+    );
+  } else {
+    const soon = selected && motSoon(selected.next_mot);
+    body = (
+      <div className="dk-cust-grid">
+        <section className="card dk-cust-list-card">
+          <label className="dk-cust-search">
+            <Search size={16} aria-hidden="true" />
+            <input type="search" placeholder="Name, phone, email or reg" value={q}
+              onChange={(e) => setQ(e.target.value)} aria-label="Search customers" />
+          </label>
+          {shown.length === 0 ? (
+            <p className="muted dk-cust-none">No customers match &ldquo;{q.trim()}&rdquo;.</p>
+          ) : (
+            <ul className="dk-cust-list">
+              {shown.map((c) => {
+                const active = selected && c.key === selected.key;
+                return (
+                  <li key={c.key}>
+                    <button type="button" className={`dk-cust-item ${active ? "on" : ""}`}
+                      onClick={() => setPicked(c.key)} aria-current={active ? "true" : undefined}>
+                      <span className="dk-cust-av" style={{ background: colourOf(c.key) }}>{initialsOf(c.name)}</span>
+                      <span className="dk-cust-item-text">
+                        <b>{c.name}</b>
+                        {c.cars[0] ? <span className="dk-cust-plate">{c.cars[0].reg}</span>
+                          : <span className="small muted">No car yet</span>}
+                      </span>
+                      {motSoon(c.next_mot) && <span className="dk-cust-mot">MOT</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {selected && (
+          <div className="dk-cust-main">
+            <section className="card dk-cust-detail">
+              <div className="dk-cust-banner" />
+              <div className="dk-cust-id">
+                <span className="dk-cust-av lg" style={{ background: colourOf(selected.key) }}>
+                  {initialsOf(selected.name)}
+                </span>
+                <div className="dk-cust-who">
+                  <h2>{selected.name}</h2>
+                  <p className="small muted">
+                    {[selected.phone, selected.email, selected.address].filter(Boolean).join(" · ")
+                      || "No contact details yet"}
+                  </p>
+                </div>
+                <div className="dk-cust-actions">
+                  <Button size="sm" variant="secondary" icon={Phone} busy={busy}
+                    onClick={() => callBack(selected)}>
+                    Add call back
+                  </Button>
+                  <Button size="sm" variant="primary" icon={Plus} onClick={() => navigate("/admin/invoices")}>
+                    New invoice
+                  </Button>
+                </div>
+              </div>
+              <div className="dk-cust-figs">
+                <div className="dk-cust-fig"><span>Cars</span><b>{selected.cars.length}</b></div>
+                <div className="dk-cust-fig"><span>Spent</span><b>{money(selected.spent)}</b></div>
+                <div className={`dk-cust-fig ${Number(selected.owed) > 0 ? "red" : ""}`}>
+                  <span>Owed</span><b>{money(selected.owed)}</b>
+                </div>
+                <div className={`dk-cust-fig ${soon ? "orange" : ""}`}>
+                  <span>Next MOT</span><b>{selected.next_mot ? shortDate(selected.next_mot) : "None"}</b>
+                </div>
+              </div>
+            </section>
+
+            <section className="card dk-cust-block">
+              <h3>Cars</h3>
+              {selected.cars.length === 0 ? (
+                <p className="muted">No cars yet.</p>
+              ) : (
+                <ul className="dk-cust-rows">
+                  {selected.cars.map((car) => {
+                    const d = daysUntil(car.mot_expiry);
+                    const motClass = d === null ? "" : d < 0 ? "dk-cust-late" : d <= 30 ? "dk-cust-soon" : "";
+                    const sub = [
+                      car.sale_date && `Sold ${shortDate(car.sale_date)}`,
+                      car.mot_expiry && `MOT ${shortDate(car.mot_expiry)}`,
+                    ].filter(Boolean);
+                    return (
+                      <li key={car.car_id}>
+                        <a className="dk-cust-row" href={`/admin/car/${car.car_id}`}
+                          onClick={go(`/admin/car/${car.car_id}`)}>
+                          <span className="dk-cust-plate">{car.reg}</span>
+                          <span className="dk-cust-row-text">
+                            <b>{car.make_model}</b>
+                            <span className={`small ${motClass || "muted"}`}>{sub.join(" · ") || "No dates yet"}</span>
+                          </span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section className="card dk-cust-block">
+              <h3>Invoices</h3>
+              {selected.invoices.length === 0 ? (
+                <Empty icon={FileText} title="No invoices yet">
+                  Invoices for this customer will show here.
+                </Empty>
+              ) : (
+                <ul className="dk-cust-rows">
+                  {selected.invoices.map((inv) => {
+                    const st = invoiceStatus(inv);
+                    return (
+                      <li key={inv.id}>
+                        <a className="dk-cust-row" href="/admin/invoices" onClick={go("/admin/invoices")}>
+                          <span className="dk-cust-row-text">
+                            <b>{inv.invoice_no}</b>
+                            <span className="small muted">{shortDate(inv.invoice_date)}</span>
+                          </span>
+                          <span className="dk-cust-money">{money(inv.total)}</span>
+                          <Badge tone={st.tone}>{st.label}</Badge>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="dk-cust">
+      <style>{CSS}</style>
+      <div className="dk-cust-head">
+        <span className="dk-cust-chip"><Users size={22} aria-hidden="true" /></span>
+        <div>
+          <h1>Customers</h1>
+          <p className="muted">Everyone you have sold to or spoken to.</p>
+        </div>
+      </div>
+      {body}
+    </div>
+  );
+}

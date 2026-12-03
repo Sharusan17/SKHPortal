@@ -14,12 +14,36 @@ const blankCar = (today, scheme) => ({
   invoiceNo: "", seller: "", colour: "", firstReg: "", mileage: "",
 });
 
+// A car sent over from Cars to Buy ("Mark as bought"): read once, then cleared.
+const takeHandoff = () => {
+  try {
+    const raw = sessionStorage.getItem("dk-new-car");
+    if (!raw) return null;
+    sessionStorage.removeItem("dk-new-car");
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
 // Add-a-car form, opened from the page header. Line fields give the reference look.
 export default function AddCar({ onClose }) {
   const { meta, refresh } = useApp();
   const today = meta.today || todayIso();
   const schemes = meta.car_schemes;
-  const [car, setCar] = useState(() => blankCar(today, schemes[0]));
+  const [car, setCar] = useState(() => {
+    const base = blankCar(today, schemes[0]);
+    const h = takeHandoff();
+    if (!h) return base;
+    return {
+      ...base,
+      makeModel: h.title || "",
+      reg: h.reg || "",
+      price: h.buy != null ? String(h.buy) : "",
+      mileage: h.mileage != null ? String(h.mileage) : "",
+      scheme: schemes.includes(h.scheme) ? h.scheme : base.scheme,
+    };
+  });
   const [add, busy] = useAction();
   const toast = useToast();
   const [looking, setLooking] = useState(false);

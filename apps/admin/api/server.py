@@ -26,6 +26,7 @@ import invoice_pdf
 import lookups
 import users
 import flags
+import dealer
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -163,6 +164,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     lock = threading.Lock()  # guards `conn`, the first connection (sign-in and user admin)
     users.ensure(conn)
     flags.ensure(conn)
+    dealer.ensure(conn)
     # Page requests each borrow one of a few connections, so they run side by side.
     pool = dbconn.Pool(conn, size=max(1, int(os.environ.get("ADMIN_DB_POOL", "4"))))
 
@@ -1298,6 +1300,10 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         n = core.add_rules(conn, core.STARTER_RULES)
         m = core.auto_categorise(conn)
         return {"message": f"Added {plural(n, 'rule')}; categorised {plural(m, 'transaction')}."}
+
+    # ---------------------------------------------------------------- dealer kit
+
+    dealer.register(app, db, biz, period)
 
     # ---------------------------------------------------------------- front end
 

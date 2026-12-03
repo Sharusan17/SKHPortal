@@ -27,7 +27,10 @@ export default function StockPage() {
     [quarter.id, version, isAdmin]);
 
   const [view, setView] = useState("board");
-  const [adding, setAdding] = useState(false);
+  // Opens straight away when Cars to Buy has handed over a car ("dk-new-car"); AddCar reads it.
+  const [adding, setAdding] = useState(() => {
+    try { return !!sessionStorage.getItem("dk-new-car"); } catch { return false; }
+  });
 
   if (stockLoad.error) return <Alert tone="error">{stockLoad.error.message}</Alert>;
   if (!stockLoad.data) return <div className="muted"><Spinner /></div>;
