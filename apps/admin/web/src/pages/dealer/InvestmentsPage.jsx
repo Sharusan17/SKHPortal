@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, HandCoins } from "lucide-react";
+import { ChevronDown, HandCoins, Landmark, PiggyBank, X } from "lucide-react";
 import { Alert, Badge, Button, Empty, MoneyInput, Segmented, useAction, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
@@ -40,6 +40,10 @@ export default function InvestmentsPage() {
 
 function Investments({ data, setData, reload }) {
   const [tab, setTab] = useState("cars");
+  const [who, setWho] = useState(null); // the director whose breakdown is open
+  const [editCap, setEditCap] = useState(false);
+  const cap = data.capital || [{ total: "0" }, { total: "0" }];
+  const left = data.left || ["0", "0"];
   const [run, busy] = useAction();
   const dirs = data.directors;
   const ns = data.not_split || {};
@@ -60,21 +64,39 @@ function Investments({ data, setData, reload }) {
 
       <div className="dk-inv-dirs">
         {data.totals.map((t, i) => (
-          <section key={i} className={`dk-inv-dir ${i ? "is-alt" : ""}`} aria-label={dirs[i]}>
+          <button key={i} type="button" className={`dk-inv-dir ${i ? "is-alt" : ""} ${who === i ? "is-on" : ""}`}
+            aria-expanded={who === i} aria-controls="dk-inv-who" onClick={() => setWho(who === i ? null : i)}>
             <div className="dk-inv-dir-h">
               <span className="dk-inv-av">{initials(dirs[i])}</span>
               <b>{dirs[i]}</b>
             </div>
-            <span className="dk-inv-k">Made so far</span>
-            <strong className="dk-inv-big num">{money(t.made)}</strong>
+            <span className="dk-inv-k">Left over to give</span>
+            <strong className="dk-inv-big num">{money(left[i])}</strong>
             <div className="dk-inv-rows">
-              <div><span>Profit from sold cars</span><b className="num">{money(t.profit)}</b></div>
+              <div><span>Capital put in</span><b className="num">{money(cap[i].total)}</b></div>
+              <div><span>Profit from sold cars</span><b className="num">+{money(t.profit)}</b></div>
               <div><span>Share of business expenses</span><b className="num">-{money(t.expenses)}</b></div>
-              <div className="is-strong"><span>Still in unsold cars</span><b className="num">{money(t.in_cars)}</b></div>
+              <div><span>Still in unsold cars</span><b className="num">-{money(t.in_cars)}</b></div>
+              <div className="is-strong"><span>Made so far</span><b className="num">{money(t.made)}</b></div>
             </div>
-          </section>
+            <span className="dk-inv-see">{who === i ? "Hide" : "See"} everything for {dirs[i]} <ChevronDown size={15} /></span>
+          </button>
         ))}
       </div>
+
+      <div className="dk-inv-bank">
+        <span className="dk-inv-bank-ic" aria-hidden="true"><Landmark size={18} /></span>
+        <span className="dk-inv-bank-t">
+          <span className="muted small">In the bank, all together</span>
+          <b className={`num ${fig(data.in_bank)}`}>{money(data.in_bank || 0)}</b>
+        </span>
+        <span className="muted small dk-inv-bank-n">Both directors' left over added up. Compare it with the bank balance.</span>
+        <Button icon={PiggyBank} onClick={() => setEditCap((v) => !v)} aria-expanded={editCap}>Capital</Button>
+      </div>
+
+      {editCap && <CapitalEdit dirs={dirs} cap={cap} onClose={() => setEditCap(false)} onSaved={() => { setEditCap(false); reload(); }} />}
+
+      {who !== null && <Breakdown slot={who} data={data} onClose={() => setWho(null)} />}
 
       {(ns.cars > 0 || ns.expenses > 0) && (
         <Alert tone="info" title="Not split yet">
@@ -120,6 +142,158 @@ function Presets({ a, dirs, busy, onPick }) {
         <button key={l} type="button" disabled={busy} className={Math.abs(a - v) < 0.00005 ? "is-on" : ""}
           onClick={() => onPick(v)}>{l}</button>
       ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- capital
+
+// The amount each director put in that didn't go through the bank. Bank payments are tagged on
+// the Bank page (an Exclude line, then Capital from) and are added on top.
+function CapitalEdit({ dirs, cap, onClose, onSaved }) {
+  const [vals, setVals] = useState(() => cap.map((c) => n(c.typed).toFixed(2)));
+  const [run, busy] = useAction();
+  const save = async () => {
+    const res = await run(() => api.put("/admin/api/investments/capital", { amounts: vals }), { quiet: true });
+    if (res) onSaved();
+  };
+  return (
+    <section className="panel dk-inv-cap" aria-label="Capital">
+      <div className="dk-inv-who-h">
+        <div>
+          <h3>Capital put in</h3>
+          <p className="muted small">Type what each of you put in that didn't go through the bank. Bank payments count too: on the Bank page, set the line to Exclude and pick Capital from.</p>
+        </div>
+        <button type="button" className="dk-inv-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
+      </div>
+      <div className="dk-inv-two">
+        {dirs.map((name, i) => (
+          <label key={i} className="field">
+            <span className="field-label">{name}, not through the bank</span>
+            <MoneyInput value={vals[i]} disabled={busy}
+              onChange={(v) => setVals((a) => a.map((x, j) => (j === i ? v : x)))} />
+            <span className="muted small">Plus {money(cap[i].bank || 0)} from the bank · total {money(n(vals[i]) + n(cap[i].bank))}</span>
+          </label>
+        ))}
+      </div>
+      <div className="row">
+        <Button variant="primary" busy={busy} onClick={save}>Save capital</Button>
+        <Button disabled={busy} onClick={onClose}>Cancel</Button>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- one director's breakdown
+
+// Everything one director has in, at their share: each car's lines, then the business expenses.
+// The totals add up to the figures in their box.
+function Breakdown({ slot, data, onClose }) {
+  const name = data.directors[slot];
+  const shareOf = (a) => (slot ? 1 - n(a) : n(a));
+  const cars = data.cars.filter((c) => shareOf(c.share_a) > 0);
+  const stock = cars.filter((c) => !c.sold), sold = cars.filter((c) => c.sold);
+  const exps = (data.all_expenses || data.expenses).filter((x) => shareOf(x.share_a) > 0);
+  const t = data.totals[slot];
+  const c = (data.capital || [])[slot] || { typed: "0", total: "0", payments: [] };
+  const leftOver = (data.left || [])[slot] || "0";
+  return (
+    <section className="panel dk-inv-who" id="dk-inv-who" aria-label={`Everything for ${name}`}>
+      <div className="dk-inv-who-h">
+        <div>
+          <h3>Everything for {name}</h3>
+          <p className="muted small">Every amount is {name}'s share.</p>
+        </div>
+        <button type="button" className="dk-inv-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
+      </div>
+
+      <div className="dk-inv-sum">
+        <div><span>Capital put in</span><b className="num">{money(c.total)}</b></div>
+        <div><span>Made so far</span><b className={`num ${fig(t.made)}`}>{money(t.made)}</b></div>
+        <div><span>Still in unsold cars</span><b className="num">-{money(t.in_cars)}</b></div>
+        <div className="is-made"><span>Left over to give</span><b className="num">{money(leftOver)}</b></div>
+      </div>
+
+      <WhoGroup title="Capital" total={c.total} empty="No capital yet. Use the Capital button, or tag bank lines on the Bank page.">
+        {(n(c.typed) !== 0 || c.payments.length > 0) && (
+          <div className="dk-inv-card">
+            {n(c.typed) !== 0 && (
+              <div className="dk-inv-ln"><span>Put in, not through the bank<small className="muted">Typed in with the Capital button</small></span><b className="num">{money(c.typed)}</b></div>
+            )}
+            {c.payments.map((p) => (
+              <div key={p.id} className="dk-inv-ln">
+                <span>{p.description || "Bank payment"}<small className="muted">{shortDate(p.date)} · {n(p.amount) < 0 ? "taken back" : "from the bank"}</small></span>
+                <b className={`num ${n(p.amount) < 0 ? "is-loss" : ""}`}>{money(p.amount)}</b>
+              </div>
+            ))}
+          </div>
+        )}
+      </WhoGroup>
+
+      <WhoGroup title="Cars in stock" total={t.in_cars} empty="No cars in stock with a share for them.">
+        {stock.map((c) => <WhoCar key={c.car_id} car={c} share={shareOf(c.share_a)} />)}
+      </WhoGroup>
+      <WhoGroup title="Sold cars" total={t.profit} totalLabel="profit" empty="No sold cars yet.">
+        {sold.map((c) => <WhoCar key={c.car_id} car={c} share={shareOf(c.share_a)} />)}
+      </WhoGroup>
+      <WhoGroup title="Business expenses · all time" total={-n(t.expenses)} empty="No business expenses yet.">
+        {exps.length > 0 && (
+          <div className="dk-inv-card">
+            {exps.map((x) => {
+              const sh = shareOf(x.share_a);
+              return (
+                <div key={x.id} className="dk-inv-ln">
+                  <span>{x.description || "Expense"}<small className="muted">{shortDate(x.date)} · {pct(sh)} of {money(x.cost)}{x.split_set ? "" : " · not split yet"}</small></span>
+                  <b className="num">{money(n(x.cost) * sh)}</b>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </WhoGroup>
+    </section>
+  );
+}
+
+function WhoGroup({ title, total, totalLabel = "", empty, children }) {
+  const has = [].concat(children).some(Boolean);
+  return (
+    <div className="dk-inv-grp">
+      <div className="dk-inv-grp-h">
+        <b>{title}</b>
+        <span className={`num ${n(total) < 0 ? "is-loss" : ""}`}>{money(total)}{totalLabel ? ` ${totalLabel}` : ""}</span>
+      </div>
+      {has ? children : <p className="muted small">{empty}</p>}
+    </div>
+  );
+}
+
+function WhoCar({ car, share }) {
+  const sold = car.sold, vb = n(car.vat_back);
+  return (
+    <div className="dk-inv-card">
+      <div className="dk-inv-card-h">
+        <span className="plate">{car.reg || "No reg"}</span>
+        <span className="muted small dk-inv-card-m">{car.make_model}{sold ? ` · sold ${shortDate(car.sale_date)}` : ""}</span>
+        <Badge tone={car.split_set ? "blue" : "orange"}>{car.split_set ? pct(share) : "Not split, 50%"}</Badge>
+      </div>
+      {car.lines.map((l, i) => (
+        <div key={i} className="dk-inv-ln">
+          <span>{l.label}{l.note && <small className="muted">{/^\d{4}-/.test(l.note) ? shortDate(l.note) : l.note}</small>}</span>
+          <b className="num">{money(n(l.paid) * share)}</b>
+        </div>
+      ))}
+      {vb > 0 && (
+        <div className="dk-inv-ln"><span>VAT back from HMRC</span><b className="num is-profit">-{money(vb * share)}</b></div>
+      )}
+      {sold ? (
+        <>
+          <div className="dk-inv-ln is-tot"><span>Their cost</span><b className="num">{money(n(car.cost) * share)}</b></div>
+          <div className="dk-inv-ln is-tot"><span>Their profit</span><b className={`num ${fig(car.profit)}`}>{money(n(car.profit) * share)}</b></div>
+        </>
+      ) : (
+        <div className="dk-inv-ln is-tot"><span>Put in</span><b className="num">{money(n(car.paid) * share)}</b></div>
+      )}
     </div>
   );
 }
@@ -267,7 +441,44 @@ function InvStyles() {
       .dk-inv-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
       .dk-inv-chip { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: #14244F; color: #fff; flex: none; }
       .dk-inv-dirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-      .dk-inv-dir { position: relative; overflow: hidden; background: #14244F; color: #fff; border-radius: var(--radius, 16px); padding: 22px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .dk-inv-dir { position: relative; overflow: hidden; background: #14244F; color: #fff; border-radius: var(--radius, 16px); padding: 22px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+        font: inherit; text-align: left; border: 0; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+      .dk-inv-dir:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20, 36, 79, .25); }
+      .dk-inv-dir:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+      .dk-inv-dir.is-on { box-shadow: 0 0 0 3px #7FA2F0; }
+      .dk-inv-see { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13.5px; font-weight: 500; color: #fff; position: relative; z-index: 1; }
+      .dk-inv-see svg { transition: transform .15s; } .dk-inv-dir.is-on .dk-inv-see svg { transform: rotate(180deg); }
+      @media (prefers-reduced-motion: reduce) { .dk-inv-dir, .dk-inv-see svg { transition: none; } .dk-inv-dir:hover { transform: none; } }
+      .dk-inv-who { display: grid; gap: 18px; }
+      .dk-inv-who-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+      .dk-inv-who-h h3 { font-size: 18px; font-weight: 500; margin: 0 0 2px; }
+      .dk-inv-x { width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--panel-2); color: var(--ink); display: grid; place-items: center; cursor: pointer; flex: none; }
+      .dk-inv-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+      .dk-inv-sum div { background: var(--panel-2); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .dk-inv-sum span { font-size: 12.5px; color: var(--muted); }
+      .dk-inv-sum b { font-size: 18px; font-weight: 600; }
+      .dk-inv-sum .is-made { background: #14244F; } .dk-inv-sum .is-made span { color: #C9D2E8; } .dk-inv-sum .is-made b { color: #fff; }
+      .dk-inv-grp { display: grid; gap: 10px; }
+      .dk-inv-grp-h { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1.5px solid var(--ink); }
+      .dk-inv-grp-h b { font-weight: 600; }
+      .dk-inv-grp-h span { font-weight: 600; white-space: nowrap; }
+      .dk-inv-grp > .dk-inv-card + .dk-inv-card { margin-top: 0; }
+      .dk-inv-card { background: #F7F8FC; border-radius: 12px; padding: 10px 14px; display: grid; }
+      .dk-inv-card-h { display: flex; align-items: center; gap: 10px; padding: 4px 0 8px; min-width: 0; }
+      .dk-inv-card-m { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .dk-inv-ln { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(17, 17, 17, .06); font-size: 14px; }
+      .dk-inv-ln > span { display: flex; flex-direction: column; min-width: 0; }
+      .dk-inv-ln small { font-size: 12px; }
+      .dk-inv-ln b { font-weight: 500; white-space: nowrap; }
+      .dk-inv-ln.is-tot b, .dk-inv-ln.is-tot span { font-weight: 600; }
+      @media (max-width: 760px) { .dk-inv-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .dk-inv-bank { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--panel); border-radius: var(--radius, 16px); padding: 14px 18px; }
+      .dk-inv-bank-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #EEF0F8; color: #14244F; flex: none; }
+      .dk-inv-bank-t { display: flex; flex-direction: column; gap: 2px; }
+      .dk-inv-bank-t b { font-size: 22px; font-weight: 600; }
+      .dk-inv-bank-n { flex: 1; min-width: 180px; }
+      .dk-inv-cap { display: grid; gap: 14px; }
+      .dk-inv-cap .field { display: grid; gap: 6px; }
       .dk-inv-dir.is-alt { background: #1E3470; }
       .dk-inv-dir::after { content: ""; position: absolute; right: -60px; top: -80px; width: 220px; height: 220px; border-radius: 50%; background: rgba(255,255,255,.06); pointer-events: none; }
       .dk-inv-dir-h { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }

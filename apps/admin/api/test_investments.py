@@ -72,6 +72,25 @@ def test_totals_pure_cars_and_business_expenses():
     assert t[0]["cars"] == 2 and t[1]["cars"] == 2
 
 
+def test_left_over_is_capital_plus_made_less_in_cars():
+    tot = [{"made": "440.00", "in_cars": "3000.00"}, {"made": "460.00", "in_cars": "2000.00"}]
+    cap = [{"total": "10000.00"}, {"total": "5000.00"}]
+    out = investments.left_over(tot, cap)
+    assert out["left"] == ["7440.00", "3460.00"]
+    assert out["in_bank"] == "10900.00"
+
+
+@pytest.mark.parametrize("raw,expected", [("25000", "25000.00"), ("£1,250.5", "1250.50"), ("", "0.00"), (None, "0.00")])
+def test_capital_amount_parses(raw, expected):
+    assert str(investments._amount(raw)) == expected
+
+
+@pytest.mark.parametrize("raw", ["-5", "abc", "1e12"])
+def test_capital_amount_rejects_bad_values(raw):
+    with pytest.raises(ValueError):
+        investments._amount(raw)
+
+
 def test_routes_are_declared_with_their_paths():
     app = FastAPI()
 
@@ -81,7 +100,8 @@ def test_routes_are_declared_with_their_paths():
     investments.register(app, fake_db)
     paths = app.openapi()["paths"]
     for path in ["/api/investments", "/api/investments/summary", "/api/investments/cars/{car_id}",
-                 "/api/investments/expenses/{txn_id}", "/api/investments/directors"]:
+                 "/api/investments/expenses/{txn_id}", "/api/investments/directors",
+                 "/api/investments/capital", "/api/investments/capital-txns", "/api/investments/capital-txns/{txn_id}"]:
         assert path in paths, path
     assert "put" in paths["/api/investments/cars/{car_id}"]
     assert "put" in paths["/api/investments/expenses/{txn_id}"]
@@ -99,6 +119,9 @@ def test_users_cannot_reach_investments_but_admin_can():
     assert users.decide(user, "PUT", "/api/investments/cars/3", perms)[0] == "deny"
     assert users.decide(user, "PUT", "/api/investments/expenses/1", perms)[0] == "deny"
     assert users.decide(user, "PUT", "/api/investments/directors", perms)[0] == "deny"
+    assert users.decide(user, "PUT", "/api/investments/capital", perms)[0] == "deny"
+    assert users.decide(user, "GET", "/api/investments/capital-txns", perms)[0] == "deny"
+    assert users.decide(user, "PUT", "/api/investments/capital-txns/4", perms)[0] == "deny"
 
 
 # ---------------------------------------------------------------- database
@@ -228,6 +251,29 @@ def test_business_expenses_split_and_come_off_totals(conn):
         investments.set_expense_split(conn, linked, {"share_a": "0.5"})  # linked to a car
     with pytest.raises(investments.Missing):
         investments.set_expense_split(conn, 999999, {"share_a": "0.5"})
+
+
+def test_capital_typed_plus_tagged_bank_payments(conn):
+    paid_in = core.add_transaction(conn, date(2026, 1, 5), "Transfer from director", "20000.00", core.EXCLUDE)
+    taken = core.add_transaction(conn, date(2026, 2, 5), "Transfer to director", "-1500.00", core.EXCLUDE)
+    expense = core.add_transaction(conn, date(2026, 2, 6), "Fuel", "-40.00", core.EXPENSE_NO_VAT)
+    investments.set_capital(conn, {"amounts": ["5000", "0"]})
+    assert investments.set_capital_txn(conn, paid_in, {"slot": 0}) == {"id": paid_in, "slot": 0}
+    investments.set_capital_txn(conn, taken, {"slot": 0})
+    cap = investments.capital(conn)
+    assert cap[0]["typed"] == "5000.00" and cap[0]["bank"] == "18500.00" and cap[0]["total"] == "23500.00"
+    assert [p["id"] for p in cap[0]["payments"]] == [paid_in, taken]
+    assert cap[1]["total"] == "0.00"
+    ov = investments.overview(conn)
+    assert ov["left"][0] == "23460.00"  # less the 50/50 share of the fuel
+    assert ov["left"][1] == "-20.00" and ov["in_bank"] == "23440.00"
+
+    with pytest.raises(ValueError):
+        investments.set_capital_txn(conn, expense, {"slot": 1})  # not Exclude
+    assert investments.set_capital_txn(conn, taken, {"slot": None}) == {"id": taken, "slot": None}
+    assert investments.capital(conn)[0]["bank"] == "20000.00"
+    with pytest.raises(investments.Missing):
+        investments.set_capital_txn(conn, 999999, {"slot": 0})
 
 
 def test_directors_defaults_and_save(conn):

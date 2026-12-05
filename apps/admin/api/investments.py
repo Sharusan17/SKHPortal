@@ -10,6 +10,11 @@ between the directors as they choose; its cost after any VAT reclaimed comes off
 total by their share.
 
 A car or expense with no split saved yet counts as 50/50 and is flagged as not split.
+
+Capital is what each director has put into the business: an amount typed in (money that didn't go
+through the bank) plus bank transactions tagged as theirs (money in adds, money out takes back).
+Left over to give = capital + made so far - still in unsold cars; both added up is what should be
+in the bank.
 Admins only: these routes sit outside the users' allow-lists, so users are refused (users.decide).
 """
 from __future__ import annotations
@@ -41,6 +46,16 @@ CREATE TABLE IF NOT EXISTS investment_expense_splits (
 CREATE TABLE IF NOT EXISTS investment_directors (
     slot INTEGER PRIMARY KEY CHECK (slot IN (0, 1)),
     name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS investment_capital (
+    slot INTEGER PRIMARY KEY CHECK (slot IN (0, 1)),
+    amount TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS investment_capital_txns (
+    txn_id INTEGER PRIMARY KEY REFERENCES transactions(id) ON DELETE CASCADE,
+    slot INTEGER NOT NULL CHECK (slot IN (0, 1)),
+    updated_at TEXT NOT NULL
 );
 """
 
@@ -200,6 +215,76 @@ def set_expense_split(conn, txn_id: int, data: dict) -> dict:
     return {"id": txn_id, "share_a": str(share)}
 
 
+# ---------------------------------------------------------------- capital
+
+def _amount(raw) -> Decimal:
+    try:
+        v = Decimal(str(raw if raw not in (None, "") else "0").replace(",", "").replace("£", "").strip())
+    except InvalidOperation:
+        raise ValueError("Type the capital as an amount, like 25000.") from None
+    if not v.is_finite() or v < 0:
+        raise ValueError("Capital can't be below zero.")
+    if v > Decimal("100000000"):
+        raise ValueError("That capital is too big.")
+    return core.pence(v)
+
+
+def capital(conn) -> list[dict]:
+    """Per director: the typed amount, each tagged bank payment (oldest first), and the total.
+    A tagged line only counts while it's still Exclude."""
+    typed = {r["slot"]: Decimal(r["amount"]) for r in conn.execute("SELECT slot, amount FROM investment_capital")}
+    out = [{"typed": typed.get(i, ZERO), "bank": ZERO, "payments": []} for i in (0, 1)]
+    for r in conn.execute("SELECT t.id, t.date, t.description, t.amount, c.slot FROM investment_capital_txns c "
+                          "JOIN transactions t ON t.id = c.txn_id WHERE t.category = ? ORDER BY t.date, t.id",
+                          (core.EXCLUDE,)):
+        amt = core.dec(r["amount"]) or ZERO
+        d = out[r["slot"]]
+        d["bank"] += amt
+        d["payments"].append({"id": r["id"], "date": core.iso(core.to_date(r["date"])),
+                              "description": r["description"] or "", "amount": _fmt(amt)})
+    return [{"typed": _fmt(d["typed"]), "bank": _fmt(d["bank"]), "total": _fmt(d["typed"] + d["bank"]),
+             "payments": d["payments"]} for d in out]
+
+
+def set_capital(conn, data: dict) -> list[dict]:
+    amounts = data.get("amounts")
+    if not isinstance(amounts, list) or len(amounts) != 2:
+        raise ValueError("Give both directors' capital.")
+    vals = [_amount(a) for a in amounts]
+    conn.execute("DELETE FROM investment_capital")
+    for slot, v in enumerate(vals):
+        conn.execute("INSERT INTO investment_capital (slot, amount, updated_at) VALUES (?, ?, ?)", (slot, str(v), _stamp()))
+    return capital(conn)
+
+
+def capital_tags(conn) -> dict[int, int]:
+    return {r["txn_id"]: r["slot"] for r in conn.execute("SELECT txn_id, slot FROM investment_capital_txns")}
+
+
+def set_capital_txn(conn, txn_id: int, data: dict) -> dict:
+    """Tag a bank transaction as one director's capital (slot 0 or 1), or untag it (slot null).
+    Only Exclude transactions can be capital, so the VAT return and reports never count it."""
+    slot = data.get("slot")
+    row = conn.execute("SELECT category FROM transactions WHERE id = ?", (txn_id,)).fetchone()
+    if not row:
+        raise Missing("That transaction isn't there any more.")
+    conn.execute("DELETE FROM investment_capital_txns WHERE txn_id = ?", (txn_id,))
+    if slot is None:
+        return {"id": txn_id, "slot": None}
+    if slot not in (0, 1):
+        raise ValueError("Pick one of the two directors.")
+    if row["category"] != core.EXCLUDE:
+        raise ValueError("Set the category to Exclude first. Capital isn't counted on the VAT return.")
+    conn.execute("INSERT INTO investment_capital_txns (txn_id, slot, updated_at) VALUES (?, ?, ?)", (txn_id, slot, _stamp()))
+    return {"id": txn_id, "slot": slot}
+
+
+def left_over(totals_: list[dict], cap: list[dict]) -> dict:
+    """Left over to give each director, and both together (what should be in the bank)."""
+    left = [Decimal(c["total"]) + Decimal(t["made"]) - Decimal(t["in_cars"]) for t, c in zip(totals_, cap)]
+    return {"left": [_fmt(v) for v in left], "in_bank": _fmt(sum(left, ZERO))}
+
+
 # ---------------------------------------------------------------- totals
 
 def totals(cars: list[dict], expenses: list[dict]) -> list[dict]:
@@ -229,9 +314,10 @@ def overview(conn, period: core.Period | None = None) -> dict:
     cars = car_rows(conn)
     all_exp = expense_rows(conn)
     shown = expense_rows(conn, period) if period else all_exp
+    tot, cap = totals(cars, all_exp), capital(conn)
     return {
-        "directors": directors(conn), "cars": cars, "totals": totals(cars, all_exp),
-        "expenses": shown, "period": period.label if period else "All time",
+        "directors": directors(conn), "cars": cars, "totals": tot, "capital": cap, **left_over(tot, cap),
+        "expenses": shown, "all_expenses": all_exp, "period": period.label if period else "All time",
         "not_split": {"cars": sum(1 for c in cars if not c["split_set"]),
                       "expenses": sum(1 for x in all_exp if not x["split_set"])},
     }
@@ -282,6 +368,22 @@ def register(app, db, period_of=None) -> None:
     def put_expense_split(txn_id: int, body: dict, conn=Depends(db)):
         with conn:
             return set_expense_split(conn, txn_id, body)
+
+    @app.put("/api/investments/capital")
+    @_checked
+    def put_capital(body: dict, conn=Depends(db)):
+        with conn:
+            return {"capital": set_capital(conn, body)}
+
+    @app.get("/api/investments/capital-txns")
+    def get_capital_txns(conn=Depends(db)):
+        return {"directors": directors(conn), "tags": {str(k): v for k, v in capital_tags(conn).items()}}
+
+    @app.put("/api/investments/capital-txns/{txn_id}")
+    @_checked
+    def put_capital_txn(txn_id: int, body: dict, conn=Depends(db)):
+        with conn:
+            return set_capital_txn(conn, txn_id, body)
 
     @app.put("/api/investments/directors")
     @_checked

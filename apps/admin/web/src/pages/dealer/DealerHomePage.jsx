@@ -175,6 +175,19 @@ export default function DealerHomePage() {
         </button>
       </div>
 
+      <div className="dk-home-kit-head">Dealer</div>
+      <div className="dk-home-kit">
+        {KIT.map((k) => (
+          <button key={k.label} type="button" className={`dk-home-kit-card is-${k.tone}`} onClick={() => go(k.href)}>
+            <span className="dk-home-kit-icon"><k.icon size={18} /></span>
+            <span className="dk-home-kit-text">
+              <strong>{k.label}</strong>
+              <span>{k.desc}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+
       <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
         {invoices.length ? (
           invoices.map((inv) => (
@@ -193,19 +206,6 @@ export default function DealerHomePage() {
           <Empty title="No invoices yet" />
         )}
       </Panel>
-
-      <div className="dk-home-kit-head">Dealer</div>
-      <div className="dk-home-kit">
-        {KIT.map((k) => (
-          <button key={k.label} type="button" className={`dk-home-kit-card is-${k.tone}`} onClick={() => go(k.href)}>
-            <span className="dk-home-kit-icon"><k.icon size={18} /></span>
-            <span className="dk-home-kit-text">
-              <strong>{k.label}</strong>
-              <span>{k.desc}</span>
-            </span>
-          </button>
-        ))}
-      </div>
 
       <style>{`
         .dk-home-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; min-width: 0; }
