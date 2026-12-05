@@ -234,7 +234,7 @@ function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, 
 }
 
 // The two sides of the app as one slim toggle, in the sidebar's own style: the side you're on
-// is a white pill. `compact` is the top-bar copy shown on phones, where the sidebar is tucked away.
+// is dark blue. `compact` is the top-bar copy shown on phones, where the sidebar is tucked away.
 function SideSwitch({ side, compact = false }) {
   return (
     <div className={`side-switch ${compact ? "is-compact" : ""}`} role="group" aria-label="Choose side">
@@ -254,8 +254,8 @@ function SideSwitch({ side, compact = false }) {
         }
         .side-switch button:hover:not(.active) { color: var(--ink); }
         .side-switch button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-        .side-switch button.active { background: #fff; color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(17, 17, 17, .08), 0 2px 8px rgba(17, 17, 17, .06); }
-        .side-switch button.active svg { color: #14244F; }
+        .side-switch button.active { background: #14244F; color: #fff; font-weight: 500; box-shadow: 0 2px 8px rgba(20, 36, 79, .22); }
+        .side-switch button.active svg { color: #fff; }
         .side-switch.is-compact { display: none; }
         @media (max-width: 900px) {
           .topbar { flex-wrap: wrap; }

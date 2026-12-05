@@ -231,7 +231,7 @@ def overview(conn, period: core.Period | None = None) -> dict:
     shown = expense_rows(conn, period) if period else all_exp
     return {
         "directors": directors(conn), "cars": cars, "totals": totals(cars, all_exp),
-        "expenses": shown, "period": period.label if period else "All time",
+        "expenses": shown, "all_expenses": all_exp, "period": period.label if period else "All time",
         "not_split": {"cars": sum(1 for c in cars if not c["split_set"]),
                       "expenses": sum(1 for x in all_exp if not x["split_set"])},
     }

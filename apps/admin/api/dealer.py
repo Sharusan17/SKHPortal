@@ -296,9 +296,8 @@ def buy_list(conn) -> list[dict]:
 
 
 def buy_create(conn, data: dict) -> dict:
+    # Starts blank: "Add a car" makes the row first, then you type the title and reg into it.
     vals = _buy_values(data)
-    if not (vals.get("title") or vals.get("reg")):
-        raise ValueError("Give the car a title or a reg.")
     row = {"title": "", "reg": "", "mileage": "", "source": "", "link": "", "notes": "",
            "status": "watching", "scheme": "Margin", "buy": None, "sale": None,
            **{k: "0.00" for k in COST_FIELDS}, **vals}
