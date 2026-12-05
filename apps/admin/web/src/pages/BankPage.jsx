@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, CheckCircle2, ChevronDown, Download,
+  AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpDown, ArrowUpRight, CheckCircle2, ChevronDown, Download,
   FileText, ListChecks, ListPlus, Link, Plus, Save, Sparkles, SlidersHorizontal,
   Trash2, Undo2, Upload, X, Zap,
 } from "lucide-react";
@@ -156,6 +156,8 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
   const toast = useToast();
   const [run, busy] = useAction();
   const [onlyUncat, setOnlyUncat] = useState(false);
+  // Column sort: null keeps the statement order. Sorts on saved values, so rows stay put while typing.
+  const [sort, setSort] = useState(null); // { key: "date" | "amount" | "vat", dir: "desc" | "asc" }
   // Admins can tag an Exclude line as one director's capital (it shows on Investments).
   const [capital, setCapital] = useState(null); // { directors, tags: { txnId: slot } }
   useEffect(() => {
@@ -198,6 +200,28 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
   const view = txns.filter((t) =>
     (!onlyUncat || t.category === meta.uncategorised)
     && (!term || String(t.description ?? "").toLowerCase().includes(term)));
+  if (sort) {
+    const val = (t) => (sort.key === "date" ? String(t.date ?? "").slice(0, 10) : Number(t[sort.key]) || 0);
+    const sign = sort.dir === "asc" ? 1 : -1;
+    view.sort((a, b) => {
+      const x = val(a); const y = val(b);
+      return (x < y ? -1 : x > y ? 1 : 0) * sign || (a.id - b.id) * sign;
+    });
+  }
+  // First click sorts high to low (newest first), the next flips it.
+  const sortBy = (key) => setSort((s) => (s?.key === key ? { key, dir: s.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }));
+  const sortTh = (key, label, right) => {
+    const on = sort?.key === key;
+    const Icon = !on ? ArrowUpDown : sort.dir === "desc" ? ArrowDown : ArrowUp;
+    return (
+      <th className={right ? "r" : undefined} aria-sort={on ? (sort.dir === "desc" ? "descending" : "ascending") : "none"}>
+        <button type="button" className={`th-sort${on ? " on" : ""}`} onClick={() => sortBy(key)}
+          title={`Sort by ${label.toLowerCase()}`}>
+          {label}<Icon size={12} aria-hidden="true" />
+        </button>
+      </th>
+    );
+  };
 
   const openInvoices = invoices.filter(isOpenInvoice);
   // Not linked to anything means a general business line; pick a car or invoice to link it.
@@ -356,8 +380,8 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
         <table className="table">
           <thead>
             <tr>
-              <th>Date</th><th>Description</th><th className="r">Amount</th><th>Category</th>
-              <th className="r">VAT</th><th>Notes</th><th>Linked to</th>
+              {sortTh("date", "Date")}<th>Description</th>{sortTh("amount", "Amount", true)}<th>Category</th>
+              {sortTh("vat", "VAT", true)}<th>Notes</th><th>Linked to</th>
             </tr>
           </thead>
           <tbody>
@@ -369,7 +393,8 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
             {view.map((t, i) => {
               const d = current(t);
               const month = String(t.date ?? "").slice(0, 7);
-              const newMonth = i === 0 || month !== String(view[i - 1].date ?? "").slice(0, 7);
+              // Month headings only make sense in date order.
+              const newMonth = (!sort || sort.key === "date") && (i === 0 || month !== String(view[i - 1].date ?? "").slice(0, 7));
               return (
                 <Fragment key={t.id}>
                   {newMonth && (
