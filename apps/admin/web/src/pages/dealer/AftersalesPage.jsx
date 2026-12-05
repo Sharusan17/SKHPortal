@@ -382,7 +382,7 @@ export default function AftersalesPage() {
         .dk-aft-head h1 { font-size: 26px; }
         .dk-aft-head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
         .dk-aft-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
-        @media (max-width: 960px) { .dk-aft-cols { grid-template-columns: 1fr; } }
+        @media (max-width: 960px) { .dk-aft-cols { grid-template-columns: minmax(0, 1fr); } }
         .dk-aft-col { padding: 0; overflow: hidden; min-width: 0; }
         .dk-aft-colhead { display: flex; justify-content: space-between; align-items: center; gap: 10px;
           padding: 14px 18px; background: #FDF5E8; border-bottom: 1px solid rgba(180, 83, 9, .15); }
@@ -418,9 +418,27 @@ export default function AftersalesPage() {
         .dk-aft-form { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: var(--panel-2); }
         .dk-aft-formtitle { font-size: 14px; }
         .dk-aft-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        @media (max-width: 480px) { .dk-aft-grid2 { grid-template-columns: 1fr; } }
+        @media (max-width: 600px) { .dk-aft-grid2 { grid-template-columns: minmax(0, 1fr); } }
         .dk-aft-row { display: flex; gap: 8px; justify-content: flex-end; }
         .dk-aft-note { font-size: 12.5px; color: var(--muted); padding: 10px 12px; background: var(--panel-2); border-radius: 10px; margin: 0; }
+        @media (max-width: 600px) {
+          .dk-aft { min-width: 0; gap: 16px; }
+          .dk-aft-head { align-items: flex-start; }
+          .dk-aft-head > div { min-width: 0; }
+          .dk-aft-head h1 { font-size: 22px; overflow-wrap: anywhere; }
+          .dk-aft-colhead { flex-wrap: wrap; padding: 12px 14px; }
+          .dk-aft-body { padding: 12px 14px 14px; }
+          .dk-aft-item { flex-wrap: wrap; padding: 10px; }
+          .dk-aft-main { flex: 1 1 160px; }
+          .dk-aft-item > .dk-aft-sent, .dk-aft-item > .badge { flex: none; }
+          .dk-aft-note { overflow-wrap: anywhere; }
+          .dk-aft-row { flex-wrap: wrap; }
+          .dk-aft-row .btn { flex: 1 1 auto; }
+        }
+        @media (max-width: 900px) {
+          .dk-aft .btn, .dk-aft .btn-sm { min-height: 40px; }
+          .dk-aft .input { min-height: 40px; min-width: 0; }
+        }
       `}</style>
 
       <div className="dk-aft-head">

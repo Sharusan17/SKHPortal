@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FileText, Loader2, Phone, Plus, Search, Users } from "lucide-react";
 import { api } from "../../api.js";
 import { Alert, Badge, Button, Empty, useAction, useLoad } from "../../components/ui.jsx";
@@ -105,14 +105,33 @@ const CSS = `
   .dk-cust-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dk-cust-late { color: var(--red); }
   .dk-cust-soon { color: var(--orange); }
-  @media (max-width: 760px) {
+  @media (max-width: 900px) {
+    .dk-cust { min-width: 0; }
     .dk-cust-grid { grid-template-columns: minmax(0, 1fr); }
+    .dk-cust-main { min-width: 0; }
     .dk-cust-head h1 { font-size: 22px; }
+    .dk-cust-head > div { min-width: 0; }
     .dk-cust-chip { width: 40px; height: 40px; border-radius: 12px; }
+    .dk-cust-search { min-height: 44px; }
+    .dk-cust-item-text b { white-space: normal; overflow-wrap: anywhere; }
+    .dk-cust-plate { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
     .dk-cust-id { padding: 0 16px 16px; }
+    .dk-cust-who h2, .dk-cust-who p { min-width: 0; }
     .dk-cust-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 16px 16px; }
     .dk-cust-actions { width: 100%; }
-    .dk-cust-actions .btn { flex: 1 1 auto; justify-content: center; }
+    .dk-cust-actions .btn { flex: 1 1 auto; justify-content: center; min-height: 40px; max-width: 100%; }
+    .dk-cust-row { flex-wrap: wrap; }
+    .dk-cust-row-text { flex: 1 1 140px; }
+    .dk-cust-money { white-space: normal; }
+  }
+  @media (max-width: 600px) {
+    .dk-cust-id { gap: 12px; }
+    .dk-cust-row { padding: 12px 2px; }
+  }
+  @media (max-width: 360px) {
+    .dk-cust-figs { gap: 8px; padding: 0 12px 12px; }
+    .dk-cust-id { padding: 0 12px 14px; }
+    .dk-cust-fig { padding: 10px 10px; }
   }
 `;
 
@@ -122,6 +141,15 @@ export default function CustomersPage() {
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState(null);
   const [addCall, busy] = useAction();
+  const detailRef = useRef(null);
+
+  // On phones the detail stacks under the list, so bring it into view when a customer is picked.
+  const pick = (key) => {
+    setPicked(key);
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   const customers = load.data?.customers ?? [];
   const needle = q.trim().toLowerCase();
@@ -184,7 +212,7 @@ export default function CustomersPage() {
                 return (
                   <li key={c.key}>
                     <button type="button" className={`dk-cust-item ${active ? "on" : ""}`}
-                      onClick={() => setPicked(c.key)} aria-current={active ? "true" : undefined}>
+                      onClick={() => pick(c.key)} aria-current={active ? "true" : undefined}>
                       <span className="dk-cust-av" style={{ background: colourOf(c.key) }}>{initialsOf(c.name)}</span>
                       <span className="dk-cust-item-text">
                         <b>{c.name}</b>
@@ -201,7 +229,7 @@ export default function CustomersPage() {
         </section>
 
         {selected && (
-          <div className="dk-cust-main">
+          <div className="dk-cust-main" ref={detailRef}>
             <section className="card dk-cust-detail">
               <div className="dk-cust-banner" />
               <div className="dk-cust-id">

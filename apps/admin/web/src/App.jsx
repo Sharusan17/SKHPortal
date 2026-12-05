@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2, CalendarClock, CalendarCheck, CalendarX, CheckCircle2, Circle, Car, ArrowLeftRight,
-  BarChart3, Calculator, ClipboardCheck, Flag, HandCoins, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
+  BarChart3, Calculator, ClipboardCheck, Flag, HandCoins, PoundSterling, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
   ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench,
 } from "lucide-react";
 import { api } from "./api.js";
@@ -31,7 +31,7 @@ import DeliveriesPage from "./pages/dealer/DeliveriesPage.jsx";
 import AftersalesPage from "./pages/dealer/AftersalesPage.jsx";
 import InvestmentsPage from "./pages/dealer/InvestmentsPage.jsx";
 
-// The two sides of the sidebar switch. Accounts is the website as it was; Dealer kit is the
+// The two sides of the sidebar switch, Account and Dealer. Account is the website as it was; Dealer is the
 // showroom tools. Each side has its own pages and its own home.
 const ACCOUNTS_PAGES = [
   { id: "home", label: "Home", icon: LayoutDashboard, Component: HomePage },
@@ -39,6 +39,7 @@ const ACCOUNTS_PAGES = [
   { id: "bank", label: "Bank", icon: ArrowLeftRight, Component: BankPage },
   { id: "return", label: "VAT Return", icon: ReceiptText, Component: ReturnPage },
   { id: "reports", label: "Reports", icon: BarChart3, Component: ReportsPage },
+  { id: "invest", label: "Investments", icon: HandCoins, Component: InvestmentsPage }, // admins only
   { id: "approvals", label: "Approvals", icon: ClipboardCheck, Component: ApprovalsPage },
 ];
 
@@ -50,12 +51,11 @@ const DEALER_PAGES = [
   { id: "customers", label: "Customers", icon: Users, Component: CustomersPage },
   { id: "deliveries", label: "Deliveries", icon: Truck, Component: DeliveriesPage },
   { id: "aftersales", label: "Services and MOT", icon: Wrench, Component: AftersalesPage },
-  { id: "invest", label: "Investments", icon: HandCoins, Component: InvestmentsPage }, // admins only
 ];
 
 const SIDES = {
-  accounts: { label: "Accounts", home: "/admin/home", pages: ACCOUNTS_PAGES },
-  dealer: { label: "Dealer kit", home: "/admin/dealer", pages: DEALER_PAGES },
+  accounts: { label: "Account", sub: "Books and VAT", icon: PoundSterling, home: "/admin/home", pages: ACCOUNTS_PAGES },
+  dealer: { label: "Dealer", sub: "Cars and customers", icon: Car, home: "/admin/dealer", pages: DEALER_PAGES },
 };
 
 // Which side a page belongs to; null for the pages reached from the top bar (business, users, flags).
@@ -187,16 +187,7 @@ function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, 
         </div>
       </div>
 
-      <div className="segmented side-seg" role="group" aria-label="Choose side">
-        {Object.entries(SIDES).map(([key, s]) => (
-          <button key={key} type="button" className={side === key ? "active" : ""}
-            aria-pressed={side === key} onClick={() => navigate(s.home)}>{s.label}</button>
-        ))}
-      </div>
-      <style>{`
-        .side-seg { display: flex; width: 100%; }
-        .side-seg button { flex: 1; justify-content: center; white-space: nowrap; padding: 7px 8px; }
-      `}</style>
+      <SideSwitch side={side} />
 
       <nav className="nav" aria-label="Main">
         {navPages.filter((p) => allowed(me, p.id)).map((p) => (
@@ -239,6 +230,48 @@ function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, 
 
     </aside>
     </>
+  );
+}
+
+// The two sides of the app as two tiles: the one you're on is navy. `compact` is the top-bar
+// version shown on phones, where the sidebar is tucked away in the menu.
+function SideSwitch({ side, compact = false }) {
+  return (
+    <div className={`side-switch ${compact ? "is-compact" : ""}`} role="group" aria-label="Choose side">
+      {Object.entries(SIDES).map(([key, s]) => (
+        <button key={key} type="button" className={side === key ? "active" : ""}
+          aria-pressed={side === key} onClick={() => { if (side !== key) navigate(s.home); }}>
+          <span className="side-switch-ic"><s.icon size={compact ? 15 : 17} /></span>
+          <span className="side-switch-txt"><b>{s.label}</b>{!compact && <small>{s.sub}</small>}</span>
+        </button>
+      ))}
+      <style>{`
+        .side-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 16px; background: var(--panel-2); }
+        .side-switch button {
+          display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; text-align: left;
+          font: inherit; color: var(--ink); background: transparent; border: 0; border-radius: 12px; padding: 10px; cursor: pointer;
+          transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+        }
+        .side-switch button:hover:not(.active) { background: rgba(255, 255, 255, .7); }
+        .side-switch button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+        .side-switch button.active { background: #14244F; color: #fff; box-shadow: 0 6px 16px rgba(20, 36, 79, .25); }
+        .side-switch-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: #fff; color: #14244F; flex: none; }
+        .side-switch button.active .side-switch-ic { background: rgba(255, 255, 255, .16); color: #fff; }
+        .side-switch-txt { display: flex; flex-direction: column; min-width: 0; }
+        .side-switch-txt b { font-weight: 600; font-size: 14px; white-space: nowrap; }
+        .side-switch-txt small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .side-switch button.active small { color: #C9D2E8; }
+        .side-switch.is-compact { display: none; padding: 3px; border-radius: 12px; gap: 3px; }
+        .side-switch.is-compact button { flex-direction: row; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; min-height: 36px; }
+        .side-switch.is-compact .side-switch-ic { width: auto; height: auto; background: none; color: inherit; }
+        .side-switch.is-compact .side-switch-txt b { font-size: 13px; font-weight: 500; }
+        @media (max-width: 900px) {
+          .topbar { flex-wrap: wrap; }
+          .side-switch.is-compact { display: grid; order: 10; flex: 1 1 100%; min-width: 0; }
+        }
+        @media (max-width: 360px) { .side-switch.is-compact .side-switch-ic { display: none; } }
+      `}</style>
+    </div>
   );
 }
 
@@ -392,6 +425,7 @@ function Dashboard() {
               aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
               <Menu size={18} />
             </button>
+            <SideSwitch side={side} compact />
             <label className="search">
               <Search size={16} aria-hidden="true" />
               <input type="search" placeholder="Search" value={search}

@@ -1,4 +1,5 @@
-import { ArrowRight, Calculator, Car, FileText, HandCoins, LayoutGrid, PoundSterling, Package, Phone, Truck, Users, Wrench, ShieldCheck, TrendingUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Calculator, Car, FileText, LayoutGrid, PoundSterling, Package, Phone, Truck, Users, Wrench, ShieldCheck, TrendingUp } from "lucide-react";
 import { Alert, Badge, Button, Empty, ListRow, Panel, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
@@ -11,12 +12,11 @@ const KIT = [
   { label: "Stock Book", desc: "Every car, with costs and invoices.", icon: Car, tone: "blue", href: "/admin/stock" },
   { label: "Cars to Buy", desc: "Buy list and profit calculator.", icon: Calculator, tone: "blue", href: "/admin/buy" },
   { label: "Create Invoice", desc: "Sales, deposit, purchase, service, MOT.", icon: FileText, tone: "navy", href: "/admin/invoices" },
-  { label: "Accounts", desc: "Expenses, bank, VAT return and reports.", icon: PoundSterling, tone: "navy", href: "/admin/home" },
+  { label: "Account", desc: "Expenses, bank, VAT return and reports.", icon: PoundSterling, tone: "navy", href: "/admin/home" },
   { label: "Customers", desc: "Cars, invoices, calls and MOTs.", icon: Users, tone: "green", href: "/admin/customers" },
   { label: "Deliveries", desc: "Deposit to handover, step by step.", icon: Truck, tone: "green", href: "/admin/deliveries" },
   { label: "Services and MOT", desc: "Workshop bookings by day.", icon: Wrench, tone: "amber", href: "/admin/aftersales" },
   { label: "Call backs and MOT", desc: "Who is due, and who to ring.", icon: ShieldCheck, tone: "amber", href: "/admin/aftersales" },
-  { label: "Investments", desc: "Who put in what, car by car.", icon: HandCoins, tone: "navy", href: "/admin/invest", admin: true },
 ];
 
 const block = (height) => (
@@ -24,10 +24,8 @@ const block = (height) => (
 );
 
 export default function DealerHomePage() {
-  const { version, period, isAdmin } = useApp();
+  const { version, period } = useApp();
   const load = useLoad(() => api.get("/admin/api/dealer/summary", { p: period.id }), [version, period.id]);
-  // Investments are for admins only; users never ask for them.
-  const inv = useLoad(() => (isAdmin ? api.get("/admin/api/investments/summary") : Promise.resolve(null)), [version, isAdmin]);
   const d = load.data;
 
   if (!d) {
@@ -43,7 +41,7 @@ export default function DealerHomePage() {
     return (
       <div className="stack dk-home">
         <Header />
-        {block(140)}
+        {block(300)}
         <div className="dk-home-bento">{block(150)}{block(150)}{block(150)}{block(150)}{block(150)}{block(150)}</div>
         {block(200)}
       </div>
@@ -72,6 +70,8 @@ export default function DealerHomePage() {
       <Header sub={todayLong} />
 
       {load.error && <Alert tone="error" title="Showing the last loaded figures">{load.error.message}</Alert>}
+
+      {d.trend && <ProfitChart trend={d.trend} />}
 
       <div className="dk-home-bento">
         <section className="dk-home-cta" aria-label="Price up a car">
@@ -134,8 +134,6 @@ export default function DealerHomePage() {
         </button>
       </div>
 
-      {isAdmin && inv.data && <InvestTile s={inv.data} />}
-
       <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
         {invoices.length ? (
           invoices.map((inv) => (
@@ -155,9 +153,9 @@ export default function DealerHomePage() {
         )}
       </Panel>
 
-      <div className="dk-home-kit-head">Dealer kit</div>
+      <div className="dk-home-kit-head">Dealer</div>
       <div className="dk-home-kit">
-        {KIT.filter((k) => !k.admin || isAdmin).map((k) => (
+        {KIT.map((k) => (
           <button key={k.label} type="button" className={`dk-home-kit-card is-${k.tone}`} onClick={() => go(k.href)}>
             <span className="dk-home-kit-icon"><k.icon size={18} /></span>
             <span className="dk-home-kit-text">
@@ -234,22 +232,28 @@ export default function DealerHomePage() {
           width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; color: #fff;
           background: #B45309; flex: none;
         }
-        .dk-home-invest {
-          position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 14px; text-align: left;
-          font: inherit; color: #fff; background: #1E3470; border: 0; border-radius: var(--radius, 16px); padding: 20px; cursor: pointer;
+        .dk-home-chart { background: var(--panel); border-radius: var(--radius, 16px); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+        .dk-home-chart-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+        .dk-home-hero { display: block; font-size: clamp(30px, 5vw, 42px); font-weight: 600; line-height: 1.1; margin-top: 4px; }
+        .dk-home-hero.is-loss, .dk-home-stats .is-loss { color: var(--red); }
+        .dk-home-pill { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; white-space: nowrap; }
+        .dk-home-pill.is-up { background: #DDF2E4; color: #14532D; }
+        .dk-home-pill.is-down { background: #FBE1DE; color: #A3221B; }
+        .dk-home-plot { min-width: 0; overflow: hidden; }
+        .dk-home-plot svg { display: block; width: 100%; height: auto; }
+        .dk-home-axis { display: flex; justify-content: space-between; margin-top: 4px; }
+        .dk-home-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dk-home-draw 1.1s ease-out forwards; }
+        .dk-home-area, .dk-home-dot { opacity: 0; animation: dk-home-fade .5s ease-out .7s forwards; }
+        @keyframes dk-home-draw { to { stroke-dashoffset: 0; } }
+        @keyframes dk-home-fade { to { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) {
+          .dk-home-line { animation: none; stroke-dashoffset: 0; }
+          .dk-home-area, .dk-home-dot { animation: none; opacity: 1; }
         }
-        .dk-home-invest::after {
-          content: ""; position: absolute; right: -60px; top: -90px; width: 220px; height: 220px;
-          border-radius: 50%; background: rgba(255, 255, 255, .06); pointer-events: none;
-        }
-        .dk-home-invest-h { display: flex; align-items: center; gap: 12px; }
-        .dk-home-invest-h b { display: block; font-weight: 500; font-size: 17px; }
-        .dk-home-invest-h small, .dk-home-invest-d small { color: #C9D2E8; font-size: 13px; }
-        .dk-home-invest-go { margin-left: auto; position: relative; z-index: 1; }
-        .dk-home-invest-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; position: relative; z-index: 1; }
-        .dk-home-invest-d { display: flex; flex-direction: column; gap: 2px; background: rgba(255, 255, 255, .09); border-radius: 12px; padding: 12px 14px; min-width: 0; }
-        .dk-home-invest-d strong { font-size: 24px; font-weight: 600; }
-        .dk-home-invest-note { font-size: 13px; color: #FCD34D; }
+        .dk-home-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 14px; border-top: 1px solid rgba(17, 17, 17, .08); }
+        .dk-home-stats div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .dk-home-stats b { font-size: 20px; font-weight: 600; }
+        .dk-home-stats span { font-size: 13px; color: var(--muted); }
         .dk-home-inv { display: inline-flex; gap: 8px; align-items: center; }
         .dk-home-inv.is-void { color: var(--muted); text-decoration: line-through; }
         .dk-home-kit-head { font-size: 16px; font-weight: 500; margin-top: 4px; }
@@ -281,36 +285,98 @@ export default function DealerHomePage() {
           .dk-home-cta { grid-column: 1 / -1; }
         }
         @media (max-width: 560px) {
-          .dk-home-bento, .dk-home-kit, .dk-home-invest-g { grid-template-columns: minmax(0, 1fr); }
+          .dk-home-bento, .dk-home-kit { grid-template-columns: minmax(0, 1fr); }
           .dk-home-cta { grid-column: auto; }
           .dk-home-chip { width: 40px; height: 40px; border-radius: 12px; }
+          .dk-home-chart { padding: 16px; }
+          .dk-home-stats b { font-size: 17px; }
+          .dk-home-tile { padding: 16px; }
+          .dk-home-big { font-size: 28px; }
         }
       `}</style>
     </div>
   );
 }
 
-// Each director's total from the Investments page, in the navy style of the Price up a car card.
-function InvestTile({ s }) {
-  const t = s.totals || [];
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+// Counts a money figure up from 0 once it first shows (skipped when motion is reduced).
+function useCountUp(target) {
+  const [v, setV] = useState(reducedMotion() ? target : 0);
+  useEffect(() => {
+    if (reducedMotion()) { setV(target); return undefined; }
+    let raf, t0;
+    const step = (t) => {
+      t0 ??= t;
+      const k = Math.min(1, (t - t0) / 900);
+      setV(target * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return v;
+}
+
+// Profit over the last 30 days: a running total that draws in, with the total counting up.
+function ProfitChart({ trend }) {
+  const total = Number(trend.total) || 0;
+  const prev = Number(trend.previous) || 0;
+  const shown = useCountUp(total);
+  const wrap = useRef(null);
+  const [w, setW] = useState(600);
+  useEffect(() => {
+    if (!wrap.current || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
+    ro.observe(wrap.current);
+    return () => ro.disconnect();
+  }, []);
+  let run = 0;
+  const pts = trend.days.map((x) => (run += Number(x.profit) || 0));
+  const H = 160, pad = 8;
+  const hi = Math.max(0, ...pts), lo = Math.min(0, ...pts), span = hi - lo || 1;
+  const y = (v) => pad + (H - pad * 2) * (1 - (v - lo) / span);
+  const x = (i) => (i / Math.max(1, pts.length - 1)) * w;
+  const line = pts.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  const colour = total < 0 ? "var(--red)" : "#15803D";
+  const change = prev > 0 ? Math.round(((total - prev) / prev) * 100) : null;
+  const first = trend.days[0]?.date, last = trend.days[trend.days.length - 1]?.date;
   return (
-    <button type="button" className="dk-home-invest" onClick={() => go("/admin/invest")}>
-      <span className="dk-home-invest-h">
-        <span className="dk-home-cta-icon"><HandCoins size={18} /></span>
-        <span><b>Investments</b><small>Made so far, after business expenses</small></span>
-        <ArrowRight size={18} className="dk-home-invest-go" />
-      </span>
-      <span className="dk-home-invest-g">
-        {(s.directors || []).map((name, i) => (
-          <span key={i} className="dk-home-invest-d">
-            <small>{name}</small>
-            <strong className="num">{money(t[i]?.made || 0)}</strong>
-            <small>{money(t[i]?.in_cars || 0)} still in unsold cars</small>
+    <section className="dk-home-chart" aria-label="Profit, last 30 days">
+      <div className="dk-home-chart-top">
+        <div>
+          <span className="dk-home-label"><span>Profit, last 30 days</span></span>
+          <strong className={`dk-home-hero num ${total < 0 ? "is-loss" : ""}`}>{money(shown)}</strong>
+        </div>
+        {change !== null && (
+          <span className={`dk-home-pill ${change < 0 ? "is-down" : "is-up"}`}>
+            {change >= 0 ? "Up" : "Down"} {Math.abs(change)}% on the 30 days before
           </span>
-        ))}
-      </span>
-      {s.not_split > 0 && <span className="dk-home-invest-note">{s.not_split} not split yet</span>}
-    </button>
+        )}
+      </div>
+      <div className="dk-home-plot" ref={wrap}>
+        <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img"
+          aria-label={`Profit over the last 30 days, ${money(total)} in total`}>
+          <defs>
+            <linearGradient id="dk-home-area" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={colour} stopOpacity=".18" /><stop offset="1" stopColor={colour} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[0.25, 0.5, 0.75].map((g) => <line key={g} x1="0" x2={w} y1={H * g} y2={H * g} stroke="rgba(17,17,17,.08)" strokeDasharray="3 5" />)}
+          {lo < 0 && <line x1="0" x2={w} y1={y(0)} y2={y(0)} stroke="rgba(17,17,17,.25)" />}
+          <path d={`${line} L${w} ${H} L0 ${H} Z`} fill="url(#dk-home-area)" className="dk-home-area" />
+          <path key={`${w}-${total}`} d={line} fill="none" stroke={colour} strokeWidth="3" strokeLinejoin="round"
+            strokeLinecap="round" pathLength="1" className="dk-home-line" />
+          <circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1] || 0)} r="5" fill={colour} stroke="#fff" strokeWidth="2" className="dk-home-dot" />
+        </svg>
+        <div className="dk-home-axis muted small"><span>{shortDate(first)}</span><span>Today</span></div>
+      </div>
+      <div className="dk-home-stats">
+        <div><b className="num">{trend.cars}</b><span>{trend.cars === 1 ? "car sold" : "cars sold"}</span></div>
+        <div><b className="num">{money(trend.takings || 0)}</b><span>taken</span></div>
+        <div><b className={`num ${Number(trend.per_car) < 0 ? "is-loss" : ""}`}>{trend.per_car == null ? "None yet" : money(trend.per_car)}</b><span>profit per car</span></div>
+      </div>
+    </section>
   );
 }
 

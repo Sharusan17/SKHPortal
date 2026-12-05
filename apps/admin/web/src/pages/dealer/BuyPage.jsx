@@ -277,14 +277,27 @@ export default function BuyPage() {
         .dk-buy-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 20px; text-align: center; }
         .dk-buy-empty .empty { border: 0; }
         @media (max-width: 960px) {
-          .dk-buy-body { grid-template-columns: 1fr; }
+          .dk-buy-body { grid-template-columns: minmax(0, 1fr); }
           .dk-buy-calc { position: static; }
+          .dk-buy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+          .dk-buy-max, .dk-buy-profit { flex-wrap: wrap; }
         }
-        @media (max-width: 560px) {
-          .dk-buy-cards { grid-template-columns: 1fr; }
-          .dk-buy-grid { grid-template-columns: 1fr; }
+        @media (max-width: 600px) {
+          .dk-buy-head-text { min-width: 0; }
+          .dk-buy-calc-head { flex-wrap: wrap; }
+          .dk-buy-cards { grid-template-columns: minmax(0, 1fr); }
+          .dk-buy-grid { grid-template-columns: minmax(0, 1fr); }
           .dk-buy-head-actions { width: 100%; justify-content: space-between; }
           .dk-buy-profit-num { font-size: 26px; }
+          .dk-buy .input { min-height: 40px; min-width: 0; max-width: 100%; }
+          .dk-buy .btn { min-height: 40px; }
+          .dk-buy .segmented { display: flex; width: 100%; }
+          .dk-buy .segmented button { flex: 1 1 auto; min-height: 40px; justify-content: center; padding: 6px 8px; white-space: nowrap; }
+          .dk-buy-title, .dk-buy-meta, .dk-buy-ask, .dk-buy-hint, .dk-buy-row span:first-child, .dk-buy-confirm p, .dk-buy-badge {
+            overflow-wrap: anywhere; }
+          .dk-buy-row > :last-child { flex: none; white-space: nowrap; }
+          .dk-buy-max > div { flex: 1 1 160px; min-width: 0; }
+          .dk-buy-actions .btn, .dk-buy-confirm .btn { flex: 1 1 auto; }
         }
       `}</style>
 

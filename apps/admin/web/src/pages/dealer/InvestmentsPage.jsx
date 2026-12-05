@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, HandCoins, Pencil } from "lucide-react";
-import { Alert, Badge, Button, Empty, Input, MoneyInput, Segmented, useAction, useLoad } from "../../components/ui.jsx";
+import { ChevronDown, HandCoins } from "lucide-react";
+import { Alert, Badge, Button, Empty, MoneyInput, Segmented, useAction, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
 import { money, plural, shortDate } from "../../format.js";
@@ -56,7 +56,7 @@ function Investments({ data, setData, reload }) {
 
   return (
     <div className="stack dk-inv">
-      <Header actions={<Names directors={dirs} onSaved={reload} />} />
+      <Header />
 
       <div className="dk-inv-dirs">
         {data.totals.map((t, i) => (
@@ -92,7 +92,7 @@ function Investments({ data, setData, reload }) {
   );
 }
 
-function Header({ actions }) {
+function Header() {
   return (
     <div className="dk-inv-head">
       <span className="dk-inv-chip" aria-hidden="true"><HandCoins size={22} /></span>
@@ -100,7 +100,6 @@ function Header({ actions }) {
         <h1>Investments</h1>
         <p className="muted">What each of you put into every car, and what you've each made.</p>
       </div>
-      {actions}
       <InvStyles />
     </div>
   );
@@ -262,36 +261,11 @@ function Expenses({ rows, label, dirs, busy, onSplit }) {
   );
 }
 
-function Names({ directors, onSaved }) {
-  const [open, setOpen] = useState(false);
-  const [names, setNames] = useState(directors);
-  const [run, busy] = useAction();
-  useEffect(() => setNames(directors), [directors]);
-  if (!open) return <Button icon={Pencil} size="sm" onClick={() => setOpen(true)}>Directors' names</Button>;
-  const save = async (e) => {
-    e.preventDefault();
-    const res = await run(() => api.put("/admin/api/investments/directors", { names }), { quiet: true });
-    if (res) { setOpen(false); onSaved(); }
-  };
-  return (
-    <form className="dk-inv-names" onSubmit={save}>
-      {names.map((v, i) => (
-        <Input key={i} aria-label={`Director ${i + 1}`} value={v} required
-          onChange={(e) => setNames((x) => x.map((y, j) => (j === i ? e.target.value : y)))} />
-      ))}
-      <Button variant="primary" size="sm" busy={busy} type="submit">Save</Button>
-      <Button size="sm" type="button" onClick={() => setOpen(false)}>Cancel</Button>
-    </form>
-  );
-}
-
 function InvStyles() {
   return (
     <style>{`
       .dk-inv-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
       .dk-inv-chip { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: #14244F; color: #fff; flex: none; }
-      .dk-inv-names { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-      .dk-inv-names .input { width: 160px; }
       .dk-inv-dirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
       .dk-inv-dir { position: relative; overflow: hidden; background: #14244F; color: #fff; border-radius: var(--radius, 16px); padding: 22px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
       .dk-inv-dir.is-alt { background: #1E3470; }
