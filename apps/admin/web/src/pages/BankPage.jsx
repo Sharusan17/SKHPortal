@@ -152,10 +152,18 @@ function KeepOpen({ title, icon: IconC, children }) {
 // ---------------------------------------------------------------- transactions
 
 function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, invoices, search }) {
-  const { refresh } = useApp();
+  const { refresh, isAdmin, version } = useApp();
   const toast = useToast();
   const [run, busy] = useAction();
   const [onlyUncat, setOnlyUncat] = useState(false);
+  // Admins can tag an Exclude line as one director's capital (it shows on Investments).
+  const [capital, setCapital] = useState(null); // { directors, tags: { txnId: slot } }
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    let live = true;
+    api.get("/admin/api/investments/capital-txns").then((r) => { if (live) setCapital(r); }).catch(() => {});
+    return () => { live = false; };
+  }, [isAdmin, version]);
 
   if (txns.length === 0) {
     return <Alert tone="info">No bank transactions in {quarter.label}. Import a Tide CSV or Barclays PDF in the Import statement tab.</Alert>;
@@ -254,6 +262,32 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
     if (!window.confirm(`Take this line off invoice ${t.invoice_no}? The invoice will show ${money(Math.abs(t.amount))} less paid.`)) return;
     const res = await run(() => api.del(`/admin/api/transactions/${t.id}/pay-invoice`));
     if (res) refresh();
+  };
+
+  const tagCapital = async (t, v) => {
+    const slot = v === "" ? null : Number(v);
+    const res = await run(() => api.put(`/admin/api/investments/capital-txns/${t.id}`, { slot }), { quiet: true });
+    if (!res) return;
+    setCapital((c) => {
+      const tags = { ...c.tags };
+      if (slot === null) delete tags[t.id]; else tags[t.id] = slot;
+      return { ...c, tags };
+    });
+    toast("success", slot === null ? "No longer counted as capital." : `Counted as ${capital.directors[slot]}'s capital.`);
+  };
+
+  const capitalCell = (t) => {
+    if (!capital || t.category !== meta.exclude) return null;
+    const slot = capital.tags[t.id];
+    const out = Number(t.amount) < 0;
+    const options = [
+      { value: "", label: "Not capital" },
+      ...capital.directors.map((name, i) => ({ value: String(i), label: `${out ? "Capital back to" : "Capital from"} ${name}` })),
+    ];
+    return (
+      <Select aria-label="Director capital" options={options} value={slot === undefined ? "" : String(slot)}
+        disabled={busy} onChange={(v) => tagCapital(t, v)} />
+    );
   };
 
   // Only a Car sale line (or one not sorted yet) can pay an invoice. Any other money in, such as
@@ -368,7 +402,7 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
                     <input className="input" aria-label="Notes" value={d.notes}
                       onChange={(e) => edit(t, { notes: e.target.value })} />
                   </td>
-                  <td style={{ minWidth: 200 }}>{linkCell(t)}</td>
+                  <td style={{ minWidth: 200 }}>{capitalCell(t) && !t.car_id && !t.invoice_id ? capitalCell(t) : linkCell(t)}</td>
                 </tr>
                 </Fragment>
               );
