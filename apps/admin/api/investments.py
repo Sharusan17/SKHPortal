@@ -238,7 +238,7 @@ def overview(conn, period: core.Period | None = None) -> dict:
 
 
 def summary(conn) -> dict:
-    """The few figures Dealer home shows."""
+    """The few figures the Dealer home shows."""
     cars = car_rows(conn)
     all_exp = expense_rows(conn)
     return {"directors": directors(conn), "totals": totals(cars, all_exp),

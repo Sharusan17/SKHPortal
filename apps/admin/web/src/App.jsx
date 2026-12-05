@@ -44,7 +44,7 @@ const ACCOUNTS_PAGES = [
 ];
 
 const DEALER_PAGES = [
-  { id: "dealer", label: "Dealer home", icon: LayoutGrid, Component: DealerHomePage },
+  { id: "dealer", label: "Home", icon: LayoutGrid, Component: DealerHomePage },
   { id: "stock", label: "Stock Book", icon: Car, Component: StockPage },
   { id: "invoices", label: "Create Invoice", icon: ReceiptPoundSterling, Component: InvoicesPage },
   { id: "buy", label: "Cars to Buy", icon: Calculator, Component: BuyPage },
@@ -233,43 +233,35 @@ function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, 
   );
 }
 
-// The two sides of the app as two tiles: the one you're on is navy. `compact` is the top-bar
-// version shown on phones, where the sidebar is tucked away in the menu.
+// The two sides of the app as one slim toggle, in the sidebar's own style: the side you're on
+// is a white pill. `compact` is the top-bar copy shown on phones, where the sidebar is tucked away.
 function SideSwitch({ side, compact = false }) {
   return (
     <div className={`side-switch ${compact ? "is-compact" : ""}`} role="group" aria-label="Choose side">
       {Object.entries(SIDES).map(([key, s]) => (
         <button key={key} type="button" className={side === key ? "active" : ""}
           aria-pressed={side === key} onClick={() => { if (side !== key) navigate(s.home); }}>
-          <span className="side-switch-ic"><s.icon size={compact ? 15 : 17} /></span>
-          <span className="side-switch-txt"><b>{s.label}</b>{!compact && <small>{s.sub}</small>}</span>
+          <s.icon size={16} aria-hidden="true" />
+          <span>{s.label}</span>
         </button>
       ))}
       <style>{`
-        .side-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 16px; background: var(--panel-2); }
+        .side-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 12px; background: var(--panel-2); }
         .side-switch button {
-          display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; text-align: left;
-          font: inherit; color: var(--ink); background: transparent; border: 0; border-radius: 12px; padding: 10px; cursor: pointer;
-          transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+          display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; min-width: 0; padding: 0 10px;
+          font: inherit; font-size: 14px; font-weight: 400; color: var(--muted); background: transparent; border: 0;
+          border-radius: 9px; cursor: pointer; white-space: nowrap; transition: background .18s ease, color .18s ease, box-shadow .18s ease;
         }
-        .side-switch button:hover:not(.active) { background: rgba(255, 255, 255, .7); }
+        .side-switch button:hover:not(.active) { color: var(--ink); }
         .side-switch button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-        .side-switch button.active { background: #14244F; color: #fff; box-shadow: 0 6px 16px rgba(20, 36, 79, .25); }
-        .side-switch-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: #fff; color: #14244F; flex: none; }
-        .side-switch button.active .side-switch-ic { background: rgba(255, 255, 255, .16); color: #fff; }
-        .side-switch-txt { display: flex; flex-direction: column; min-width: 0; }
-        .side-switch-txt b { font-weight: 600; font-size: 14px; white-space: nowrap; }
-        .side-switch-txt small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .side-switch button.active small { color: #C9D2E8; }
-        .side-switch.is-compact { display: none; padding: 3px; border-radius: 12px; gap: 3px; }
-        .side-switch.is-compact button { flex-direction: row; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; min-height: 36px; }
-        .side-switch.is-compact .side-switch-ic { width: auto; height: auto; background: none; color: inherit; }
-        .side-switch.is-compact .side-switch-txt b { font-size: 13px; font-weight: 500; }
+        .side-switch button.active { background: #fff; color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(17, 17, 17, .08), 0 2px 8px rgba(17, 17, 17, .06); }
+        .side-switch button.active svg { color: #14244F; }
+        .side-switch.is-compact { display: none; }
         @media (max-width: 900px) {
           .topbar { flex-wrap: wrap; }
           .side-switch.is-compact { display: grid; order: 10; flex: 1 1 100%; min-width: 0; }
         }
-        @media (max-width: 360px) { .side-switch.is-compact .side-switch-ic { display: none; } }
+        @media (prefers-reduced-motion: reduce) { .side-switch button { transition: none; } }
       `}</style>
     </div>
   );
