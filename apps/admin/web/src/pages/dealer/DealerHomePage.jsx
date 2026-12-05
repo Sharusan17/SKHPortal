@@ -297,19 +297,19 @@ function InvestTile({ s }) {
     <button type="button" className="dk-home-invest" onClick={() => go("/admin/invest")}>
       <span className="dk-home-invest-h">
         <span className="dk-home-cta-icon"><HandCoins size={18} /></span>
-        <span><b>Investments</b><small>Total from sold cars and shared costs</small></span>
+        <span><b>Investments</b><small>Made so far, after business expenses</small></span>
         <ArrowRight size={18} className="dk-home-invest-go" />
       </span>
       <span className="dk-home-invest-g">
         {(s.directors || []).map((name, i) => (
           <span key={i} className="dk-home-invest-d">
             <small>{name}</small>
-            <strong className="num">{money(t[i]?.total || 0)}</strong>
+            <strong className="num">{money(t[i]?.made || 0)}</strong>
             <small>{money(t[i]?.in_cars || 0)} still in unsold cars</small>
           </span>
         ))}
       </span>
-      {s.unset > 0 && <span className="dk-home-invest-note">{plural(s.unset, "car")} in stock with no split set yet</span>}
+      {s.not_split > 0 && <span className="dk-home-invest-note">{s.not_split} not split yet</span>}
     </button>
   );
 }

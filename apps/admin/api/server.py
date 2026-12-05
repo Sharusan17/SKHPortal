@@ -1306,7 +1306,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     # ---------------------------------------------------------------- dealer kit
 
     dealer.register(app, db, biz, period)
-    investments.register(app, db)
+    investments.register(app, db, period)
 
     # ---------------------------------------------------------------- front end
 
