@@ -294,3 +294,21 @@ def test_profit_trend_counts_the_last_30_days_and_the_30_before():
     assert t["cars"] == 2 and t["takings"] == "13000.00" and t["per_car"] == "200.00"
     empty = dealer.profit_trend(None, today, [])
     assert empty["total"] == "0.00" and empty["per_car"] is None
+
+
+def test_customer_summary_counts_new_this_month():
+    customers = [
+        {"name": "Amira Khan", "invoices": [{"invoice_date": "2026-12-01"}]},
+        {"name": "Tom Reeves", "invoices": [{"invoice_date": "2026-12-02"}, {"invoice_date": "2025-03-01"}]},
+        {"name": "Grace Bennett", "invoices": [{"invoice_date": "2026-11-20"}]},
+        {"name": "Lee", "invoices": []},
+        {"name": "Fifth", "invoices": [{"invoice_date": None}]},
+    ]
+    s = dealer.customer_summary(customers, date(2026, 12, 3))
+    assert s == {"count": 5, "new_this_month": 1, "recent": ["Amira Khan", "Tom Reeves", "Grace Bennett", "Lee"]}
+
+
+def test_profit_trend_average_days_in_stock():
+    cars = [{"sale_date": date(2026, 12, 1), "profit": Decimal("10"), "takings": Decimal("1"), "days_in_stock": 20},
+            {"sale_date": date(2026, 12, 2), "profit": Decimal("10"), "takings": Decimal("1"), "days_in_stock": 27}]
+    assert dealer.profit_trend(None, date(2026, 12, 3), cars)["avg_days"] == 24
