@@ -1,4 +1,4 @@
-"""Dealer kit: cars to buy, deliveries, bookings, call backs, MOT reminders and the dealer summary.
+"""Dealer: cars to buy, deliveries, bookings, call backs, MOT reminders and the dealer summary.
 
 Tables sit beside the accounting ones in the admin schema, created at connect (see `ensure`).
 Money is stored as TEXT like the rest of the app, and VAT, invoice totals and payments are
@@ -593,7 +593,7 @@ def customer_summary(customers: list[dict], today: date) -> dict:
 
 
 def dealer_summary(conn, period: core.Period | None = None, today: date | None = None) -> dict:
-    """The dealer home: stock and sales (from home_summary), and what needs doing next."""
+    """Dealer home: stock and sales (from home_summary), and what needs doing next."""
     today = today or _today()
     home = core.home_summary(conn, today=today, period=period)
     deliveries = delivery_list(conn, today)["cars"]
