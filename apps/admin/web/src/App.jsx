@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2, CalendarClock, CalendarCheck, CalendarX, CheckCircle2, Circle, Car, ArrowLeftRight,
-  BarChart3, Calculator, ClipboardCheck, Flag, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
+  BarChart3, Calculator, ClipboardCheck, Flag, HandCoins, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
   ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench,
 } from "lucide-react";
 import { api } from "./api.js";
@@ -29,6 +29,7 @@ import BuyPage from "./pages/dealer/BuyPage.jsx";
 import CustomersPage from "./pages/dealer/CustomersPage.jsx";
 import DeliveriesPage from "./pages/dealer/DeliveriesPage.jsx";
 import AftersalesPage from "./pages/dealer/AftersalesPage.jsx";
+import InvestmentsPage from "./pages/dealer/InvestmentsPage.jsx";
 
 // The two sides of the sidebar switch. Accounts is the website as it was; Dealer kit is the
 // showroom tools. Each side has its own pages and its own home.
@@ -49,6 +50,7 @@ const DEALER_PAGES = [
   { id: "customers", label: "Customers", icon: Users, Component: CustomersPage },
   { id: "deliveries", label: "Deliveries", icon: Truck, Component: DeliveriesPage },
   { id: "aftersales", label: "Services and MOT", icon: Wrench, Component: AftersalesPage },
+  { id: "invest", label: "Investments", icon: HandCoins, Component: InvestmentsPage }, // admins only
 ];
 
 const SIDES = {

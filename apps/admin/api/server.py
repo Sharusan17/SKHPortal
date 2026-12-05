@@ -27,6 +27,7 @@ import lookups
 import users
 import flags
 import dealer
+import investments
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -165,6 +166,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     users.ensure(conn)
     flags.ensure(conn)
     dealer.ensure(conn)
+    investments.ensure(conn)
     # Page requests each borrow one of a few connections, so they run side by side.
     pool = dbconn.Pool(conn, size=max(1, int(os.environ.get("ADMIN_DB_POOL", "4"))))
 
@@ -1304,6 +1306,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     # ---------------------------------------------------------------- dealer kit
 
     dealer.register(app, db, biz, period)
+    investments.register(app, db)
 
     # ---------------------------------------------------------------- front end
 

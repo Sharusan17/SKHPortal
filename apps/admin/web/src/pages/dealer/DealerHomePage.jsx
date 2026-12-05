@@ -1,4 +1,4 @@
-import { ArrowRight, Calculator, Car, FileText, LayoutGrid, PoundSterling, Package, Phone, Truck, Users, Wrench, ShieldCheck, TrendingUp } from "lucide-react";
+import { ArrowRight, Calculator, Car, FileText, HandCoins, LayoutGrid, PoundSterling, Package, Phone, Truck, Users, Wrench, ShieldCheck, TrendingUp } from "lucide-react";
 import { Alert, Badge, Button, Empty, ListRow, Panel, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
@@ -16,6 +16,7 @@ const KIT = [
   { label: "Deliveries", desc: "Deposit to handover, step by step.", icon: Truck, tone: "green", href: "/admin/deliveries" },
   { label: "Services and MOT", desc: "Workshop bookings by day.", icon: Wrench, tone: "amber", href: "/admin/aftersales" },
   { label: "Call backs and MOT", desc: "Who is due, and who to ring.", icon: ShieldCheck, tone: "amber", href: "/admin/aftersales" },
+  { label: "Investments", desc: "Who put in what, car by car.", icon: HandCoins, tone: "navy", href: "/admin/invest", admin: true },
 ];
 
 const block = (height) => (
@@ -23,8 +24,10 @@ const block = (height) => (
 );
 
 export default function DealerHomePage() {
-  const { version, period } = useApp();
+  const { version, period, isAdmin } = useApp();
   const load = useLoad(() => api.get("/admin/api/dealer/summary", { p: period.id }), [version, period.id]);
+  // Investments are for admins only; users never ask for them.
+  const inv = useLoad(() => (isAdmin ? api.get("/admin/api/investments/summary") : Promise.resolve(null)), [version, isAdmin]);
   const d = load.data;
 
   if (!d) {
@@ -131,6 +134,8 @@ export default function DealerHomePage() {
         </button>
       </div>
 
+      {isAdmin && inv.data && <InvestTile s={inv.data} />}
+
       <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
         {invoices.length ? (
           invoices.map((inv) => (
@@ -152,7 +157,7 @@ export default function DealerHomePage() {
 
       <div className="dk-home-kit-head">Dealer kit</div>
       <div className="dk-home-kit">
-        {KIT.map((k) => (
+        {KIT.filter((k) => !k.admin || isAdmin).map((k) => (
           <button key={k.label} type="button" className={`dk-home-kit-card is-${k.tone}`} onClick={() => go(k.href)}>
             <span className="dk-home-kit-icon"><k.icon size={18} /></span>
             <span className="dk-home-kit-text">
@@ -229,6 +234,22 @@ export default function DealerHomePage() {
           width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; color: #fff;
           background: #B45309; flex: none;
         }
+        .dk-home-invest {
+          position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 14px; text-align: left;
+          font: inherit; color: #fff; background: #1E3470; border: 0; border-radius: var(--radius, 16px); padding: 20px; cursor: pointer;
+        }
+        .dk-home-invest::after {
+          content: ""; position: absolute; right: -60px; top: -90px; width: 220px; height: 220px;
+          border-radius: 50%; background: rgba(255, 255, 255, .06); pointer-events: none;
+        }
+        .dk-home-invest-h { display: flex; align-items: center; gap: 12px; }
+        .dk-home-invest-h b { display: block; font-weight: 500; font-size: 17px; }
+        .dk-home-invest-h small, .dk-home-invest-d small { color: #C9D2E8; font-size: 13px; }
+        .dk-home-invest-go { margin-left: auto; position: relative; z-index: 1; }
+        .dk-home-invest-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; position: relative; z-index: 1; }
+        .dk-home-invest-d { display: flex; flex-direction: column; gap: 2px; background: rgba(255, 255, 255, .09); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+        .dk-home-invest-d strong { font-size: 24px; font-weight: 600; }
+        .dk-home-invest-note { font-size: 13px; color: #FCD34D; }
         .dk-home-inv { display: inline-flex; gap: 8px; align-items: center; }
         .dk-home-inv.is-void { color: var(--muted); text-decoration: line-through; }
         .dk-home-kit-head { font-size: 16px; font-weight: 500; margin-top: 4px; }
@@ -260,12 +281,36 @@ export default function DealerHomePage() {
           .dk-home-cta { grid-column: 1 / -1; }
         }
         @media (max-width: 560px) {
-          .dk-home-bento, .dk-home-kit { grid-template-columns: minmax(0, 1fr); }
+          .dk-home-bento, .dk-home-kit, .dk-home-invest-g { grid-template-columns: minmax(0, 1fr); }
           .dk-home-cta { grid-column: auto; }
           .dk-home-chip { width: 40px; height: 40px; border-radius: 12px; }
         }
       `}</style>
     </div>
+  );
+}
+
+// Each director's total from the Investments page, in the navy style of the Price up a car card.
+function InvestTile({ s }) {
+  const t = s.totals || [];
+  return (
+    <button type="button" className="dk-home-invest" onClick={() => go("/admin/invest")}>
+      <span className="dk-home-invest-h">
+        <span className="dk-home-cta-icon"><HandCoins size={18} /></span>
+        <span><b>Investments</b><small>Total from sold cars and shared costs</small></span>
+        <ArrowRight size={18} className="dk-home-invest-go" />
+      </span>
+      <span className="dk-home-invest-g">
+        {(s.directors || []).map((name, i) => (
+          <span key={i} className="dk-home-invest-d">
+            <small>{name}</small>
+            <strong className="num">{money(t[i]?.total || 0)}</strong>
+            <small>{money(t[i]?.in_cars || 0)} still in unsold cars</small>
+          </span>
+        ))}
+      </span>
+      {s.unset > 0 && <span className="dk-home-invest-note">{plural(s.unset, "car")} in stock with no split set yet</span>}
+    </button>
   );
 }
 
