@@ -562,7 +562,7 @@ def profit_trend(conn, today: date | None = None, cars: list[dict] | None = None
     before = start - timedelta(days=TREND_DAYS)
     cars = cars if cars is not None else core.car_overview(conn, today)
     days = {start + timedelta(days=i): Decimal("0") for i in range(TREND_DAYS)}
-    count, takings, prev = 0, Decimal("0"), Decimal("0")
+    count, takings, prev, stock_days = 0, Decimal("0"), Decimal("0"), []
     for c in cars:
         sold = core.to_date(c["sale_date"]) if c["sale_date"] else None
         if sold is None or c["profit"] is None:
@@ -571,6 +571,8 @@ def profit_trend(conn, today: date | None = None, cars: list[dict] | None = None
             days[sold] += c["profit"]
             count += 1
             takings += c["takings"] or Decimal("0")
+            if c.get("days_in_stock") is not None:
+                stock_days.append(c["days_in_stock"])
         elif before <= sold < start:
             prev += c["profit"]
     total = sum(days.values(), Decimal("0"))
@@ -578,7 +580,16 @@ def profit_trend(conn, today: date | None = None, cars: list[dict] | None = None
         "days": [{"date": d.isoformat(), "profit": _fmt(p)} for d, p in sorted(days.items())],
         "total": _fmt(total), "previous": _fmt(prev), "cars": count, "takings": _fmt(takings),
         "per_car": _fmt(total / count) if count else None,
+        "avg_days": round(sum(stock_days) / len(stock_days)) if stock_days else None,
     }
+
+
+def customer_summary(customers: list[dict], today: date) -> dict:
+    """How many customers, how many first bought this month, and the four most recent names."""
+    month = today.strftime("%Y-%m")
+    new = sum(1 for c in customers
+              if c["invoices"] and min(i["invoice_date"] or "9999" for i in c["invoices"]).startswith(month))
+    return {"count": len(customers), "new_this_month": new, "recent": [c["name"] for c in customers[:4]]}
 
 
 def dealer_summary(conn, period: core.Period | None = None, today: date | None = None) -> dict:
@@ -595,7 +606,10 @@ def dealer_summary(conn, period: core.Period | None = None, today: date | None =
         "stock": {"count": home["stock"]["count"], "paid": _fmt(home["stock"]["paid"])},
         "sold": {"count": home["sold"]["count"], "takings": _fmt(home["sold"]["takings"]),
                  "profit": _fmt(home["sold"]["profit"]), "label": home["sold"]["label"]},
-        "calls": {"open": len(open_calls), "late": sum(c["late"] for c in open_calls)},
+        "calls": {"open": len(open_calls), "late": sum(c["late"] for c in open_calls),
+                  "next": [{"name": c["name"], "due_at": c["due_at"], "late": c["late"]} for c in open_calls[:2]],
+                  "first_late": next((c["name"] for c in open_calls if c["late"]), None)},
+        "customers": customer_summary(customer_list(conn, today), today),
         "mots": {"due": len(due_mots), "not_reminded": sum(1 for m in due_mots if not m["reminded_at"])},
         "deliveries": {"open": sum(1 for r in deliveries if r["step"] < HANDED_OVER),
                        "late": sum(1 for r in deliveries if r["late"])},
