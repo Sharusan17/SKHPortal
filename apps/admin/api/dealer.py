@@ -551,6 +551,36 @@ def mot_reminded(conn, car_id: int) -> dict:
 
 # ---------------------------------------------------------------- summary
 
+TREND_DAYS = 30
+
+
+def profit_trend(conn, today: date | None = None, cars: list[dict] | None = None) -> dict:
+    """Profit on cars sold each day for the last 30 days (today included), with the 30 days before
+    for comparison. Profit is core.car_overview's, the Stock Book's figure."""
+    today = today or _today()
+    start = today - timedelta(days=TREND_DAYS - 1)
+    before = start - timedelta(days=TREND_DAYS)
+    cars = cars if cars is not None else core.car_overview(conn, today)
+    days = {start + timedelta(days=i): Decimal("0") for i in range(TREND_DAYS)}
+    count, takings, prev = 0, Decimal("0"), Decimal("0")
+    for c in cars:
+        sold = core.to_date(c["sale_date"]) if c["sale_date"] else None
+        if sold is None or c["profit"] is None:
+            continue
+        if start <= sold <= today:
+            days[sold] += c["profit"]
+            count += 1
+            takings += c["takings"] or Decimal("0")
+        elif before <= sold < start:
+            prev += c["profit"]
+    total = sum(days.values(), Decimal("0"))
+    return {
+        "days": [{"date": d.isoformat(), "profit": _fmt(p)} for d, p in sorted(days.items())],
+        "total": _fmt(total), "previous": _fmt(prev), "cars": count, "takings": _fmt(takings),
+        "per_car": _fmt(total / count) if count else None,
+    }
+
+
 def dealer_summary(conn, period: core.Period | None = None, today: date | None = None) -> dict:
     """The dealer home: stock and sales (from home_summary), and what needs doing next."""
     today = today or _today()
@@ -561,6 +591,7 @@ def dealer_summary(conn, period: core.Period | None = None, today: date | None =
     due_mots = mot_list(conn, 30, today)
     active = [b for b in buy_list(conn) if b["status"] in BUY_ACTIVE]
     return {
+        "trend": profit_trend(conn, today),
         "stock": {"count": home["stock"]["count"], "paid": _fmt(home["stock"]["paid"])},
         "sold": {"count": home["sold"]["count"], "takings": _fmt(home["sold"]["takings"]),
                  "profit": _fmt(home["sold"]["profit"]), "label": home["sold"]["label"]},

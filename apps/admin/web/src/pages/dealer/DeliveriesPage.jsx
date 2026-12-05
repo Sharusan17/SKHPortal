@@ -125,7 +125,7 @@ export default function DeliveriesPage() {
 
 function Header({ lateCount, loaded = true }) {
   return (
-    <div className="page-head">
+    <div className="page-head dk-del-head">
       <div className="dk-del-title">
         <span className="dk-del-chip" aria-hidden="true"><Truck size={22} /></span>
         <div>
@@ -259,6 +259,18 @@ function Style() {
       .dk-del-back:focus-visible, .dk-del-next:focus-visible { outline: none; box-shadow: var(--focus-ring); }
       .dk-del-done { font-size: 12.5px; font-weight: 500; color: ${GREEN}; background: var(--green-bg);
         border-radius: 999px; padding: 4px 12px; }
+      @media (max-width: 899px) {
+        .dk-del-head { flex-wrap: wrap; gap: 12px; min-width: 0; }
+        .dk-del-scroll { scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+        .dk-del-board { grid-template-columns: repeat(6, 85vw); }
+        .dk-del-col { scroll-snap-align: start; }
+        .dk-del-plate { white-space: normal; overflow-wrap: anywhere; }
+        .dk-del-money { flex-wrap: wrap; }
+        .dk-del-date { height: 40px; }
+        .dk-del-back { width: 40px; height: 40px; }
+        .dk-del-next { height: 40px; min-height: 40px; padding: 8px 12px; line-height: 1.25; white-space: normal;
+          overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+      }
       @media (max-width: 640px) {
         .dk-del-title h1 { font-size: 22px; }
       }

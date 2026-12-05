@@ -27,7 +27,7 @@ PERMISSIONS = {
     "stock": "Add and edit vehicles in the stock book",
     "expenses": "Add and edit expenses",
     "documents": "Attach and remove documents and receipts",
-    "dealer": "Dealer kit: cars to buy, deliveries, bookings, call backs and MOT reminders",
+    "dealer": "Dealer: cars to buy, deliveries, bookings, call backs and MOT reminders",
 }
 
 SCHEMA = """

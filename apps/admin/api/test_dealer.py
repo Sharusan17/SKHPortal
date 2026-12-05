@@ -276,3 +276,21 @@ def test_http_round_trip_and_errors(conn, client):
     assert client.delete(f"/api/dealer/buy/{item_id}").status_code == 200
     assert client.get("/api/dealer/calls").json() == {"calls": []}
     assert client.get("/api/dealer/mots", params={"days": 0}).status_code == 422
+
+
+def test_profit_trend_counts_the_last_30_days_and_the_30_before():
+    today = date(2026, 12, 3)
+    cars = [
+        {"sale_date": date(2026, 12, 3), "profit": Decimal("500"), "takings": Decimal("9000")},   # today
+        {"sale_date": date(2026, 11, 4), "profit": Decimal("-100"), "takings": Decimal("4000")},  # first day
+        {"sale_date": date(2026, 11, 3), "profit": Decimal("250"), "takings": Decimal("5000")},   # the 30 before
+        {"sale_date": None, "profit": None, "takings": None},                                     # in stock
+    ]
+    t = dealer.profit_trend(None, today, cars)
+    assert len(t["days"]) == 30
+    assert t["days"][0] == {"date": "2026-11-04", "profit": "-100.00"}
+    assert t["days"][-1] == {"date": "2026-12-03", "profit": "500.00"}
+    assert t["total"] == "400.00" and t["previous"] == "250.00"
+    assert t["cars"] == 2 and t["takings"] == "13000.00" and t["per_car"] == "200.00"
+    empty = dealer.profit_trend(None, today, [])
+    assert empty["total"] == "0.00" and empty["per_car"] is None
