@@ -14,6 +14,11 @@ A car or expense with no split saved yet counts as 50/50 between the original tw
 and 1; if one has been removed, the first two in the list), so anyone added later starts at 0%.
 It is flagged as not split.
 
+A car can also have fixed amounts: a director who put in, say, £4,762.05 towards the car has that
+much of everything paid on it, and the rest is split by the saved shares between the others. A
+cost added to the car later goes to the others. Their share of the car (and so of its profit) is
+the fixed amount over everything paid.
+
 Capital is what each director has put into the business: an amount typed in (money that didn't go
 through the bank) plus bank transactions tagged as theirs (money in adds, money out takes back).
 Left over to give = capital + made so far - still in unsold cars; all of them added up is what
@@ -41,6 +46,7 @@ LONDON = ZoneInfo("Europe/London")
 ZERO = Decimal("0")
 ONE = Decimal("1")
 PLACES = Decimal("0.0001")
+FINE = Decimal("0.00000001")
 MAX_DIRECTORS = 12
 
 # The old two-person tables are kept (never dropped) and only read once, to carry their data over.
@@ -91,6 +97,13 @@ CREATE TABLE IF NOT EXISTS investment_capital_tags (
     txn_id INTEGER PRIMARY KEY REFERENCES transactions(id) ON DELETE CASCADE,
     person INTEGER NOT NULL,
     updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS investment_fixed (
+    car_id INTEGER NOT NULL,
+    person INTEGER NOT NULL,
+    amount TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (car_id, person)
 );
 CREATE TABLE IF NOT EXISTS investment_meta (
     key TEXT PRIMARY KEY,
@@ -231,6 +244,7 @@ def suggestions(conn, ppl: list[dict] | None = None) -> list[str]:
 def _in_use(conn, pid: int) -> bool:
     return bool(
         conn.execute("SELECT 1 FROM investment_shares WHERE person = ? LIMIT 1", (pid,)).fetchone()
+        or conn.execute("SELECT 1 FROM investment_fixed WHERE person = ? LIMIT 1", (pid,)).fetchone()
         or conn.execute("SELECT 1 FROM investment_capital_tags WHERE person = ? LIMIT 1", (pid,)).fetchone()
         or any(Decimal(r["amount"]) for r in conn.execute(
             "SELECT amount FROM investment_capital_typed WHERE person = ?", (pid,))))
@@ -349,21 +363,45 @@ def _lines(c: dict) -> list[dict]:
     return out
 
 
+def effective(paid: Decimal, fixed: dict[int, Decimal], rest: dict[int, Decimal]) -> dict[int, Decimal]:
+    """Each director's share of a car with fixed amounts: fixed / paid, plus their saved share of
+    what's left after the fixed amounts. Fixed amounts above what was paid are scaled down to it;
+    with nobody sharing the rest, it goes to the fixed directors in proportion."""
+    if not fixed:
+        return rest
+    total_fixed = sum(fixed.values(), ZERO)
+    if paid <= 0 or total_fixed >= paid or not rest:
+        return _fit({k: (v / total_fixed).quantize(PLACES) for k, v in fixed.items()}) if total_fixed else rest
+    left = (paid - total_fixed) / paid
+    out = {k: v / paid for k, v in fixed.items()}
+    for k, v in rest.items():
+        out[k] = out.get(k, ZERO) + v * left
+    # Eight places, so a fixed £ amount comes back to the penny on any price.
+    return _fit({k: v.quantize(FINE) for k, v in out.items() if v})
+
+
 def car_rows(conn, cars: list[dict] | None = None, ids: list[int] | None = None) -> list[dict]:
     cars = cars if cars is not None else core.car_overview(conn, _today())
     ids = ids if ids is not None else _ids(conn)
     saved = _saved_shares(conn, "car")
+    fixed_all: dict[int, dict[int, Decimal]] = {}
+    for r in conn.execute("SELECT car_id, person, amount FROM investment_fixed"):
+        if r["person"] in ids:
+            fixed_all.setdefault(r["car_id"], {})[r["person"]] = Decimal(r["amount"])
     out = []
     for c in cars:
         lines = _lines(c)
         paid = sum((x["paid"] for x in lines), ZERO)
         vat_back = sum((x["vat"] for x in lines), ZERO)
         sold = c["sale_date"] is not None and c["profit"] is not None
-        shares, split_set = _split_of(saved, c["id"], ids)
+        rest, split_set = _split_of(saved, c["id"], ids)
+        fixed = fixed_all.get(c["id"], {})
+        shares = _shares_text(effective(paid, fixed, {int(k): Decimal(v) for k, v in rest.items()})) if fixed else rest
         out.append({
             "car_id": c["id"], "reg": c["reg"] or "", "make_model": c["make_model"] or "",
             "purchase_date": core.iso(c["purchase_date"]), "sale_date": core.iso(c["sale_date"]), "sold": sold,
-            "shares": shares, "split_set": split_set,
+            "shares": shares, "split_set": split_set or bool(fixed),
+            "rest": rest if (split_set or not fixed) else {}, "fixed": {str(k): _fmt(v) for k, v in fixed.items()},
             "lines": [{**x, "paid": _fmt(x["paid"]), "vat": _fmt(x["vat"])} for x in lines],
             "paid": _fmt(paid), "vat_back": _fmt(vat_back), "cost": _fmt(paid - vat_back),
             "takings": _fmt(c["takings"]) if sold else None,
@@ -374,12 +412,47 @@ def car_rows(conn, cars: list[dict] | None = None, ids: list[int] | None = None)
     return out
 
 
+def parse_fixed(raw, ids: list[int]) -> dict[int, Decimal]:
+    """{director id: amount} put in towards a car; blank or zero amounts are dropped."""
+    if raw in (None, {}):
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("Give each fixed amount against a director.")
+    out = {}
+    for k, v in raw.items():
+        try:
+            pid = int(k)
+        except (TypeError, ValueError):
+            raise ValueError("That isn't one of the directors.") from None
+        if pid not in ids:
+            raise ValueError("That isn't one of the directors.")
+        amt = _amount(v)
+        if amt:
+            out[pid] = amt
+    return out
+
+
 def set_split(conn, car_id: int, data: dict) -> dict:
-    shares = parse_shares(data.get("shares"), _ids(conn))
+    """{"shares": {id: share}, "fixed": {id: amount}}. Shares split what's left after the fixed
+    amounts and add up to 100%; with fixed amounts they may be left out. A director can't have
+    both. Saving without fixed amounts clears any there were."""
+    ids = _ids(conn)
+    fixed = parse_fixed(data.get("fixed"), ids)
+    raw = data.get("shares")
+    shares = parse_shares(raw, ids) if (raw or not fixed) else {}
+    if set(fixed) & set(shares):
+        raise ValueError("A director with a fixed amount doesn't also take a share of the rest.")
     if not conn.execute("SELECT 1 FROM cars WHERE id = ?", (car_id,)).fetchone():
         raise Missing("That car isn't there any more.")
     _save_split(conn, "car", car_id, shares)
-    return {"car_id": car_id, "shares": _shares_text(shares)}
+    conn.execute("DELETE FROM investment_fixed WHERE car_id = ?", (car_id,))
+    for pid, amt in fixed.items():
+        conn.execute("INSERT INTO investment_fixed (car_id, person, amount, updated_at) VALUES (?, ?, ?, ?)",
+                     (car_id, pid, str(amt), _stamp()))
+    out = {"car_id": car_id, "shares": _shares_text(shares)}
+    if fixed:
+        out["fixed"] = {str(k): _fmt(v) for k, v in fixed.items()}
+    return out
 
 
 # ---------------------------------------------------------------- business expenses
