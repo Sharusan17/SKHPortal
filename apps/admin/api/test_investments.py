@@ -43,6 +43,13 @@ def test_equal_split_adds_to_one():
     assert sum(thirds.values()) == 1
 
 
+def test_default_split_is_the_original_two():
+    assert investments.default_ids([0, 1, 2]) == [0, 1]
+    assert investments.default_ids([2, 1, 0]) == [1, 0]
+    assert investments.default_ids([0, 2, 3]) == [0, 2]  # one of the two removed: the first two
+    assert investments.default_ids([4]) == [4]
+
+
 def test_parse_shares_checks_ids_and_total():
     assert investments.parse_shares({"0": "0.5", "2": 0.25, "1": "0.25"}, [0, 1, 2]) == {
         0: Decimal("0.5000"), 2: Decimal("0.2500"), 1: Decimal("0.2500")}
@@ -317,10 +324,9 @@ def test_directors_defaults_add_rename_remove(conn):
                                                       {"name": "Cat Fox"}]})
     assert ppl == [{"id": 1, "name": "Bob Ray"}, {"id": 0, "name": "Ann Lee"}, {"id": 2, "name": "Cat Fox"}]
     assert investments.directors(conn) == ["Bob Ray", "Ann Lee", "Cat Fox"]
-    # a new car not split yet counts in thirds
+    # a car not split yet stays 50/50 between the original two; the new director has 0%
     car_id = core.add_car(conn, "UV90WXY", "Mini", purchase_price=3000)
-    assert sum(Decimal(v) for v in _row(conn, car_id)["shares"].values()) == 1
-    assert len(_row(conn, car_id)["shares"]) == 3
+    assert _row(conn, car_id)["shares"] == {"0": "0.5000", "1": "0.5000"}
     investments.set_split(conn, car_id, {"shares": {"2": "1"}})
     with pytest.raises(ValueError):  # Cat still has a car
         investments.set_people(conn, {"directors": [{"id": 1, "name": "Bob Ray"}, {"id": 0, "name": "Ann Lee"}]})
