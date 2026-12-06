@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, HandCoins, Landmark, PiggyBank, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, HandCoins, Landmark, PiggyBank, Scale, X } from "lucide-react";
 import { Alert, Badge, Button, Empty, MoneyInput, Segmented, useAction, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
@@ -94,6 +94,8 @@ function Investments({ data, setData, reload }) {
         <Button icon={PiggyBank} onClick={() => setEditCap((v) => !v)} aria-expanded={editCap}>Capital</Button>
       </div>
 
+      <Settle data={data} />
+
       {editCap && <CapitalEdit dirs={dirs} cap={cap} onClose={() => setEditCap(false)} onSaved={() => { setEditCap(false); reload(); }} />}
 
       {who !== null && <Breakdown slot={who} data={data} onClose={() => setWho(null)} />}
@@ -143,6 +145,55 @@ function Presets({ a, dirs, busy, onPick }) {
           onClick={() => onPick(v)}>{l}</button>
       ))}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- settle up
+
+// What each director's share needed against the capital they put in, and who pays whom to make
+// it fair. Whichever director is short pays the other; past what the other is owed it goes into
+// the business, as the bank is short.
+function Settle({ data }) {
+  const st = data.settle;
+  if (!st) return null;
+  const dirs = data.directors;
+  const cap = data.capital || [];
+  return (
+    <section className="panel dk-inv-settle" aria-label="Settle up">
+      <div className="dk-inv-settle-h">
+        <span className="dk-inv-bank-ic" aria-hidden="true"><Scale size={18} /></span>
+        <div>
+          <h3>Settle up</h3>
+          <p className="muted small">What each share needed, against the capital put in.</p>
+        </div>
+      </div>
+      <div className="dk-inv-two">
+        {dirs.map((name, i) => {
+          const short = n(st.short[i]);
+          const over = n(cap[i]?.total) - n(st.needed[i]);
+          return (
+            <div key={i} className="dk-inv-settle-d">
+              <b>{name}</b>
+              <div className="dk-inv-ln"><span>Their share needed</span><b className="num">{money(st.needed[i])}</b></div>
+              <div className="dk-inv-ln"><span>Capital put in</span><b className="num">{money(cap[i]?.total || 0)}</b></div>
+              <div className="dk-inv-ln is-tot">
+                <span>{short > 0 ? "Short by" : "Put in extra"}</span>
+                <b className={`num ${short > 0 ? "is-loss" : over > 0.005 ? "is-profit" : ""}`}>{money(short > 0 ? short : Math.max(over, 0))}</b>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {st.payments.length === 0 ? (
+        <p className="dk-inv-settle-ok"><CheckCircle2 size={16} aria-hidden="true" /> All square. Nobody owes anybody.</p>
+      ) : st.payments.map((p, k) => (
+        <p key={k} className="dk-inv-settle-pay">
+          <ArrowRight size={16} aria-hidden="true" />
+          <span><b>{dirs[p.from]}</b> pays {p.to === null ? <b>into the business</b> : <b>{dirs[p.to]}</b>}</span>
+          <b className="num">{money(p.amount)}</b>
+        </p>
+      ))}
+    </section>
   );
 }
 
@@ -202,7 +253,7 @@ function Breakdown({ slot, data, onClose }) {
       <div className="dk-inv-who-h">
         <div>
           <h3>Everything for {name}</h3>
-          <p className="muted small">Every amount is {name}'s share.</p>
+          <p className="muted small">Every amount is {name}'s share. The grey figure under it is the full amount.</p>
         </div>
         <button type="button" className="dk-inv-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </div>
@@ -230,21 +281,21 @@ function Breakdown({ slot, data, onClose }) {
         )}
       </WhoGroup>
 
-      <WhoGroup title="Cars in stock" total={t.in_cars} empty="No cars in stock with a share for them.">
+      <WhoGroup title="Cars in stock" total={t.in_cars} full={sum(stock, (x) => n(x.paid))} empty="No cars in stock with a share for them.">
         {stock.map((c) => <WhoCar key={c.car_id} car={c} share={shareOf(c.share_a)} />)}
       </WhoGroup>
-      <WhoGroup title="Sold cars" total={t.profit} totalLabel="profit" empty="No sold cars yet.">
+      <WhoGroup title="Sold cars" total={t.profit} totalLabel="profit" full={sum(sold, (x) => n(x.profit))} empty="No sold cars yet.">
         {sold.map((c) => <WhoCar key={c.car_id} car={c} share={shareOf(c.share_a)} />)}
       </WhoGroup>
-      <WhoGroup title="Business expenses · all time" total={-n(t.expenses)} empty="No business expenses yet.">
+      <WhoGroup title="Business expenses · all time" total={-n(t.expenses)} full={-sum(exps, (x) => n(x.cost))} empty="No business expenses yet.">
         {exps.length > 0 && (
           <div className="dk-inv-card">
             {exps.map((x) => {
               const sh = shareOf(x.share_a);
               return (
                 <div key={x.id} className="dk-inv-ln">
-                  <span>{x.description || "Expense"}<small className="muted">{shortDate(x.date)} · {pct(sh)} of {money(x.cost)}{x.split_set ? "" : " · not split yet"}</small></span>
-                  <b className="num">{money(n(x.cost) * sh)}</b>
+                  <span>{x.description || "Expense"}<small className="muted">{shortDate(x.date)}{x.split_set ? "" : " · not split yet"}</small></span>
+                  <Fig share={n(x.cost) * sh} full={n(x.cost)} pctOf={sh} />
                 </div>
               );
             })}
@@ -255,13 +306,30 @@ function Breakdown({ slot, data, onClose }) {
   );
 }
 
-function WhoGroup({ title, total, totalLabel = "", empty, children }) {
+// Their share in bold, the full amount beneath in grey (with the % when given). A 100% share
+// shows just the one figure, since the two would match.
+function Fig({ share, full, pctOf, tone = "", minus = false }) {
+  const whole = pctOf === undefined ? Math.abs(n(share) - n(full)) < 0.005 : pctOf >= 0.99995;
+  return (
+    <span className="dk-inv-fig">
+      <b className={`num ${tone}`}>{minus ? "-" : ""}{money(share)}</b>
+      {!whole && <small className="num">{pctOf !== undefined ? `${pct(pctOf)} of ` : "of "}{minus ? "-" : ""}{money(full)} full</small>}
+    </span>
+  );
+}
+
+const sum = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
+
+function WhoGroup({ title, total, full, totalLabel = "", empty, children }) {
   const has = [].concat(children).some(Boolean);
   return (
     <div className="dk-inv-grp">
       <div className="dk-inv-grp-h">
         <b>{title}</b>
-        <span className={`num ${n(total) < 0 ? "is-loss" : ""}`}>{money(total)}{totalLabel ? ` ${totalLabel}` : ""}</span>
+        <span className="dk-inv-fig">
+          <span className={`num ${n(total) < 0 ? "is-loss" : ""}`}>{money(total)}{totalLabel ? ` ${totalLabel}` : ""}</span>
+          {full !== undefined && Math.abs(n(full) - n(total)) >= 0.005 && <small className="num">of {money(full)} full</small>}
+        </span>
       </div>
       {has ? children : <p className="muted small">{empty}</p>}
     </div>
@@ -280,19 +348,19 @@ function WhoCar({ car, share }) {
       {car.lines.map((l, i) => (
         <div key={i} className="dk-inv-ln">
           <span>{l.label}{l.note && <small className="muted">{/^\d{4}-/.test(l.note) ? shortDate(l.note) : l.note}</small>}</span>
-          <b className="num">{money(n(l.paid) * share)}</b>
+          <Fig share={n(l.paid) * share} full={n(l.paid)} pctOf={share} />
         </div>
       ))}
       {vb > 0 && (
-        <div className="dk-inv-ln"><span>VAT back from HMRC</span><b className="num is-profit">-{money(vb * share)}</b></div>
+        <div className="dk-inv-ln"><span>VAT back from HMRC</span><Fig share={vb * share} full={vb} pctOf={share} tone="is-profit" minus /></div>
       )}
       {sold ? (
         <>
-          <div className="dk-inv-ln is-tot"><span>Their cost</span><b className="num">{money(n(car.cost) * share)}</b></div>
-          <div className="dk-inv-ln is-tot"><span>Their profit</span><b className={`num ${fig(car.profit)}`}>{money(n(car.profit) * share)}</b></div>
+          <div className="dk-inv-ln is-tot"><span>Their cost</span><Fig share={n(car.cost) * share} full={n(car.cost)} pctOf={share} /></div>
+          <div className="dk-inv-ln is-tot"><span>Their profit</span><Fig share={n(car.profit) * share} full={n(car.profit)} pctOf={share} tone={fig(car.profit)} /></div>
         </>
       ) : (
-        <div className="dk-inv-ln is-tot"><span>Put in</span><b className="num">{money(n(car.paid) * share)}</b></div>
+        <div className="dk-inv-ln is-tot"><span>Put in</span><Fig share={n(car.paid) * share} full={n(car.paid)} pctOf={share} /></div>
       )}
     </div>
   );
@@ -471,6 +539,17 @@ function InvStyles() {
       .dk-inv-ln small { font-size: 12px; }
       .dk-inv-ln b { font-weight: 500; white-space: nowrap; }
       .dk-inv-ln.is-tot b, .dk-inv-ln.is-tot span { font-weight: 600; }
+      .dk-inv-fig { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+      .dk-inv-fig small { font-size: 11.5px; font-weight: 400 !important; color: #8A93AD; white-space: nowrap; }
+      .dk-inv-settle { display: flex; flex-direction: column; gap: 14px; }
+      .dk-inv-settle-h { display: flex; gap: 12px; align-items: center; }
+      .dk-inv-settle-h h3 { margin: 0; }
+      .dk-inv-settle-d { display: flex; flex-direction: column; background: #F6F7FB; border-radius: 12px; padding: 12px 14px; }
+      .dk-inv-settle-d > b { margin-bottom: 4px; }
+      .dk-inv-settle-pay { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: #14244F; color: #fff; }
+      .dk-inv-settle-pay span { flex: 1; }
+      .dk-inv-settle-pay > b { font-size: 18px; }
+      .dk-inv-settle-ok { display: flex; align-items: center; gap: 8px; margin: 0; color: #1F7A4D; font-weight: 500; }
       @media (max-width: 760px) { .dk-inv-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .dk-inv-bank { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--panel); border-radius: var(--radius, 16px); padding: 14px 18px; }
       .dk-inv-bank-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #EEF0F8; color: #14244F; flex: none; }
