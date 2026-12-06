@@ -26,7 +26,6 @@ import users
 def test_share_parses_to_four_places():
     assert investments._share(0) == 0
     assert investments._share(1) == 1
-    assert investments._share("0.6") == Decimal("0.6000")
     assert str(investments._share("0.6")) == "0.6000"
     assert str(investments._share(" 0.25 ")) == "0.2500"
 
@@ -37,8 +36,22 @@ def test_share_rejects_bad_values(raw):
         investments._share(raw)
 
 
-def test_default_share_is_half():
-    assert investments.DEFAULT_SHARE == Decimal("0.5")
+def test_equal_split_adds_to_one():
+    assert investments.equal([0, 1]) == {0: Decimal("0.5000"), 1: Decimal("0.5000")}
+    thirds = investments.equal([0, 1, 4])
+    assert thirds == {0: Decimal("0.3334"), 1: Decimal("0.3333"), 4: Decimal("0.3333")}
+    assert sum(thirds.values()) == 1
+
+
+def test_parse_shares_checks_ids_and_total():
+    assert investments.parse_shares({"0": "0.5", "2": 0.25, "1": "0.25"}, [0, 1, 2]) == {
+        0: Decimal("0.5000"), 2: Decimal("0.2500"), 1: Decimal("0.2500")}
+    # thirds typed to four places still add up to exactly 1, zeros are dropped
+    got = investments.parse_shares({"0": "0.3333", "1": "0.3333", "2": "0.3333", "3": "0"}, [0, 1, 2, 3])
+    assert sum(got.values()) == 1 and 3 not in got
+    for bad in ({"0": "0.5"}, {"9": "1"}, {"x": "1"}, {}, None, {"0": "0.7", "1": "0.7"}):
+        with pytest.raises(ValueError):
+            investments.parse_shares(bad, [0, 1, 2, 3])
 
 
 @pytest.mark.parametrize("raw, expected", [
@@ -57,19 +70,36 @@ def test_fmt_pence_text():
     assert investments._fmt(None) is None
 
 
+def _sp(a, b=None, c=None):
+    out = {"0": a, "1": b if b is not None else str(1 - Decimal(a))}
+    if c is not None:
+        out["2"] = c
+    return out
+
+
 def test_totals_pure_cars_and_business_expenses():
     cars = [
-        {"share_a": "0.6", "paid": "5000.00", "cost": "5000.00", "profit": None},   # unsold: in cars
-        {"share_a": "0.5", "paid": "5072.00", "cost": "5060.00", "profit": "1000.00"},  # sold
+        {"shares": _sp("0.6"), "paid": "5000.00", "cost": "5000.00", "profit": None},   # unsold: in cars
+        {"shares": _sp("0.5"), "paid": "5072.00", "cost": "5060.00", "profit": "1000.00"},  # sold
     ]
-    expenses = [{"share_a": "0.6", "cost": "100.00"}]
-    t = investments.totals(cars, expenses)
+    expenses = [{"shares": _sp("0.6"), "cost": "100.00"}]
+    t = investments.totals([0, 1], cars, expenses)
     assert t[0]["in_cars"] == "3000.00" and t[1]["in_cars"] == "2000.00"
     assert t[0]["back"] == "3030.00" and t[1]["back"] == "3030.00"
     assert t[0]["profit"] == "500.00" and t[1]["profit"] == "500.00"
     assert t[0]["expenses"] == "60.00" and t[1]["expenses"] == "40.00"
     assert t[0]["made"] == "440.00" and t[1]["made"] == "460.00"
     assert t[0]["cars"] == 2 and t[1]["cars"] == 2
+
+
+def test_totals_three_directors_and_a_car_all_one_persons():
+    cars = [{"shares": {"2": "1"}, "paid": "3000.00", "cost": "3000.00", "profit": None},
+            {"shares": _sp("0.5", "0.25", "0.25"), "paid": "4000.00", "cost": "4000.00", "profit": "800.00"}]
+    t = investments.totals([0, 1, 2], cars, [{"shares": _sp("0.5", "0.25", "0.25"), "cost": "200.00"}])
+    assert [x["in_cars"] for x in t] == ["0.00", "0.00", "3000.00"]
+    assert [x["profit"] for x in t] == ["400.00", "200.00", "200.00"]
+    assert [x["made"] for x in t] == ["300.00", "150.00", "150.00"]
+    assert [x["cars"] for x in t] == [1, 1, 2]
 
 
 def test_left_over_is_capital_plus_made_less_in_cars():
@@ -185,7 +215,7 @@ def test_sold_car_lines_paid_vat_back_and_profit(conn):
     assert row["paid"] == "5060.00" and row["vat_back"] == "0.00" and row["cost"] == "5060.00"
     assert row["sold"] is True and row["complete"] is True
     assert row["profit"] == str(core.pence(Decimal(_profit_of(conn, car_id))))
-    assert row["share_a"] == "0.5" and row["split_set"] is False
+    assert row["shares"] == {"0": "0.5000", "1": "0.5000"} and row["split_set"] is False
 
 
 def test_vat_on_a_car_cost_comes_back_to_the_car(conn):
@@ -203,11 +233,12 @@ def test_vat_on_a_car_cost_comes_back_to_the_car(conn):
 
 def test_set_split_and_sold_car_totals(conn):
     car_id = _sold_margin_car(conn)
-    assert investments.set_split(conn, car_id, {"share_a": "0.6"}) == {"car_id": car_id, "share_a": "0.6000"}
+    assert investments.set_split(conn, car_id, {"shares": _sp("0.6")}) == {
+        "car_id": car_id, "shares": {"0": "0.6000", "1": "0.4000"}}
     row = _row(conn, car_id)
-    assert row["share_a"] == "0.6000" and row["split_set"] is True
+    assert row["shares"] == {"0": "0.6000", "1": "0.4000"} and row["split_set"] is True
     profit, cost = Decimal(row["profit"]), Decimal(row["cost"])
-    t = investments.totals([row], [])
+    t = investments.totals([0, 1], [row], [])
     assert t[0]["back"] == str(core.pence((cost + profit) * Decimal("0.6")))
     assert t[1]["back"] == str(core.pence((cost + profit) * Decimal("0.4")))
     assert t[0]["profit"] == str(core.pence(profit * Decimal("0.6")))
@@ -216,7 +247,7 @@ def test_set_split_and_sold_car_totals(conn):
 
 def test_unsold_car_counts_as_money_in_cars(conn):
     car_id = core.add_car(conn, "FG34HIJ", "VW Golf", purchase_date=date(2026, 3, 1), purchase_price=3000)
-    investments.set_split(conn, car_id, {"share_a": 0.6})
+    investments.set_split(conn, car_id, {"shares": {"0": 0.6, "1": 0.4}})
     t = investments.overview(conn)["totals"]
     assert t[0]["in_cars"] == "1800.00" and t[1]["in_cars"] == "1200.00"
     assert t[0]["back"] == "0.00" and t[0]["profit"] == "0.00"
@@ -224,11 +255,12 @@ def test_unsold_car_counts_as_money_in_cars(conn):
 
 def test_set_split_missing_car_and_bad_value(conn):
     with pytest.raises(investments.Missing):
-        investments.set_split(conn, 999999, {"share_a": "0.5"})
+        investments.set_split(conn, 999999, {"shares": _sp("0.5")})
     car_id = core.add_car(conn, "KL56MNO", "Audi A3", purchase_price=1000)
-    with pytest.raises(ValueError):
-        investments.set_split(conn, car_id, {"share_a": "1.5"})
-    assert _row(conn, car_id)["share_a"] == "0.5"
+    for bad in ({"0": "1.5"}, {"0": "0.5"}, {"7": "1"}):
+        with pytest.raises(ValueError):
+            investments.set_split(conn, car_id, {"shares": bad})
+    assert _row(conn, car_id)["split_set"] is False
 
 
 def test_business_expenses_split_and_come_off_totals(conn):
@@ -241,25 +273,26 @@ def test_business_expenses_split_and_come_off_totals(conn):
     assert rows[0]["cost"] == "200.00" and rows[0]["split_set"] is False
     assert investments.overview(conn)["not_split"]["expenses"] == 1
 
-    assert investments.set_expense_split(conn, tid, {"share_a": "0.6"}) == {"id": tid, "share_a": "0.6000"}
+    assert investments.set_expense_split(conn, tid, {"shares": _sp("0.6")}) == {
+        "id": tid, "shares": {"0": "0.6000", "1": "0.4000"}}
     ov = investments.overview(conn)
     assert ov["not_split"]["expenses"] == 0
     assert ov["totals"][0]["expenses"] == "120.00" and ov["totals"][1]["expenses"] == "80.00"
     assert ov["totals"][0]["made"] == "-120.00"
 
     with pytest.raises(ValueError):
-        investments.set_expense_split(conn, linked, {"share_a": "0.5"})  # linked to a car
+        investments.set_expense_split(conn, linked, {"shares": _sp("0.5")})  # linked to a car
     with pytest.raises(investments.Missing):
-        investments.set_expense_split(conn, 999999, {"share_a": "0.5"})
+        investments.set_expense_split(conn, 999999, {"shares": _sp("0.5")})
 
 
 def test_capital_typed_plus_tagged_bank_payments(conn):
     paid_in = core.add_transaction(conn, date(2026, 1, 5), "Transfer from director", "20000.00", core.EXCLUDE)
     taken = core.add_transaction(conn, date(2026, 2, 5), "Transfer to director", "-1500.00", core.EXCLUDE)
     expense = core.add_transaction(conn, date(2026, 2, 6), "Fuel", "-40.00", core.EXPENSE_NO_VAT)
-    investments.set_capital(conn, {"amounts": ["5000", "0"]})
-    assert investments.set_capital_txn(conn, paid_in, {"slot": 0}) == {"id": paid_in, "slot": 0}
-    investments.set_capital_txn(conn, taken, {"slot": 0})
+    investments.set_capital(conn, {"amounts": {"0": "5000", "1": "0"}})
+    assert investments.set_capital_txn(conn, paid_in, {"person": 0}) == {"id": paid_in, "person": 0}
+    investments.set_capital_txn(conn, taken, {"person": 0})
     cap = investments.capital(conn)
     assert cap[0]["typed"] == "5000.00" and cap[0]["bank"] == "18500.00" and cap[0]["total"] == "23500.00"
     assert [p["id"] for p in cap[0]["payments"]] == [paid_in, taken]
@@ -269,65 +302,115 @@ def test_capital_typed_plus_tagged_bank_payments(conn):
     assert ov["left"][1] == "-20.00" and ov["in_bank"] == "23440.00"
 
     with pytest.raises(ValueError):
-        investments.set_capital_txn(conn, expense, {"slot": 1})  # not Exclude
-    assert investments.set_capital_txn(conn, taken, {"slot": None}) == {"id": taken, "slot": None}
+        investments.set_capital_txn(conn, expense, {"person": 1})  # not Exclude
+    with pytest.raises(ValueError):
+        investments.set_capital_txn(conn, paid_in, {"person": 9})  # not a director
+    assert investments.set_capital_txn(conn, taken, {"person": None}) == {"id": taken, "person": None}
     assert investments.capital(conn)[0]["bank"] == "20000.00"
     with pytest.raises(investments.Missing):
-        investments.set_capital_txn(conn, 999999, {"slot": 0})
+        investments.set_capital_txn(conn, 999999, {"person": 0})
 
 
-def test_directors_defaults_and_save(conn):
-    assert investments.directors(conn) == ["Director 1", "Director 2"]
-    assert investments.set_directors(conn, {"names": ["Ann Lee", "Bob Ray"]}) == ["Ann Lee", "Bob Ray"]
-    assert investments.directors(conn) == ["Ann Lee", "Bob Ray"]
-    for bad in (["Only one"], ["a", "b", "c"], ["Ann", "  "]):
+def test_directors_defaults_add_rename_remove(conn):
+    assert investments.people(conn) == [{"id": 0, "name": "Director 1"}, {"id": 1, "name": "Director 2"}]
+    ppl = investments.set_people(conn, {"directors": [{"id": 1, "name": "Bob Ray"}, {"id": 0, "name": "Ann Lee"},
+                                                      {"name": "Cat Fox"}]})
+    assert ppl == [{"id": 1, "name": "Bob Ray"}, {"id": 0, "name": "Ann Lee"}, {"id": 2, "name": "Cat Fox"}]
+    assert investments.directors(conn) == ["Bob Ray", "Ann Lee", "Cat Fox"]
+    # a new car not split yet counts in thirds
+    car_id = core.add_car(conn, "UV90WXY", "Mini", purchase_price=3000)
+    assert sum(Decimal(v) for v in _row(conn, car_id)["shares"].values()) == 1
+    assert len(_row(conn, car_id)["shares"]) == 3
+    investments.set_split(conn, car_id, {"shares": {"2": "1"}})
+    with pytest.raises(ValueError):  # Cat still has a car
+        investments.set_people(conn, {"directors": [{"id": 1, "name": "Bob Ray"}, {"id": 0, "name": "Ann Lee"}]})
+    investments.set_split(conn, car_id, {"shares": {"0": "1"}})
+    assert investments.set_people(conn, {"directors": [{"id": 0, "name": "Ann Lee"}, {"id": 1, "name": "Bob Ray"}]}) == [
+        {"id": 0, "name": "Ann Lee"}, {"id": 1, "name": "Bob Ray"}]
+    for bad in ([], [{"name": " "}], [{"id": 7, "name": "X"}], [{"id": 0, "name": "A"}, {"id": 0, "name": "B"}]):
         with pytest.raises(ValueError):
-            investments.set_directors(conn, {"names": bad})
-    assert investments.directors(conn) == ["Ann Lee", "Bob Ray"]
+            investments.set_people(conn, {"directors": bad})
+
+
+def test_two_person_data_carries_over_once(tmp_path):
+    schema = f"investments_test_{uuid.uuid4().hex[:10]}"
+    c = core.connect(_db_url(), schema=schema, files_dir=tmp_path)
+    try:
+        c.executescript(investments.SCHEMA)
+        car_id = core.add_car(c, "AA11AAA", "Seat Ibiza", purchase_price=2000)
+        tid = core.add_transaction(c, date(2026, 3, 1), "Insurance", "-100.00", core.EXPENSE_NO_VAT)
+        cap_in = core.add_transaction(c, date(2026, 1, 1), "From director", "5000.00", core.EXCLUDE)
+        c.execute("INSERT INTO investment_splits (car_id, share_a, updated_at) VALUES (?, '0.7000', 'x')", (car_id,))
+        c.execute("INSERT INTO investment_expense_splits (txn_id, share_a, updated_at) VALUES (?, '1.0000', 'x')", (tid,))
+        c.execute("INSERT INTO investment_directors (slot, name) VALUES (1, 'Bob Ray')")
+        c.execute("INSERT INTO investment_capital (slot, amount, updated_at) VALUES (0, '1000.00', 'x')")
+        c.execute("INSERT INTO investment_capital_txns (txn_id, slot, updated_at) VALUES (?, 1, 'x')", (cap_in,))
+        investments.ensure(c)
+        investments.ensure(c)  # a second start changes nothing
+        ov = investments.overview(c)
+        assert ov["directors"] == ["Director 1", "Bob Ray"]
+        assert next(x for x in ov["cars"] if x["car_id"] == car_id)["shares"] == {"0": "0.7000", "1": "0.3000"}
+        assert next(x for x in ov["all_expenses"] if x["id"] == tid)["shares"] == {"0": "1.0000"}
+        assert [x["total"] for x in ov["capital"]] == ["1000.00", "5000.00"]
+    finally:
+        c.executescript(f'DROP SCHEMA "{schema}" CASCADE')
+        c.close()
 
 
 def test_http_round_trip_and_errors(conn, client):
     car_id = _sold_margin_car(conn)
     assert client.get("/api/investments").json()["cars"][0]["car_id"] == car_id
-    res = client.put(f"/api/investments/cars/{car_id}", json={"share_a": "0.6"})
-    assert res.status_code == 200 and res.json()["share_a"] == "0.6000"
-    assert client.put("/api/investments/cars/999999", json={"share_a": "0.5"}).status_code == 404
-    assert client.put(f"/api/investments/cars/{car_id}", json={"share_a": "2"}).status_code == 400
+    res = client.put(f"/api/investments/cars/{car_id}", json={"shares": _sp("0.6")})
+    assert res.status_code == 200 and res.json()["shares"]["0"] == "0.6000"
+    assert client.put("/api/investments/cars/999999", json={"shares": _sp("0.5")}).status_code == 404
+    assert client.put(f"/api/investments/cars/{car_id}", json={"shares": {"0": "2"}}).status_code == 400
     tid = core.add_transaction(conn, date(2026, 3, 1), "Website", "-30.00", core.EXPENSE_NO_VAT)
-    assert client.put(f"/api/investments/expenses/{tid}", json={"share_a": "1"}).status_code == 200
-    assert client.put("/api/investments/expenses/999999", json={"share_a": "1"}).status_code == 404
-    assert client.put("/api/investments/directors", json={"names": ["A B", "C D"]}).json() == {
-        "directors": ["A B", "C D"]}
+    assert client.put(f"/api/investments/expenses/{tid}", json={"shares": {"0": "1"}}).status_code == 200
+    assert client.put("/api/investments/expenses/999999", json={"shares": {"0": "1"}}).status_code == 404
+    body = {"directors": [{"id": 0, "name": "A B"}, {"id": 1, "name": "C D"}, {"name": "E F"}]}
+    assert client.put("/api/investments/directors", json=body).json()["people"][2] == {"id": 2, "name": "E F"}
+    assert client.get("/api/investments/capital-txns").json()["people"][2]["name"] == "E F"
     assert client.get("/api/investments/summary").json()["not_split"] == 0
 
 
 
-def _row(paid, share_a="0.5"):
-    return {"paid": paid, "share_a": share_a}
+
+def _item(paid, shares=None):
+    return {"paid": paid, "shares": shares or _sp("0.5")}
 
 
 def test_settle_short_director_pays_the_other():
     # A 50/50 car for 10,000: I put in 4,000, the other director 6,000.
-    r = investments.settle([_row("10000")], [], [{"total": "4000"}, {"total": "6000"}])
+    r = investments.settle([0, 1], [_item("10000")], [], [{"total": "4000"}, {"total": "6000"}])
     assert r["needed"] == ["5000.00", "5000.00"]
     assert r["short"] == ["1000.00", "0.00"] and r["extra"] == ["0.00", "1000.00"]
     assert r["payments"] == [{"from": 0, "to": 1, "amount": "1000.00"}]
 
 
 def test_settle_ignores_profit_and_counts_expenses_and_uneven_splits():
-    # A car all theirs (share_a 0) for 3,000, a 50/50 expense of 400: needed 200 and 3,200.
-    cars = [{**_row("3000", "0"), "profit": "900.00"}]
-    r = investments.settle(cars, [_row("400")], [{"total": "0"}, {"total": "3400"}])
+    # A car all theirs for 3,000, a 50/50 expense of 400: needed 200 and 3,200.
+    cars = [{**_item("3000", {"1": "1"}), "profit": "900.00"}]
+    r = investments.settle([0, 1], cars, [_item("400")], [{"total": "0"}, {"total": "3400"}])
     assert r["needed"] == ["200.00", "3200.00"]
     assert r["payments"] == [{"from": 0, "to": 1, "amount": "200.00"}]
 
 
 def test_settle_other_way_round_and_rest_into_business():
     # Each needs 5,000. The second put in 2,000 and the first only 1,000 extra: the rest goes in.
-    r = investments.settle([_row("10000")], [], [{"total": "6000"}, {"total": "2000"}])
+    r = investments.settle([0, 1], [_item("10000")], [], [{"total": "6000"}, {"total": "2000"}])
     assert r["payments"] == [{"from": 1, "to": 0, "amount": "1000.00"}, {"from": 1, "to": None, "amount": "2000.00"}]
 
 
+def test_settle_three_directors():
+    # Three cars of 6,000, one each, plus one 3,000 car split three ways: each needs 7,000.
+    cars = [_item("6000", {"0": "1"}), _item("6000", {"1": "1"}), _item("6000", {"5": "1"}),
+            _item("3000", {"0": "0.3334", "1": "0.3333", "5": "0.3333"})]
+    r = investments.settle([0, 1, 5], cars, [], [{"total": "9000"}, {"total": "6000"}, {"total": "6000"}])
+    assert r["needed"] == ["7000.20", "6999.90", "6999.90"]
+    assert r["extra"][0] == "1999.80"
+    assert r["payments"] == [{"from": 1, "to": 0, "amount": "999.90"}, {"from": 2, "to": 0, "amount": "999.90"}]
+
+
 def test_settle_nothing_owed():
-    r = investments.settle([_row("2000")], [], [{"total": "1000"}, {"total": "1000"}])
+    r = investments.settle([0, 1], [_item("2000")], [], [{"total": "1000"}, {"total": "1000"}])
     assert r["payments"] == [] and r["short"] == ["0.00", "0.00"]

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CheckCircle2, ChevronDown, HandCoins, Landmark, PiggyBank, Scale, X } from "lucide-react";
+import {
+  ArrowDown, ArrowRight, ArrowUp, CheckCircle2, ChevronDown, HandCoins, Landmark, PiggyBank, Plus, Scale, Trash2,
+  UserPlus, Users, X,
+} from "lucide-react";
 import { Alert, Badge, Button, Empty, MoneyInput, Segmented, useAction, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
@@ -10,8 +13,36 @@ const pct = (f) => `${Math.round(f * 100)}%`;
 const fig = (v) => (n(v) < 0 ? "is-loss" : "is-profit");
 const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
-// The splits offered everywhere: the first director's share.
-const presets = (dirs) => [[0.5, "50/50"], [0.6, "60/40"], [0.4, "40/60"], [1, `All ${dirs[0]}`], [0, `All ${dirs[1]}`]];
+// A split is { "<director id>": share }, the shares adding up to 1.
+const shareOf = (row, id) => n(row.shares?.[String(id)]);
+const COLOURS = ["#14244F", "#7FA2F0", "#E8A33D", "#3FA27A", "#C2566B", "#8C6CD6", "#4BB3C4", "#A0785A"];
+const colour = (i) => COLOURS[i % COLOURS.length];
+const firstName = (name) => String(name || "").split(/\s+/)[0];
+
+// An equal split, to four places, the first director taking the odd 0.0001.
+function equalSplit(people) {
+  if (!people.length) return {};
+  const each = Math.floor(10000 / people.length) / 10000;
+  const out = Object.fromEntries(people.map((p) => [String(p.id), each]));
+  out[String(people[0].id)] = Math.round((1 - each * (people.length - 1)) * 10000) / 10000;
+  return out;
+}
+
+// The quick splits: equal, all to one director, and 60/40 both ways when there are two.
+function presets(people) {
+  const list = [[equalSplit(people), people.length === 2 ? "50/50" : "Equal"]];
+  if (people.length === 2) {
+    const [a, b] = people.map((p) => String(p.id));
+    list.push([{ [a]: 0.6, [b]: 0.4 }, "60/40"], [{ [a]: 0.4, [b]: 0.6 }, "40/60"]);
+  }
+  people.forEach((p) => list.push([{ [String(p.id)]: 1 }, `All ${firstName(p.name)}`]));
+  return list;
+}
+
+const sameSplit = (x, y) => {
+  const keys = new Set([...Object.keys(x || {}), ...Object.keys(y || {})]);
+  return [...keys].every((k) => Math.abs(n(x?.[k]) - n(y?.[k])) < 0.00005);
+};
 
 export default function InvestmentsPage() {
   const { version, isAdmin, period } = useApp();
@@ -42,44 +73,53 @@ function Investments({ data, setData, reload }) {
   const [tab, setTab] = useState("cars");
   const [who, setWho] = useState(null); // the director whose breakdown is open
   const [editCap, setEditCap] = useState(false);
-  const cap = data.capital || [{ total: "0" }, { total: "0" }];
-  const left = data.left || ["0", "0"];
+  const [editDirs, setEditDirs] = useState(false);
+  const people = data.people || [];
+  const cap = data.capital || [];
+  const left = data.left || [];
   const [run, busy] = useAction();
-  const dirs = data.directors;
   const ns = data.not_split || {};
 
   // Show the new split at once, then save; the totals come back with the reload.
-  const save = async (kind, id, share) => {
+  const save = async (kind, id, shares) => {
+    const clean = Object.fromEntries(Object.entries(shares).filter(([, v]) => n(v) > 0).map(([k, v]) => [k, Number(n(v).toFixed(4))]));
     const list = kind === "car" ? "cars" : "expenses";
     const idKey = kind === "car" ? "car_id" : "id";
-    setData((d) => ({ ...d, [list]: d[list].map((x) => (x[idKey] === id ? { ...x, share_a: String(share), split_set: true } : x)) }));
+    setData((d) => ({ ...d, [list]: d[list].map((x) => (x[idKey] === id ? { ...x, shares: clean, split_set: true } : x)) }));
     const url = kind === "car" ? `/admin/api/investments/cars/${id}` : `/admin/api/investments/expenses/${id}`;
-    const res = await run(() => api.put(url, { share_a: share.toFixed(4) }), { quiet: true });
-    if (res) reload();
+    await run(() => api.put(url, { shares: clean }), { quiet: true });
+    reload(); // on a refusal (already shown) this puts the saved split back
   };
 
   return (
     <div className="stack dk-inv">
       <Header />
 
+      <div className="dk-inv-dirs-bar">
+        <span className="muted small">{plural(people.length, "director")}</span>
+        <Button size="sm" icon={Users} onClick={() => setEditDirs((v) => !v)} aria-expanded={editDirs}>Directors</Button>
+      </div>
+
+      {editDirs && <DirectorsEdit data={data} onClose={() => setEditDirs(false)} onSaved={() => { setEditDirs(false); setWho(null); reload(); }} />}
+
       <div className="dk-inv-dirs">
         {data.totals.map((t, i) => (
-          <button key={i} type="button" className={`dk-inv-dir ${i ? "is-alt" : ""} ${who === i ? "is-on" : ""}`}
+          <button key={people[i]?.id ?? i} type="button" className={`dk-inv-dir ${i % 2 ? "is-alt" : ""} ${who === i ? "is-on" : ""}`}
             aria-expanded={who === i} aria-controls="dk-inv-who" onClick={() => setWho(who === i ? null : i)}>
             <div className="dk-inv-dir-h">
-              <span className="dk-inv-av">{initials(dirs[i])}</span>
-              <b>{dirs[i]}</b>
+              <span className="dk-inv-av" style={{ borderColor: colour(i) === "#14244F" ? undefined : colour(i) }}>{initials(people[i]?.name || "?")}</span>
+              <b>{people[i]?.name}</b>
             </div>
             <span className="dk-inv-k">Left over to give</span>
             <strong className="dk-inv-big num">{money(left[i])}</strong>
             <div className="dk-inv-rows">
-              <div><span>Capital put in</span><b className="num">{money(cap[i].total)}</b></div>
+              <div><span>Capital put in</span><b className="num">{money(cap[i]?.total || 0)}</b></div>
               <div><span>Profit from sold cars</span><b className="num">+{money(t.profit)}</b></div>
               <div><span>Share of business expenses</span><b className="num">-{money(t.expenses)}</b></div>
               <div><span>Still in unsold cars</span><b className="num">-{money(t.in_cars)}</b></div>
               <div className="is-strong"><span>Made so far</span><b className="num">{money(t.made)}</b></div>
             </div>
-            <span className="dk-inv-see">{who === i ? "Hide" : "See"} everything for {dirs[i]} <ChevronDown size={15} /></span>
+            <span className="dk-inv-see">{who === i ? "Hide" : "See"} everything for {firstName(people[i]?.name)} <ChevronDown size={15} /></span>
           </button>
         ))}
       </div>
@@ -90,19 +130,19 @@ function Investments({ data, setData, reload }) {
           <span className="muted small">In the bank, all together</span>
           <b className={`num ${fig(data.in_bank)}`}>{money(data.in_bank || 0)}</b>
         </span>
-        <span className="muted small dk-inv-bank-n">Both directors' left over added up. Compare it with the bank balance.</span>
+        <span className="muted small dk-inv-bank-n">Every director's left over added up. Compare it with the bank balance.</span>
         <Button icon={PiggyBank} onClick={() => setEditCap((v) => !v)} aria-expanded={editCap}>Capital</Button>
       </div>
 
       <Settle data={data} />
 
-      {editCap && <CapitalEdit dirs={dirs} cap={cap} onClose={() => setEditCap(false)} onSaved={() => { setEditCap(false); reload(); }} />}
+      {editCap && <CapitalEdit people={people} cap={cap} onClose={() => setEditCap(false)} onSaved={() => { setEditCap(false); reload(); }} />}
 
       {who !== null && <Breakdown slot={who} data={data} onClose={() => setWho(null)} />}
 
       {(ns.cars > 0 || ns.expenses > 0) && (
         <Alert tone="info" title="Not split yet">
-          {[ns.cars ? plural(ns.cars, "car") : "", ns.expenses ? plural(ns.expenses, "business expense") : ""].filter(Boolean).join(" and ")} {ns.cars + ns.expenses === 1 ? "is" : "are"} counted as 50/50 until you pick a split.
+          {[ns.cars ? plural(ns.cars, "car") : "", ns.expenses ? plural(ns.expenses, "business expense") : ""].filter(Boolean).join(" and ")} {ns.cars + ns.expenses === 1 ? "is" : "are"} counted as split equally between everyone until you pick a split.
         </Alert>
       )}
 
@@ -110,8 +150,8 @@ function Investments({ data, setData, reload }) {
         options={[{ value: "cars", label: `Cars (${data.cars.length})` }, { value: "expenses", label: "Business expenses" }]} />
 
       {tab === "cars"
-        ? <Cars cars={data.cars} dirs={dirs} busy={busy} onSplit={(id, s) => save("car", id, s)} />
-        : <Expenses rows={data.expenses} label={data.period} dirs={dirs} busy={busy} onSplit={(id, s) => save("expense", id, s)} />}
+        ? <Cars cars={data.cars} people={people} busy={busy} onSplit={(id, s) => save("car", id, s)} />
+        : <Expenses rows={data.expenses} label={data.period} people={people} busy={busy} onSplit={(id, s) => save("expense", id, s)} />}
     </div>
   );
 }
@@ -129,22 +169,133 @@ function Header() {
   );
 }
 
-function SplitBar({ a }) {
+function SplitBar({ row, people }) {
+  const parts = people.map((p, i) => ({ p, i, v: shareOf(row, p.id) })).filter((x) => x.v > 0);
   return (
-    <div className="dk-inv-bar" role="img" aria-label={`${pct(a)} and ${pct(1 - a)}`}>
-      <i style={{ width: `${a * 100}%` }} /><i style={{ width: `${(1 - a) * 100}%` }} />
+    <div className="dk-inv-bar" role="img" aria-label={parts.map((x) => `${x.p.name} ${pct(x.v)}`).join(", ")}>
+      {parts.map((x) => <i key={x.p.id} style={{ width: `${x.v * 100}%`, background: colour(x.i) }} />)}
     </div>
   );
 }
 
-function Presets({ a, dirs, busy, onPick }) {
+// "Ann 50% · Bob 25% · Cat 25%", only the directors with a share.
+function SplitText({ row, people }) {
+  return people.map((p, i) => ({ p, i, v: shareOf(row, p.id) })).filter((x) => x.v > 0)
+    .map((x) => `${firstName(x.p.name)} ${pct(x.v)}`).join(" · ");
+}
+
+function Presets({ current, people, busy, onPick, onCustom, customOn }) {
   return (
     <div className="dk-inv-presets">
-      {presets(dirs).map(([v, l]) => (
-        <button key={l} type="button" disabled={busy} className={Math.abs(a - v) < 0.00005 ? "is-on" : ""}
+      {presets(people).map(([v, l]) => (
+        <button key={l} type="button" disabled={busy} className={current && sameSplit(current, v) ? "is-on" : ""}
           onClick={() => onPick(v)}>{l}</button>
       ))}
+      {onCustom && (
+        <button type="button" disabled={busy} className={customOn ? "is-on" : ""} aria-expanded={!!customOn} onClick={onCustom}>Custom</button>
+      )}
     </div>
+  );
+}
+
+// Each director's share as a % (and, with a base amount, as £ of it). Saves once it adds up to 100%.
+function SplitEditor({ row, people, base = 0, baseLabel = "", busy, onSave, onCancel }) {
+  const [vals, setVals] = useState(() => Object.fromEntries(people.map((p) => [String(p.id), (shareOf(row, p.id) * 100).toFixed(2)])));
+  const total = people.reduce((s, p) => s + n(vals[String(p.id)]), 0);
+  const ok = Math.abs(total - 100) < 0.01 && people.every((p) => n(vals[String(p.id)]) >= 0);
+  const setPct = (id, v) => setVals((x) => ({ ...x, [id]: v }));
+  const setAmt = (id, v) => base > 0 && setPct(id, String(Math.round((n(v) / base) * 1e6) / 1e4));
+  const rest = (id) => setPct(id, Math.max(0, 100 - people.reduce((s, p) => (String(p.id) === id ? s : s + n(vals[String(p.id)])), 0)).toFixed(2));
+  return (
+    <div className="dk-inv-edit">
+      {people.map((p, i) => {
+        const id = String(p.id);
+        return (
+          <div key={id} className="dk-inv-edit-row">
+            <span className="dk-inv-dot" style={{ background: colour(i) }} aria-hidden="true" />
+            <b>{p.name}</b>
+            <label className="dk-inv-pct">
+              <input className="input" type="number" min="0" max="100" step="0.01" inputMode="decimal"
+                aria-label={`${p.name}'s share in %`} value={vals[id]} disabled={busy} onChange={(e) => setPct(id, e.target.value)} />
+              <span>%</span>
+            </label>
+            {base > 0 && (
+              <MoneyInput value={((n(vals[id]) / 100) * base).toFixed(2)} disabled={busy}
+                aria-label={`${p.name}'s amount of ${baseLabel}`} onChange={(v) => setAmt(id, v)} />
+            )}
+            <button type="button" className="dk-inv-rest" disabled={busy} onClick={() => rest(id)} title="Give them whatever is left to make 100%">The rest</button>
+          </div>
+        );
+      })}
+      <div className="dk-inv-edit-f">
+        <span className={`small ${ok ? "muted" : "is-loss"}`}>
+          Adds up to {total.toFixed(2).replace(/\.00$/, "")}%{ok ? "" : ", needs to be 100%"}
+          {base > 0 ? ` · ${baseLabel} ${money(base)}` : ""}
+        </span>
+        <span className="row">
+          <Button size="sm" variant="primary" disabled={!ok} busy={busy}
+            onClick={() => onSave(Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, n(v) / 100])))}>Save split</Button>
+          {onCancel && <Button size="sm" disabled={busy} onClick={onCancel}>Cancel</Button>}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- directors
+
+// Add, rename, reorder or remove directors. Removing only works once nothing is split to them.
+function DirectorsEdit({ data, onClose, onSaved }) {
+  const [rows, setRows] = useState(() => (data.people || []).map((p) => ({ ...p })));
+  const [run, busy] = useAction();
+  const suggest = (data.suggestions || []).filter((s) => !rows.some((r) => r.name.trim().toLowerCase() === s.toLowerCase()));
+  const set = (k, patch) => setRows((r) => r.map((x, j) => (j === k ? { ...x, ...patch } : x)));
+  const move = (k, d) => setRows((r) => {
+    const out = [...r]; const j = k + d;
+    if (j < 0 || j >= out.length) return r;
+    [out[k], out[j]] = [out[j], out[k]];
+    return out;
+  });
+  const save = async () => {
+    const body = { directors: rows.map((r) => (r.id === undefined ? { name: r.name } : { id: r.id, name: r.name })) };
+    const res = await run(() => api.put("/admin/api/investments/directors", body), { quiet: true });
+    if (res) onSaved();
+  };
+  return (
+    <section className="panel dk-inv-cap" aria-label="Directors">
+      <div className="dk-inv-who-h">
+        <div>
+          <h3>Directors</h3>
+          <p className="muted small">Everyone who puts money in. A new director starts at 0% on every split you've saved; cars and expenses not split yet count equally between everyone.</p>
+        </div>
+        <button type="button" className="dk-inv-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
+      </div>
+      <div className="dk-inv-dlist">
+        {rows.map((r, k) => (
+          <div key={r.id ?? `new-${k}`} className="dk-inv-drow">
+            <span className="dk-inv-dot" style={{ background: colour(k) }} aria-hidden="true" />
+            <input className="input" value={r.name} maxLength={60} disabled={busy} aria-label={`Director ${k + 1} name`}
+              placeholder="Name" onChange={(e) => set(k, { name: e.target.value })} />
+            <button type="button" className="dk-inv-x" disabled={busy || k === 0} onClick={() => move(k, -1)} aria-label="Move up"><ArrowUp size={16} /></button>
+            <button type="button" className="dk-inv-x" disabled={busy || k === rows.length - 1} onClick={() => move(k, 1)} aria-label="Move down"><ArrowDown size={16} /></button>
+            <button type="button" className="dk-inv-x" disabled={busy || rows.length === 1} onClick={() => setRows((x) => x.filter((_, j) => j !== k))}
+              aria-label={`Remove ${r.name || "director"}`}><Trash2 size={16} /></button>
+          </div>
+        ))}
+      </div>
+      <div className="row" style={{ flexWrap: "wrap" }}>
+        <Button size="sm" icon={UserPlus} disabled={busy} onClick={() => setRows((r) => [...r, { name: "" }])}>Add director</Button>
+        {suggest.map((s) => (
+          <Button key={s} size="sm" variant="ghost" icon={Plus} disabled={busy} onClick={() => setRows((r) => [...r, { name: s }])}>
+            {s} <span className="muted small">from Business</span>
+          </Button>
+        ))}
+      </div>
+      <div className="row">
+        <Button variant="primary" busy={busy} disabled={rows.some((r) => !r.name.trim())} onClick={save}>Save directors</Button>
+        <Button disabled={busy} onClick={onClose}>Cancel</Button>
+      </div>
+    </section>
   );
 }
 
@@ -167,7 +318,7 @@ function Settle({ data }) {
           <p className="muted small">Each split of every car's price and the business expenses, against the capital put in. Profit and loss don't count here.</p>
         </div>
       </div>
-      <div className="dk-inv-two">
+      <div className="dk-inv-many">
         {dirs.map((name, i) => {
           const short = n(st.short[i]);
           const extra = n(st.extra?.[i]);
@@ -201,11 +352,12 @@ function Settle({ data }) {
 
 // The amount each director put in that didn't go through the bank. Bank payments are tagged on
 // the Bank page (an Exclude line, then Capital from) and are added on top.
-function CapitalEdit({ dirs, cap, onClose, onSaved }) {
-  const [vals, setVals] = useState(() => cap.map((c) => n(c.typed).toFixed(2)));
+function CapitalEdit({ people, cap, onClose, onSaved }) {
+  const [vals, setVals] = useState(() => people.map((_, i) => n(cap[i]?.typed).toFixed(2)));
   const [run, busy] = useAction();
   const save = async () => {
-    const res = await run(() => api.put("/admin/api/investments/capital", { amounts: vals }), { quiet: true });
+    const amounts = Object.fromEntries(people.map((p, i) => [String(p.id), vals[i]]));
+    const res = await run(() => api.put("/admin/api/investments/capital", { amounts }), { quiet: true });
     if (res) onSaved();
   };
   return (
@@ -217,13 +369,13 @@ function CapitalEdit({ dirs, cap, onClose, onSaved }) {
         </div>
         <button type="button" className="dk-inv-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </div>
-      <div className="dk-inv-two">
-        {dirs.map((name, i) => (
-          <label key={i} className="field">
-            <span className="field-label">{name}, not through the bank</span>
+      <div className="dk-inv-many">
+        {people.map((p, i) => (
+          <label key={p.id} className="field">
+            <span className="field-label">{p.name}, not through the bank</span>
             <MoneyInput value={vals[i]} disabled={busy}
               onChange={(v) => setVals((a) => a.map((x, j) => (j === i ? v : x)))} />
-            <span className="muted small">Plus {money(cap[i].bank || 0)} from the bank · total {money(n(vals[i]) + n(cap[i].bank))}</span>
+            <span className="muted small">Plus {money(cap[i]?.bank || 0)} from the bank · total {money(n(vals[i]) + n(cap[i]?.bank))}</span>
           </label>
         ))}
       </div>
@@ -241,10 +393,11 @@ function CapitalEdit({ dirs, cap, onClose, onSaved }) {
 // The totals add up to the figures in their box.
 function Breakdown({ slot, data, onClose }) {
   const name = data.directors[slot];
-  const shareOf = (a) => (slot ? 1 - n(a) : n(a));
-  const cars = data.cars.filter((c) => shareOf(c.share_a) > 0);
+  const pid = (data.people || [])[slot]?.id;
+  const mine = (row) => shareOf(row, pid);
+  const cars = data.cars.filter((c) => mine(c) > 0);
   const stock = cars.filter((c) => !c.sold), sold = cars.filter((c) => c.sold);
-  const exps = (data.all_expenses || data.expenses).filter((x) => shareOf(x.share_a) > 0);
+  const exps = (data.all_expenses || data.expenses).filter((x) => mine(x) > 0);
   const t = data.totals[slot];
   const c = (data.capital || [])[slot] || { typed: "0", total: "0", payments: [] };
   const leftOver = (data.left || [])[slot] || "0";
@@ -282,16 +435,16 @@ function Breakdown({ slot, data, onClose }) {
       </WhoGroup>
 
       <WhoGroup title="Cars in stock" total={t.in_cars} full={sum(stock, (x) => n(x.paid))} empty="No cars in stock with a share for them.">
-        {stock.map((c) => <WhoCar key={c.car_id} car={c} share={shareOf(c.share_a)} />)}
+        {stock.map((c) => <WhoCar key={c.car_id} car={c} share={mine(c)} />)}
       </WhoGroup>
       <WhoGroup title="Sold cars" total={t.profit} totalLabel="profit" full={sum(sold, (x) => n(x.profit))} empty="No sold cars yet.">
-        {sold.map((c) => <WhoCar key={c.car_id} car={c} share={shareOf(c.share_a)} />)}
+        {sold.map((c) => <WhoCar key={c.car_id} car={c} share={mine(c)} />)}
       </WhoGroup>
       <WhoGroup title="Business expenses · all time" total={-n(t.expenses)} full={-sum(exps, (x) => n(x.cost))} empty="No business expenses yet.">
         {exps.length > 0 && (
           <div className="dk-inv-card">
             {exps.map((x) => {
-              const sh = shareOf(x.share_a);
+              const sh = mine(x);
               return (
                 <div key={x.id} className="dk-inv-ln">
                   <span>{x.description || "Expense"}<small className="muted">{shortDate(x.date)}{x.split_set ? "" : " · not split yet"}</small></span>
@@ -343,7 +496,7 @@ function WhoCar({ car, share }) {
       <div className="dk-inv-card-h">
         <span className="plate">{car.reg || "No reg"}</span>
         <span className="muted small dk-inv-card-m">{car.make_model}{sold ? ` · sold ${shortDate(car.sale_date)}` : ""}</span>
-        <Badge tone={car.split_set ? "blue" : "orange"}>{car.split_set ? pct(share) : "Not split, 50%"}</Badge>
+        <Badge tone={car.split_set ? "blue" : "orange"}>{car.split_set ? pct(share) : `Not split, ${pct(share)}`}</Badge>
       </div>
       {car.lines.map((l, i) => (
         <div key={i} className="dk-inv-ln">
@@ -368,7 +521,7 @@ function WhoCar({ car, share }) {
 
 // ---------------------------------------------------------------- cars
 
-function Cars({ cars, dirs, busy, onSplit }) {
+function Cars({ cars, people, busy, onSplit }) {
   const [show, setShow] = useState("stock");
   const [open, setOpen] = useState(null);
   const shown = useMemo(() => cars.filter((c) => show === "all" || (show === "sold" ? c.sold : !c.sold)), [cars, show]);
@@ -380,7 +533,7 @@ function Cars({ cars, dirs, busy, onSplit }) {
           options={[{ value: "stock", label: "In stock" }, { value: "sold", label: "Sold" }, { value: "all", label: "All" }]} />
       </div>
       {shown.length ? shown.map((c) => {
-        const a = n(c.share_a), isOpen = open === c.car_id;
+        const isOpen = open === c.car_id;
         return (
           <div key={c.car_id} className={`dk-inv-car ${isOpen ? "is-open" : ""}`}>
             <button type="button" className="dk-inv-car-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : c.car_id)}>
@@ -389,8 +542,8 @@ function Cars({ cars, dirs, busy, onSplit }) {
                 <span className="muted small">{c.make_model}{c.sold ? ` · sold ${shortDate(c.sale_date)}` : ""}</span>
               </span>
               <span className="dk-inv-car-split">
-                <SplitBar a={a} />
-                <span className="small">{c.split_set ? `${pct(a)} / ${pct(1 - a)}` : <Badge tone="orange">Not split</Badge>}</span>
+                <SplitBar row={c} people={people} />
+                <span className="small">{c.split_set ? <SplitText row={c} people={people} /> : <Badge tone="orange">Not split</Badge>}</span>
               </span>
               <span className="dk-inv-car-fig">
                 <span className="muted small">{c.sold ? "Profit" : "Put in"}</span>
@@ -398,7 +551,7 @@ function Cars({ cars, dirs, busy, onSplit }) {
               </span>
               <ChevronDown size={18} className="dk-inv-chev" />
             </button>
-            {isOpen && <CarDetail car={c} dirs={dirs} busy={busy} onSplit={(s) => onSplit(c.car_id, s)} />}
+            {isOpen && <CarDetail car={c} people={people} busy={busy} onSplit={(s) => onSplit(c.car_id, s)} />}
           </div>
         );
       }) : <Empty title={show === "sold" ? "No sold cars yet" : "No cars in stock"} />}
@@ -406,46 +559,34 @@ function Cars({ cars, dirs, busy, onSplit }) {
   );
 }
 
-function CarDetail({ car, dirs, busy, onSplit }) {
-  const a = n(car.share_a), b = 1 - a;
+function CarDetail({ car, people, busy, onSplit }) {
+  const [custom, setCustom] = useState(false);
   const buy = car.lines.find((l) => l.label === "Buy price");
   const buyAmt = n(buy?.paid);
-  const [typed, setTyped] = useState(null); // [slot, text] while a box is being typed in
-  const shown = (slot) => (typed && typed[0] === slot ? typed[1] : (buyAmt * (slot ? b : a)).toFixed(2));
-  const commit = (slot, text) => {
-    setTyped(null);
-    if (!buyAmt) return;
-    const v = Math.min(buyAmt, Math.max(0, n(text)));
-    onSplit(slot ? 1 - v / buyAmt : v / buyAmt);
-  };
+  // Columns for the directors with a share (everyone while the car isn't split yet).
+  const cols = people.map((p, i) => ({ p, i, v: shareOf(car, p.id) })).filter((x) => x.v > 0);
   const Row = ({ label, note, amount, cls = "", tone = "" }) => (
     <tr className={cls}>
       <td>{label}{note && <div className="muted small">{note}</div>}</td>
       <td className={`r num ${tone}`}>{money(amount)}</td>
-      <td className={`r num ${tone}`}>{money(amount * a)}</td>
-      <td className={`r num ${tone}`}>{money(amount * b)}</td>
+      {cols.map((x) => <td key={x.p.id} className={`r num ${tone}`}>{money(amount * x.v)}</td>)}
     </tr>
   );
   const p = n(car.profit), cost = n(car.cost);
   return (
     <div className="dk-inv-detail">
       <div className="dk-inv-split">
-        <div className="dk-inv-two">
-          {dirs.map((name, slot) => (
-            <label key={slot} className="field">
-              <span className="field-label">{name} put in for the car</span>
-              <MoneyInput value={shown(slot)} disabled={!buyAmt || busy}
-                onChange={(v) => setTyped([slot, v])} onBlur={(e) => commit(slot, e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }} />
-            </label>
-          ))}
-        </div>
-        <Presets a={a} dirs={dirs} busy={busy} onPick={onSplit} />
+        <Presets current={car.split_set ? car.shares : null} people={people} busy={busy}
+          onPick={(v) => { setCustom(false); onSplit(v); }} onCustom={() => setCustom((x) => !x)} customOn={custom} />
+        {custom && (
+          <SplitEditor key={JSON.stringify(car.shares)} row={car} people={people} base={buyAmt} baseLabel="the buy price" busy={busy}
+            onSave={(v) => { setCustom(false); onSplit(v); }} onCancel={() => setCustom(false)} />
+        )}
         {!car.complete && <p className="muted small">Add the buy price in the Stock Book to split by amount.</p>}
       </div>
       <div className="dk-inv-tw">
         <table className="dk-inv-lines">
-          <thead><tr><th>Everything on this car</th><th className="r">Amount</th><th className="r">{dirs[0]} {pct(a)}</th><th className="r">{dirs[1]} {pct(b)}</th></tr></thead>
+          <thead><tr><th>Everything on this car</th><th className="r">Amount</th>{cols.map((x) => <th key={x.p.id} className="r">{firstName(x.p.name)} {pct(x.v)}</th>)}</tr></thead>
           <tbody>
             {car.lines.map((l, i) => (
               <Row key={i} label={l.label}
@@ -463,7 +604,7 @@ function CarDetail({ car, dirs, busy, onSplit }) {
                 <Row label="Back to you, cost plus profit" amount={cost + p} cls="is-sub" />
               </>
             ) : (
-              <tr className="is-sub"><td colSpan={4} className="muted small">Sale, VAT on the sale and profit show here once it sells.</td></tr>
+              <tr className="is-sub"><td colSpan={2 + cols.length} className="muted small">Sale, VAT on the sale and profit show here once it sells.</td></tr>
             )}
           </tbody>
         </table>
@@ -474,7 +615,8 @@ function CarDetail({ car, dirs, busy, onSplit }) {
 
 // ---------------------------------------------------------------- business expenses
 
-function Expenses({ rows, label, dirs, busy, onSplit }) {
+function Expenses({ rows, label, people, busy, onSplit }) {
+  const [custom, setCustom] = useState(null); // the expense whose custom split is open
   const total = rows.reduce((s, x) => s + n(x.cost), 0);
   return (
     <section className="panel">
@@ -482,7 +624,7 @@ function Expenses({ rows, label, dirs, busy, onSplit }) {
         <span className="muted small">Expenses not linked to a car · {label} · {money(total)} after VAT back. Change the period at the top.</span>
       </div>
       {rows.length ? rows.map((x) => {
-        const a = n(x.share_a), cost = n(x.cost);
+        const cost = n(x.cost);
         return (
           <div key={x.id} className="dk-inv-exp">
             <div className="dk-inv-exp-m">
@@ -491,11 +633,22 @@ function Expenses({ rows, label, dirs, busy, onSplit }) {
                 {shortDate(x.date)} · paid {money(x.paid)}{n(x.vat_back) ? `, ${money(x.vat_back)} VAT back` : ""}
               </span>
               <span className="small">
-                {x.split_set ? <>{dirs[0]} {money(cost * a)} · {dirs[1]} {money(cost * (1 - a))}</> : <Badge tone="orange">Not split</Badge>}
+                {x.split_set
+                  ? people.map((p) => ({ p, v: shareOf(x, p.id) })).filter((y) => y.v > 0)
+                    .map((y) => `${firstName(y.p.name)} ${money(cost * y.v)}`).join(" · ")
+                  : <Badge tone="orange">Not split</Badge>}
               </span>
             </div>
             <b className="num dk-inv-exp-amt">{money(cost)}</b>
-            <Presets a={x.split_set ? a : -1} dirs={dirs} busy={busy} onPick={(v) => onSplit(x.id, v)} />
+            <Presets current={x.split_set ? x.shares : null} people={people} busy={busy}
+              onPick={(v) => { setCustom(null); onSplit(x.id, v); }}
+              onCustom={() => setCustom(custom === x.id ? null : x.id)} customOn={custom === x.id} />
+            {custom === x.id && (
+              <div style={{ gridColumn: "1 / -1" }}>
+                <SplitEditor row={x} people={people} base={cost} baseLabel="the cost" busy={busy}
+                  onSave={(v) => { setCustom(null); onSplit(x.id, v); }} onCancel={() => setCustom(null)} />
+              </div>
+            )}
           </div>
         );
       }) : <Empty title="No business expenses in this period">Expenses that aren't linked to a car show here.</Empty>}
@@ -508,7 +661,22 @@ function InvStyles() {
     <style>{`
       .dk-inv-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
       .dk-inv-chip { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: #14244F; color: #fff; flex: none; }
-      .dk-inv-dirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .dk-inv-dirs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+      .dk-inv-dirs-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: -6px; }
+      .dk-inv-many { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+      .dk-inv-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+      .dk-inv-dlist { display: grid; gap: 8px; }
+      .dk-inv-drow { display: flex; align-items: center; gap: 8px; }
+      .dk-inv-drow .input { flex: 1; min-width: 0; }
+      .dk-inv-x:disabled { opacity: .4; cursor: default; }
+      .dk-inv-edit { display: grid; gap: 8px; background: #fff; border-radius: 12px; padding: 12px 14px; border: 1px solid var(--line, #EAEAEA); }
+      .dk-inv-edit-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) 110px minmax(0, 150px) auto; gap: 10px; align-items: center; }
+      .dk-inv-edit-row > b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .dk-inv-pct { display: flex; align-items: center; gap: 4px; }
+      .dk-inv-pct .input { text-align: right; }
+      .dk-inv-rest { font: inherit; font-size: 12.5px; border: 0; background: none; color: #14244F; cursor: pointer; text-decoration: underline; padding: 0; }
+      .dk-inv-rest:disabled { opacity: .5; cursor: default; }
+      .dk-inv-edit-f { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--line, #F0F0F0); }
       .dk-inv-dir { position: relative; overflow: hidden; background: #14244F; color: #fff; border-radius: var(--radius, 16px); padding: 22px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
         font: inherit; text-align: left; border: 0; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
       .dk-inv-dir:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20, 36, 79, .25); }
@@ -583,7 +751,7 @@ function InvStyles() {
       .dk-inv-chev { color: var(--muted); transition: transform .15s; }
       .is-open .dk-inv-chev { transform: rotate(180deg); }
       .dk-inv-bar { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--panel-2); }
-      .dk-inv-bar i { display: block; height: 100%; } .dk-inv-bar i:first-child { background: #14244F; } .dk-inv-bar i:last-child { background: #7FA2F0; }
+      .dk-inv-bar i { display: block; height: 100%; }
       .dk-inv-detail { padding: 4px 10px 16px; display: grid; gap: 14px; }
       .dk-inv-split { display: grid; gap: 10px; }
       .dk-inv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -611,6 +779,9 @@ function InvStyles() {
         .dk-inv-car-row { grid-template-columns: minmax(0, 1fr) auto 20px; }
         .dk-inv-car-split { grid-column: 1 / -1; grid-row: 2; }
         .dk-inv-two { grid-template-columns: minmax(0, 1fr); }
+        .dk-inv-edit-row { grid-template-columns: 10px minmax(0, 1fr) 96px; }
+        .dk-inv-edit-row .money-input, .dk-inv-edit-row > :nth-child(4) { grid-column: 2 / 4; }
+        .dk-inv-rest { grid-column: 2 / 4; justify-self: start; }
       }
     `}</style>
   );
