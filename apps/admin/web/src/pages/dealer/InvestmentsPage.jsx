@@ -105,8 +105,8 @@ function Investments({ data, setData, reload }) {
       <Header />
 
       <div className="dk-inv-dirs-bar">
-        <span className="muted small">{plural(people.length, "director")}</span>
-        <Button size="sm" icon={Users} onClick={() => setEditDirs((v) => !v)} aria-expanded={editDirs}>Directors</Button>
+        <span className="muted small">{plural(people.length, "investor")}</span>
+        <Button size="sm" icon={Users} onClick={() => setEditDirs((v) => !v)} aria-expanded={editDirs}>Investors</Button>
       </div>
 
       {editDirs && <DirectorsEdit data={data} onClose={() => setEditDirs(false)} onSaved={() => { setEditDirs(false); setWho(null); reload(); }} />}
@@ -139,7 +139,7 @@ function Investments({ data, setData, reload }) {
           <span className="muted small">In the bank, all together</span>
           <b className={`num ${fig(data.in_bank)}`}>{money(data.in_bank || 0)}</b>
         </span>
-        <span className="muted small dk-inv-bank-n">Every director's left over added up. Compare it with the bank balance.</span>
+        <span className="muted small dk-inv-bank-n">Every investor's left over added up. Compare it with the bank balance.</span>
         <Button icon={PiggyBank} onClick={() => setEditCap((v) => !v)} aria-expanded={editCap}>Capital</Button>
       </div>
 
@@ -315,11 +315,11 @@ function DirectorsEdit({ data, onClose, onSaved }) {
     if (res) onSaved();
   };
   return (
-    <section className="panel dk-inv-cap" aria-label="Directors">
+    <section className="panel dk-inv-cap" aria-label="Investors">
       <div className="dk-inv-who-h">
         <div>
-          <h3>Directors</h3>
-          <p className="muted small">Everyone who puts money in. A new director starts at 0% everywhere: on every split you've saved, and on cars and expenses not split yet, which count as {defaultSplitText(data)}.</p>
+          <h3>Investors</h3>
+          <p className="muted small">Everyone who puts money in. A new investor starts at 0% everywhere: on every split you've saved, and on cars and expenses not split yet, which count as {defaultSplitText(data)}.</p>
         </div>
         <button type="button" className="dk-inv-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </div>
@@ -327,17 +327,17 @@ function DirectorsEdit({ data, onClose, onSaved }) {
         {rows.map((r, k) => (
           <div key={r.id ?? `new-${k}`} className="dk-inv-drow">
             <span className="dk-inv-dot" style={{ background: colour(k) }} aria-hidden="true" />
-            <input className="input" value={r.name} maxLength={60} disabled={busy} aria-label={`Director ${k + 1} name`}
+            <input className="input" value={r.name} maxLength={60} disabled={busy} aria-label={`Investor ${k + 1} name`}
               placeholder="Name" onChange={(e) => set(k, { name: e.target.value })} />
             <button type="button" className="dk-inv-x" disabled={busy || k === 0} onClick={() => move(k, -1)} aria-label="Move up"><ArrowUp size={16} /></button>
             <button type="button" className="dk-inv-x" disabled={busy || k === rows.length - 1} onClick={() => move(k, 1)} aria-label="Move down"><ArrowDown size={16} /></button>
             <button type="button" className="dk-inv-x" disabled={busy || rows.length === 1} onClick={() => setRows((x) => x.filter((_, j) => j !== k))}
-              aria-label={`Remove ${r.name || "director"}`}><Trash2 size={16} /></button>
+              aria-label={`Remove ${r.name || "investor"}`}><Trash2 size={16} /></button>
           </div>
         ))}
       </div>
       <div className="row" style={{ flexWrap: "wrap" }}>
-        <Button size="sm" icon={UserPlus} disabled={busy} onClick={() => setRows((r) => [...r, { name: "" }])}>Add director</Button>
+        <Button size="sm" icon={UserPlus} disabled={busy} onClick={() => setRows((r) => [...r, { name: "" }])}>Add investor</Button>
         {suggest.map((s) => (
           <Button key={s} size="sm" variant="ghost" icon={Plus} disabled={busy} onClick={() => setRows((r) => [...r, { name: s }])}>
             {s} <span className="muted small">from Business</span>
@@ -345,7 +345,7 @@ function DirectorsEdit({ data, onClose, onSaved }) {
         ))}
       </div>
       <div className="row">
-        <Button variant="primary" busy={busy} disabled={rows.some((r) => !r.name.trim())} onClick={save}>Save directors</Button>
+        <Button variant="primary" busy={busy} disabled={rows.some((r) => !r.name.trim())} onClick={save}>Save investors</Button>
         <Button disabled={busy} onClick={onClose}>Cancel</Button>
       </div>
     </section>

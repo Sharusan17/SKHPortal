@@ -176,15 +176,15 @@ def parse_shares(raw, ids: list[int]) -> dict[int, Decimal]:
     """{director id: share} from a request; every id must be a director, and they must add up to
     100%. Zero shares are dropped."""
     if not isinstance(raw, dict) or not raw:
-        raise ValueError("Give each director's share.")
+        raise ValueError("Give each investor's share.")
     out: dict[int, Decimal] = {}
     for k, v in raw.items():
         try:
             pid = int(k)
         except (TypeError, ValueError):
-            raise ValueError("That isn't one of the directors.") from None
+            raise ValueError("That isn't one of the investors.") from None
         if pid not in ids:
-            raise ValueError("That isn't one of the directors.")
+            raise ValueError("That isn't one of the investors.")
         out[pid] = out.get(pid, ZERO) + _share(v)
     out = {k: v for k, v in out.items() if v}
     if abs(sum(out.values(), ZERO) - ONE) > Decimal("0.0005"):
@@ -221,7 +221,7 @@ def people(conn) -> list[dict]:
         return [{"id": r["id"], "name": r["name"]} for r in rows]
     saved = {r["slot"]: r["name"] for r in conn.execute("SELECT slot, name FROM investment_directors")}
     listed = _listed(conn)
-    names = [saved.get(i) or (listed[i] if i < len(listed) else f"Director {i + 1}") for i in (0, 1)]
+    names = [saved.get(i) or (listed[i] if i < len(listed) else f"Investor {i + 1}") for i in (0, 1)]
     names += [n for n in listed[2:MAX_DIRECTORS] if n not in names]
     for i, n in enumerate(names):
         conn.execute("INSERT INTO investment_people (id, name, position) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING",
@@ -255,21 +255,21 @@ def set_people(conn, data: dict) -> list[dict]:
     left out is removed, which only works while nothing is split to them or tagged as theirs."""
     rows = data.get("directors")
     if not isinstance(rows, list) or not rows:
-        raise ValueError("Keep at least one director.")
+        raise ValueError("Keep at least one investor.")
     if len(rows) > MAX_DIRECTORS:
-        raise ValueError(f"Up to {MAX_DIRECTORS} directors.")
+        raise ValueError(f"Up to {MAX_DIRECTORS} investors.")
     current = {p["id"]: p for p in people(conn)}
     seen, clean = set(), []
     for r in rows:
         if not isinstance(r, dict):
-            raise ValueError("Give each director a name.")
+            raise ValueError("Give each investor a name.")
         name = core.text(r.get("name"))[:60]
         if not name:
-            raise ValueError("Every director needs a name.")
+            raise ValueError("Every investor needs a name.")
         pid = r.get("id")
         if pid is not None:
             if isinstance(pid, bool) or not isinstance(pid, int) or pid not in current or pid in seen:
-                raise ValueError("That director isn't in the list any more. Reload and try again.")
+                raise ValueError("That investor isn't in the list any more. Reload and try again.")
             seen.add(pid)
         clean.append((pid, name))
     for pid, p in current.items():
@@ -417,15 +417,15 @@ def parse_fixed(raw, ids: list[int]) -> dict[int, Decimal]:
     if raw in (None, {}):
         return {}
     if not isinstance(raw, dict):
-        raise ValueError("Give each fixed amount against a director.")
+        raise ValueError("Give each fixed amount against an investor.")
     out = {}
     for k, v in raw.items():
         try:
             pid = int(k)
         except (TypeError, ValueError):
-            raise ValueError("That isn't one of the directors.") from None
+            raise ValueError("That isn't one of the investors.") from None
         if pid not in ids:
-            raise ValueError("That isn't one of the directors.")
+            raise ValueError("That isn't one of the investors.")
         amt = _amount(v)
         if amt:
             out[pid] = amt
@@ -441,7 +441,7 @@ def set_split(conn, car_id: int, data: dict) -> dict:
     raw = data.get("shares")
     shares = parse_shares(raw, ids) if (raw or not fixed) else {}
     if set(fixed) & set(shares):
-        raise ValueError("A director with a fixed amount doesn't also take a share of the rest.")
+        raise ValueError("An investor with a fixed amount doesn't also take a share of the rest.")
     if not conn.execute("SELECT 1 FROM cars WHERE id = ?", (car_id,)).fetchone():
         raise Missing("That car isn't there any more.")
     _save_split(conn, "car", car_id, shares)
@@ -529,15 +529,15 @@ def set_capital(conn, data: dict) -> list[dict]:
     amounts = data.get("amounts")
     ids = _ids(conn)
     if not isinstance(amounts, dict) or not amounts:
-        raise ValueError("Give each director's capital.")
+        raise ValueError("Give each investor's capital.")
     vals = {}
     for k, v in amounts.items():
         try:
             pid = int(k)
         except (TypeError, ValueError):
-            raise ValueError("That isn't one of the directors.") from None
+            raise ValueError("That isn't one of the investors.") from None
         if pid not in ids:
-            raise ValueError("That isn't one of the directors.")
+            raise ValueError("That isn't one of the investors.")
         vals[pid] = _amount(v)
     for pid, v in vals.items():
         conn.execute("DELETE FROM investment_capital_typed WHERE person = ?", (pid,))
@@ -558,7 +558,7 @@ def set_capital_txn(conn, txn_id: int, data: dict) -> dict:
     if not row:
         raise Missing("That transaction isn't there any more.")
     if pid is not None and (isinstance(pid, bool) or not isinstance(pid, int) or pid not in _ids(conn)):
-        raise ValueError("Pick one of the directors.")
+        raise ValueError("Pick one of the investors.")
     if pid is not None and row["category"] != core.EXCLUDE:
         raise ValueError("Set the category to Exclude first. Capital isn't counted on the VAT return.")
     conn.execute("DELETE FROM investment_capital_tags WHERE txn_id = ?", (txn_id,))

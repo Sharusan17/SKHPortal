@@ -319,7 +319,7 @@ def test_capital_typed_plus_tagged_bank_payments(conn):
 
 
 def test_directors_defaults_add_rename_remove(conn):
-    assert investments.people(conn) == [{"id": 0, "name": "Director 1"}, {"id": 1, "name": "Director 2"}]
+    assert investments.people(conn) == [{"id": 0, "name": "Investor 1"}, {"id": 1, "name": "Investor 2"}]
     ppl = investments.set_people(conn, {"directors": [{"id": 1, "name": "Bob Ray"}, {"id": 0, "name": "Ann Lee"},
                                                       {"name": "Cat Fox"}]})
     assert ppl == [{"id": 1, "name": "Bob Ray"}, {"id": 0, "name": "Ann Lee"}, {"id": 2, "name": "Cat Fox"}]
@@ -354,7 +354,7 @@ def test_two_person_data_carries_over_once(tmp_path):
         investments.ensure(c)
         investments.ensure(c)  # a second start changes nothing
         ov = investments.overview(c)
-        assert ov["directors"] == ["Director 1", "Bob Ray"]
+        assert ov["directors"] == ["Investor 1", "Bob Ray"]
         assert next(x for x in ov["cars"] if x["car_id"] == car_id)["shares"] == {"0": "0.7000", "1": "0.3000"}
         assert next(x for x in ov["all_expenses"] if x["id"] == tid)["shares"] == {"0": "1.0000"}
         assert [x["total"] for x in ov["capital"]] == ["1000.00", "5000.00"]
