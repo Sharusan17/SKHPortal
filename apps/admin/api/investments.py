@@ -14,7 +14,7 @@ A car or expense with no split saved yet counts as 50/50 and is flagged as not s
 Capital is what each director has put into the business: an amount typed in (money that didn't go
 through the bank) plus bank transactions tagged as theirs (money in adds, money out takes back).
 Left over to give = capital + made so far - still in unsold cars; both added up is what should be
-in the bank.
+in the bank. Settle up says who pays whom when one director put in less than their share needed.
 Admins only: these routes sit outside the users' allow-lists, so users are refused (users.decide).
 """
 from __future__ import annotations
@@ -285,6 +285,30 @@ def left_over(totals_: list[dict], cap: list[dict]) -> dict:
     return {"left": [_fmt(v) for v in left], "in_bank": _fmt(sum(left, ZERO))}
 
 
+def settle(totals_: list[dict], cap: list[dict]) -> dict:
+    """Who owes whom so each director has paid exactly their share.
+
+    needed = their share of what's still in unsold cars and business expenses, less their profit:
+    the capital their share needed. A director who put in less than that (left over below zero) pays
+    the other director, up to what the other is owed; anything past that goes into the business,
+    because the bank is short. Works whichever director is short."""
+    cap_t = [Decimal(c["total"]) for c in cap]
+    left = [cap_t[i] + Decimal(t["made"]) - Decimal(t["in_cars"]) for i, t in enumerate(totals_)]
+    pays = []
+    for i in (0, 1):
+        short = -left[i]
+        if short <= 0:
+            continue
+        j = 1 - i
+        to_other = min(short, max(left[j], ZERO))
+        if to_other > 0:
+            pays.append({"from": i, "to": j, "amount": _fmt(to_other)})
+        if short - to_other > 0:
+            pays.append({"from": i, "to": None, "amount": _fmt(short - to_other)})
+    return {"needed": [_fmt(cap_t[i] - left[i]) for i in (0, 1)], "short": [_fmt(max(-v, ZERO)) for v in left],
+            "payments": pays}
+
+
 # ---------------------------------------------------------------- totals
 
 def totals(cars: list[dict], expenses: list[dict]) -> list[dict]:
@@ -317,6 +341,7 @@ def overview(conn, period: core.Period | None = None) -> dict:
     tot, cap = totals(cars, all_exp), capital(conn)
     return {
         "directors": directors(conn), "cars": cars, "totals": tot, "capital": cap, **left_over(tot, cap),
+        "settle": settle(tot, cap),
         "expenses": shown, "all_expenses": all_exp, "period": period.label if period else "All time",
         "not_split": {"cars": sum(1 for c in cars if not c["split_set"]),
                       "expenses": sum(1 for x in all_exp if not x["split_set"])},

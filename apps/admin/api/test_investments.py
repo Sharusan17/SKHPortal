@@ -299,3 +299,26 @@ def test_http_round_trip_and_errors(conn, client):
     assert client.put("/api/investments/directors", json={"names": ["A B", "C D"]}).json() == {
         "directors": ["A B", "C D"]}
     assert client.get("/api/investments/summary").json()["not_split"] == 0
+
+
+def _tot(made, in_cars):
+    return {"made": made, "in_cars": in_cars}
+
+
+def test_settle_short_director_pays_the_other():
+    # A 50/50 car for 10,000 still in stock: I put in 4,000, the other director 6,000.
+    r = investments.settle([_tot("0", "5000"), _tot("0", "5000")], [{"total": "4000"}, {"total": "6000"}])
+    assert r["needed"] == ["5000.00", "5000.00"]
+    assert r["short"] == ["1000.00", "0.00"]
+    assert r["payments"] == [{"from": 0, "to": 1, "amount": "1000.00"}]
+
+
+def test_settle_other_way_round_and_bank_short():
+    # The second director is short by 3,000 but the first is only owed 1,000: the rest goes into the business.
+    r = investments.settle([_tot("0", "4000"), _tot("0", "5000")], [{"total": "5000"}, {"total": "2000"}])
+    assert r["payments"] == [{"from": 1, "to": 0, "amount": "1000.00"}, {"from": 1, "to": None, "amount": "2000.00"}]
+
+
+def test_settle_nothing_owed():
+    r = investments.settle([_tot("500", "1000"), _tot("500", "1000")], [{"total": "1000"}, {"total": "1000"}])
+    assert r["payments"] == [] and r["short"] == ["0.00", "0.00"]
