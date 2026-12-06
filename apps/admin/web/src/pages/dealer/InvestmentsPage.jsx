@@ -88,13 +88,15 @@ function Investments({ data, setData, reload }) {
   const ns = data.not_split || {};
 
   // Show the new split at once, then save; the totals come back with the reload.
-  const save = async (kind, id, shares) => {
+  const save = async (kind, id, shares, fixed = {}) => {
     const clean = Object.fromEntries(Object.entries(shares).filter(([, v]) => n(v) > 0).map(([k, v]) => [k, Number(n(v).toFixed(4))]));
     const list = kind === "car" ? "cars" : "expenses";
     const idKey = kind === "car" ? "car_id" : "id";
-    setData((d) => ({ ...d, [list]: d[list].map((x) => (x[idKey] === id ? { ...x, shares: clean, split_set: true } : x)) }));
+    const hasFixed = Object.keys(fixed).length > 0;
+    // A plain split shows at once; one with fixed amounts waits for the server's sums.
+    if (!hasFixed) setData((d) => ({ ...d, [list]: d[list].map((x) => (x[idKey] === id ? { ...x, shares: clean, rest: clean, fixed: {}, split_set: true } : x)) }));
     const url = kind === "car" ? `/admin/api/investments/cars/${id}` : `/admin/api/investments/expenses/${id}`;
-    await run(() => api.put(url, { shares: clean }), { quiet: true });
+    await run(() => api.put(url, hasFixed ? { shares: clean, fixed } : { shares: clean }), { quiet: true });
     reload(); // on a refusal (already shown) this puts the saved split back
   };
 
@@ -157,7 +159,7 @@ function Investments({ data, setData, reload }) {
         options={[{ value: "cars", label: `Cars (${data.cars.length})` }, { value: "expenses", label: "Business expenses" }]} />
 
       {tab === "cars"
-        ? <Cars cars={data.cars} people={people} busy={busy} onSplit={(id, s) => save("car", id, s)} />
+        ? <Cars cars={data.cars} people={people} busy={busy} onSplit={(id, s, f) => save("car", id, s, f)} />
         : <Expenses rows={data.expenses} label={data.period} people={people} busy={busy} onSplit={(id, s) => save("expense", id, s)} />}
     </div>
   );
@@ -206,42 +208,86 @@ function Presets({ current, people, busy, onPick, onCustom, customOn }) {
 }
 
 // Each director's share as a % (and, with a base amount, as £ of it). Saves once it adds up to 100%.
-function SplitEditor({ row, people, base = 0, baseLabel = "", busy, onSave, onCancel }) {
-  const [vals, setVals] = useState(() => Object.fromEntries(people.map((p) => [String(p.id), (shareOf(row, p.id) * 100).toFixed(2)])));
-  const total = people.reduce((s, p) => s + n(vals[String(p.id)]), 0);
-  const ok = Math.abs(total - 100) < 0.05 && people.every((p) => n(vals[String(p.id)]) >= 0);
+// With allowFixed (cars), a director can instead put in a fixed £ towards everything paid on the
+// car; the % then splits whatever is left between the others.
+function SplitEditor({ row, people, base = 0, baseLabel = "", busy, onSave, onCancel, allowFixed = false }) {
+  const hasFixed = Object.keys(row.fixed || {}).length > 0;
+  const startPct = (id) => (hasFixed ? n(row.rest?.[id]) : shareOf(row, id)) * 100;
+  const [mode, setMode] = useState(() => Object.fromEntries(people.map((p) => [String(p.id), row.fixed?.[String(p.id)] ? "fixed" : "pct"])));
+  const [vals, setVals] = useState(() => Object.fromEntries(people.map((p) => [String(p.id), startPct(String(p.id)).toFixed(2)])));
+  const [amts, setAmts] = useState(() => Object.fromEntries(people.map((p) => [String(p.id), n(row.fixed?.[String(p.id)]).toFixed(2)])));
+  const pctIds = people.map((p) => String(p.id)).filter((id) => mode[id] !== "fixed");
+  const fixedIds = people.map((p) => String(p.id)).filter((id) => mode[id] === "fixed");
+  const fixedSum = fixedIds.reduce((s, id) => s + n(amts[id]), 0);
+  const restBase = Math.max(0, base - fixedSum);
+  const total = pctIds.reduce((s, id) => s + n(vals[id]), 0);
+  const anyPct = pctIds.some((id) => n(vals[id]) > 0);
+  const ok = pctIds.every((id) => n(vals[id]) >= 0)
+    && (anyPct ? Math.abs(total - 100) < 0.05 : fixedSum > 0);
   const setPct = (id, v) => setVals((x) => ({ ...x, [id]: v }));
-  const setAmt = (id, v) => base > 0 && setPct(id, String(Math.round((n(v) / base) * 1e6) / 1e4));
-  const rest = (id) => setPct(id, Math.max(0, 100 - people.reduce((s, p) => (String(p.id) === id ? s : s + n(vals[String(p.id)])), 0)).toFixed(2));
+  const setAmt = (id, v) => restBase > 0 && setPct(id, String(Math.round((n(v) / restBase) * 1e6) / 1e4));
+  const rest = (id) => setPct(id, Math.max(0, 100 - pctIds.reduce((s, k) => (k === id ? s : s + n(vals[k])), 0)).toFixed(2));
+  const evenRest = () => {
+    if (!pctIds.length) return;
+    const each = Math.floor(10000 / pctIds.length) / 100;
+    setVals((x) => ({ ...x, ...Object.fromEntries(pctIds.map((id, k) => [id, (k ? each : 100 - each * (pctIds.length - 1)).toFixed(2)])) }));
+  };
+  const save = () => onSave(
+    Object.fromEntries(pctIds.filter((id) => n(vals[id]) > 0).map((id) => [id, n(vals[id]) / 100])),
+    Object.fromEntries(fixedIds.filter((id) => n(amts[id]) > 0).map((id) => [id, n(amts[id]).toFixed(2)])),
+  );
   return (
     <div className="dk-inv-edit">
       {people.map((p, i) => {
         const id = String(p.id);
+        const fixed = mode[id] === "fixed";
         return (
-          <div key={id} className="dk-inv-edit-row">
+          <div key={id} className={`dk-inv-edit-row ${allowFixed ? "has-mode" : ""}`}>
             <span className="dk-inv-dot" style={{ background: colour(i) }} aria-hidden="true" />
             <b>{p.name}</b>
-            <label className="dk-inv-pct">
-              <input className="input" type="number" min="0" max="100" step="0.01" inputMode="decimal"
-                aria-label={`${p.name}'s share in %`} value={vals[id]} disabled={busy} onChange={(e) => setPct(id, e.target.value)} />
-              <span>%</span>
-            </label>
-            {base > 0 && (
-              <MoneyInput value={((n(vals[id]) / 100) * base).toFixed(2)} disabled={busy}
-                aria-label={`${p.name}'s amount of ${baseLabel}`} onChange={(v) => setAmt(id, v)} />
+            {allowFixed && (
+              <span className="dk-inv-mode" role="group" aria-label={`How ${p.name} is split`}>
+                <button type="button" className={fixed ? "" : "is-on"} aria-pressed={!fixed} disabled={busy}
+                  onClick={() => setMode((m) => ({ ...m, [id]: "pct" }))}>%</button>
+                <button type="button" className={fixed ? "is-on" : ""} aria-pressed={fixed} disabled={busy}
+                  onClick={() => setMode((m) => ({ ...m, [id]: "fixed" }))}>£ fixed</button>
+              </span>
             )}
-            <button type="button" className="dk-inv-rest" disabled={busy} onClick={() => rest(id)} title="Give them whatever is left to make 100%">The rest</button>
+            {fixed ? (
+              <>
+                <span className="dk-inv-fixed-in">
+                  <MoneyInput value={amts[id]} disabled={busy} aria-label={`${p.name} put in, fixed`}
+                    onChange={(v) => setAmts((x) => ({ ...x, [id]: v }))} />
+                </span>
+                <span className="muted small">{base > 0 ? `${pct(n(amts[id]) / base)} of ${money(base)}` : "fixed"}</span>
+              </>
+            ) : (
+              <>
+                <label className="dk-inv-pct">
+                  <input className="input" type="number" min="0" max="100" step="0.01" inputMode="decimal"
+                    aria-label={`${p.name}'s share in %`} value={vals[id]} disabled={busy} onChange={(e) => setPct(id, e.target.value)} />
+                  <span>%</span>
+                </label>
+                {restBase > 0 ? (
+                  <MoneyInput value={((n(vals[id]) / 100) * restBase).toFixed(2)} disabled={busy}
+                    aria-label={`${p.name}'s amount of ${fixedIds.length ? "the rest" : baseLabel}`} onChange={(v) => setAmt(id, v)} />
+                ) : <span />}
+                <button type="button" className="dk-inv-rest" disabled={busy} onClick={() => rest(id)} title="Give them whatever is left to make 100%">The rest</button>
+              </>
+            )}
           </div>
         );
       })}
       <div className="dk-inv-edit-f">
         <span className={`small ${ok ? "muted" : "is-loss"}`}>
-          Adds up to {total.toFixed(2).replace(/\.00$/, "")}%{ok ? "" : ", needs to be 100%"}
-          {base > 0 ? ` · ${baseLabel} ${money(base)}` : ""}
+          {fixedIds.length > 0 && <>{money(fixedSum)} fixed{base > 0 ? `, ${money(restBase)} left to split` : ""} · </>}
+          {anyPct || !fixedIds.length ? <>% adds up to {total.toFixed(2).replace(/\.00$/, "")}%{ok ? "" : ", needs to be 100%"}</> : "nobody else shares the rest"}
+          {base > 0 && !fixedIds.length ? ` · ${baseLabel} ${money(base)}` : ""}
+          {base > 0 && fixedSum > base ? " · fixed is more than was paid" : ""}
         </span>
         <span className="row">
-          <Button size="sm" variant="primary" disabled={!ok} busy={busy}
-            onClick={() => onSave(Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, n(v) / 100])))}>Save split</Button>
+          {pctIds.length > 1 && <Button size="sm" disabled={busy} onClick={evenRest}>Split the rest equally</Button>}
+          <Button size="sm" variant="primary" disabled={!ok} busy={busy} onClick={save}>Save split</Button>
           {onCancel && <Button size="sm" disabled={busy} onClick={onCancel}>Cancel</Button>}
         </span>
       </div>
@@ -558,7 +604,7 @@ function Cars({ cars, people, busy, onSplit }) {
               </span>
               <ChevronDown size={18} className="dk-inv-chev" />
             </button>
-            {isOpen && <CarDetail car={c} people={people} busy={busy} onSplit={(s) => onSplit(c.car_id, s)} />}
+            {isOpen && <CarDetail car={c} people={people} busy={busy} onSplit={(s, f) => onSplit(c.car_id, s, f)} />}
           </div>
         );
       }) : <Empty title={show === "sold" ? "No sold cars yet" : "No cars in stock"} />}
@@ -567,9 +613,8 @@ function Cars({ cars, people, busy, onSplit }) {
 }
 
 function CarDetail({ car, people, busy, onSplit }) {
+  const fixedIds = Object.keys(car.fixed || {});
   const [custom, setCustom] = useState(false);
-  const buy = car.lines.find((l) => l.label === "Buy price");
-  const buyAmt = n(buy?.paid);
   // Columns for the directors with a share (everyone while the car isn't split yet).
   const cols = people.map((p, i) => ({ p, i, v: shareOf(car, p.id) })).filter((x) => x.v > 0);
   const Row = ({ label, note, amount, cls = "", tone = "" }) => (
@@ -583,13 +628,18 @@ function CarDetail({ car, people, busy, onSplit }) {
   return (
     <div className="dk-inv-detail">
       <div className="dk-inv-split">
-        <Presets current={car.split_set ? car.shares : null} people={people} busy={busy}
-          onPick={(v) => { setCustom(false); onSplit(v); }} onCustom={() => setCustom((x) => !x)} customOn={custom} />
-        {custom && (
-          <SplitEditor key={JSON.stringify(car.shares)} row={car} people={people} base={buyAmt} baseLabel="the buy price" busy={busy}
-            onSave={(v) => { setCustom(false); onSplit(v); }} onCancel={() => setCustom(false)} />
+        <Presets current={car.split_set && !fixedIds.length ? car.shares : null} people={people} busy={busy}
+          onPick={(v) => { setCustom(false); onSplit(v); }} onCustom={() => setCustom((x) => !x)} customOn={custom || fixedIds.length > 0} />
+        {fixedIds.length > 0 && !custom && (
+          <p className="small dk-inv-fixed-note">
+            {fixedIds.map((id) => `${firstName(people.find((p) => String(p.id) === id)?.name)} put in ${money(car.fixed[id])} fixed`).join(" · ")}
+            {Object.keys(car.rest || {}).length > 0 && <> · the rest {people.filter((p) => n(car.rest[String(p.id)]) > 0).map((p) => `${firstName(p.name)} ${pct(n(car.rest[String(p.id)]))}`).join(" / ")}</>}
+          </p>
         )}
-        {!car.complete && <p className="muted small">Add the buy price in the Stock Book to split by amount.</p>}
+        {custom && (
+          <SplitEditor key={JSON.stringify([car.shares, car.fixed])} row={car} people={people} base={n(car.paid)} baseLabel="everything paid"
+            allowFixed busy={busy} onSave={(v, f) => { setCustom(false); onSplit(v, f); }} onCancel={() => setCustom(false)} />
+        )}
       </div>
       <div className="dk-inv-tw">
         <table className="dk-inv-lines">
@@ -680,6 +730,12 @@ function InvStyles() {
       .dk-inv-edit-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) 110px minmax(0, 150px) auto; gap: 10px; align-items: center; }
       .dk-inv-edit-row > b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .dk-inv-pct { display: flex; align-items: center; gap: 4px; }
+      .dk-inv-edit-row.has-mode { grid-template-columns: 10px minmax(0, 1fr) auto 110px minmax(0, 150px) auto; }
+      .dk-inv-fixed-in { grid-column: span 2; min-width: 0; }
+      .dk-inv-mode { display: inline-flex; border: 1px solid var(--line, #E2E2E2); border-radius: 999px; overflow: hidden; }
+      .dk-inv-mode button { font: inherit; font-size: 12.5px; padding: 4px 10px; border: 0; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
+      .dk-inv-mode button.is-on { background: #14244F; color: #fff; }
+      .dk-inv-fixed-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: #EEF0F8; color: #14244F; }
       .dk-inv-pct .input { text-align: right; }
       .dk-inv-rest { font: inherit; font-size: 12.5px; border: 0; background: none; color: #14244F; cursor: pointer; text-decoration: underline; padding: 0; }
       .dk-inv-rest:disabled { opacity: .5; cursor: default; }
@@ -786,7 +842,8 @@ function InvStyles() {
         .dk-inv-car-row { grid-template-columns: minmax(0, 1fr) auto 20px; }
         .dk-inv-car-split { grid-column: 1 / -1; grid-row: 2; }
         .dk-inv-two { grid-template-columns: minmax(0, 1fr); }
-        .dk-inv-edit-row { grid-template-columns: 10px minmax(0, 1fr) 96px; }
+        .dk-inv-edit-row, .dk-inv-edit-row.has-mode { grid-template-columns: 10px minmax(0, 1fr) 96px; }
+        .dk-inv-mode { grid-column: 2 / 4; justify-self: start; }
         .dk-inv-edit-row .money-input, .dk-inv-edit-row > :nth-child(4) { grid-column: 2 / 4; }
         .dk-inv-rest { grid-column: 2 / 4; justify-self: start; }
       }

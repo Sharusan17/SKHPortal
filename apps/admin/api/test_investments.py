@@ -420,3 +420,46 @@ def test_settle_three_directors():
 def test_settle_nothing_owed():
     r = investments.settle([0, 1], [_item("2000")], [], [{"total": "1000"}, {"total": "1000"}])
     assert r["payments"] == [] and r["short"] == ["0.00", "0.00"]
+
+
+def test_fixed_amount_then_rest_split():
+    # Paid 10,000 on the car: Lakshan (2) put in 4,762.05, the rest 50/50 between 0 and 1.
+    eff = investments.effective(Decimal("10000"), {2: Decimal("4762.05")}, {0: Decimal("0.5"), 1: Decimal("0.5")})
+    assert sum(eff.values()) == 1
+    assert core.pence(eff[2] * 10000) == Decimal("4762.05")
+    assert core.pence(eff[0] * 10000) == Decimal("2618.98") and eff[0] == eff[1]
+    # on a dearer car it still comes back to the penny
+    big = investments.effective(Decimal("38517.40"), {2: Decimal("4762.05")}, {0: Decimal("0.5"), 1: Decimal("0.5")})
+    assert core.pence(big[2] * Decimal("38517.40")) == Decimal("4762.05")
+
+
+def test_fixed_amount_edge_cases():
+    rest = {0: Decimal("0.5"), 1: Decimal("0.5")}
+    assert investments.effective(Decimal("1000"), {}, rest) == rest
+    # fixed covers everything (or more): all to the fixed directors, in proportion
+    assert investments.effective(Decimal("1000"), {2: Decimal("1500")}, rest) == {2: Decimal("1")}
+    # nobody shares the rest: the fixed directors take it in proportion
+    assert investments.effective(Decimal("1000"), {2: Decimal("300"), 3: Decimal("100")}, {}) == {
+        2: Decimal("0.7500"), 3: Decimal("0.2500")}
+
+
+def test_parse_fixed():
+    assert investments.parse_fixed({"2": "4,762.05", "0": ""}, [0, 1, 2]) == {2: Decimal("4762.05")}
+    assert investments.parse_fixed(None, [0, 1]) == {}
+    for bad in ({"9": "10"}, {"0": "-5"}, ["x"]):
+        with pytest.raises(ValueError):
+            investments.parse_fixed(bad, [0, 1, 2])
+
+
+def test_car_with_a_fixed_amount_saves_and_reads_back(conn):
+    car_id = _sold_margin_car(conn)  # 5,060 paid
+    investments.set_people(conn, {"directors": [{"id": 0, "name": "A"}, {"id": 1, "name": "B"}, {"name": "L"}]})
+    res = investments.set_split(conn, car_id, {"fixed": {"2": "2000"}, "shares": {"0": "0.5", "1": "0.5"}})
+    assert res["fixed"] == {"2": "2000.00"}
+    row = _row(conn, car_id)
+    assert row["fixed"] == {"2": "2000.00"} and row["rest"] == {"0": "0.5000", "1": "0.5000"}
+    assert core.pence(Decimal(row["shares"]["2"]) * Decimal(row["paid"])) == Decimal("2000.00")
+    with pytest.raises(ValueError):  # can't be fixed and share the rest
+        investments.set_split(conn, car_id, {"fixed": {"0": "100"}, "shares": {"0": "1"}})
+    investments.set_split(conn, car_id, {"shares": {"0": "1"}})  # a plain split clears the fixed amount
+    assert _row(conn, car_id)["fixed"] == {}
