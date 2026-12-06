@@ -14,7 +14,8 @@ A car or expense with no split saved yet counts as 50/50 and is flagged as not s
 Capital is what each director has put into the business: an amount typed in (money that didn't go
 through the bank) plus bank transactions tagged as theirs (money in adds, money out takes back).
 Left over to give = capital + made so far - still in unsold cars; both added up is what should be
-in the bank. Settle up says who pays whom when one director put in less than their share needed.
+in the bank. Settle up compares each director's split of everything paid out with their capital, and says
+who pays whom.
 Admins only: these routes sit outside the users' allow-lists, so users are refused (users.decide).
 """
 from __future__ import annotations
@@ -285,28 +286,31 @@ def left_over(totals_: list[dict], cap: list[dict]) -> dict:
     return {"left": [_fmt(v) for v in left], "in_bank": _fmt(sum(left, ZERO))}
 
 
-def settle(totals_: list[dict], cap: list[dict]) -> dict:
-    """Who owes whom so each director has paid exactly their share.
+def settle(cars: list[dict], expenses: list[dict], cap: list[dict]) -> dict:
+    """Who owes whom so each director has put in exactly their split.
 
-    needed = their share of what's still in unsold cars and business expenses, less their profit:
-    the capital their share needed. A director who put in less than that (left over below zero) pays
-    the other director, up to what the other is owed; anything past that goes into the business,
-    because the bank is short. Works whichever director is short."""
-    cap_t = [Decimal(c["total"]) for c in cap]
-    left = [cap_t[i] + Decimal(t["made"]) - Decimal(t["in_cars"]) for i, t in enumerate(totals_)]
+    needed = their split of everything paid out: every car's price paid (sold or not, fees and
+    costs included, VAT included) plus every business expense. Profit and loss play no part.
+    A director who put in less than that pays the director who put in more, up to that extra;
+    any shortfall past that goes into the business. Works whichever director is short."""
+    need = [ZERO, ZERO]
+    for x in [*cars, *expenses]:
+        a, paid = Decimal(x["share_a"]), Decimal(x["paid"])
+        need[0] += paid * a
+        need[1] += paid * (1 - a)
+    over = [Decimal(c["total"]) - need[i] for i, c in enumerate(cap)]
     pays = []
     for i in (0, 1):
-        short = -left[i]
+        short = -over[i]
         if short <= 0:
             continue
-        j = 1 - i
-        to_other = min(short, max(left[j], ZERO))
+        to_other = min(short, max(over[1 - i], ZERO))
         if to_other > 0:
-            pays.append({"from": i, "to": j, "amount": _fmt(to_other)})
+            pays.append({"from": i, "to": 1 - i, "amount": _fmt(to_other)})
         if short - to_other > 0:
             pays.append({"from": i, "to": None, "amount": _fmt(short - to_other)})
-    return {"needed": [_fmt(cap_t[i] - left[i]) for i in (0, 1)], "short": [_fmt(max(-v, ZERO)) for v in left],
-            "payments": pays}
+    return {"needed": [_fmt(v) for v in need], "short": [_fmt(max(-v, ZERO)) for v in over],
+            "extra": [_fmt(max(v, ZERO)) for v in over], "payments": pays}
 
 
 # ---------------------------------------------------------------- totals
@@ -341,7 +345,7 @@ def overview(conn, period: core.Period | None = None) -> dict:
     tot, cap = totals(cars, all_exp), capital(conn)
     return {
         "directors": directors(conn), "cars": cars, "totals": tot, "capital": cap, **left_over(tot, cap),
-        "settle": settle(tot, cap),
+        "settle": settle(cars, all_exp, cap),
         "expenses": shown, "all_expenses": all_exp, "period": period.label if period else "All time",
         "not_split": {"cars": sum(1 for c in cars if not c["split_set"]),
                       "expenses": sum(1 for x in all_exp if not x["split_set"])},
