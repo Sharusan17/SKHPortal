@@ -159,7 +159,7 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
   // Column sort: null keeps the statement order. Sorts on saved values, so rows stay put while typing.
   const [sort, setSort] = useState(null); // { key: "date" | "amount" | "vat", dir: "desc" | "asc" }
   // Admins can tag an Exclude line as one director's capital (it shows on Investments).
-  const [capital, setCapital] = useState(null); // { directors, tags: { txnId: slot } }
+  const [capital, setCapital] = useState(null); // { people: [{ id, name }], tags: { txnId: directorId } }
   useEffect(() => {
     if (!isAdmin) return undefined;
     let live = true;
@@ -289,27 +289,28 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
   };
 
   const tagCapital = async (t, v) => {
-    const slot = v === "" ? null : Number(v);
-    const res = await run(() => api.put(`/admin/api/investments/capital-txns/${t.id}`, { slot }), { quiet: true });
+    const person = v === "" ? null : Number(v);
+    const res = await run(() => api.put(`/admin/api/investments/capital-txns/${t.id}`, { person }), { quiet: true });
     if (!res) return;
     setCapital((c) => {
       const tags = { ...c.tags };
-      if (slot === null) delete tags[t.id]; else tags[t.id] = slot;
+      if (person === null) delete tags[t.id]; else tags[t.id] = person;
       return { ...c, tags };
     });
-    toast("success", slot === null ? "No longer counted as capital." : `Counted as ${capital.directors[slot]}'s capital.`);
+    const who = capital.people.find((p) => p.id === person);
+    toast("success", person === null ? "No longer counted as capital." : `Counted as ${who ? who.name : "their"}'s capital.`);
   };
 
   const capitalCell = (t) => {
     if (!capital || t.category !== meta.exclude) return null;
-    const slot = capital.tags[t.id];
+    const tagged = capital.tags[t.id];
     const out = Number(t.amount) < 0;
     const options = [
       { value: "", label: "Not capital" },
-      ...capital.directors.map((name, i) => ({ value: String(i), label: `${out ? "Capital back to" : "Capital from"} ${name}` })),
+      ...(capital.people || []).map((p) => ({ value: String(p.id), label: `${out ? "Capital back to" : "Capital from"} ${p.name}` })),
     ];
     return (
-      <Select aria-label="Director capital" options={options} value={slot === undefined ? "" : String(slot)}
+      <Select aria-label="Director capital" options={options} value={tagged === undefined ? "" : String(tagged)}
         disabled={busy} onChange={(v) => tagCapital(t, v)} />
     );
   };
