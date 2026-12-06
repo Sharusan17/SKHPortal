@@ -39,6 +39,13 @@ function presets(people) {
   return list;
 }
 
+// "50/50 between Ann and Bob": who shares a car or expense with no split saved yet.
+function defaultSplitText(data) {
+  const names = (data.default_split || []).map((id) => (data.people || []).find((p) => p.id === id)?.name).filter(Boolean);
+  if (names.length < 2) return names.length ? `all ${names[0]}'s` : "not split";
+  return `50/50 between ${firstName(names[0])} and ${firstName(names[1])}`;
+}
+
 const sameSplit = (x, y) => {
   const keys = new Set([...Object.keys(x || {}), ...Object.keys(y || {})]);
   return [...keys].every((k) => Math.abs(n(x?.[k]) - n(y?.[k])) < 0.00005);
@@ -142,7 +149,7 @@ function Investments({ data, setData, reload }) {
 
       {(ns.cars > 0 || ns.expenses > 0) && (
         <Alert tone="info" title="Not split yet">
-          {[ns.cars ? plural(ns.cars, "car") : "", ns.expenses ? plural(ns.expenses, "business expense") : ""].filter(Boolean).join(" and ")} {ns.cars + ns.expenses === 1 ? "is" : "are"} counted as split equally between everyone until you pick a split.
+          {[ns.cars ? plural(ns.cars, "car") : "", ns.expenses ? plural(ns.expenses, "business expense") : ""].filter(Boolean).join(" and ")} {ns.cars + ns.expenses === 1 ? "is" : "are"} counted as {defaultSplitText(data)} until you pick a split.
         </Alert>
       )}
 
@@ -266,7 +273,7 @@ function DirectorsEdit({ data, onClose, onSaved }) {
       <div className="dk-inv-who-h">
         <div>
           <h3>Directors</h3>
-          <p className="muted small">Everyone who puts money in. A new director starts at 0% on every split you've saved; cars and expenses not split yet count equally between everyone.</p>
+          <p className="muted small">Everyone who puts money in. A new director starts at 0% everywhere: on every split you've saved, and on cars and expenses not split yet, which count as {defaultSplitText(data)}.</p>
         </div>
         <button type="button" className="dk-inv-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </div>

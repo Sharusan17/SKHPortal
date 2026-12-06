@@ -10,8 +10,9 @@ Business expenses are the expenses in the books that aren't linked to a car. Eac
 between the directors as they choose; its cost after any VAT reclaimed comes off each director's
 total by their share.
 
-A car or expense with no split saved yet counts as split equally between every director, and is
-flagged as not split.
+A car or expense with no split saved yet counts as 50/50 between the original two directors (ids 0
+and 1; if one has been removed, the first two in the list), so anyone added later starts at 0%.
+It is flagged as not split.
 
 Capital is what each director has put into the business: an amount typed in (money that didn't go
 through the bank) plus bank transactions tagged as theirs (money in adds, money out takes back).
@@ -151,6 +152,11 @@ def equal(ids: list[int]) -> dict[int, Decimal]:
     out = {i: each for i in ids}
     out[ids[0]] += ONE - each * len(ids)
     return out
+
+
+def default_ids(ids: list[int]) -> list[int]:
+    """Who shares an item with no split saved: the original two directors, else the first two."""
+    return [i for i in ids if i in (0, 1)] if all(i in ids for i in (0, 1)) else ids[:2]
 
 
 def parse_shares(raw, ids: list[int]) -> dict[int, Decimal]:
@@ -308,7 +314,7 @@ def _split_of(saved: dict[int, dict[int, Decimal]], item_id: int, ids: list[int]
     s = saved.get(item_id)
     if s:
         return _shares_text({k: v for k, v in s.items() if k in ids}), True
-    return _shares_text(equal(ids)), False
+    return _shares_text(equal(default_ids(ids))), False
 
 
 def _save_split(conn, kind: str, item_id: int, shares: dict[int, Decimal]) -> None:
@@ -565,6 +571,7 @@ def overview(conn, period: core.Period | None = None) -> dict:
     tot, cap = totals(ids, cars, all_exp), capital(conn, ids)
     return {
         "people": ppl, "directors": [p["name"] for p in ppl], "suggestions": suggestions(conn, ppl),
+        "default_split": default_ids(ids),
         "cars": cars, "totals": tot, "capital": cap, **left_over(tot, cap),
         "settle": settle(ids, cars, all_exp, cap),
         "expenses": shown, "all_expenses": all_exp, "period": period.label if period else "All time",
