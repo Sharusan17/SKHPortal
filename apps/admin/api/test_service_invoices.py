@@ -1,0 +1,154 @@
+"""Tests for service_invoices.py. Run from apps/admin/api with: python -m pytest test_service_invoices.py -q
+
+The database tests need DEALER_TEST_DATABASE_URL (see test_investments.py); without it they skip.
+"""
+import io
+import uuid
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from fastapi import FastAPI
+
+import core
+import service_invoice_pdf
+import service_invoices as si
+import users
+from test_investments import _db_url
+
+SELLER = {"name": "SKH Prestige Motors Ltd", "phone": "01234 567890", "email": "info@example.com",
+          "vat_no": "123 4567 89", "address_line": "Street, Town", "company_no": "12345678",
+          "sort_code": "00-00-00", "account_no": "00000000"}
+
+
+def _lines():
+    return [{"desc": "Full service", "qty": 1, "price": "180", "vat": True},
+            {"desc": "MOT test", "qty": "1", "price": "54.85", "vat": False},
+            {"desc": "Wiper blades", "qty": 2, "price": "12.50", "vat": True}]
+
+
+def test_line_values_vat_only_on_vat_lines():
+    items = si._clean_items(_lines())
+    v = si.line_values(items)
+    assert v["total"] == Decimal("259.85")
+    assert v["vat"] == Decimal("34.17")  # (180 + 25) / 6
+    assert v["net"] == Decimal("225.68")
+
+
+def test_clean_items_tidies_and_refuses():
+    items = si._clean_items([{"desc": "  Oil  ", "qty": "100", "price": "£1,200.5", "vat": 1}])
+    assert items == [{"desc": "Oil", "qty": "100", "price": "1200.50", "vat": True}]
+    for bad in ([], None, [{"desc": "", "price": 1}], [{"desc": "x", "price": "-1"}], [{"desc": "x", "qty": 0, "price": 1}],
+                [{"desc": "x", "price": "NaN"}], [{"desc": "x", "price": 1}] * (si.MAX_LINES + 1)):
+        with pytest.raises(ValueError):
+            si._clean_items(bad)
+
+
+def test_clean_needs_a_name_and_a_kind():
+    base = {"customer_name": "Jane", "items": _lines(), "kind": "mot", "reg": " ab12  cde ",
+            "customer_address": "1 High St\n\nMK9 1AA"}
+    row = si._clean(base)
+    assert row["reg"] == "AB12 CDE" and row["kind"] == "mot"
+    assert row["customer_address"] == '["1 High St", "MK9 1AA"]'
+    for bad in ({**base, "customer_name": " "}, {**base, "kind": "tyres"}):
+        with pytest.raises(ValueError):
+            si._clean(bad)
+
+
+def test_vat_for_a_payment_is_its_share():
+    inv = {"total": "259.85", "vat": "34.17"}
+    assert si._vat_for(inv, Decimal("259.85")) == Decimal("34.17")
+    assert si._vat_for(inv, Decimal("100")) == Decimal("13.15")
+    assert si._vat_for(inv, Decimal("500")) == Decimal("34.17")  # never more than the invoice's VAT
+    assert si._vat_for({"total": "54.85", "vat": "0.00"}, Decimal("54.85")) == 0
+
+
+def test_pdf_builds():
+    items = si._clean_items(_lines())
+    v = si.line_values(items)
+    d = {"invoice_no": "S-0001", "invoice_date_uk": "06/12/2026", "kind_label": "MOT", "customer_name": "Jane",
+         "customer_address": ["1 High St"], "customer_phone": "", "customer_email": "", "reg": "AB12 CDE",
+         "make_model": "", "mileage": "", "items": items, "notes": "Advisory: tyres", "total": str(v["total"]),
+         "vat": str(v["vat"]), "net": str(v["net"]), "paid": "0.00", "owed": str(v["total"]), "seller": SELLER}
+    buf = io.BytesIO()
+    service_invoice_pdf.build(d, buf)
+    assert buf.getvalue().startswith(b"%PDF")
+
+
+def test_routes_and_who_can_use_them():
+    app = FastAPI()
+
+    def fake_db():
+        yield None
+
+    si.register(app, fake_db)
+    paths = {r.path for r in app.routes}
+    for p in ("/api/dealer/service-invoices", "/api/dealer/service-invoices/{invoice_id}",
+              "/api/dealer/service-invoices/{invoice_id}/pdf", "/api/service-invoices/bank-links",
+              "/api/service-invoices/{invoice_id}/bank/{txn_id}", "/api/service-invoices/bank/{txn_id}"):
+        assert p in paths, p
+    user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
+    assert users.decide(user, "GET", "/api/dealer/service-invoices", perms) == ("allow", "")
+    assert users.decide(user, "POST", "/api/dealer/service-invoices", perms)[0] == "queue"
+    assert users.decide(user, "GET", "/api/service-invoices/bank-links", perms)[0] == "deny"
+    assert users.decide(user, "POST", "/api/service-invoices/1/bank/2", perms)[0] == "deny"
+
+
+# ---------------------------------------------------------------- database
+
+@pytest.fixture
+def conn(tmp_path):
+    schema = f"svcinv_test_{uuid.uuid4().hex[:10]}"
+    c = core.connect(_db_url(), schema=schema, files_dir=tmp_path)
+    si.ensure(c)
+    yield c
+    c.executescript(f'DROP SCHEMA "{schema}" CASCADE')
+    c.close()
+
+
+def test_create_number_pay_from_bank_and_unlink(conn):
+    a = si.create(conn, {"customer_name": "Jane", "items": _lines(), "kind": "service"})
+    b = si.create(conn, {"customer_name": "Bob", "items": [{"desc": "MOT test", "price": "54.85"}], "kind": "mot"})
+    assert (a["invoice_no"], b["invoice_no"]) == ("S-0001", "S-0002")
+    assert a["total"] == "259.85" and a["status"] == "unpaid"
+
+    tid = core.add_transaction(conn, date(2026, 12, 6), "JANE DRIVER", "259.85", core.UNCATEGORISED)
+    paid = si.link_bank(conn, a["id"], tid)
+    assert paid["status"] == "paid" and paid["owed"] == "0.00"
+    t = conn.execute("SELECT category, vat, vat_manual FROM transactions WHERE id = ?", (tid,)).fetchone()
+    assert (t["category"], t["vat"], t["vat_manual"]) == (core.OTHER_SALE_VAT, "34.17", 1)
+    with pytest.raises(ValueError):
+        si.link_bank(conn, b["id"], tid)  # already pays one
+    with pytest.raises(ValueError):
+        si.void(conn, a["id"])  # has a payment
+
+    # changing the lines puts the new VAT on the linked bank line
+    si.update(conn, a["id"], {"items": [{"desc": "Full service", "price": "259.85", "vat": True}]})
+    assert conn.execute("SELECT vat FROM transactions WHERE id = ?", (tid,)).fetchone()["vat"] == "43.31"
+
+    back = si.unlink_bank(conn, tid)
+    assert back["status"] == "unpaid"
+    t = conn.execute("SELECT category, vat FROM transactions WHERE id = ?", (tid,)).fetchone()
+    assert (t["category"], t["vat"]) == (core.UNCATEGORISED, "0.00")
+
+    # an MOT-only invoice paid from the bank is an Other sale with no VAT
+    tid2 = core.add_transaction(conn, date(2026, 12, 7), "BOB", "54.85", core.UNCATEGORISED)
+    si.link_bank(conn, b["id"], tid2)
+    assert conn.execute("SELECT category FROM transactions WHERE id = ?", (tid2,)).fetchone()["category"] == \
+        core.OTHER_SALE_NO_VAT
+
+    out = core.add_transaction(conn, date(2026, 12, 8), "FUEL", "-40.00", core.EXPENSE_NO_VAT)
+    with pytest.raises(ValueError):
+        si.link_bank(conn, a["id"], out)  # money out
+
+
+def test_cash_payment_and_void(conn):
+    inv = si.create(conn, {"customer_name": "Jane", "items": _lines()})
+    part = si.add_payment(conn, inv["id"], {"amount": "100", "method": "Cash"})
+    assert part["status"] == "part_paid" and part["owed"] == "159.85"
+    si.remove_payment(conn, part["payments"][0]["id"])
+    assert si.void(conn, inv["id"])["status"] == "void"
+    with pytest.raises(ValueError):
+        si.update(conn, inv["id"], {"notes": "x"})
+    data, name = si.pdf_bytes(conn, inv["id"])
+    assert data.startswith(b"%PDF") and name.startswith("S-0001")

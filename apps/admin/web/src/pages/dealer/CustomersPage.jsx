@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Empty, useAction, useLoad } from "../../component
 import { useApp } from "../../context.js";
 import { money, shortDate, todayIso } from "../../format.js";
 import { navigate } from "../../router.js";
+import { AFT_CSS, CallBacksPanel } from "./CallBacks.jsx";
 
 const AVATAR_COLOURS = ["#2F6FD0", "#14244F", "#15803D", "#B45309", "#7C3A0B", "#6D4AB0"];
 
@@ -47,6 +48,7 @@ const go = (url) => (e) => {
 };
 
 const CSS = `
+  .dk-cust-calls { margin-top: 20px; max-width: 760px; }
   .dk-cust { display: grid; gap: 20px; }
   .dk-cust-head { display: flex; gap: 14px; align-items: center; }
   .dk-cust-head h1 { font-size: 28px; }
@@ -136,7 +138,7 @@ const CSS = `
 `;
 
 export default function CustomersPage() {
-  const { version } = useApp();
+  const { version, refresh } = useApp();
   const load = useLoad(() => api.get("/admin/api/dealer/customers"), [version]);
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState(null);
@@ -172,6 +174,7 @@ export default function CustomersPage() {
       reason: "Follow up",
       due_at: `${todayIso()}T17:00`,
     });
+    refresh(); // the call backs list picks it up
     return { message: `Call back added for ${c.name}.` };
   });
 
@@ -330,14 +333,16 @@ export default function CustomersPage() {
   return (
     <div className="dk-cust">
       <style>{CSS}</style>
+      <style>{AFT_CSS}</style>
       <div className="dk-cust-head">
         <span className="dk-cust-chip"><Users size={22} aria-hidden="true" /></span>
         <div>
           <h1>Customers</h1>
-          <p className="muted">Everyone you have sold to or spoken to.</p>
+          <p className="muted">Everyone you have sold to or spoken to, and who to ring back.</p>
         </div>
       </div>
       {body}
+      <div className="dk-cust-calls"><CallBacksPanel /></div>
     </div>
   );
 }

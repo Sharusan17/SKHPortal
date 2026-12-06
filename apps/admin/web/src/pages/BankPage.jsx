@@ -166,6 +166,14 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
     api.get("/admin/api/investments/capital-txns").then((r) => { if (live) setCapital(r); }).catch(() => {});
     return () => { live = false; };
   }, [isAdmin, version]);
+  // Service and MOT invoices: a money-in line can pay one (it becomes an Other sale with the invoice's VAT).
+  const [svc, setSvc] = useState(null); // { links: { txnId: { invoice_id, invoice_no } }, open: [...] }
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    let live = true;
+    api.get("/admin/api/service-invoices/bank-links").then((r) => { if (live) setSvc(r); }).catch(() => {});
+    return () => { live = false; };
+  }, [isAdmin, version]);
 
   if (txns.length === 0) {
     return <Alert tone="info">No bank transactions in {quarter.label}. Import a Tide CSV or Barclays PDF in the Import statement tab.</Alert>;
@@ -288,6 +296,28 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
     if (res) refresh();
   };
 
+  const svcOptions = [
+    { value: "", label: "Pays service invoice…" },
+    ...(svc?.open || []).map((i) => ({
+      value: `s:${i.id}`, label: `${i.invoice_no} · ${i.reg || ""} · ${i.customer_name} · ${money(i.owed)} due`,
+    })),
+  ];
+  const paySvc = async (t, invoiceId) => {
+    const res = await run(() => api.post(`/admin/api/service-invoices/${invoiceId}/bank/${t.id}`, {}));
+    if (res) refresh();
+  };
+  const unpaySvc = async (t, no) => {
+    if (!window.confirm(`Take this line off service invoice ${no}? The line goes back to Uncategorised.`)) return;
+    const res = await run(() => api.del(`/admin/api/service-invoices/bank/${t.id}`));
+    if (res) refresh();
+  };
+  // Car invoices and service invoices in one list: car ones by id, service ones as "s:<id>".
+  const pick = (t, v) => {
+    if (!v) return;
+    if (v.startsWith("s:")) paySvc(t, Number(v.slice(2)));
+    else payInvoice(t, Number(v));
+  };
+
   const tagCapital = async (t, v) => {
     const person = v === "" ? null : Number(v);
     const res = await run(() => api.put(`/admin/api/investments/capital-txns/${t.id}`, { person }), { quiet: true });
@@ -321,6 +351,22 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
     const moneyIn = Number(t.amount) > 0;
     const canPay = t.category === meta.car_sale || t.category === meta.uncategorised;
     const isCost = (meta.expense_categories || []).includes(t.category);
+    const svcLink = svc?.links?.[t.id];
+    if (svcLink) {
+      return (
+        <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+          <Badge tone="green" icon={FileText}>{`Service ${svcLink.invoice_no}`}</Badge>
+          <button type="button" className="icon-btn" aria-label={`Take off service invoice ${svcLink.invoice_no}`}
+            title={`Take off service invoice ${svcLink.invoice_no}`} disabled={busy} onClick={() => unpaySvc(t, svcLink.invoice_no)}>
+            <X size={14} />
+          </button>
+        </div>
+      );
+    }
+    const svcFits = moneyIn && (svc?.open || []).length > 0
+      && [meta.uncategorised, ...(meta.other_sale_categories || [])].includes(t.category);
+    const options = [...(canPay && openInvoices.length > 0 ? invoiceOptions : [{ value: "", label: "General" }]),
+      ...(svcFits ? svcOptions.slice(1) : [])];
     return (
       <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
         {t.invoice_no && (
@@ -344,9 +390,9 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
           </>
         )}
         {!t.invoice_id && !t.car_id && (moneyIn ? (
-          canPay && openInvoices.length > 0 ? (
-            <Select aria-label="Pay invoice" options={invoiceOptions} value="" disabled={busy}
-              onChange={(v) => v && payInvoice(t, Number(v))} />
+          (canPay && openInvoices.length > 0) || svcFits ? (
+            <Select aria-label="Pay invoice" options={options} value="" disabled={busy}
+              onChange={(v) => pick(t, v)} />
           ) : isCost ? (
             <Select aria-label="Link to car" options={carOptions} value="" disabled={busy}
               onChange={(v) => linkTo(t, v ? Number(v) : null)} />
