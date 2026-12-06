@@ -150,8 +150,8 @@ function Presets({ a, dirs, busy, onPick }) {
 
 // ---------------------------------------------------------------- settle up
 
-// What each director's share needed against the capital they put in, and who pays whom to make
-// it fair. Whichever director is short pays the other; past what the other is owed it goes into
+// Each director's split of everything paid out (cars and business expenses, not profit or loss)
+// against the capital they put in, and who pays whom to make it fair. Whichever director is short pays the other; past what the other is owed it goes into
 // the business, as the bank is short.
 function Settle({ data }) {
   const st = data.settle;
@@ -164,21 +164,21 @@ function Settle({ data }) {
         <span className="dk-inv-bank-ic" aria-hidden="true"><Scale size={18} /></span>
         <div>
           <h3>Settle up</h3>
-          <p className="muted small">What each share needed, against the capital put in.</p>
+          <p className="muted small">Each split of every car's price and the business expenses, against the capital put in. Profit and loss don't count here.</p>
         </div>
       </div>
       <div className="dk-inv-two">
         {dirs.map((name, i) => {
           const short = n(st.short[i]);
-          const over = n(cap[i]?.total) - n(st.needed[i]);
+          const extra = n(st.extra?.[i]);
           return (
             <div key={i} className="dk-inv-settle-d">
               <b>{name}</b>
-              <div className="dk-inv-ln"><span>Their share needed</span><b className="num">{money(st.needed[i])}</b></div>
+              <div className="dk-inv-ln"><span>Their split of what was paid</span><b className="num">{money(st.needed[i])}</b></div>
               <div className="dk-inv-ln"><span>Capital put in</span><b className="num">{money(cap[i]?.total || 0)}</b></div>
               <div className="dk-inv-ln is-tot">
                 <span>{short > 0 ? "Short by" : "Put in extra"}</span>
-                <b className={`num ${short > 0 ? "is-loss" : over > 0.005 ? "is-profit" : ""}`}>{money(short > 0 ? short : Math.max(over, 0))}</b>
+                <b className={`num ${short > 0 ? "is-loss" : extra > 0 ? "is-profit" : ""}`}>{money(short > 0 ? short : extra)}</b>
               </div>
             </div>
           );
