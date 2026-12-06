@@ -1,0 +1,265 @@
+import { useState } from "react";
+import { Ban, Banknote, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Alert, Badge, Button, Empty, Field, Input, MoneyInput, Segmented, useAction } from "../../components/ui.jsx";
+import { api } from "../../api.js";
+import { money, shortDate, todayIso } from "../../format.js";
+
+// Service and MOT invoices: the list, and the form to make or change one.
+
+const STATUS = {
+  unpaid: { label: "Unpaid", tone: "orange" },
+  part_paid: { label: "Part paid", tone: "orange" },
+  paid: { label: "Paid", tone: "green" },
+  void: { label: "Void", tone: "gray" },
+};
+
+const n = (v) => Number(v) || 0;
+const blankLine = (over = {}) => ({ desc: "", qty: "1", price: "", vat: true, ...over });
+const MOT_LINE = { desc: "MOT test", qty: "1", price: "54.85", vat: false };
+
+// Totals as the server works them out: VAT is 1/6 of the 20% lines.
+function sums(lines) {
+  let total = 0, vatGross = 0;
+  for (const l of lines) {
+    const g = n(l.qty) * n(l.price);
+    total += g;
+    if (l.vat) vatGross += g;
+  }
+  const vat = Math.round((vatGross / 6) * 100) / 100;
+  return { total, vat, net: total - vat };
+}
+
+// A new invoice, from nothing or from a workshop booking.
+export function invoiceFromBooking(b) {
+  const mot = /\bmot\b/i.test(b.job || "");
+  return {
+    kind: mot ? "mot" : "service", invoice_date: todayIso(), customer_name: b.customer_name || "",
+    customer_phone: b.phone || "", customer_email: "", customer_address: "", reg: b.reg || "",
+    make_model: "", mileage: "", notes: b.notes || "", booking_id: b.id,
+    items: mot ? [{ ...MOT_LINE }] : [blankLine({ desc: b.job || "" })],
+  };
+}
+
+export const blankInvoice = () => ({
+  kind: "service", invoice_date: todayIso(), customer_name: "", customer_phone: "", customer_email: "",
+  customer_address: "", reg: "", make_model: "", mileage: "", notes: "", booking_id: null, items: [blankLine()],
+});
+
+export function InvoiceForm({ start, editing, onDone, onCancel }) {
+  const [f, setF] = useState(() => ({
+    ...start,
+    customer_address: Array.isArray(start.customer_address) ? start.customer_address.join("\n") : start.customer_address || "",
+    items: (start.items || []).map((l) => ({ ...l, qty: String(l.qty), price: String(l.price) })),
+  }));
+  const [run, busy] = useAction();
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const setLine = (i, patch) => setF({ ...f, items: f.items.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+  const t = sums(f.items);
+  const ok = f.customer_name.trim() && f.items.length && f.items.every((l) => l.desc.trim() && n(l.qty) > 0 && l.price !== "");
+
+  const save = async (e) => {
+    e.preventDefault();
+    const body = { ...f, items: f.items.map((l) => ({ ...l, qty: n(l.qty), price: n(l.price).toFixed(2) })) };
+    const res = await run(() => (editing
+      ? api.patch(`/admin/api/dealer/service-invoices/${editing}`, body)
+      : api.post("/admin/api/dealer/service-invoices", body)));
+    if (res) onDone(res);
+  };
+
+  return (
+    <form className="dk-sinv-form" onSubmit={save} noValidate>
+      <div className="dk-sinv-form-h">
+        <b>{editing ? `Change invoice ${start.invoice_no}` : "New invoice"}</b>
+        <button type="button" className="dk-sinv-x" onClick={onCancel} aria-label="Close"><X size={18} /></button>
+      </div>
+      <div className="dk-sinv-row">
+        <Segmented ariaLabel="Kind of invoice" value={f.kind} onChange={(v) => setF({ ...f, kind: v })}
+          options={[{ value: "service", label: "Service" }, { value: "mot", label: "MOT" }]} />
+        <Field label="Date"><Input type="date" value={f.invoice_date} onChange={set("invoice_date")} /></Field>
+      </div>
+      <div className="dk-sinv-grid">
+        <Field label="Customer"><Input value={f.customer_name} onChange={set("customer_name")} /></Field>
+        <Field label="Phone"><Input type="tel" value={f.customer_phone} onChange={set("customer_phone")} /></Field>
+        <Field label="Email"><Input type="email" value={f.customer_email} onChange={set("customer_email")} /></Field>
+        <Field label="Address"><textarea className="input" rows={2} value={f.customer_address} onChange={set("customer_address")} /></Field>
+        <Field label="Reg"><Input value={f.reg} onChange={set("reg")} style={{ textTransform: "uppercase" }} /></Field>
+        <Field label="Make and model"><Input value={f.make_model} onChange={set("make_model")} /></Field>
+        <Field label="Mileage"><Input inputMode="numeric" value={f.mileage} onChange={set("mileage")} /></Field>
+      </div>
+
+      <div className="dk-sinv-lines">
+        <div className="dk-sinv-line dk-sinv-line-h" aria-hidden="true">
+          <span>Description</span><span>Qty</span><span>Price each</span><span>VAT</span><span className="r">Amount</span><span />
+        </div>
+        {f.items.map((l, i) => (
+          <div key={i} className="dk-sinv-line">
+            <Input aria-label={`Line ${i + 1} description`} placeholder="Full service, brake pads, MOT test..." value={l.desc}
+              onChange={(e) => setLine(i, { desc: e.target.value })} />
+            <Input aria-label={`Line ${i + 1} quantity`} type="number" min="0" step="1" inputMode="decimal" value={l.qty}
+              onChange={(e) => setLine(i, { qty: e.target.value })} />
+            <MoneyInput aria-label={`Line ${i + 1} price each`} value={l.price} onChange={(v) => setLine(i, { price: v })} />
+            <select className="input" aria-label={`Line ${i + 1} VAT`} value={l.vat ? "1" : "0"}
+              onChange={(e) => setLine(i, { vat: e.target.value === "1" })}>
+              <option value="1">20% VAT</option>
+              <option value="0">No VAT</option>
+            </select>
+            <span className="num r dk-sinv-amt">{money(n(l.qty) * n(l.price))}</span>
+            <button type="button" className="dk-sinv-x" disabled={f.items.length === 1}
+              onClick={() => setF({ ...f, items: f.items.filter((_, j) => j !== i) })} aria-label={`Remove line ${i + 1}`}><Trash2 size={16} /></button>
+          </div>
+        ))}
+        <div className="dk-sinv-row">
+          <Button size="sm" icon={Plus} type="button" disabled={f.items.length >= 12}
+            onClick={() => setF({ ...f, items: [...f.items, blankLine()] })}>Add line</Button>
+          <Button size="sm" variant="ghost" icon={Plus} type="button" disabled={f.items.length >= 12}
+            onClick={() => setF({ ...f, items: [...f.items, { ...MOT_LINE }] })}>MOT test, no VAT</Button>
+        </div>
+        <p className="muted small">Prices are what the customer pays. A 20% VAT line has 1/6 of its price as VAT. The MOT test fee is usually No VAT; check with your accountant if unsure.</p>
+      </div>
+
+      <div className="dk-sinv-tot">
+        <span>Before VAT <b className="num">{money(t.net)}</b></span>
+        <span>VAT <b className="num">{money(t.vat)}</b></span>
+        <span className="is-big">Total <b className="num">{money(t.total)}</b></span>
+      </div>
+
+      <Field label="Notes, advisories"><textarea className="input" rows={2} value={f.notes} onChange={set("notes")} /></Field>
+
+      <div className="dk-sinv-row dk-sinv-end">
+        <Button variant="ghost" type="button" onClick={onCancel}>Cancel</Button>
+        <Button variant="primary" type="submit" busy={busy} disabled={!ok}>{editing ? "Save invoice" : "Create invoice"}</Button>
+      </div>
+    </form>
+  );
+}
+
+function CashForm({ inv, onDone, onCancel }) {
+  const [f, setF] = useState({ amount: n(inv.owed).toFixed(2), paid_on: todayIso(), method: "Cash" });
+  const [run, busy] = useAction();
+  const save = async () => {
+    const res = await run(() => api.post(`/admin/api/dealer/service-invoices/${inv.id}/payments`, f), { quiet: true });
+    if (res) onDone();
+  };
+  return (
+    <div className="dk-sinv-cash">
+      <Field label="Amount"><MoneyInput value={f.amount} onChange={(v) => setF({ ...f, amount: v })} /></Field>
+      <Field label="Paid on"><Input type="date" value={f.paid_on} onChange={(e) => setF({ ...f, paid_on: e.target.value })} /></Field>
+      <Field label="How">
+        <select className="input" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>
+          <option>Cash</option><option>Card</option><option>Other</option>
+        </select>
+      </Field>
+      <div className="dk-sinv-row">
+        <Button size="sm" variant="primary" busy={busy} onClick={save}>Save payment</Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
+      </div>
+      <p className="muted small dk-sinv-span">Money paid into the bank: link the bank line to this invoice on the Bank page instead, so its VAT reaches the VAT return. A cash payment here only marks the invoice paid.</p>
+    </div>
+  );
+}
+
+export function InvoiceList({ load, onEdit, onChanged }) {
+  const [cash, setCash] = useState(null);
+  const [run, busy] = useAction();
+  const list = load.data?.invoices || [];
+  const voidIt = async (inv) => {
+    if (!window.confirm(`Void invoice ${inv.invoice_no}? The number stays used.`)) return;
+    if (await run(() => api.post(`/admin/api/dealer/service-invoices/${inv.id}/void`, {}))) onChanged();
+  };
+  const unpay = async (p) => {
+    if (!window.confirm(p.txn_id ? "Take this bank payment off the invoice? The bank line goes back to uncategorised." : "Remove this payment?")) return;
+    if (await run(() => api.del(`/admin/api/dealer/service-invoices/payments/${p.id}`), { quiet: true })) onChanged();
+  };
+  if (load.error && !load.data) return <Alert tone="error" title="Could not load the invoices">{load.error.message}</Alert>;
+  if (!load.data) return <p className="muted small">Loading...</p>;
+  if (!list.length) return <Empty icon={FileText} title="No service or MOT invoices yet">Use New invoice, or Invoice on a booking.</Empty>;
+  return (
+    <ul className="dk-sinv-list">
+      {list.map((inv) => {
+        const st = STATUS[inv.status] || STATUS.unpaid;
+        return (
+          <li key={inv.id} className={`dk-sinv-item ${inv.void ? "is-void" : ""}`}>
+            <div className="dk-sinv-main">
+              <div className="dk-sinv-top">
+                <b>{inv.invoice_no}</b>
+                <Badge tone={inv.kind === "mot" ? "blue" : "gray"}>{inv.kind === "mot" ? "MOT" : "Service"}</Badge>
+                <span className="muted small">{shortDate(inv.invoice_date)}</span>
+              </div>
+              <span className="small">{inv.customer_name}{inv.reg && <> · <span className="dk-aft-plate">{inv.reg}</span></>}</span>
+              {inv.payments.length > 0 && (
+                <span className="small muted">
+                  {inv.payments.map((p) => (
+                    <span key={p.id} className="dk-sinv-pay">
+                      {money(p.amount)} {p.txn_id ? "from the bank" : (p.method || "cash").toLowerCase()} {shortDate(p.paid_on)}
+                      <button type="button" className="dk-sinv-x sm" disabled={busy} onClick={() => unpay(p)} aria-label="Remove payment"><X size={12} /></button>
+                    </span>
+                  ))}
+                </span>
+              )}
+              {cash === inv.id && <CashForm inv={inv} onCancel={() => setCash(null)} onDone={() => { setCash(null); onChanged(); }} />}
+            </div>
+            <div className="dk-sinv-side">
+              <b className="num">{money(inv.total)}</b>
+              <Badge tone={st.tone}>{st.label}{inv.status === "part_paid" ? ` · ${money(inv.owed)} due` : ""}</Badge>
+              <div className="dk-sinv-acts">
+                <a className="btn btn-sm btn-ghost" href={`/admin/api/dealer/service-invoices/${inv.id}/pdf`} target="_blank" rel="noreferrer">
+                  <FileText size={15} /> PDF
+                </a>
+                {!inv.void && <Button size="sm" variant="ghost" icon={Pencil} onClick={() => onEdit(inv)}>Change</Button>}
+                {!inv.void && inv.status !== "paid" && (
+                  <Button size="sm" variant="ghost" icon={Banknote} onClick={() => setCash(cash === inv.id ? null : inv.id)}>Paid cash</Button>
+                )}
+                {!inv.void && !inv.payments.length && (
+                  <Button size="sm" variant="ghost" icon={Ban} disabled={busy} onClick={() => voidIt(inv)}>Void</Button>
+                )}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export const SINV_CSS = `
+  .dk-sinv { padding: 0; overflow: hidden; }
+  .dk-sinv-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .dk-sinv-form { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: var(--panel-2); }
+  .dk-sinv-form-h { display: flex; justify-content: space-between; align-items: center; }
+  .dk-sinv-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .dk-sinv-end { justify-content: flex-end; }
+  .dk-sinv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .dk-sinv-lines { display: flex; flex-direction: column; gap: 8px; }
+  .dk-sinv-line { display: grid; grid-template-columns: minmax(0, 3fr) 70px minmax(0, 1.2fr) 110px 90px 32px; gap: 8px; align-items: center; }
+  .dk-sinv-line-h { font-size: 12px; color: var(--muted); }
+  .dk-sinv-line .r, .dk-sinv-amt { text-align: right; }
+  .dk-sinv-amt { font-weight: 500; }
+  .dk-sinv-tot { display: flex; gap: 18px; justify-content: flex-end; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+  .dk-sinv-tot b { color: var(--ink); margin-left: 6px; }
+  .dk-sinv-tot .is-big { font-size: 16px; color: var(--ink); }
+  .dk-sinv-x { width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+  .dk-sinv-x:hover { background: var(--surface); color: var(--ink); }
+  .dk-sinv-x:disabled { opacity: .35; cursor: default; }
+  .dk-sinv-x.sm { width: 20px; height: 20px; display: inline-grid; vertical-align: middle; }
+  .dk-sinv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .dk-sinv-item { display: flex; gap: 12px; justify-content: space-between; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  .dk-sinv-item.is-void { opacity: .6; }
+  .dk-sinv-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+  .dk-sinv-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .dk-sinv-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+  .dk-sinv-side > b { font-size: 16px; }
+  .dk-sinv-acts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .dk-sinv-acts a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .dk-sinv-pay { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; }
+  .dk-sinv-cash { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 12px; margin-top: 6px; border-radius: 10px; background: var(--panel-2); }
+  .dk-sinv-cash .dk-sinv-span, .dk-sinv-cash .dk-sinv-row { grid-column: 1 / -1; margin: 0; }
+  @media (max-width: 700px) {
+    .dk-sinv-line { grid-template-columns: minmax(0, 1fr) 70px; }
+    .dk-sinv-line > :first-child { grid-column: 1 / -1; }
+    .dk-sinv-line-h { display: none; }
+    .dk-sinv-item { flex-direction: column; }
+    .dk-sinv-side { align-items: flex-start; }
+    .dk-sinv-acts { justify-content: flex-start; }
+    .dk-sinv-cash { grid-template-columns: minmax(0, 1fr); }
+  }
+`;

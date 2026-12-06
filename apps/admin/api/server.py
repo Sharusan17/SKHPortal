@@ -28,6 +28,7 @@ import users
 import flags
 import dealer
 import investments
+import service_invoices
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -167,6 +168,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     flags.ensure(conn)
     dealer.ensure(conn)
     investments.ensure(conn)
+    service_invoices.ensure(conn)
     # Page requests each borrow one of a few connections, so they run side by side.
     pool = dbconn.Pool(conn, size=max(1, int(os.environ.get("ADMIN_DB_POOL", "4"))))
 
@@ -519,6 +521,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             # so a screen can fill the default VAT the moment a category is picked (see core.default_vat)
             "vat_categories": sorted(core.VAT_CATEGORIES), "expense_categories": sorted(core.EXPENSE_CATEGORIES),
             "car_sale": core.CAR_SALE, "exclude": core.EXCLUDE,
+            "other_sale_categories": [core.OTHER_SALE_VAT, core.OTHER_SALE_NO_VAT],
             "expense_vat": core.EXPENSE_VAT, "car_schemes": core.CAR_SCHEMES,
             "staggers": core.STAGGERS, "accounting_schemes": core.ACCOUNTING_SCHEMES,
             "box_labels": core.BOX_LABELS, "receipt_types": core.RECEIPT_TYPES,
@@ -1307,6 +1310,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     dealer.register(app, db, biz, period)
     investments.register(app, db, period)
+    service_invoices.register(app, db)
 
     # ---------------------------------------------------------------- front end
 

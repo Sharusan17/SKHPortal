@@ -13,10 +13,10 @@ const KIT = [
   { label: "Cars to Buy", desc: "Buy list and profit calculator.", icon: Calculator, tone: "blue", href: "/admin/buy" },
   { label: "Create Invoice", desc: "Sales, deposit, purchase, service, MOT.", icon: FileText, tone: "navy", href: "/admin/invoices" },
   { label: "Account", desc: "Expenses, bank, VAT return and reports.", icon: PoundSterling, tone: "navy", href: "/admin/home" },
-  { label: "Customers", desc: "Cars, invoices, calls and MOTs.", icon: Users, tone: "green", href: "/admin/customers" },
+  { label: "Customers", desc: "Cars, invoices and call backs.", icon: Users, tone: "green", href: "/admin/customers" },
   { label: "Deliveries", desc: "Deposit to handover, step by step.", icon: Truck, tone: "green", href: "/admin/deliveries" },
-  { label: "Services and MOT", desc: "Workshop bookings by day.", icon: Wrench, tone: "amber", href: "/admin/aftersales" },
-  { label: "Call backs and MOT", desc: "Who is due, and who to ring.", icon: ShieldCheck, tone: "amber", href: "/admin/aftersales" },
+  { label: "Services and MOT", desc: "Bookings, MOTs and invoices.", icon: Wrench, tone: "amber", href: "/admin/aftersales" },
+  { label: "Call backs", desc: "Who to ring, on the Customers page.", icon: ShieldCheck, tone: "amber", href: "/admin/customers" },
 ];
 
 const AVATAR_TONES = ["#2F6FD0", "#15803D", "#B45309", "#7C3AED", "#14244F", "#BE185D"];
@@ -112,7 +112,7 @@ export default function DealerHomePage() {
           </button>
         </section>
 
-        <button type="button" className="dk-home-tile" onClick={() => go("/admin/aftersales")}>
+        <button type="button" className="dk-home-tile" onClick={() => go("/admin/customers")}>
           <span className="dk-home-label">
             <span>Call backs today</span>
             <span className={`dk-home-ol ${callsLate ? "is-red" : "is-green"}`}><Phone size={16} /></span>
