@@ -202,7 +202,7 @@ function Presets({ current, people, busy, onPick, onCustom, customOn }) {
 function SplitEditor({ row, people, base = 0, baseLabel = "", busy, onSave, onCancel }) {
   const [vals, setVals] = useState(() => Object.fromEntries(people.map((p) => [String(p.id), (shareOf(row, p.id) * 100).toFixed(2)])));
   const total = people.reduce((s, p) => s + n(vals[String(p.id)]), 0);
-  const ok = Math.abs(total - 100) < 0.01 && people.every((p) => n(vals[String(p.id)]) >= 0);
+  const ok = Math.abs(total - 100) < 0.05 && people.every((p) => n(vals[String(p.id)]) >= 0);
   const setPct = (id, v) => setVals((x) => ({ ...x, [id]: v }));
   const setAmt = (id, v) => base > 0 && setPct(id, String(Math.round((n(v) / base) * 1e6) / 1e4));
   const rest = (id) => setPct(id, Math.max(0, 100 - people.reduce((s, p) => (String(p.id) === id ? s : s + n(vals[String(p.id)])), 0)).toFixed(2));
