@@ -35,9 +35,21 @@ def test_line_values_vat_only_on_vat_lines():
     assert v["net"] == Decimal("225.68")
 
 
+def test_labour_parts_and_vat_breakdown():
+    items = si._clean_items([{"desc": "Service labour", "price": "204", "vat": True},
+                             {"desc": "Oil filter", "price": "12", "qty": 2, "vat": True, "type": "parts"},
+                             {"desc": "MOT test", "price": "54.85"}])
+    v = si.line_values(items)
+    sp = si.split_values(items)
+    assert sp["labour"] == "224.85"  # 170 ex VAT + the no-VAT MOT
+    assert Decimal(sp["labour"]) + Decimal(sp["parts"]) == v["net"]
+    assert sp["rates"] == [{"rate": "20.00%", "net": "190.00", "vat": "38.00"},
+                           {"rate": "0.00%", "net": "54.85", "vat": "0.00"}]
+
+
 def test_clean_items_tidies_and_refuses():
     items = si._clean_items([{"desc": "  Oil  ", "qty": "100", "price": "£1,200.5", "vat": 1}])
-    assert items == [{"desc": "Oil", "qty": "100", "price": "1200.50", "vat": True}]
+    assert items == [{"desc": "Oil", "qty": "100", "price": "1200.50", "vat": True, "type": "labour"}]
     for bad in ([], None, [{"desc": "", "price": 1}], [{"desc": "x", "price": "-1"}], [{"desc": "x", "qty": 0, "price": 1}],
                 [{"desc": "x", "price": "NaN"}], [{"desc": "x", "price": 1}] * (si.MAX_LINES + 1)):
         with pytest.raises(ValueError):
@@ -68,7 +80,9 @@ def test_pdf_builds():
     v = si.line_values(items)
     d = {"invoice_no": "S-0001", "invoice_date_uk": "06/12/2026", "kind_label": "MOT", "customer_name": "Jane",
          "customer_address": ["1 High St"], "customer_phone": "", "customer_email": "", "reg": "AB12 CDE",
-         "make_model": "", "mileage": "", "items": items, "notes": "Advisory: tyres", "total": str(v["total"]),
+         "make_model": "Audi RS Q8", "mileage": "10519", "vin": "WUAZZZF15PD054725",
+         "engine_no": "DHUB040410", "job_no": "38379", "customer_ref": "ESS002", "seller_address": ["Unit 7", "Harlow"],
+         **si.split_values(items), "items": items, "notes": "Advisory: tyres", "total": str(v["total"]),
          "vat": str(v["vat"]), "net": str(v["net"]), "paid": "0.00", "owed": str(v["total"]), "seller": SELLER}
     buf = io.BytesIO()
     service_invoice_pdf.build(d, buf)
