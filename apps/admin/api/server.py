@@ -28,6 +28,7 @@ import users
 import flags
 import dealer
 import investments
+import car_photos
 import service_invoices
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
@@ -1311,6 +1312,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     dealer.register(app, db, biz, period)
     investments.register(app, db, period)
     service_invoices.register(app, db)
+    car_photos.register(app, db)
 
     # ---------------------------------------------------------------- front end
 
