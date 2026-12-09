@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, HTTPException
 from fastapi.responses import Response
 
+import business_profiles as bp
 import core
 
 LONDON = ZoneInfo("Europe/London")
@@ -65,6 +66,8 @@ def ensure(conn) -> None:
     conn.executescript(SCHEMA)
     for col in EXTRA_COLUMNS:
         conn.execute(f"ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS {col} TEXT")
+    # Which business the invoice is from (business_profiles); blank on older invoices = the main one.
+    conn.execute("ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS business_id INTEGER")
 
 
 class Missing(Exception):
@@ -165,10 +168,24 @@ def _clean(data: dict) -> dict:
 
 # ---------------------------------------------------------------- reading
 
-def _next_no(conn) -> str:
+def _next_no(conn, prefix: str = bp.MAIN_PREFIX) -> str:
+    """Each business numbers its own invoices: S-0001... for the main one, MP-0001... for another."""
+    pat = re.compile(rf"{re.escape(prefix)}-(\d+)")
     nums = [int(m.group(1)) for r in conn.execute("SELECT invoice_no FROM service_invoices")
-            if (m := re.fullmatch(r"S-(\d+)", r["invoice_no"] or ""))]
-    return f"S-{(max(nums, default=0) + 1):04d}"
+            if (m := pat.fullmatch(r["invoice_no"] or ""))]
+    return f"{prefix}-{(max(nums, default=0) + 1):04d}"
+
+
+def _businesses(conn) -> dict:
+    """id -> the business profile; None (older invoices) -> the main one."""
+    out = {p["id"]: p for p in bp.list_all(conn)}
+    out[None] = next(p for p in out.values() if p["is_main"])
+    return out
+
+
+def _vat_check(items_json: str, business: dict) -> None:
+    if not business["vat_registered"] and any(it.get("vat") for it in json.loads(items_json)):
+        raise ValueError(f"{business['name']} has no VAT number, so it can't charge VAT. Set every line to No VAT.")
 
 
 def _payments(conn, invoice_id: int) -> list[dict]:
@@ -178,7 +195,9 @@ def _payments(conn, invoice_id: int) -> list[dict]:
                                   (invoice_id,))]
 
 
-def _out(conn, r) -> dict:
+def _out(conn, r, businesses: dict | None = None) -> dict:
+    businesses = businesses or _businesses(conn)
+    biz = businesses.get(r["business_id"]) or businesses[None]
     items = json.loads(r["items"] or "[]")
     sums = line_values(items)
     pays = _payments(conn, r["id"])
@@ -196,6 +215,7 @@ def _out(conn, r) -> dict:
         "items": items, "notes": r["notes"] or "", "booking_id": r["booking_id"], "void": bool(r["void"]),
         "total": _fmt(sums["total"]), "vat": _fmt(sums["vat"]), "net": _fmt(sums["net"]),
         "paid": _fmt(paid), "owed": _fmt(max(owed, ZERO)), "status": status, "payments": pays,
+        "business_id": biz["id"], "business_name": biz["name"], "main_business": biz["is_main"],
     }
 
 
@@ -207,14 +227,24 @@ def get(conn, invoice_id: int) -> dict:
 
 
 def list_all(conn) -> list[dict]:
-    return [_out(conn, r) for r in conn.execute("SELECT * FROM service_invoices ORDER BY invoice_date DESC, id DESC")]
+    businesses = _businesses(conn)
+    return [_out(conn, r, businesses) for r in
+            conn.execute("SELECT * FROM service_invoices ORDER BY invoice_date DESC, id DESC")]
 
 
 # ---------------------------------------------------------------- changing
 
 def create(conn, data: dict) -> dict:
     row = _clean(data)
-    row["invoice_no"] = _next_no(conn)
+    try:
+        business = bp.get(conn, int(data["business_id"]) if data.get("business_id") else None)
+    except (TypeError, ValueError):
+        raise ValueError("Pick which business the invoice is from.") from None
+    except bp.Missing as e:
+        raise ValueError(str(e)) from None
+    _vat_check(row["items"], business)
+    row["business_id"] = business["id"]
+    row["invoice_no"] = _next_no(conn, business["prefix"])
     row["created_at"] = _stamp()
     cols = list(row)
     cur = conn.execute(f"INSERT INTO service_invoices ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
@@ -227,6 +257,7 @@ def update(conn, invoice_id: int, data: dict) -> dict:
     if inv["void"]:
         raise ValueError(f"Invoice {inv['invoice_no']} is void.")
     row = _clean({**inv, **data})
+    _vat_check(row["items"], _businesses(conn)[inv["business_id"]])
     row["updated_at"] = _stamp()
     conn.execute(f"UPDATE service_invoices SET {', '.join(f'{c} = ?' for c in row)} WHERE id = ?",
                  (*row.values(), invoice_id))
@@ -298,6 +329,9 @@ def link_bank(conn, invoice_id: int, txn_id: int) -> dict:
     inv = get(conn, invoice_id)
     if inv["void"]:
         raise ValueError(f"Invoice {inv['invoice_no']} is void.")
+    if not inv["main_business"]:
+        raise ValueError(f"Invoice {inv['invoice_no']} is from {inv['business_name']}, a separate business: "
+                         "its payments go in that business's own books, not this bank account.")
     t = conn.execute("SELECT * FROM transactions WHERE id = ?", (txn_id,)).fetchone()
     if not t:
         raise Missing("That bank line isn't there any more.")
@@ -335,30 +369,46 @@ def bank_links(conn) -> dict:
                                    "JOIN service_invoices i ON i.id = p.invoice_id WHERE p.txn_id IS NOT NULL")}
     open_ = [{"id": i["id"], "invoice_no": i["invoice_no"], "customer_name": i["customer_name"],
               "reg": i["reg"], "owed": i["owed"]}
-             for i in list_all(conn) if i["status"] in ("unpaid", "part_paid")]
+             for i in list_all(conn) if i["status"] in ("unpaid", "part_paid") and i["main_business"]]
     return {"links": links, "open": open_}
 
 
 # ---------------------------------------------------------------- the PDF
 
-def document(conn, inv: dict) -> dict:
-    biz = core.get_business(conn) or {}
-    return {**inv, "kind_label": KINDS.get(inv["kind"], "Service"),
-            "seller": core.seller_details(biz),
-            "seller_address": [x.strip() for x in re.split(r"[\r\n,]+", biz.get("registered_office") or "")
-                               if x.strip()][:5],
+def document(conn, inv: dict, business: dict | None = None) -> dict:
+    business = business or bp.get(conn, inv.get("business_id"))
+    sel = bp.seller(conn, business)
+    return {**inv, "kind_label": KINDS.get(inv["kind"], "Service"), "seller": sel, "seller_address": sel["address"],
+            "style": business["style"], "colour": business["colour"],
             "invoice_date_uk": core.to_date(inv["invoice_date"]).strftime("%d/%m/%Y")}
 
 
 def pdf_bytes(conn, invoice_id: int) -> tuple[bytes, str]:
-    import invoice_pdf
     import service_invoice_pdf
 
     inv = get(conn, invoice_id)
+    business = bp.get(conn, inv["business_id"])
     buf = io.BytesIO()
-    service_invoice_pdf.build(document(conn, inv), buf, logo=invoice_pdf.DEFAULT_LOGO)
+    service_invoice_pdf.build(document(conn, inv, business), buf, logo=bp.logo_path(conn, business))
     reg = re.sub(r"[^A-Z0-9]", "", inv["reg"]) or "NOREG"
     return buf.getvalue(), f"{inv['invoice_no']}_{reg}.pdf"
+
+
+def sample(conn, business: dict) -> dict:
+    """A made-up invoice to preview a style with. It is stamped SAMPLE and never saved."""
+    vat = business["vat_registered"]
+    items = _clean_items([{"desc": "Full service to manufacturer schedule", "price": "204", "vat": vat},
+                          {"desc": "Oil filter", "price": "14.40", "vat": vat, "type": "parts"},
+                          {"desc": "MOT test", "price": "54.85"}])
+    sums = line_values(items)
+    inv = {"invoice_no": f"{business['prefix']}-0000", "invoice_date": date.today().isoformat(), "kind": "service",
+           "customer_name": "Sample Customer", "customer_address": ["1 Example Street", "Sample Town"],
+           "customer_phone": "", "customer_email": "", "reg": "AB12 CDE", "make_model": "Sample Car",
+           "mileage": "10000", "vin": "", "engine_no": "", "job_no": "1", "customer_ref": "",
+           "items": items, "notes": "This is a sample to show the invoice style.", **split_values(items),
+           "total": _fmt(sums["total"]), "vat": _fmt(sums["vat"]), "net": _fmt(sums["net"]),
+           "paid": "0.00", "owed": _fmt(sums["total"])}
+    return {**document(conn, inv, business), "sample": True}
 
 
 # ---------------------------------------------------------------- routes
@@ -378,7 +428,8 @@ def _checked(fn):
 def register(app, db) -> None:
     @app.get("/api/dealer/service-invoices")
     def get_list(conn=Depends(db)):
-        return {"invoices": list_all(conn), "next_no": _next_no(conn)}
+        return {"invoices": list_all(conn), "next_no": _next_no(conn),
+                "next_nos": {p["id"]: _next_no(conn, p["prefix"]) for p in bp.list_all(conn)}}
 
     @app.post("/api/dealer/service-invoices")
     @_checked
@@ -419,6 +470,23 @@ def register(app, db) -> None:
         data, name = pdf_bytes(conn, invoice_id)
         how = "attachment" if download else "inline"
         return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'{how}; filename="{name}"'})
+
+    @app.get("/api/business-profiles/{profile_id}/preview")
+    @_checked
+    def get_preview(profile_id: int, style: str = "", conn=Depends(db)):
+        """A sample invoice in the business's style (or the style asked for), stamped SAMPLE."""
+        import service_invoice_pdf
+
+        try:
+            business = bp.get(conn, profile_id)
+        except bp.Missing as e:
+            raise Missing(str(e)) from None
+        if style in bp.STYLES:
+            business = {**business, "style": style}
+        buf = io.BytesIO()
+        service_invoice_pdf.build(sample(conn, business), buf, logo=bp.logo_path(conn, business))
+        return Response(buf.getvalue(), media_type="application/pdf",
+                        headers={"Content-Disposition": 'inline; filename="sample.pdf"', "Cache-Control": "no-store"})
 
     @app.get("/api/service-invoices/bank-links")
     def get_bank_links(conn=Depends(db)):

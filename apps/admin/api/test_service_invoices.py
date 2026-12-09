@@ -10,6 +10,7 @@ from decimal import Decimal
 import pytest
 from fastapi import FastAPI
 
+import business_profiles as bp
 import core
 import service_invoice_pdf
 import service_invoices as si
@@ -75,7 +76,8 @@ def test_vat_for_a_payment_is_its_share():
     assert si._vat_for({"total": "54.85", "vat": "0.00"}, Decimal("54.85")) == 0
 
 
-def test_pdf_builds():
+@pytest.mark.parametrize("style", service_invoice_pdf.STYLES)
+def test_pdf_builds_in_every_style(style):
     items = si._clean_items(_lines())
     v = si.line_values(items)
     d = {"invoice_no": "S-0001", "invoice_date_uk": "06/12/2026", "kind_label": "MOT", "customer_name": "Jane",
@@ -83,7 +85,8 @@ def test_pdf_builds():
          "make_model": "Audi RS Q8", "mileage": "10519", "vin": "WUAZZZF15PD054725",
          "engine_no": "DHUB040410", "job_no": "38379", "customer_ref": "ESS002", "seller_address": ["Unit 7", "Harlow"],
          **si.split_values(items), "items": items, "notes": "Advisory: tyres", "total": str(v["total"]),
-         "vat": str(v["vat"]), "net": str(v["net"]), "paid": "0.00", "owed": str(v["total"]), "seller": SELLER}
+         "vat": str(v["vat"]), "net": str(v["net"]), "paid": "0.00", "owed": str(v["total"]), "seller": SELLER,
+         "style": style, "colour": "#B3261E", "sample": True}
     buf = io.BytesIO()
     service_invoice_pdf.build(d, buf)
     assert buf.getvalue().startswith(b"%PDF")
@@ -114,6 +117,7 @@ def test_routes_and_who_can_use_them():
 def conn(tmp_path):
     schema = f"svcinv_test_{uuid.uuid4().hex[:10]}"
     c = core.connect(_db_url(), schema=schema, files_dir=tmp_path)
+    bp.ensure(c)
     si.ensure(c)
     yield c
     c.executescript(f'DROP SCHEMA "{schema}" CASCADE')
@@ -166,3 +170,50 @@ def test_cash_payment_and_void(conn):
         si.update(conn, inv["id"], {"notes": "x"})
     data, name = si.pdf_bytes(conn, inv["id"])
     assert data.startswith(b"%PDF") and name.startswith("S-0001")
+
+
+def test_invoices_from_another_business(conn):
+    with pytest.raises(ValueError):  # must confirm it's a real business they run
+        bp.create(conn, {"name": "Other Motors Ltd", "address": "1 Road", "prefix": "OM"})
+    with pytest.raises(ValueError):  # a made-up VAT number
+        bp.create(conn, {"name": "Other Motors Ltd", "address": "1 Road", "prefix": "OM", "vat_no": "123456789",
+                         "confirm": True})
+    other = bp.create(conn, {"name": "Other Motors Ltd", "address": "1 Road\nTown", "prefix": "om", "confirm": True})
+    assert other["prefix"] == "OM" and not other["vat_registered"]
+    with pytest.raises(ValueError):  # prefix taken
+        bp.create(conn, {"name": "Third Ltd", "address": "2 Road", "prefix": "OM", "confirm": True})
+
+    a = si.create(conn, {"customer_name": "Jane", "items": [{"desc": "Labour", "price": "50"}],
+                         "business_id": other["id"]})
+    b = si.create(conn, {"customer_name": "Bob", "items": _lines()})
+    assert a["invoice_no"] == "OM-0001" and b["invoice_no"] == "S-0001"
+    assert a["business_name"] == "Other Motors Ltd" and not a["main_business"] and b["main_business"]
+    with pytest.raises(ValueError):  # not VAT registered, so no VAT lines
+        si.create(conn, {"customer_name": "Jane", "items": _lines(), "business_id": other["id"]})
+
+    tid = core.add_transaction(conn, date(2026, 12, 6), "JANE", "50.00", core.UNCATEGORISED)
+    with pytest.raises(ValueError):  # another company's money isn't in this bank account
+        si.link_bank(conn, a["id"], tid)
+    assert [i["id"] for i in si.bank_links(conn)["open"]] == [b["id"]]
+    with pytest.raises(ValueError):  # has invoices, stays on record
+        bp.delete(conn, other["id"])
+    data, _ = si.pdf_bytes(conn, a["id"])
+    assert data.startswith(b"%PDF")
+
+
+def test_business_profile_routes_are_admin_only():
+    app = FastAPI()
+
+    def fake_db():
+        yield None
+
+    bp.register(app, fake_db)
+    paths = {r.path for r in app.routes}
+    assert {"/api/business-profiles", "/api/business-profiles/{profile_id}", "/api/business-profiles/{profile_id}/logo",
+            "/api/dealer/business-profiles"} <= paths
+    user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
+    assert users.decide(user, "GET", "/api/dealer/business-profiles", perms) == ("allow", "")
+    for method, path in (("GET", "/api/business-profiles"), ("POST", "/api/business-profiles"),
+                         ("PATCH", "/api/business-profiles/2"), ("POST", "/api/business-profiles/2/logo"),
+                         ("GET", "/api/business-profiles/2/preview")):
+        assert users.decide(user, method, path, perms)[0] == "deny", path
