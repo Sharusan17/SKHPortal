@@ -1,5 +1,7 @@
-"""Service and MOT invoice PDF: A4, in the look of the car sales invoice (logo, Aptos, navy panel,
-bank details in the footer). `d` comes from service_invoices.document."""
+"""Service and MOT invoice PDF: A4, laid out like a workshop invoice (company and bank details at
+the top, Invoice To and the invoice panel, a Vehicle Details bar, Work Carried Out, then the VAT
+breakdown beside Labour / Parts / Sub-total / VAT / Total). Fonts and navy come from the car sales
+invoice. `d` comes from service_invoices.document."""
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,10 +15,18 @@ from invoice_pdf import NAVY, S_BODY, S_PANEL, S_SMALL, _fonts, money
 
 GREY = Color(0.42, 0.45, 0.5)
 LIGHT = Color(0.94, 0.95, 0.97)
+BAR = Color(0.88, 0.9, 0.93)
+L, R = 48.0, 547.0  # left and right edges of the content
 
 
 def _m(v) -> str:
     return money(float(Decimal(str(v))))
+
+
+def _nett(it) -> Decimal:
+    """A line's price each before VAT (prices are stored as the customer pays them)."""
+    p = Decimal(it["price"])
+    return p * 5 / 6 if it.get("vat") else p
 
 
 def build(d: dict, out, logo=None) -> None:
@@ -40,118 +50,169 @@ def build(d: dict, out, logo=None) -> None:
     def tr(x, y, s, font="R", size=S_BODY, colour=black):
         t(x - width(s, font, size), y, s, font, size, colour)
 
+    def bar(y, title):
+        """A boxed heading across the page, like 'Vehicle Details'."""
+        c.setFillColor(BAR)
+        c.setStrokeColor(NAVY)
+        c.setLineWidth(0.8)
+        c.rect(L, y - 5, R - L, 17, stroke=1, fill=1)
+        c.setFillColor(black)
+        c.setStrokeColor(black)
+        t(L + 6, y, title, "B", S_BODY)
+
     sel = d["seller"]
-    # ---- header ----
+    # ---- top left: logo, address, VAT number ----
     logo = Path(logo) if logo else None
     if logo and logo.exists():
-        c.drawImage(str(logo), 53.0, 757.7, width=96.0, height=52.5, mask="auto")
+        c.drawImage(str(logo), L, 752.0, width=96.0, height=52.5, mask="auto")
+        y = 740.0
     else:
-        t(53.0, 780, sel["name"], "B", 14)
-    tr(572.3, 770.9, sel.get("phone", ""), size=S_PANEL)
-    tr(572.3, 759.8, sel.get("email", ""), size=S_PANEL)
+        t(L, 780, sel["name"], "B", 15)
+        y = 764.0
+    for line in (d.get("seller_address") or [])[:5]:
+        t(L, y, line, size=S_PANEL)
+        y -= 11
+    if sel.get("vat_no"):
+        y -= 6
+        t(L, y, f"VAT No. {sel['vat_no']}", size=S_PANEL)
+    top_left_end = y
 
-    title = f"{d['kind_label'].upper()} INVOICE"
-    t(53.0, 728, title, "B", 16)
+    # ---- top right: contact and bank details ----
+    y = 790.0
+    for line in (sel.get("email"), sel.get("phone")):
+        if line:
+            tr(R, y, line, size=S_PANEL)
+            y -= 12
+    if sel.get("sort_code") or sel.get("account_no"):
+        y -= 8
+        tr(R, y, "Bank Details:", "B", S_SMALL)
+        for line in (f"Account Name - {sel['name']}", f"Sort Code - {sel.get('sort_code', '')}",
+                     f"Account No - {sel.get('account_no', '')}"):
+            y -= 10
+            tr(R, y, line, size=S_SMALL)
 
-    # ---- invoice to ----
-    t(53.0, 700, "INVOICE TO", "B")
+    # ---- invoice to, and the invoice panel ----
+    y = min(top_left_end, y) - 34
+    t(L, y, "Invoice To Name & Address", "B", S_PANEL)
     lines = [d["customer_name"], *d.get("customer_address", [])][:5]
-    for i, line in enumerate(lines):
-        t(53.0, 686 - i * 11, line, size=S_PANEL)
-    y = 686 - len(lines) * 11 - 4
-    for extra in (d.get("customer_phone"), d.get("customer_email")):
-        if extra:
-            t(53.0, y, extra, size=S_PANEL)
+    yy = y - 13
+    for line in lines:
+        t(L, yy, str(line).upper(), size=S_PANEL)
+        yy -= 11
+    for line in (d.get("customer_phone"), d.get("customer_email")):
+        if line:
+            t(L, yy, line, size=S_PANEL)
+            yy -= 11
+    left_end = yy
+
+    px, vx = 360.0, 440.0
+    tr(R, y + 18, f"{d['kind_label'].upper()} INVOICE", "B", 13, colour=NAVY)
+    t(px, y, "Invoice:", "B", S_BODY + 1)
+    t(vx, y, d["invoice_no"], "B", S_BODY + 1)
+    yy = y - 14
+    for label, val in (("Invoice Date:", d["invoice_date_uk"]), ("Customer Ref:", d.get("customer_ref")),
+                       ("Jobsheet No:", d.get("job_no"))):
+        t(px, yy, label, "B", S_PANEL)
+        t(vx, yy, val or "-", size=S_PANEL)
+        yy -= 12
+    y = min(left_end, yy) - 18
+
+    # ---- vehicle details ----
+    bar(y, "Vehicle Details")
+    y -= 20
+    t(L + 6, y, "Reg:", "B", S_PANEL)
+    t(L + 50, y, d.get("reg") or "-", size=S_PANEL)
+    t(250, y, "Chassis No:", "B", S_PANEL)
+    t(305, y, d.get("vin") or "-", size=S_PANEL)
+    t(440, y, "Mileage:", "B", S_PANEL)
+    tr(R - 6, y, f"{d['mileage']} miles" if d.get("mileage") else "-", size=S_PANEL)
+    y -= 13
+    t(L + 6, y, "Vehicle:", "B", S_PANEL)
+    t(L + 50, y, (d.get("make_model") or "-")[:34], size=S_PANEL)
+    t(250, y, "Engine No:", "B", S_PANEL)
+    t(305, y, d.get("engine_no") or "-", size=S_PANEL)
+    y -= 26
+
+    # ---- work carried out ----
+    bar(y, "Work Carried Out")
+    y -= 22
+    x_desc, x_type, x_qty, x_price, x_vat, x_amt = L + 6, 330.0, 385.0, 445.0, 490.0, R - 6
+    t(x_desc, y, "Description", "B", S_PANEL)
+    t(x_type, y, "Type", "B", S_PANEL)
+    tr(x_qty, y, "Qty", "B", S_PANEL)
+    tr(x_price, y, "Price", "B", S_PANEL)
+    tr(x_vat, y, "VAT", "B", S_PANEL)
+    tr(x_amt, y, "Total Nett", "B", S_PANEL)
+    y -= 16
+    for it in d["items"]:
+        qty = Decimal(it["qty"])
+        desc = simpleSplit(it["desc"], F["R"], S_PANEL, (x_type - 12 - x_desc) / SCALE) or [""]
+        t(x_desc, y, desc[0], size=S_PANEL)
+        t(x_type, y, "Parts" if it.get("type") == "parts" else "Labour", size=S_PANEL)
+        tr(x_qty, y, it["qty"], size=S_PANEL)
+        tr(x_price, y, _m(_nett(it)), size=S_PANEL)
+        tr(x_vat, y, "20%" if it.get("vat") else "0%", size=S_PANEL, colour=black if it.get("vat") else GREY)
+        tr(x_amt, y, _m(qty * _nett(it)), size=S_PANEL)
+        for more in desc[1:2]:
+            y -= 11
+            t(x_desc, y, more, size=S_PANEL)
+        y -= 14
+
+    if d.get("notes"):
+        y -= 2
+        t(x_desc, y, "Notes:", "B", S_PANEL)
+        wrapped = [w for part in d["notes"].splitlines()
+                   for w in (simpleSplit(part, F["R"], S_PANEL, 420 / SCALE) or [""])]
+        for line in wrapped[:8]:
+            t(x_desc + 40, y, line, size=S_PANEL)
             y -= 11
 
-    # ---- right panel: invoice and car ----
-    c.setStrokeColor(NAVY)
-    c.setLineWidth(1)
-    c.rect(350.0, 590.0, 239.3, 125.0)
-    c.setStrokeColor(black)
-    rows = [("Invoice No", d["invoice_no"]), ("Invoice Date", d["invoice_date_uk"]),
-            ("VAT Number", sel.get("vat_no") or "-"), ("Reg No", d.get("reg") or "-"),
-            ("Make and Model", d.get("make_model") or "-"), ("Mileage", d.get("mileage") or "-")]
-    for i, (label, val) in enumerate(rows):
-        yy = 698 - i * 18.5
-        t(360.0, yy, label, size=S_PANEL)
-        tr(580.0, yy, str(val)[:34], "B" if i == 0 else "R", S_PANEL)
+    # ---- bottom: VAT breakdown and totals (a fixed place, as on a workshop invoice) ----
+    yb = min(y - 20, 230.0)
+    c.setLineWidth(0.8)
+    c.line(L, yb + 14, 300, yb + 14)
+    c.line(lx_line := 380.0, yb + 14, R, yb + 14)
+    t(L, yb, "Total VAT Breakdown", "B", S_PANEL)
+    yy = yb - 14
+    t(L, yy, "Rate", "B", S_SMALL)
+    tr(200, yy, "Total (ex VAT)", "B", S_SMALL)
+    tr(290, yy, "VAT", "B", S_SMALL)
+    for row in d.get("rates") or []:
+        yy -= 12
+        t(L, yy, row["rate"], size=S_SMALL)
+        tr(200, yy, _m(row["net"]), size=S_SMALL)
+        tr(290, yy, _m(row["vat"]), size=S_SMALL)
 
-    # ---- lines ----
-    top = 560.0
-    x_desc, x_qty, x_price, x_vat, x_amt = 60.0, 360.0, 440.0, 500.0, 580.0
-    c.setFillColor(LIGHT)
-    c.rect(51.0, top - 6, 538.3, 20, stroke=0, fill=1)
-    c.setFillColor(black)
-    t(x_desc, top, "Description", "B", S_PANEL)
-    tr(x_qty, top, "Qty", "B", S_PANEL)
-    tr(x_price, top, "Price", "B", S_PANEL)
-    tr(x_vat, top, "VAT", "B", S_PANEL)
-    tr(x_amt, top, "Amount", "B", S_PANEL)
-    y = top - 22
-    for it in d["items"]:
-        qty, price = Decimal(it["qty"]), Decimal(it["price"])
-        desc = simpleSplit(it["desc"], F["R"], S_PANEL, (x_qty - 40 - x_desc) / SCALE) or [""]
-        t(x_desc, y, desc[0], size=S_PANEL)
-        tr(x_qty, y, it["qty"], size=S_PANEL)
-        tr(x_price, y, _m(price), size=S_PANEL)
-        tr(x_vat, y, "20%" if it.get("vat") else "No VAT", size=S_PANEL, colour=black if it.get("vat") else GREY)
-        tr(x_amt, y, _m(qty * price), size=S_PANEL)
-        for more in desc[1:2]:
-            y -= 12
-            t(x_desc, y, more, size=S_PANEL)
-        y -= 18
-        c.setStrokeColor(LIGHT)
-        c.setLineWidth(0.6)
-        c.line(51.0, y + 11, 589.3, y + 11)
-        c.setStrokeColor(black)
-
-    # ---- totals ----
-    y -= 6
-    for label, val, bold in (("Before VAT", d["net"], False), ("VAT at 20%", d["vat"], False),
-                             ("Total", d["total"], True)):
-        t(400.0, y, label, "B" if bold else "R", S_BODY if bold else S_PANEL)
-        tr(x_amt, y, _m(val), "B" if bold else "R", S_BODY if bold else S_PANEL)
-        y -= 16 if not bold else 18
+    lab = lx_line + 80
+    yy = yb
+    for label, val in (("Labour :", d.get("labour", d["net"])), ("Parts :", d.get("parts", "0")),
+                       ("Sub-Total :", d["net"]), ("VAT :", d["vat"])):
+        tr(lab, yy, label, "B", S_PANEL)
+        tr(R, yy, _m(val), size=S_PANEL)
+        yy -= 14
+    yy -= 8
+    tr(lab, yy, "Total :", "B", S_BODY + 1)
+    tr(R, yy, _m(d["total"]), "B", S_BODY + 1)
     if Decimal(d["paid"]) > 0:
-        t(400.0, y, "Paid", size=S_PANEL)
-        tr(x_amt, y, f"-{_m(d['paid'])}", size=S_PANEL)
-        y -= 16
-        t(400.0, y, "Balance due", "B")
-        tr(x_amt, y, _m(d["owed"]), "B")
-        y -= 18
-    c.setLineWidth(1)
-    c.line(400.0, y + 8, 589.3, y + 8)
+        yy -= 16
+        tr(lab, yy, "Paid :", size=S_PANEL)
+        tr(R, yy, f"-{_m(d['paid'])}", size=S_PANEL)
+        yy -= 14
+        tr(lab, yy, "Balance due :", "B", S_PANEL)
+        tr(R, yy, _m(d["owed"]), "B", S_PANEL)
 
-    if any(not it.get("vat") for it in d["items"]):
-        t(60.0, y, "Lines marked No VAT have no VAT charged on them (for example the MOT test fee).",
-          size=S_SMALL, colour=GREY)
-        y -= 12
-
-    # ---- notes ----
-    if d.get("notes"):
-        y -= 10
-        t(60.0, y, "Notes", "B", S_PANEL)
-        for line in simpleSplit(d["notes"], F["R"], S_PANEL, 480 / SCALE)[:6]:
-            y -= 12
-            t(60.0, y, line, size=S_PANEL)
-
-    if y > 140:
-        t(60.0, 120, "Thank you for your business.", "I", S_PANEL)
-
-    # ---- footer: payee + bank, as on the car invoice ----
-    s = S_SMALL
-    t(48.5, 55.4, (sel["name"] or "").upper(), size=s)
-    for yy, label, val in ((44.1, "Sort Code", sel.get("sort_code", "")),
-                           (32.9, "Account Number", sel.get("account_no", "")),
-                           (21.6, "Payment Ref", d["invoice_no"])):
-        t(48.5, yy, label, "I", s)
-        t(48.5 + width(label + " ", "I", s), yy, val, size=s)
-    legal = [x for x in (sel.get("address_line"),
-                         f"Registered in England & Wales No. {sel['company_no']}" if sel.get("company_no") else None)
-             if x]
-    for i, line in enumerate(legal):
-        t(200.0, 55.4 - i * 11.2, line, size=s)
+    # ---- footer ----
+    t(L, 92, "Thank you for your business. Please use the invoice number as the payment reference.",
+      "I", S_PANEL, colour=GREY)
+    c.setStrokeColor(LIGHT)
+    c.line(L, 80, R, 80)
+    c.setStrokeColor(black)
+    t(L, 66, "Page 1 of 1", "B", S_PANEL)
+    t(L + 70, 66, f"Invoice Number:  {d['invoice_no']}", size=S_PANEL)
+    legal = " · ".join(x for x in (sel.get("name"), sel.get("address_line"),
+                                    f"Registered in England & Wales No. {sel['company_no']}"
+                                    if sel.get("company_no") else None) if x)
+    t(L, 52, legal[:140], size=S_SMALL, colour=GREY)
 
     c.showPage()
     c.save()

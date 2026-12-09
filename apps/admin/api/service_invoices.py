@@ -56,8 +56,15 @@ CREATE TABLE IF NOT EXISTS service_invoice_payments (
 """
 
 
+# Added after the first release: the vehicle's chassis and engine numbers, the job sheet and the
+# customer's own reference, as on a workshop invoice.
+EXTRA_COLUMNS = ("vin", "engine_no", "job_no", "customer_ref")
+
+
 def ensure(conn) -> None:
     conn.executescript(SCHEMA)
+    for col in EXTRA_COLUMNS:
+        conn.execute(f"ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS {col} TEXT")
 
 
 class Missing(Exception):
@@ -87,6 +94,24 @@ def line_values(items: list[dict]) -> dict:
     return {"total": gross, "vat": vat, "net": gross - vat, "vat_lines": core.pence(vat_gross)}
 
 
+def split_values(items: list[dict]) -> dict:
+    """Labour and parts before VAT (they add up to the invoice's net), and the VAT breakdown by rate."""
+    sums = line_values(items)
+    labour = ZERO
+    for it in items:
+        if it.get("type", "labour") == "labour":
+            g = Decimal(str(it["price"])) * Decimal(str(it["qty"]))
+            labour += g * 5 / 6 if it.get("vat") else g
+    labour = core.pence(labour)
+    rates = []
+    if sums["vat_lines"] > 0:
+        rates.append({"rate": "20.00%", "net": _fmt(sums["vat_lines"] - sums["vat"]), "vat": _fmt(sums["vat"])})
+    zero = sums["total"] - sums["vat_lines"]
+    if zero > 0:
+        rates.append({"rate": "0.00%", "net": _fmt(zero), "vat": "0.00"})
+    return {"labour": _fmt(labour), "parts": _fmt(sums["net"] - labour), "rates": rates}
+
+
 def _clean_items(raw) -> list[dict]:
     if not isinstance(raw, list) or not raw:
         raise ValueError("Add at least one line, like Full service or MOT test.")
@@ -106,7 +131,8 @@ def _clean_items(raw) -> list[dict]:
         if price is None or not price.is_finite() or price < 0 or price > Decimal("1000000"):
             raise ValueError(f"Give a price for {desc}.")
         out.append({"desc": desc, "qty": format(qty.normalize(), "f"),
-                    "price": _fmt(price), "vat": bool(it.get("vat"))})
+                    "price": _fmt(price), "vat": bool(it.get("vat")),
+                    "type": "parts" if it.get("type") == "parts" else "labour"})
     return out
 
 
@@ -129,7 +155,10 @@ def _clean(data: dict) -> dict:
         "customer_email": core.text(data.get("customer_email"))[:80],
         "reg": re.sub(r"\s+", " ", core.text(data.get("reg")).upper())[:12],
         "make_model": core.text(data.get("make_model"))[:60], "mileage": core.text(data.get("mileage"))[:12],
-        "items": json.dumps(_clean_items(data.get("items"))), "notes": core.text(data.get("notes"))[:300],
+        "items": json.dumps(_clean_items(data.get("items"))), "notes": str(data.get("notes") or "").strip()[:600],
+        "vin": re.sub(r"\s+", "", core.text(data.get("vin")).upper())[:20],
+        "engine_no": core.text(data.get("engine_no")).upper()[:20],
+        "job_no": core.text(data.get("job_no"))[:20], "customer_ref": core.text(data.get("customer_ref"))[:30],
         "booking_id": int(booking) if isinstance(booking, int) and not isinstance(booking, bool) else None,
     }
 
@@ -162,6 +191,8 @@ def _out(conn, r) -> dict:
         "customer_name": r["customer_name"], "customer_address": json.loads(r["customer_address"] or "[]"),
         "customer_phone": r["customer_phone"] or "", "customer_email": r["customer_email"] or "",
         "reg": r["reg"] or "", "make_model": r["make_model"] or "", "mileage": r["mileage"] or "",
+        "vin": r["vin"] or "", "engine_no": r["engine_no"] or "", "job_no": r["job_no"] or "",
+        "customer_ref": r["customer_ref"] or "", **split_values(items),
         "items": items, "notes": r["notes"] or "", "booking_id": r["booking_id"], "void": bool(r["void"]),
         "total": _fmt(sums["total"]), "vat": _fmt(sums["vat"]), "net": _fmt(sums["net"]),
         "paid": _fmt(paid), "owed": _fmt(max(owed, ZERO)), "status": status, "payments": pays,
@@ -311,8 +342,11 @@ def bank_links(conn) -> dict:
 # ---------------------------------------------------------------- the PDF
 
 def document(conn, inv: dict) -> dict:
+    biz = core.get_business(conn) or {}
     return {**inv, "kind_label": KINDS.get(inv["kind"], "Service"),
-            "seller": core.seller_details(core.get_business(conn)),
+            "seller": core.seller_details(biz),
+            "seller_address": [x.strip() for x in re.split(r"[\r\n,]+", biz.get("registered_office") or "")
+                               if x.strip()][:5],
             "invoice_date_uk": core.to_date(inv["invoice_date"]).strftime("%d/%m/%Y")}
 
 

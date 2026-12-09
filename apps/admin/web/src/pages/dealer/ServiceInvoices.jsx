@@ -14,19 +14,22 @@ const STATUS = {
 };
 
 const n = (v) => Number(v) || 0;
-const blankLine = (over = {}) => ({ desc: "", qty: "1", price: "", vat: true, ...over });
-const MOT_LINE = { desc: "MOT test", qty: "1", price: "54.85", vat: false };
+const blankLine = (over = {}) => ({ desc: "", qty: "1", price: "", vat: true, type: "labour", ...over });
+const MOT_LINE = { desc: "MOT test", qty: "1", price: "54.85", vat: false, type: "labour" };
+const VEHICLE_BLANK = { vin: "", engine_no: "", job_no: "", customer_ref: "" };
 
 // Totals as the server works them out: VAT is 1/6 of the 20% lines.
 function sums(lines) {
-  let total = 0, vatGross = 0;
+  let total = 0, vatGross = 0, labour = 0;
   for (const l of lines) {
     const g = n(l.qty) * n(l.price);
     total += g;
     if (l.vat) vatGross += g;
+    if ((l.type || "labour") === "labour") labour += l.vat ? (g * 5) / 6 : g;
   }
   const vat = Math.round((vatGross / 6) * 100) / 100;
-  return { total, vat, net: total - vat };
+  labour = Math.round(labour * 100) / 100;
+  return { total, vat, net: total - vat, labour, parts: total - vat - labour };
 }
 
 // A new invoice, from nothing or from a workshop booking.
@@ -35,7 +38,7 @@ export function invoiceFromBooking(b) {
   return {
     kind: mot ? "mot" : "service", invoice_date: todayIso(), customer_name: b.customer_name || "",
     customer_phone: b.phone || "", customer_email: "", customer_address: "", reg: b.reg || "",
-    make_model: "", mileage: "", notes: b.notes || "", booking_id: b.id,
+    make_model: "", mileage: "", notes: b.notes || "", booking_id: b.id, ...VEHICLE_BLANK,
     items: mot ? [{ ...MOT_LINE }] : [blankLine({ desc: b.job || "" })],
   };
 }
@@ -43,10 +46,12 @@ export function invoiceFromBooking(b) {
 export const blankInvoice = () => ({
   kind: "service", invoice_date: todayIso(), customer_name: "", customer_phone: "", customer_email: "",
   customer_address: "", reg: "", make_model: "", mileage: "", notes: "", booking_id: null, items: [blankLine()],
+  ...VEHICLE_BLANK,
 });
 
 export function InvoiceForm({ start, editing, onDone, onCancel }) {
   const [f, setF] = useState(() => ({
+    ...VEHICLE_BLANK,
     ...start,
     customer_address: Array.isArray(start.customer_address) ? start.customer_address.join("\n") : start.customer_address || "",
     items: (start.items || []).map((l) => ({ ...l, qty: String(l.qty), price: String(l.price) })),
@@ -82,19 +87,32 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
         <Field label="Phone"><Input type="tel" value={f.customer_phone} onChange={set("customer_phone")} /></Field>
         <Field label="Email"><Input type="email" value={f.customer_email} onChange={set("customer_email")} /></Field>
         <Field label="Address"><textarea className="input" rows={2} value={f.customer_address} onChange={set("customer_address")} /></Field>
+        <Field label="Customer ref" hint="Optional"><Input value={f.customer_ref} onChange={set("customer_ref")} /></Field>
+        <Field label="Job sheet no" hint="Optional"><Input value={f.job_no} onChange={set("job_no")} /></Field>
+      </div>
+      <div className="dk-sinv-sub">Vehicle details</div>
+      <div className="dk-sinv-grid">
         <Field label="Reg"><Input value={f.reg} onChange={set("reg")} style={{ textTransform: "uppercase" }} /></Field>
         <Field label="Make and model"><Input value={f.make_model} onChange={set("make_model")} /></Field>
         <Field label="Mileage"><Input inputMode="numeric" value={f.mileage} onChange={set("mileage")} /></Field>
+        <Field label="Chassis no (VIN)" hint="Optional"><Input value={f.vin} onChange={set("vin")} style={{ textTransform: "uppercase" }} /></Field>
+        <Field label="Engine no" hint="Optional"><Input value={f.engine_no} onChange={set("engine_no")} style={{ textTransform: "uppercase" }} /></Field>
       </div>
+      <div className="dk-sinv-sub">Work carried out</div>
 
       <div className="dk-sinv-lines">
         <div className="dk-sinv-line dk-sinv-line-h" aria-hidden="true">
-          <span>Description</span><span>Qty</span><span>Price each</span><span>VAT</span><span className="r">Amount</span><span />
+          <span>Description</span><span>Type</span><span>Qty</span><span>Price each</span><span>VAT</span><span className="r">Amount</span><span />
         </div>
         {f.items.map((l, i) => (
           <div key={i} className="dk-sinv-line">
             <Input aria-label={`Line ${i + 1} description`} placeholder="Full service, brake pads, MOT test..." value={l.desc}
               onChange={(e) => setLine(i, { desc: e.target.value })} />
+            <select className="input" aria-label={`Line ${i + 1} labour or parts`} value={l.type || "labour"}
+              onChange={(e) => setLine(i, { type: e.target.value })}>
+              <option value="labour">Labour</option>
+              <option value="parts">Parts</option>
+            </select>
             <Input aria-label={`Line ${i + 1} quantity`} type="number" min="0" step="1" inputMode="decimal" value={l.qty}
               onChange={(e) => setLine(i, { qty: e.target.value })} />
             <MoneyInput aria-label={`Line ${i + 1} price each`} value={l.price} onChange={(v) => setLine(i, { price: v })} />
@@ -110,7 +128,9 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
         ))}
         <div className="dk-sinv-row">
           <Button size="sm" icon={Plus} type="button" disabled={f.items.length >= 12}
-            onClick={() => setF({ ...f, items: [...f.items, blankLine()] })}>Add line</Button>
+            onClick={() => setF({ ...f, items: [...f.items, blankLine()] })}>Add labour</Button>
+          <Button size="sm" variant="ghost" icon={Plus} type="button" disabled={f.items.length >= 12}
+            onClick={() => setF({ ...f, items: [...f.items, blankLine({ type: "parts" })] })}>Add part</Button>
           <Button size="sm" variant="ghost" icon={Plus} type="button" disabled={f.items.length >= 12}
             onClick={() => setF({ ...f, items: [...f.items, { ...MOT_LINE }] })}>MOT test, no VAT</Button>
         </div>
@@ -118,12 +138,14 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
       </div>
 
       <div className="dk-sinv-tot">
-        <span>Before VAT <b className="num">{money(t.net)}</b></span>
+        <span>Labour <b className="num">{money(t.labour)}</b></span>
+        <span>Parts <b className="num">{money(t.parts)}</b></span>
+        <span>Sub-total <b className="num">{money(t.net)}</b></span>
         <span>VAT <b className="num">{money(t.vat)}</b></span>
         <span className="is-big">Total <b className="num">{money(t.total)}</b></span>
       </div>
 
-      <Field label="Notes, advisories"><textarea className="input" rows={2} value={f.notes} onChange={set("notes")} /></Field>
+      <Field label="Work notes and advisories" hint="Printed under the work, e.g. replaced oil and filter, brake fluid change"><textarea className="input" rows={3} value={f.notes} onChange={set("notes")} /></Field>
 
       <div className="dk-sinv-row dk-sinv-end">
         <Button variant="ghost" type="button" onClick={onCancel}>Cancel</Button>
@@ -230,7 +252,8 @@ export const SINV_CSS = `
   .dk-sinv-end { justify-content: flex-end; }
   .dk-sinv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
   .dk-sinv-lines { display: flex; flex-direction: column; gap: 8px; }
-  .dk-sinv-line { display: grid; grid-template-columns: minmax(0, 3fr) 70px minmax(0, 1.2fr) 110px 90px 32px; gap: 8px; align-items: center; }
+  .dk-sinv-sub { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 4px 0 -2px; }
+  .dk-sinv-line { display: grid; grid-template-columns: minmax(0, 3fr) 92px 70px minmax(0, 1.2fr) 110px 90px 32px; gap: 8px; align-items: center; }
   .dk-sinv-line-h { font-size: 12px; color: var(--muted); }
   .dk-sinv-line .r, .dk-sinv-amt { text-align: right; }
   .dk-sinv-amt { font-weight: 500; }
@@ -254,7 +277,7 @@ export const SINV_CSS = `
   .dk-sinv-cash { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 12px; margin-top: 6px; border-radius: 10px; background: var(--panel-2); }
   .dk-sinv-cash .dk-sinv-span, .dk-sinv-cash .dk-sinv-row { grid-column: 1 / -1; margin: 0; }
   @media (max-width: 700px) {
-    .dk-sinv-line { grid-template-columns: minmax(0, 1fr) 70px; }
+    .dk-sinv-line { grid-template-columns: minmax(0, 1fr) 92px 70px; }
     .dk-sinv-line > :first-child { grid-column: 1 / -1; }
     .dk-sinv-line-h { display: none; }
     .dk-sinv-item { flex-direction: column; }
