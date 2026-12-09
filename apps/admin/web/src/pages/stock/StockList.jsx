@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Badge, Segmented } from "../../components/ui.jsx";
 import { money, ukDate } from "../../format.js";
+import { CarThumb } from "./CarPhotos.jsx";
 
 const FILTERS = ["All", "In stock", "Sold"];
 const STAGE_TONE = { completed: "green", sold: "blue", in_prep: "orange", for_sale: "teal" };
@@ -37,6 +38,7 @@ export default function StockList({ cars, onOpen }) {
                 <td>
                   <div className="sl-car">
                     <span className="sl-stock">{c.stock_no}</span>
+                    <CarThumb car={c} size={40} />
                     <div style={{ minWidth: 0 }}>
                       <div className="sl-reg">{c.reg || "No reg"}</div>
                       <div className="small muted sl-model">{c.make_model || "No make or model yet"}</div>

@@ -1,6 +1,7 @@
 import { Badge, Empty, Panel } from "../../components/ui.jsx";
 import { money, ukDate } from "../../format.js";
 import { BOARD_COLUMNS, columnOf } from "./stockShared.js";
+import { photoUrl } from "./CarPhotos.jsx";
 
 const cardStyle = {
   display: "flex", flexDirection: "column", gap: 6, width: "100%", textAlign: "left", font: "inherit",
@@ -22,6 +23,10 @@ function MiniCard({ car, onOpen }) {
   const noPurchaseInvoice = car.scheme === "Margin" && car.documents === 0;
   return (
     <button type="button" style={cardStyle} onClick={() => onOpen(car.id)} aria-label={`Open ${car.reg || "car"}`}>
+      {car.photo_id && (
+        <img src={photoUrl(car.photo_id)} alt="" loading="lazy"
+          style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, display: "block" }} />
+      )}
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
         <strong style={{ fontSize: 15 }}>{car.reg || "No reg"}</strong>
         <span className="small muted mono">{car.stock_no}</span>

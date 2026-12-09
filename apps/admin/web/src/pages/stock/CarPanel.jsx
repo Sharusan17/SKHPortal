@@ -9,11 +9,13 @@ import { useApp } from "../../context.js";
 import { money, plural, shortCategory, todayIso, ukDate } from "../../format.js";
 import { dateOnly, numOrNull, STATUS_OPTIONS } from "./stockShared.js";
 import { navigate } from "../../router.js";
+import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 
 const TABS = [
   { id: "purchase", label: "Purchase" },
   { id: "vehicle", label: "Vehicle" },
   { id: "costs", label: "Costs" },
+  { id: "photos", label: "Photos" },
   { id: "documents", label: "Documents" },
   { id: "sale", label: "Sale" },
 ];
@@ -201,6 +203,7 @@ export default function CarPanel({ car, onClose, page = false }) {
 
         {tab === "vehicle" && <VehicleCheck car={car} />}
         {tab === "costs" && <CostsSection car={car} />}
+        {tab === "photos" && <CarPhotos car={car} />}
         {tab === "documents" && <DocumentsSection car={car} />}
         {tab === "sale" && <SaleSection car={car} today={today} />}
     </>
@@ -210,6 +213,12 @@ export default function CarPanel({ car, onClose, page = false }) {
     return (
       <div className="stack">
         <div className="page-head">
+          <div style={{ minWidth: 0, display: "flex", gap: 16, alignItems: "flex-end" }}>
+          {car.photo_id && (
+            <button type="button" className="car-hero" onClick={() => setTab("photos")} aria-label="Open photos">
+              <img src={photoUrl(car.photo_id, "full")} alt={`${car.reg || "Car"} main photo`} />
+            </button>
+          )}
           <div style={{ minWidth: 0 }}>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} style={{ marginLeft: -10 }}>
               <ArrowLeft size={16} /> <span>Stock Book</span>
@@ -220,6 +229,7 @@ export default function CarPanel({ car, onClose, page = false }) {
               <Badge tone={stageTone}>{car.stage_label}</Badge>
               {!car.sale_date && !car.bill_paid && <Badge tone="orange">Bill unpaid</Badge>}
             </div>
+          </div>
           </div>
           {!car.invoice && (
             <div className="page-actions">
@@ -234,6 +244,10 @@ export default function CarPanel({ car, onClose, page = false }) {
         <style>{`
           .car-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
           @media (max-width: 1000px) { .car-page { grid-template-columns: minmax(0, 1fr); } }
+          .car-hero { padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; cursor: pointer;
+            width: 168px; aspect-ratio: 4 / 3; flex: none; background: var(--panel-2); }
+          .car-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+          @media (max-width: 600px) { .car-hero { width: 104px; } }
         `}</style>
       </div>
     );
@@ -244,7 +258,11 @@ export default function CarPanel({ car, onClose, page = false }) {
       <aside role="dialog" aria-modal="true" aria-label={`${car.reg || "Car"} details`} style={drawer}
         onClick={(e) => e.stopPropagation()}>
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-          <div style={{ minWidth: 0 }}>
+          {car.photo_id && (
+            <img src={photoUrl(car.photo_id)} alt="" onClick={() => setTab("photos")}
+              style={{ width: 96, height: 72, objectFit: "cover", borderRadius: 10, flex: "none", cursor: "pointer" }} />
+          )}
+          <div style={{ minWidth: 0, flex: 1 }}>
             <h2 style={{ fontSize: 22 }}>{car.reg || "No reg yet"}</h2>
             <div className="small muted">{car.make_model || "No make or model yet"} · {car.stock_no}</div>
             <div className="row" style={{ marginTop: 8, gap: 8 }}>
