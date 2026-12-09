@@ -28,6 +28,7 @@ import users
 import flags
 import dealer
 import investments
+import business_profiles
 import car_photos
 import service_invoices
 
@@ -169,6 +170,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     flags.ensure(conn)
     dealer.ensure(conn)
     investments.ensure(conn)
+    business_profiles.ensure(conn)
     service_invoices.ensure(conn)
     # Page requests each borrow one of a few connections, so they run side by side.
     pool = dbconn.Pool(conn, size=max(1, int(os.environ.get("ADMIN_DB_POOL", "4"))))
@@ -1311,6 +1313,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     dealer.register(app, db, biz, period)
     investments.register(app, db, period)
+    business_profiles.register(app, db)
     service_invoices.register(app, db)
     car_photos.register(app, db)
 

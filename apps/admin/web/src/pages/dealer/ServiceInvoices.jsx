@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Ban, Banknote, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
-import { Alert, Badge, Button, Empty, Field, Input, MoneyInput, Segmented, useAction } from "../../components/ui.jsx";
+import { Alert, Badge, Button, Empty, Field, Input, MoneyInput, Segmented, Select, useAction, useLoad } from "../../components/ui.jsx";
 import { api } from "../../api.js";
 import { money, shortDate, todayIso } from "../../format.js";
 
@@ -57,6 +57,14 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
     items: (start.items || []).map((l) => ({ ...l, qty: String(l.qty), price: String(l.price) })),
   }));
   const [run, busy] = useAction();
+  const businesses = useLoad(() => api.get("/admin/api/dealer/business-profiles"), []);
+  const profiles = businesses.data?.profiles || [];
+  const from = profiles.find((p) => p.id === Number(f.business_id)) || profiles.find((p) => p.is_main);
+  const noVat = !!from && !from.vat_registered;
+  // A business without a VAT number can't charge VAT: its lines are all No VAT.
+  useEffect(() => {
+    if (noVat && f.items.some((l) => l.vat)) setF((x) => ({ ...x, items: x.items.map((l) => ({ ...l, vat: false })) }));
+  }, [noVat, f.items]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const setLine = (i, patch) => setF({ ...f, items: f.items.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const t = sums(f.items);
@@ -64,7 +72,8 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
 
   const save = async (e) => {
     e.preventDefault();
-    const body = { ...f, items: f.items.map((l) => ({ ...l, qty: n(l.qty), price: n(l.price).toFixed(2) })) };
+    const body = { ...f, business_id: from?.id ?? null,
+      items: f.items.map((l) => ({ ...l, qty: n(l.qty), price: n(l.price).toFixed(2) })) };
     const res = await run(() => (editing
       ? api.patch(`/admin/api/dealer/service-invoices/${editing}`, body)
       : api.post("/admin/api/dealer/service-invoices", body)));
@@ -81,7 +90,15 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
         <Segmented ariaLabel="Kind of invoice" value={f.kind} onChange={(v) => setF({ ...f, kind: v })}
           options={[{ value: "service", label: "Service" }, { value: "mot", label: "MOT" }]} />
         <Field label="Date"><Input type="date" value={f.invoice_date} onChange={set("invoice_date")} /></Field>
+        {profiles.length > 1 && (
+          <Field label="From" hint={editing ? "Fixed once the invoice is made (it has that business's number)" : undefined}>
+            <Select aria-label="Business the invoice is from" value={String(from?.id ?? "")} disabled={!!editing}
+              onChange={(v) => setF({ ...f, business_id: Number(v) })}
+              options={profiles.map((p) => ({ value: String(p.id), label: `${p.name} (${p.prefix}-)` }))} />
+          </Field>
+        )}
       </div>
+      {noVat && <p className="small muted">{from.name} isn't VAT registered, so every line is No VAT.</p>}
       <div className="dk-sinv-grid">
         <Field label="Customer"><Input value={f.customer_name} onChange={set("customer_name")} /></Field>
         <Field label="Phone"><Input type="tel" value={f.customer_phone} onChange={set("customer_phone")} /></Field>
@@ -116,7 +133,7 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
             <Input aria-label={`Line ${i + 1} quantity`} type="number" min="0" step="1" inputMode="decimal" value={l.qty}
               onChange={(e) => setLine(i, { qty: e.target.value })} />
             <MoneyInput aria-label={`Line ${i + 1} price each`} value={l.price} onChange={(v) => setLine(i, { price: v })} />
-            <select className="input" aria-label={`Line ${i + 1} VAT`} value={l.vat ? "1" : "0"}
+            <select className="input" aria-label={`Line ${i + 1} VAT`} value={l.vat ? "1" : "0"} disabled={noVat}
               onChange={(e) => setLine(i, { vat: e.target.value === "1" })}>
               <option value="1">20% VAT</option>
               <option value="0">No VAT</option>
@@ -206,6 +223,7 @@ export function InvoiceList({ load, onEdit, onChanged }) {
                 <b>{inv.invoice_no}</b>
                 <Badge tone={inv.kind === "mot" ? "blue" : "gray"}>{inv.kind === "mot" ? "MOT" : "Service"}</Badge>
                 <span className="muted small">{shortDate(inv.invoice_date)}</span>
+                {!inv.main_business && <Badge tone="gray">{inv.business_name}</Badge>}
               </div>
               <span className="small">{inv.customer_name}{inv.reg && <> · <span className="dk-aft-plate">{inv.reg}</span></>}</span>
               {inv.payments.length > 0 && (
