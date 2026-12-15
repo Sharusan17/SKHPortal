@@ -10,7 +10,16 @@ async function request(method, url, body) {
   }
   const res = await fetch(url, opts);
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // Not JSON: a crash or a proxy's error page. Say what happened instead of a parse error.
+      if (!res.ok) throw new Error(`Server error (${res.status}). Try again, and if it keeps happening, tell your admin.`);
+      throw new Error("The server sent back something unexpected. Try again.");
+    }
+  }
   if (res.status === 401) window.dispatchEvent(new Event("auth-required")); // session ended
   // A user's change is held for an admin to approve: nothing was saved yet. Callers see this as a
   // failed save (so their form keeps what was typed); useAction shows the message as information.
