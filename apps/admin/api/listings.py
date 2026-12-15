@@ -1,0 +1,317 @@
+"""Website listings: a stock car's advert on the Prestige Motors website.
+
+Each car can have one listing (title, specs, price, description) kept in car_listings. Publishing
+copies it into the website's own tables (the API's Prisma "Vehicle" and "VehicleImage", in the
+shared database's public schema), so the website needs no change. The car's photos go with it,
+main photo first, as links to /admin/api/public/photos/... which the website forwards here.
+
+`sweep` keeps the website in step with the stock book: a sold car shows as sold, a sale undone
+puts it back on sale, and a car deleted from the stock book comes off the website. The server
+runs it after any change to cars or invoices.
+
+Routes sit under /api/dealer (users can read; their changes wait for an admin's approval), plus
+the open photo route under /api/public, which only serves photos of cars that are live.
+"""
+from __future__ import annotations
+
+import os
+import re
+import uuid
+from datetime import datetime
+
+from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
+
+import car_photos
+
+BODY_TYPES = ["SUV", "Hatchback", "Saloon", "Estate", "Coupe", "Convertible", "MPV"]
+FUELS = ["Petrol", "Diesel", "Hybrid", "Electric"]
+GEARBOXES = ["Manual", "Automatic"]
+TEXT_FIELDS = ("title", "brand", "body", "fuel", "gearbox", "description")
+INT_FIELDS = ("year", "mileage", "price", "monthly")
+MAX_DESCRIPTION = 4000
+
+# The car_listings table is made with the rest of the schema in core.py (the stock board reads it).
+
+
+def website_schema() -> str:
+    s = os.environ.get("WEBSITE_SCHEMA", "public")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", s):
+        raise RuntimeError("WEBSITE_SCHEMA must be a plain schema name.")
+    return s
+
+
+def _t(name: str) -> str:
+    return f'"{website_schema()}"."{name}"'
+
+
+def website_ready(conn) -> bool:
+    """Whether the website's tables are in this database (they aren't in tests or a bare setup)."""
+    r = conn.execute("SELECT to_regclass(?) AS t", (f'"{website_schema()}"."Vehicle"',)).fetchone()
+    return bool(r and r["t"])
+
+
+def photo_url(photo_id: int, size: str = "full") -> str:
+    return f"/admin/api/public/photos/{photo_id}/{size}"
+
+
+def page_url(slug: str | None) -> str | None:
+    return f"/prestige/stock/{slug}" if slug else None
+
+
+def _slug(title: str, year, car_id: int) -> str:
+    words = re.sub(r"[^a-z0-9]+", "-", f"{year or ''} {title}".lower()).strip("-")
+    return f"{words[:70].rstrip('-') or 'car'}-{car_id}"
+
+
+def _car(conn, car_id: int):
+    car = conn.execute("SELECT * FROM cars WHERE id = ?", (car_id,)).fetchone()
+    if not car:
+        raise LookupError("Car not found.")
+    return car
+
+
+def _row(conn, car_id: int):
+    return conn.execute("SELECT * FROM car_listings WHERE car_id = ?", (car_id,)).fetchone()
+
+
+def defaults(car) -> dict:
+    """A first draft of the listing from what the stock book already knows."""
+    mm = (car["make_model"] or "").strip()
+    year = None
+    if car["first_reg"]:
+        m = re.match(r"(\d{4})", str(car["first_reg"]))
+        year = int(m.group(1)) if m else None
+    miles = re.sub(r"[^\d]", "", str(car["mileage"] or ""))
+    return {"title": mm, "brand": mm.split(" ")[0] if mm else "", "body": "", "fuel": "", "gearbox": "",
+            "year": year, "mileage": int(miles) if miles else None, "price": None, "monthly": None,
+            "description": "", "featured": False}
+
+
+def get(conn, car_id: int) -> dict:
+    car = _car(conn, car_id)
+    r = _row(conn, car_id)
+    base = defaults(car)
+    if r:
+        base.update({k: r[k] if r[k] is not None else base.get(k) for k in TEXT_FIELDS + INT_FIELDS})
+        base["featured"] = bool(r["featured"])
+    live = bool(r and r["published"])
+    return {
+        "car_id": car_id, **base, "saved": bool(r), "published": live,
+        "published_at": r["published_at"] if r else None, "slug": r["slug"] if r else None,
+        "url": page_url(r["slug"]) if live else None, "sold": bool(car["sale_date"]),
+        "photos": len(car_photos.list_photos(conn, car_id)),
+        "website_ready": website_ready(conn),
+        "options": {"body": BODY_TYPES, "fuel": FUELS, "gearbox": GEARBOXES},
+    }
+
+
+def _clean(data: dict) -> dict:
+    out = {}
+    for k in TEXT_FIELDS:
+        if k in data:
+            v = str(data.get(k) or "").strip()
+            if k == "description" and len(v) > MAX_DESCRIPTION:
+                raise ValueError(f"Keep the description under {MAX_DESCRIPTION} characters.")
+            if k != "description" and len(v) > 120:
+                raise ValueError(f"The {k} is too long.")
+            for opt_key, opts in (("body", BODY_TYPES), ("fuel", FUELS), ("gearbox", GEARBOXES)):
+                if k == opt_key and v and v not in opts:
+                    raise ValueError(f"Pick a {k} from the list.")
+            out[k] = v or None
+    for k in INT_FIELDS:
+        if k in data:
+            v = data.get(k)
+            if v in (None, ""):
+                out[k] = None
+                continue
+            try:
+                n = int(round(float(str(v).replace(",", "").replace("£", ""))))
+            except ValueError:
+                raise ValueError(f"The {k} must be a number.") from None
+            if n < 0 or (k == "year" and not 1950 <= n <= datetime.now().year + 1):
+                raise ValueError(f"That {k} doesn't look right.")
+            out[k] = n
+    if "featured" in data:
+        out["featured"] = 1 if data.get("featured") else 0
+    return out
+
+
+def save(conn, car_id: int, data: dict) -> dict:
+    _car(conn, car_id)
+    fields = _clean(data)
+    now = datetime.now().isoformat(timespec="seconds")
+    with conn:
+        if _row(conn, car_id):
+            if fields:
+                conn.execute(f"UPDATE car_listings SET {', '.join(f'{k} = ?' for k in fields)}, updated_at = ? "
+                             "WHERE car_id = ?", [*fields.values(), now, car_id])
+        else:
+            first = {**{k: v for k, v in defaults(_car(conn, car_id)).items() if k != "featured"}, **fields}
+            first.setdefault("featured", 0)
+            first["featured"] = 1 if first["featured"] else 0
+            conn.execute(f"INSERT INTO car_listings (car_id, {', '.join(first)}, published, updated_at) "
+                         f"VALUES (?, {', '.join('?' for _ in first)}, 0, ?)", [car_id, *first.values(), now])
+    if _row(conn, car_id)["published"]:
+        push(conn, car_id)
+    return get(conn, car_id)
+
+
+def _missing(listing: dict) -> list[str]:
+    need = [("title", "a title"), ("brand", "the make"), ("year", "the year"), ("mileage", "the mileage"),
+            ("price", "a price"), ("body", "the body type"), ("fuel", "the fuel"), ("gearbox", "the gearbox")]
+    return [words for k, words in need if listing.get(k) in (None, "")]
+
+
+def publish(conn, car_id: int, data: dict | None = None) -> dict:
+    if data:
+        save(conn, car_id, data)
+    elif not _row(conn, car_id):
+        save(conn, car_id, {})
+    listing = get(conn, car_id)
+    if listing["sold"]:
+        raise ValueError("This car is sold, so it can't go on the website.")
+    missing = _missing(listing)
+    if missing:
+        raise ValueError("Before it goes live, add " + ", ".join(missing) + ".")
+    if not listing["website_ready"]:
+        raise ValueError("The website's stock tables aren't in this database, so it can't be published here.")
+    with conn:
+        conn.execute("UPDATE car_listings SET published = 1, published_at = COALESCE(published_at, ?), "
+                     "slug = COALESCE(slug, ?) WHERE car_id = ?",
+                     (datetime.now().isoformat(timespec="seconds"),
+                      _slug(listing["title"], listing["year"], car_id), car_id))
+    push(conn, car_id)
+    return get(conn, car_id)
+
+
+def unpublish(conn, car_id: int) -> dict:
+    r = _row(conn, car_id)
+    if not r or not r["published"]:
+        raise ValueError("This car isn't on the website.")
+    with conn:
+        _take_down(conn, r)
+        conn.execute("UPDATE car_listings SET published = 0, vehicle_id = NULL WHERE car_id = ?", (car_id,))
+    return get(conn, car_id)
+
+
+# ---------------------------------------------------------------- the website's tables
+
+def _take_down(conn, r) -> None:
+    """Remove a car from the website. One with a reservation stays, marked sold, so the reservation
+    isn't lost; enquiries about it keep their message (the website unlinks them)."""
+    if not r["vehicle_id"] or not website_ready(conn):
+        return
+    held = conn.execute(f'SELECT 1 FROM {_t("Reservation")} WHERE "vehicleId" = ? LIMIT 1',
+                        (r["vehicle_id"],)).fetchone()
+    if held:
+        conn.execute(f'UPDATE {_t("Vehicle")} SET status = \'SOLD\', "updatedAt" = now() WHERE id = ?',
+                     (r["vehicle_id"],))
+    else:
+        conn.execute(f'DELETE FROM {_t("Vehicle")} WHERE id = ?', (r["vehicle_id"],))
+
+
+def push(conn, car_id: int) -> None:
+    """Write a live listing (and its photos) into the website's tables."""
+    if not website_ready(conn):
+        return
+    r = _row(conn, car_id)
+    if not r or not r["published"]:
+        return
+    car = _car(conn, car_id)
+    vid = r["vehicle_id"]
+    current = conn.execute(f'SELECT status FROM {_t("Vehicle")} WHERE id = ?', (vid,)).fetchone() if vid else None
+    if car["sale_date"]:
+        status = "SOLD"
+    elif current and current["status"] == "RESERVED":
+        status = "RESERVED"  # a £99 reservation taken on the website stands
+    else:
+        status = "AVAILABLE"
+    values = {"slug": r["slug"], "name": r["title"], "brand": r["brand"], "body": r["body"], "fuel": r["fuel"],
+              "gearbox": r["gearbox"], "year": r["year"], "mileage": r["mileage"], "price": r["price"],
+              "monthly": r["monthly"] or 0, "description": r["description"], "featured": bool(r["featured"])}
+    with conn:
+        if current:
+            conn.execute(f'UPDATE {_t("Vehicle")} SET {", ".join(f"{_q(k)} = ?" for k in values)}, '
+                         f'status = ?::"{website_schema()}"."VehicleStatus", "updatedAt" = now() WHERE id = ?',
+                         [*values.values(), status, vid])
+        else:
+            vid = str(uuid.uuid4())
+            conn.execute(f'INSERT INTO {_t("Vehicle")} (id, {", ".join(_q(k) for k in values)}, status, '
+                         f'"createdAt", "updatedAt") VALUES (?, {", ".join("?" for _ in values)}, '
+                         f'?::"{website_schema()}"."VehicleStatus", now(), now())',
+                         [vid, *values.values(), status])
+            conn.execute("UPDATE car_listings SET vehicle_id = ? WHERE car_id = ?", (vid, car_id))
+        conn.execute(f'DELETE FROM {_t("VehicleImage")} WHERE "vehicleId" = ?', (vid,))
+        for i, p in enumerate(car_photos.list_photos(conn, car_id)):
+            conn.execute(f'INSERT INTO {_t("VehicleImage")} (id, "vehicleId", url, alt, position, "createdAt") '
+                         f"VALUES (?, ?, ?, ?, ?, now())",
+                         (str(uuid.uuid4()), vid, photo_url(p["id"]), f"{r['title']} - {p['label']}", i))
+
+
+def _q(col: str) -> str:
+    return f'"{col}"'
+
+
+def sweep(conn) -> None:
+    """Bring the website into line with the stock book: sold, unsold, deleted cars, new photos."""
+    if not website_ready(conn):
+        return
+    for r in conn.execute("SELECT l.*, c.id AS car FROM car_listings l LEFT JOIN cars c ON c.id = l.car_id "
+                          "WHERE l.published = 1").fetchall():
+        if r["car"] is None:  # the car was deleted from the stock book
+            with conn:
+                _take_down(conn, r)
+                conn.execute("DELETE FROM car_listings WHERE car_id = ?", (r["car_id"],))
+        else:
+            push(conn, r["car_id"])
+
+
+def live_car_ids(conn) -> set[int]:
+    return {r["car_id"] for r in conn.execute("SELECT car_id FROM car_listings WHERE published = 1")}
+
+
+# ---------------------------------------------------------------- routes
+
+def register(app, db) -> None:
+    def fail(e: Exception):
+        raise HTTPException(404 if isinstance(e, LookupError) else 400, str(e)) from None
+
+    def run(fn, *args):
+        try:
+            return fn(*args)
+        except (ValueError, LookupError) as e:
+            fail(e)
+
+    @app.get("/api/dealer/listings/{car_id}")
+    def get_listing(car_id: int, conn=Depends(db)):
+        return run(get, conn, car_id)
+
+    @app.patch("/api/dealer/listings/{car_id}")
+    def put_listing(car_id: int, body: dict, conn=Depends(db)):
+        out = run(save, conn, car_id, body)
+        return {**out, "message": "Listing saved" + (" and the website updated." if out["published"] else ".")}
+
+    @app.post("/api/dealer/listings/{car_id}/publish")
+    def post_publish(car_id: int, body: dict | None = None, conn=Depends(db)):
+        out = run(publish, conn, car_id, body or None)
+        return {**out, "message": "Live on the website."}
+
+    @app.post("/api/dealer/listings/{car_id}/unpublish")
+    def post_unpublish(car_id: int, conn=Depends(db)):
+        out = run(unpublish, conn, car_id)
+        return {**out, "message": "Taken off the website."}
+
+    @app.get("/api/public/photos/{photo_id}/{size}")
+    def public_photo(photo_id: int, size: str, conn=Depends(db)):
+        """Open to anyone (the website shows these), but only photos of cars that are live."""
+        if size not in car_photos.SIZES:
+            raise HTTPException(404, "Not found.")
+        r = conn.execute("SELECT p.car_id FROM car_photos p JOIN car_listings l ON l.car_id = p.car_id "
+                         "WHERE p.id = ? AND l.published = 1", (photo_id,)).fetchone()
+        if not r:
+            raise HTTPException(404, "Not found.")
+        path = car_photos._path(conn, r["car_id"], photo_id, size)
+        if not path.exists():
+            raise HTTPException(404, "Not found.")
+        return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})

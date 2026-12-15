@@ -155,6 +155,14 @@ CREATE TABLE IF NOT EXISTS car_photos (
     label TEXT NOT NULL DEFAULT 'Other', is_main INTEGER NOT NULL DEFAULT 0,
     position INTEGER NOT NULL DEFAULT 0, filename TEXT, uploaded_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS car_listings (
+    car_id INTEGER PRIMARY KEY,
+    title TEXT, brand TEXT, body TEXT, fuel TEXT, gearbox TEXT,
+    year INTEGER, mileage INTEGER, price INTEGER, monthly INTEGER,
+    description TEXT, featured INTEGER NOT NULL DEFAULT 0,
+    published INTEGER NOT NULL DEFAULT 0, published_at TEXT, slug TEXT UNIQUE, vehicle_id TEXT,
+    updated_at TEXT
+);
 """
 
 # Stock-book records the margin scheme needs for every car (VAT Notice 718).
@@ -2519,6 +2527,7 @@ def car_overview(conn, today: date | None = None) -> list[dict]:
     docs = {r["car_id"]: r["n"] for r in conn.execute(
         "SELECT car_id, COUNT(*) AS n FROM car_documents GROUP BY car_id")}
     main_photo = {r["car_id"]: r["id"] for r in conn.execute("SELECT car_id, id FROM car_photos WHERE is_main = 1")}
+    on_website = {r["car_id"] for r in conn.execute("SELECT car_id FROM car_listings WHERE published = 1")}
     out = []
     reg = vat_reg_date(conn)
     # Every car's costs, every invoice's payments and credit notes, each in one query rather
@@ -2577,7 +2586,7 @@ def car_overview(conn, today: date | None = None) -> list[dict]:
             "days_in_stage": (today - stage_since).days if stage_since and not c["sale_date"] else None,
             "costs": costs, "costs_net": cost_net, "bought_for": bought_for, "vat_due": vat_due,
             "profit": profit, "takings": takings, "paid": paid, "documents": docs.get(c["id"], 0),
-            "photo_id": main_photo.get(c["id"]),
+            "photo_id": main_photo.get(c["id"]), "on_website": c["id"] in on_website,
             "purchase_payments": purchase_lines.get(c["id"], []),  # bank lines that paid for the car
             "mileage_history": json.loads(c.get("mileage_history") or "[]"),
             "invoice": {"id": inv["id"], "invoice_no": inv["invoice_no"], **pay} if inv else None,

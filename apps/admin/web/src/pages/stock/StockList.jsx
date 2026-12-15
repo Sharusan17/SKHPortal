@@ -40,7 +40,7 @@ export default function StockList({ cars, onOpen }) {
                     <span className="sl-stock">{c.stock_no}</span>
                     <CarThumb car={c} size={40} />
                     <div style={{ minWidth: 0 }}>
-                      <div className="sl-reg">{c.reg || "No reg"}</div>
+                      <div className="sl-reg">{c.reg || "No reg"}{c.on_website && <span className="sl-web">On website</span>}</div>
                       <div className="small muted sl-model">{c.make_model || "No make or model yet"}</div>
                     </div>
                   </div>
@@ -77,6 +77,7 @@ export default function StockList({ cars, onOpen }) {
         .sl-car { display: flex; gap: 12px; align-items: center; min-width: 0; }
         .sl-stock { font-size: 12px; color: var(--muted); background: var(--panel-2); border-radius: 8px; padding: 4px 8px; }
         .sl-reg { font-weight: 600; letter-spacing: .02em; }
+        .sl-web { margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); border-radius: 6px; padding: 2px 6px; }
         .sl-model { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
       `}</style>
     </div>
