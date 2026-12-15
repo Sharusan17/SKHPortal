@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import CarCard from "@/components/CarCard";
 import Star from "@/components/Star";
 import {
-  BRANDS,
   BODY_TYPES,
   FUELS,
   GEARBOXES,
@@ -26,18 +25,27 @@ import {
 export default function Inventory({
   vehicles,
   initial,
+  initialShowSold = false,
 }: {
   vehicles: Vehicle[];
   initial: Filters;
+  initialShowSold?: boolean;
 }) {
   const [filters, setFilters] = useState<Filters>(initial);
   const [sort, setSort] = useState<SortKey>("newest");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showSold, setShowSold] = useState(initialShowSold);
 
-  const results = useMemo(
-    () => sortVehicles(filterVehicles(vehicles, filters), sort),
-    [vehicles, filters, sort]
-  );
+  const soldCount = vehicles.filter((v) => v.status === "SOLD").length;
+  // Makes in stock, so a car of any make can be found (not only a fixed list).
+  const brands = useMemo(() => Array.from(new Set(vehicles.map((v) => v.brand))).sort(), [vehicles]);
+  const results = useMemo(() => {
+    const shown = showSold ? vehicles : vehicles.filter((v) => v.status !== "SOLD");
+    const sorted = sortVehicles(filterVehicles(shown, filters), sort);
+    // Sold cars always after the ones for sale.
+    return [...sorted.filter((v) => v.status !== "SOLD"), ...sorted.filter((v) => v.status === "SOLD")];
+  }, [vehicles, filters, sort, showSold]);
+  const forSale = results.filter((v) => v.status !== "SOLD").length;
   const activeCount = countActiveFilters(filters);
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
 
@@ -96,7 +104,7 @@ export default function Inventory({
 
                 <Select label="Make" value={filters.make} onChange={(v) => set({ make: v })}>
                   <option value="">Any make</option>
-                  {BRANDS.map((b) => <option key={b} value={b}>{b}</option>)}
+                  {brands.map((b) => <option key={b} value={b}>{b}</option>)}
                 </Select>
 
                 <label className="fg">
@@ -137,6 +145,12 @@ export default function Inventory({
                   {bandOptions(MILEAGE_BANDS)}
                 </Select>
 
+                <label className="inv-sold-toggle">
+                  <input type="checkbox" checked={showSold} onChange={(e) => setShowSold(e.target.checked)} />
+                  <span className="inv-switch" aria-hidden="true" />
+                  <span>Show sold cars{soldCount ? ` (${soldCount})` : ""}</span>
+                </label>
+
                 <button className="btn btn-amber inv-apply" onClick={() => setMobileOpen(false)}>
                   Show {results.length} {results.length === 1 ? "car" : "cars"}
                 </button>
@@ -150,7 +164,8 @@ export default function Inventory({
                   ☰ Filters{activeCount ? ` (${activeCount})` : ""}
                 </button>
                 <span className="result-count">
-                  {results.length} {results.length === 1 ? "car" : "cars"} available
+                  {forSale} {forSale === 1 ? "car" : "cars"} available
+                  {showSold && results.length > forSale ? ` · ${results.length - forSale} sold` : ""}
                 </span>
                 <label className="inv-sort">
                   <span>Sort</span>

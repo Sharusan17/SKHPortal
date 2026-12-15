@@ -6,8 +6,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 // ── Reads (used in server components) ──
 
-export async function getVehicles(): Promise<Vehicle[]> {
-  const res = await fetch(`${API_URL}/api/vehicles`, { cache: "no-store" });
+export async function getVehicles(opts: { sold?: boolean } = {}): Promise<Vehicle[]> {
+  const res = await fetch(`${API_URL}/api/vehicles${opts.sold ? "?sold=1" : ""}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to load vehicles");
   return res.json();
 }

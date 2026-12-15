@@ -130,12 +130,15 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
             <div className="cdp-meta">
               <span className="chip">📍 Lancashire</span>
               <span className="chip">{car.year}</span>
-              <span className="chip">{car.status === "AVAILABLE" ? "Available now" : car.status.toLowerCase()}</span>
+              <span className="chip">{car.status === "AVAILABLE" ? "Available now" : car.status === "SOLD" ? "Sold" : "Reserved"}</span>
             </div>
 
             <div className="cdp-price-row">
               <span className="cdp-price">{fmt(car.price)}</span>
-              <span className="cdp-mo">or from <strong>{fmt(car.monthly)}</strong>/mo<i>*</i></span>
+              {car.status === "AVAILABLE" && car.monthly > 0 && (
+                <span className="cdp-mo">or from <strong>{fmt(car.monthly)}</strong>/mo<i>*</i></span>
+              )}
+              {car.status === "SOLD" && <span className="cdp-mo"><strong>Sold</strong></span>}
             </div>
 
             <div className="cdp-specs">
@@ -147,8 +150,12 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
             {stage === "view" && (
               <>
                 <div className="cdp-cta">
-                  <button className="btn btn-amber" onClick={() => { setError(""); setStage("reserving"); }}>Reserve for £99</button>
-                  <button className="btn btn-cream" onClick={() => { setError(""); setStage("enquiring"); }}>Enquire now</button>
+                  {car.status === "AVAILABLE" && (
+                    <button className="btn btn-amber" onClick={() => { setError(""); setStage("reserving"); }}>Reserve for £99</button>
+                  )}
+                  <button className="btn btn-cream" onClick={() => { setError(""); setStage("enquiring"); }}>
+                    {car.status === "SOLD" ? "Find me one like this" : "Enquire now"}
+                  </button>
                   <a className="btn btn-ghost" href="tel:07511849893">Call 07511 849893</a>
                 </div>
                 <ul className="cdp-trust">
