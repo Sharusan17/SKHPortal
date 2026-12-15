@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse
 
 import core
 
-STYLES = {"workshop": "Workshop", "classic": "Classic", "banner": "Banner", "minimal": "Minimal"}
+STYLES = {"workshop": "Workshop", "classic": "Classic", "banner": "Banner", "minimal": "Minimal", "modern": "Modern"}
 DEFAULT_COLOUR = "#042433"  # the navy of the car invoice
 MAIN_PREFIX = "S"
 
@@ -238,7 +238,8 @@ def register(app, db) -> None:
     def short_list(conn=Depends(db)):
         """For the invoice form: who an invoice can come from."""
         return {"profiles": [{"id": p["id"], "name": p["name"], "prefix": p["prefix"], "is_main": p["is_main"],
-                              "vat_registered": p["vat_registered"], "style": p["style"]} for p in list_all(conn)]}
+                              "vat_registered": p["vat_registered"], "style": p["style"]} for p in list_all(conn)],
+                "styles": STYLES}
 
     @app.get("/api/business-profiles")
     def get_all(conn=Depends(db)):

@@ -217,3 +217,19 @@ def test_business_profile_routes_are_admin_only():
                          ("PATCH", "/api/business-profiles/2"), ("POST", "/api/business-profiles/2/logo"),
                          ("GET", "/api/business-profiles/2/preview")):
         assert users.decide(user, method, path, perms)[0] == "deny", path
+
+
+def test_template_is_kept_and_previewable_by_users():
+    row = si._clean({"customer_name": "Jane", "items": _lines(), "style": "modern"})
+    assert row["style"] == "modern"
+    assert si._clean({"customer_name": "Jane", "items": _lines(), "style": "fancy"})["style"] is None
+    assert "modern" in service_invoice_pdf.STYLES and "modern" in bp.STYLES
+    app = FastAPI()
+
+    def fake_db():
+        yield None
+
+    si.register(app, fake_db)
+    assert "/api/dealer/service-invoices/preview" in {r.path for r in app.routes}
+    user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
+    assert users.decide(user, "GET", "/api/dealer/service-invoices/preview", perms) == ("allow", "")

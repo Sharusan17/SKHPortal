@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Building2, Eye, Pencil, Plus, Search, Star, Trash2, Upload, X } from "lucide-react";
-import { api } from "../api.js";
-import { useApp } from "../context.js";
-import { Alert, Badge, Button, Card, Field, Input, Select, Textarea, Toggle, useAction, useLoad, useToast } from "../components/ui.jsx";
+import { api } from "../../api.js";
+import { useApp } from "../../context.js";
+import { Alert, Badge, Button, Card, Field, Input, Select, Textarea, Toggle, useAction, useLoad, useToast } from "../../components/ui.jsx";
 
 // The businesses a Service/MOT invoice can come from: this one (details from the form above) and
 // any other real business the owner runs, each with its own logo, style, colour and number prefix.
@@ -29,11 +29,12 @@ export default function BusinessProfiles() {
   };
 
   return (
-    <Card title="Businesses on Service and MOT invoices" icon={Building2} className="tone-sand">
+    <Card title="Businesses and templates" icon={Building2} className="tone-sand">
       <style>{BP_CSS}</style>
       <div className="stack">
         <p className="muted small">
-          Each business has its own logo, invoice style and numbering. Only add businesses you own or run.
+          Who your Service and MOT invoices come from. Each business has its own logo, default
+          template and numbering; you can pick another template on each invoice. Only add businesses you own or run.
           Invoices from another business are kept here as records only: they don't count in this
           business's bank or VAT return.
         </p>
