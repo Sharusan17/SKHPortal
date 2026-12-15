@@ -4,7 +4,6 @@ import {
   Search, ShieldCheck,
 } from "lucide-react";
 import { api, download } from "../api.js";
-import BusinessProfiles from "./BusinessProfiles.jsx";
 import { useApp } from "../context.js";
 import {
   Alert, Badge, Button, Card, Collapsible, Field, Input, PageHeader, Select, Textarea, Toggle, useAction, useToast,
@@ -337,7 +336,6 @@ export default function BusinessPage() {
     <div className="stack">
       <PageHeader title="Business" subtitle="Company and VAT details used for your returns." />
       <BusinessForm onSaved={(b) => { setBusiness(b); refresh(); }} />
-      <BusinessProfiles />
       <Card title="Backup" icon={DatabaseBackup} className="tone-blush">
         <div className="row">
           <p className="muted spacer" style={{ minWidth: 260 }}>

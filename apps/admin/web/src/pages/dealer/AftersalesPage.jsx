@@ -5,6 +5,7 @@ import { useApp } from "../../context.js";
 import { api } from "../../api.js";
 import { shortDate, todayIso } from "../../format.js";
 import { AFT_CSS, ColumnState, phoneError, useSaver } from "./CallBacks.jsx";
+import BusinessProfiles from "./BusinessProfiles.jsx";
 import { InvoiceForm, InvoiceList, SINV_CSS, blankInvoice, invoiceFromBooking } from "./ServiceInvoices.jsx";
 
 const STATUS = {
@@ -208,7 +209,7 @@ function MotsColumn({ load, onRemind }) {
 /* ---------- page ---------- */
 
 export default function AftersalesPage() {
-  const { version } = useApp();
+  const { version, isAdmin } = useApp();
   const save = useSaver();
   const bookings = useLoad(() => api.get("/admin/api/dealer/bookings"), [version]);
   const mots = useLoad(() => api.get("/admin/api/dealer/mots", { days: DAYS_WINDOW }), [version]);
@@ -275,6 +276,8 @@ export default function AftersalesPage() {
           <InvoiceList load={invoices} onChanged={invoices.reload} onEdit={(inv) => openForm(inv, inv.id)} />
         </div>
       </section>
+
+      {isAdmin && <BusinessProfiles />}
     </div>
   );
 }

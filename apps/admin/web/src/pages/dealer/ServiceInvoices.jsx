@@ -60,6 +60,9 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
   const businesses = useLoad(() => api.get("/admin/api/dealer/business-profiles"), []);
   const profiles = businesses.data?.profiles || [];
   const from = profiles.find((p) => p.id === Number(f.business_id)) || profiles.find((p) => p.is_main);
+  const styles = businesses.data?.styles || {};
+  const template = f.style || from?.style || "workshop";
+  const previewUrl = `/admin/api/dealer/service-invoices/preview?business_id=${from?.id ?? ""}&style=${template}`;
   const noVat = !!from && !from.vat_registered;
   // A business without a VAT number can't charge VAT: its lines are all No VAT.
   useEffect(() => {
@@ -72,7 +75,7 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
 
   const save = async (e) => {
     e.preventDefault();
-    const body = { ...f, business_id: from?.id ?? null,
+    const body = { ...f, business_id: from?.id ?? null, style: template,
       items: f.items.map((l) => ({ ...l, qty: n(l.qty), price: n(l.price).toFixed(2) })) };
     const res = await run(() => (editing
       ? api.patch(`/admin/api/dealer/service-invoices/${editing}`, body)
@@ -95,6 +98,13 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
             <Select aria-label="Business the invoice is from" value={String(from?.id ?? "")} disabled={!!editing}
               onChange={(v) => setF({ ...f, business_id: Number(v) })}
               options={profiles.map((p) => ({ value: String(p.id), label: `${p.name} (${p.prefix}-)` }))} />
+          </Field>
+        )}
+        {Object.keys(styles).length > 0 && (
+          <Field label="Template" hint={<a href={previewUrl} target="_blank" rel="noreferrer">See a sample of this template</a>}>
+            <Select aria-label="Invoice template" value={template} onChange={(v) => setF({ ...f, style: v })}
+              options={Object.entries(styles).map(([value, label]) => ({
+                value, label: value === from?.style ? `${label} (default)` : label }))} />
           </Field>
         )}
       </div>
@@ -224,6 +234,7 @@ export function InvoiceList({ load, onEdit, onChanged }) {
                 <Badge tone={inv.kind === "mot" ? "blue" : "gray"}>{inv.kind === "mot" ? "MOT" : "Service"}</Badge>
                 <span className="muted small">{shortDate(inv.invoice_date)}</span>
                 {!inv.main_business && <Badge tone="gray">{inv.business_name}</Badge>}
+                {inv.style && <span className="muted small">{inv.style[0].toUpperCase() + inv.style.slice(1)} template</span>}
               </div>
               <span className="small">{inv.customer_name}{inv.reg && <> · <span className="dk-aft-plate">{inv.reg}</span></>}</span>
               {inv.payments.length > 0 && (

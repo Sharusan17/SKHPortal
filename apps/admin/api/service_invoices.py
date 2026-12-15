@@ -68,6 +68,8 @@ def ensure(conn) -> None:
         conn.execute(f"ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS {col} TEXT")
     # Which business the invoice is from (business_profiles); blank on older invoices = the main one.
     conn.execute("ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS business_id INTEGER")
+    # The template picked for this invoice; blank = the business's default template.
+    conn.execute("ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS style TEXT")
 
 
 class Missing(Exception):
@@ -163,6 +165,7 @@ def _clean(data: dict) -> dict:
         "engine_no": core.text(data.get("engine_no")).upper()[:20],
         "job_no": core.text(data.get("job_no"))[:20], "customer_ref": core.text(data.get("customer_ref"))[:30],
         "booking_id": int(booking) if isinstance(booking, int) and not isinstance(booking, bool) else None,
+        "style": data.get("style") if data.get("style") in bp.STYLES else None,
     }
 
 
@@ -216,6 +219,7 @@ def _out(conn, r, businesses: dict | None = None) -> dict:
         "total": _fmt(sums["total"]), "vat": _fmt(sums["vat"]), "net": _fmt(sums["net"]),
         "paid": _fmt(paid), "owed": _fmt(max(owed, ZERO)), "status": status, "payments": pays,
         "business_id": biz["id"], "business_name": biz["name"], "main_business": biz["is_main"],
+        "style": r["style"] or "", "style_used": r["style"] or biz["style"],
     }
 
 
@@ -379,7 +383,7 @@ def document(conn, inv: dict, business: dict | None = None) -> dict:
     business = business or bp.get(conn, inv.get("business_id"))
     sel = bp.seller(conn, business)
     return {**inv, "kind_label": KINDS.get(inv["kind"], "Service"), "seller": sel, "seller_address": sel["address"],
-            "style": business["style"], "colour": business["colour"],
+            "style": inv.get("style") or business["style"], "colour": business["colour"],
             "invoice_date_uk": core.to_date(inv["invoice_date"]).strftime("%d/%m/%Y")}
 
 
@@ -470,6 +474,12 @@ def register(app, db) -> None:
         data, name = pdf_bytes(conn, invoice_id)
         how = "attachment" if download else "inline"
         return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'{how}; filename="{name}"'})
+
+    @app.get("/api/dealer/service-invoices/preview")
+    @_checked
+    def get_template_preview(business_id: int = 0, style: str = "", conn=Depends(db)):
+        """A SAMPLE-stamped invoice in a template, for the template picker on the invoice form."""
+        return get_preview(business_id or bp.main_id(conn), style, conn)
 
     @app.get("/api/business-profiles/{profile_id}/preview")
     @_checked

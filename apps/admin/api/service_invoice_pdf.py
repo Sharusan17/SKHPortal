@@ -4,6 +4,7 @@
 - classic:  the car sales invoice look: logo, big title, invoice details in an outlined panel
 - banner:   a band of the business's colour across the top, coloured section bars and total
 - minimal:  plain and airy: thin rules, small grey headings, colour only on the total
+- modern:   a colour stripe down the left, details in soft rounded boxes, a big total panel
 
 Every style has the same content: Invoice To and the invoice details, Vehicle Details, Work Carried
 Out (prices before VAT), notes, the VAT breakdown and Labour / Parts / Sub-total / VAT / Total, and
@@ -23,7 +24,7 @@ GREY = Color(0.42, 0.45, 0.5)
 LIGHT = Color(0.94, 0.95, 0.97)
 BAR = Color(0.88, 0.9, 0.93)
 L, R = 48.0, 547.0  # left and right edges of the content
-STYLES = ("workshop", "classic", "banner", "minimal")
+STYLES = ("workshop", "classic", "banner", "minimal", "modern")
 
 
 def _m(v) -> str:
@@ -90,6 +91,10 @@ def build(d: dict, out, logo=None) -> None:
             c.setStrokeColor(accent)
             c.setLineWidth(1.2)
             c.line(L, y - 5, R, y - 5)
+        elif style == "modern":
+            c.setFillColor(accent)
+            c.circle(L + 3, y + 3, 3, stroke=0, fill=1)
+            t(L + 12, y, title, "B", S_BODY + 1, colour=accent)
         else:  # minimal
             t(L, y, title.upper(), "B", S_SMALL, colour=GREY)
             c.setStrokeColor(LIGHT)
@@ -126,6 +131,30 @@ def build(d: dict, out, logo=None) -> None:
             t(L, y, f"VAT No. {sel['vat_no']}", size=S_PANEL, colour=GREY)
             y -= 11
         y -= 18
+    elif style == "modern":
+        c.setFillColor(accent)
+        c.rect(0, 0, 14, 842, stroke=0, fill=1)
+        c.setFillColor(_tint(accent, 0.6))
+        c.rect(14, 0, 3, 842, stroke=0, fill=1)
+        if has_logo:
+            draw_logo(L, 806, 90, 50)
+            y = 742
+        else:
+            t(L, 788, sel["name"], "B", 16, colour=accent)
+            y = 770
+        for line in [", ".join((d.get("seller_address") or [])[:4]), " · ".join(contact)]:
+            if line:
+                t(L, y, line, size=S_SMALL, colour=GREY)
+                y -= 10
+        if sel.get("vat_no"):
+            t(L, y, f"VAT No. {sel['vat_no']}", size=S_SMALL, colour=GREY)
+            y -= 10
+        tr(R, 788, title.title(), "B", 24, colour=accent)
+        c.setFillColor(_tint(accent, 0.88))
+        w = width(d["invoice_no"], "B", S_BODY + 1) + 20
+        c.roundRect(R - w, 758, w, 18, 9, stroke=0, fill=1)
+        tr(R - 10, 763, d["invoice_no"], "B", S_BODY + 1, colour=accent)
+        y -= 26
     elif style == "minimal":
         if has_logo:
             draw_logo(L, 806, 84, 46)
@@ -196,7 +225,19 @@ def build(d: dict, out, logo=None) -> None:
 
     rows = [("Invoice Date", d["invoice_date_uk"]), ("Customer Ref", d.get("customer_ref")),
             ("Jobsheet No", d.get("job_no"))]
-    if style == "classic":
+    if style == "modern":
+        bx, bw, bh = 330.0, (R - 330.0 - 8) / 2, 30
+        boxes = [("Invoice Date", d["invoice_date_uk"]), ("Jobsheet No", d.get("job_no") or "-"),
+                 ("Customer Ref", d.get("customer_ref") or "-"), ("Mileage", d.get("mileage") or "-")]
+        for i, (label, val) in enumerate(boxes):
+            x = bx + (i % 2) * (bw + 8)
+            top = y + 10 - (i // 2) * (bh + 6)
+            c.setFillColor(_tint(accent, 0.92))
+            c.roundRect(x, top - bh, bw, bh, 6, stroke=0, fill=1)
+            t(x + 8, top - 11, label.upper(), "B", S_SMALL - 1, colour=GREY)
+            t(x + 8, top - 23, str(val)[:22], "B", S_PANEL)
+        yy = y + 10 - 2 * (bh + 6)
+    elif style == "classic":
         rows = [("Invoice No", d["invoice_no"]), *rows, ("VAT Number", sel.get("vat_no") or "-")]
         box_top = y + 12
         box_h = len(rows) * 16 + 12
@@ -229,7 +270,7 @@ def build(d: dict, out, logo=None) -> None:
     # ---------------------------------------------------------------- vehicle
     heading(y, "Vehicle Details")
     y -= 20
-    x0 = L + 6 if style in ("workshop", "banner") else L
+    x0 = L + 6 if style in ("workshop", "banner") else (L + 12 if style == "modern" else L)
     t(x0, y, "Reg:", "B", S_PANEL)
     t(x0 + 44, y, d.get("reg") or "-", size=S_PANEL)
     t(250, y, "Chassis No:", "B", S_PANEL)
@@ -272,7 +313,7 @@ def build(d: dict, out, logo=None) -> None:
             y -= 11
             t(x_desc, y, more, size=S_PANEL)
         y -= 14
-        if style in ("classic", "minimal"):
+        if style in ("classic", "minimal", "modern"):
             c.setStrokeColor(LIGHT)
             c.setLineWidth(0.6)
             c.line(L, y + 9, R, y + 9)
@@ -318,7 +359,13 @@ def build(d: dict, out, logo=None) -> None:
         tr(R, yy, _m(val), size=S_PANEL)
         yy -= 14
     yy -= 8
-    if style == "banner":
+    if style == "modern":
+        c.setFillColor(accent)
+        c.roundRect(370.0, yy - 12, R - 370.0, 30, 8, stroke=0, fill=1)
+        t(382.0, yy - 1, "Total due", "B", S_BODY, colour=white)
+        tr(R - 10, yy - 2, _m(d["total"]), "B", S_BODY + 5, colour=white)
+        yy -= 6
+    elif style == "banner":
         c.setFillColor(accent)
         c.rect(380.0, yy - 7, R - 380.0, 22, stroke=0, fill=1)
         tr(lab, yy, "Total", "B", S_BODY + 1, colour=white)
