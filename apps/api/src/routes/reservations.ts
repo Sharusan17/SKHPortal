@@ -16,6 +16,9 @@ router.post("/", async (req, res) => {
   try {
     const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
     if (!vehicle) return res.status(404).json({ error: "Vehicle not found" });
+    if (vehicle.status !== "AVAILABLE") {
+      return res.status(409).json({ error: "Sorry, this car is no longer available to reserve" });
+    }
 
     const reservation = await prisma.reservation.create({
       data: { ref: makeRef(), name, email, phone, vehicleId },

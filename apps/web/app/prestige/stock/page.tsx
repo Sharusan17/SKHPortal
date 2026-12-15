@@ -33,12 +33,13 @@ export default async function StockPage({
     priceMax: priceMax > 0 ? priceMax : EMPTY_FILTERS.priceMax,
   };
 
-  const vehicles = await getVehicles();
+  const vehicles = await getVehicles({ sold: true });
+  const showSold = first(searchParams.sold) === "1";
 
   return (
     <>
       <PrestigeNav />
-      <Inventory vehicles={vehicles} initial={initial} />
+      <Inventory vehicles={vehicles} initial={initial} initialShowSold={showSold} />
       <SiteFooter />
     </>
   );

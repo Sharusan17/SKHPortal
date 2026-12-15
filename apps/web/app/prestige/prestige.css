@@ -223,3 +223,7 @@
 .cd-ref strong { color: var(--ink); }
 @media (max-width: 760px){ .cd-panel{ grid-template-columns: 1fr; } .cd-media{ padding:16px; } .cd-media .ph{ min-height:200px; } }
 @media (prefers-reduced-motion: reduce){ .cd-overlay,.cd-panel{ animation:none; } }
+
+/* Sold cars (shown on the stock page with "Show sold cars" on) */
+.car-card.is-sold .car-img { filter: grayscale(.85) brightness(.92); }
+.car-sold { position:absolute; left:12px; top:12px; font-family: var(--font-display); font-weight:800; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; color:#fff; background:#b3261e; padding:5px 12px; border-radius:999px; }

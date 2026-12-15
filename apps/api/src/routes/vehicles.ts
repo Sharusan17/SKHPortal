@@ -4,11 +4,13 @@ import { prisma } from "../db";
 const router = Router();
 
 // GET /api/vehicles — all available vehicles (newest/featured first).
-router.get("/", async (_req, res) => {
+// ?sold=1 adds sold cars after them, for the stock page's "Show sold cars" toggle.
+router.get("/", async (req, res) => {
+  const withSold = req.query.sold === "1" || req.query.sold === "true";
   try {
     const vehicles = await prisma.vehicle.findMany({
-      where: { status: "AVAILABLE" },
-      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+      where: withSold ? { status: { in: ["AVAILABLE", "SOLD"] } } : { status: "AVAILABLE" },
+      orderBy: [{ status: "asc" }, { featured: "desc" }, { createdAt: "desc" }],
       include: { images: { orderBy: { position: "asc" } } },
     });
     res.json(vehicles);
