@@ -83,8 +83,14 @@ def defaults(car) -> dict:
         m = re.match(r"(\d{4})", str(car["first_reg"]))
         year = int(m.group(1)) if m else None
     miles = re.sub(r"[^\d]", "", str(car["mileage"] or ""))
+    sold_for = None
+    if car["sale_price"] not in (None, ""):
+        try:
+            sold_for = int(round(float(str(car["sale_price"]))))
+        except ValueError:
+            pass
     return {"title": mm, "brand": mm.split(" ")[0] if mm else "", "body": "", "fuel": "", "gearbox": "",
-            "year": year, "mileage": int(miles) if miles else None, "price": None, "monthly": None,
+            "year": year, "mileage": int(miles) if miles else None, "price": sold_for, "monthly": None,
             "description": "", "featured": False}
 
 
@@ -169,8 +175,6 @@ def publish(conn, car_id: int, data: dict | None = None) -> dict:
     elif not _row(conn, car_id):
         save(conn, car_id, {})
     listing = get(conn, car_id)
-    if listing["sold"]:
-        raise ValueError("This car is sold, so it can't go on the website.")
     missing = _missing(listing)
     if missing:
         raise ValueError("Before it goes live, add " + ", ".join(missing) + ".")
@@ -295,7 +299,7 @@ def register(app, db) -> None:
     @app.post("/api/dealer/listings/{car_id}/publish")
     def post_publish(car_id: int, body: dict | None = None, conn=Depends(db)):
         out = run(publish, conn, car_id, body or None)
-        return {**out, "message": "Live on the website."}
+        return {**out, "message": "On the website, shown as sold." if out["sold"] else "Live on the website."}
 
     @app.post("/api/dealer/listings/{car_id}/unpublish")
     def post_unpublish(car_id: int, conn=Depends(db)):
