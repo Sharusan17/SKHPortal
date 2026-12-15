@@ -233,16 +233,20 @@ def push(conn, car_id: int) -> None:
         status = "AVAILABLE"
     values = {"slug": r["slug"], "name": r["title"], "brand": r["brand"], "body": r["body"], "fuel": r["fuel"],
               "gearbox": r["gearbox"], "year": r["year"], "mileage": r["mileage"], "price": r["price"],
-              "monthly": r["monthly"] or 0, "description": r["description"], "featured": bool(r["featured"])}
+              "monthly": r["monthly"] or 0, "description": r["description"]}
+    # The website's "featured" is a real boolean, but the db layer sends Python booleans as 1/0
+    # (the admin's own tables keep flags as integers), so it goes in as a literal.
+    featured = "TRUE" if r["featured"] else "FALSE"
     with conn:
         if current:
             conn.execute(f'UPDATE {_t("Vehicle")} SET {", ".join(f"{_q(k)} = ?" for k in values)}, '
-                         f'status = ?::"{website_schema()}"."VehicleStatus", "updatedAt" = now() WHERE id = ?',
+                         f'featured = {featured}, status = ?::"{website_schema()}"."VehicleStatus", '
+                         f'"updatedAt" = now() WHERE id = ?',
                          [*values.values(), status, vid])
         else:
             vid = str(uuid.uuid4())
-            conn.execute(f'INSERT INTO {_t("Vehicle")} (id, {", ".join(_q(k) for k in values)}, status, '
-                         f'"createdAt", "updatedAt") VALUES (?, {", ".join("?" for _ in values)}, '
+            conn.execute(f'INSERT INTO {_t("Vehicle")} (id, {", ".join(_q(k) for k in values)}, featured, status, '
+                         f'"createdAt", "updatedAt") VALUES (?, {", ".join("?" for _ in values)}, {featured}, '
                          f'?::"{website_schema()}"."VehicleStatus", now(), now())',
                          [vid, *values.values(), status])
             conn.execute("UPDATE car_listings SET vehicle_id = ? WHERE car_id = ?", (vid, car_id))
