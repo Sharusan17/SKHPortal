@@ -52,7 +52,10 @@ export default function CarListing({ car, onPhotos }) {
           <Alert tone="warning">The website's stock tables aren't in this database, so you can write the
             listing here but not publish it.</Alert>
         )}
-        {l.sold && !l.published && <Alert tone="info">This car is sold, so it can't go on the website.</Alert>}
+        {l.sold && !l.published && (
+          <Alert tone="info">This car is sold. Published, it shows on the website as Sold (when visitors switch
+            on Show sold cars), with no way to reserve it.</Alert>
+        )}
         {l.published && (
           <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
             <span className="small muted">Live since {ukDate(l.published_at)}.</span>
@@ -96,8 +99,8 @@ export default function CarListing({ car, onPhotos }) {
           {l.published && <Button icon={EyeOff} busy={busy} onClick={unpublish}>Take off website</Button>}
           <Button icon={Save} busy={busy} onClick={save}>{l.published ? "Save and update website" : "Save draft"}</Button>
           {!l.published && (
-            <Button variant="primary" icon={Send} busy={busy} disabled={l.sold || !l.website_ready} onClick={publish}>
-              Publish to website
+            <Button variant="primary" icon={Send} busy={busy} disabled={!l.website_ready} onClick={publish}>
+              {l.sold ? "Publish as sold" : "Publish to website"}
             </Button>
           )}
         </div>

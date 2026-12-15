@@ -118,6 +118,17 @@ def test_publish_sell_and_take_down(conn):
     assert _site(conn, "Vehicle") == [] and not ls.get(conn, car)["published"]
 
 
+def test_sold_car_can_be_published_as_sold(conn):
+    car = core.add_car(conn, "CC33 CCC", "Porsche 911", purchase_date=date(2026, 10, 1), purchase_price="60000")
+    core.record_sale(conn, car, date(2026, 11, 20), "74995")
+    assert ls.get(conn, car)["price"] == 74995  # starts from the sale price
+    form = {k: v for k, v in FULL.items() if k != "price"}  # the price box starts at the sale price
+    out = ls.publish(conn, car, {**form, "title": "Porsche 911 Carrera S", "brand": "Porsche"})
+    assert out["published"] and out["sold"]
+    v = _site(conn, "Vehicle")
+    assert len(v) == 1 and v[0]["status"] == "SOLD" and v[0]["price"] == 74995
+
+
 def test_reserved_car_stays_and_deleted_car_comes_off(conn):
     a = core.add_car(conn, "AA11 AAA", "BMW M3", purchase_date=date(2026, 11, 1), purchase_price="40000")
     b = core.add_car(conn, "BB22 BBB", "BMW X5", purchase_date=date(2026, 11, 1), purchase_price="30000")
