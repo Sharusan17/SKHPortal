@@ -10,12 +10,14 @@ import { money, plural, shortCategory, todayIso, ukDate } from "../../format.js"
 import { dateOnly, numOrNull, STATUS_OPTIONS } from "./stockShared.js";
 import { navigate } from "../../router.js";
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
+import CarListing from "./CarListing.jsx";
 
 const TABS = [
   { id: "purchase", label: "Purchase" },
   { id: "vehicle", label: "Vehicle" },
   { id: "costs", label: "Costs" },
   { id: "photos", label: "Photos" },
+  { id: "website", label: "Website" },
   { id: "documents", label: "Documents" },
   { id: "sale", label: "Sale" },
 ];
@@ -204,6 +206,7 @@ export default function CarPanel({ car, onClose, page = false }) {
         {tab === "vehicle" && <VehicleCheck car={car} />}
         {tab === "costs" && <CostsSection car={car} />}
         {tab === "photos" && <CarPhotos car={car} />}
+        {tab === "website" && <CarListing car={car} onPhotos={() => setTab("photos")} />}
         {tab === "documents" && <DocumentsSection car={car} />}
         {tab === "sale" && <SaleSection car={car} today={today} />}
     </>
@@ -227,6 +230,7 @@ export default function CarPanel({ car, onClose, page = false }) {
             <div className="row" style={{ gap: 8, marginTop: 6 }}>
               <span className="muted">{car.make_model || "No make or model yet"} · {car.stock_no}</span>
               <Badge tone={stageTone}>{car.stage_label}</Badge>
+              {car.on_website && <Badge tone="green">Live on website</Badge>}
               {!car.sale_date && !car.bill_paid && <Badge tone="orange">Bill unpaid</Badge>}
             </div>
           </div>
@@ -267,6 +271,7 @@ export default function CarPanel({ car, onClose, page = false }) {
             <div className="small muted">{car.make_model || "No make or model yet"} · {car.stock_no}</div>
             <div className="row" style={{ marginTop: 8, gap: 8 }}>
               <Badge tone={stageTone}>{car.stage_label}</Badge>
+              {car.on_website && <Badge tone="green">Live on website</Badge>}
               {car.days_in_stock != null && <span className="small muted">{car.days_in_stock} days in stock</span>}
             </div>
           </div>

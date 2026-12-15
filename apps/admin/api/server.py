@@ -30,6 +30,7 @@ import dealer
 import investments
 import business_profiles
 import car_photos
+import listings
 import service_invoices
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
@@ -241,7 +242,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     async def require_login(request: Request, call_next):
         """Signed in, and allowed: admins do anything; a user's changes are held for approval."""
         path = local_path(request)
-        if not path.startswith("/api/") or path in open_paths:
+        if not path.startswith("/api/") or path in open_paths or path.startswith("/api/public/"):
             return await call_next(request)
         # Database work happens in a worker thread, never on the event loop, so one slow
         # request can't hold up every other one.
@@ -1316,6 +1317,26 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     business_profiles.register(app, db)
     service_invoices.register(app, db)
     car_photos.register(app, db)
+    listings.register(app, db)
+
+    @app.middleware("http")
+    async def keep_website_in_step(request: Request, call_next):
+        """After a change to cars, photos or invoices, bring the website's stock into line (a car
+        sold shows as sold there, a deleted one comes off, new photos appear)."""
+        response = await call_next(request)
+        path = local_path(request)
+        if (request.method not in ("GET", "HEAD") and response.status_code < 400
+                and re.match(r"/api/(cars|photos|invoices|credit-notes|payments|approvals)\b", path)):
+            def sync():
+                c = pool.get()
+                try:
+                    listings.sweep(c)
+                except Exception as e:  # never let the website sync break the change itself
+                    print(f"website sync failed: {e}", flush=True)
+                finally:
+                    pool.put(c)
+            await run_in_threadpool(sync)
+        return response
 
     # ---------------------------------------------------------------- front end
 

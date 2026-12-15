@@ -45,6 +45,7 @@ function MiniCard({ car, onOpen }) {
       <div className="row" style={{ gap: 6 }}>
         {sold ? <SoldBadge car={car} /> : !car.bill_paid && <Badge tone="orange">Bill unpaid</Badge>}
         {noPurchaseInvoice && <Badge tone="red">No purchase invoice</Badge>}
+        {car.on_website && <Badge tone="green">On website</Badge>}
       </div>
     </button>
   );
