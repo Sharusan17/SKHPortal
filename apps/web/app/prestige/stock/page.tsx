@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import PrestigeNav from "@/components/PrestigeNav";
-import SiteFooter from "@/components/SiteFooter";
+import AceFooter from "@/components/AceFooter";
 import Inventory from "./Inventory";
 import { getVehicles } from "@/lib/api";
 import { EMPTY_FILTERS, type Filters } from "@/lib/cars";
@@ -40,7 +40,7 @@ export default async function StockPage({
     <>
       <PrestigeNav />
       <Inventory vehicles={vehicles} initial={initial} initialShowSold={showSold} />
-      <SiteFooter brand="ace" />
+      <AceFooter />
     </>
   );
 }
