@@ -16,12 +16,12 @@ export async function generateMetadata({
   params: { slug: string };
 }): Promise<Metadata> {
   const car = await getVehicle(params.slug);
-  if (!car) return { title: "Car not found — SKH Prestige Motors" };
+  if (!car) return { title: { absolute: "Car not found — ACE Prestige Motors" } };
   return {
-    title: `${car.name} — ${fmt(car.price)} — SKH Prestige Motors`,
+    title: { absolute: `${car.name} — ${fmt(car.price)} — ACE Prestige Motors` },
     description: `${car.name}. ${car.year} · ${fmtMiles(car.mileage)} · ${car.fuel} · ${car.gearbox}. ${fmt(
       car.price
-    )} at SKH Prestige Motors — 120-point inspected, reserve online for £99.`,
+    )} at ACE Prestige Motors — 120-point inspected, reserve online for £99.`,
   };
 }
 
@@ -39,7 +39,7 @@ export default async function CarPage({ params }: { params: { slug: string } }) 
     <>
       <PrestigeNav />
       <CarView car={car} related={related} />
-      <SiteFooter />
+      <SiteFooter brand="ace" />
     </>
   );
 }

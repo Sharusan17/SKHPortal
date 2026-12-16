@@ -1,43 +1,119 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import Logo from "@/components/Logo";
-import MobileMenu from "@/components/MobileMenu";
+import { usePathname } from "next/navigation";
+import AceLogo from "@/components/AceLogo";
+import "./prestige-nav.css";
 
-const LINKS: [string, string][] = [
-  ["Find a Car", "/prestige/stock"],
-  ["Finance", "/prestige#finance"],
-  ["Part Exchange", "/prestige#partex"],
-  ["Services", "/prestige#services"],
-  ["Contact", "/prestige#contact"],
+const PHONE = "07511 849893";
+const TEL = "tel:07511849893";
+
+const LINKS: { label: string; href: string; match?: string }[] = [
+  { label: "Find a car", href: "/prestige/stock", match: "/prestige/stock" },
+  { label: "Finance", href: "/prestige#finance" },
+  { label: "Part exchange", href: "/prestige#partex" },
+  { label: "Services", href: "/prestige#services" },
+  { label: "Contact", href: "/prestige#contact" },
 ];
 
-export default function PrestigeNav({ dark = false }: { dark?: boolean }) {
+const Phone = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
+  </svg>
+);
+const Clock = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+);
+const Pin = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+);
+
+// ACE Prestige Motors menu bar: info strip, logo, links, call and stock buttons, phone menu.
+// Dark on every Prestige page. (`dark` is kept for older callers; it has no effect now.)
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export default function PrestigeNav(_props: { dark?: boolean }) {
+  const pathname = usePathname() ?? "";
   const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+
   useEffect(() => {
-    const f = () => setScrolled(window.scrollY > 12);
+    const f = () => setScrolled(window.scrollY > 24);
     f();
     window.addEventListener("scroll", f, { passive: true });
     return () => window.removeEventListener("scroll", f);
   }, []);
 
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  const isActive = (m?: string) => !!m && pathname.startsWith(m);
+
   return (
-    <header className={"nav" + (dark ? " nav-dark" : "") + (scrolled ? " scrolled" : "")}>
-      <div className="wrap nav-inner">
-        <Link className="logo" href="/prestige" aria-label="SKH Prestige Motors">
-          <Logo />
+    <header className={"pn" + (scrolled ? " pn-scrolled" : "") + (open ? " pn-open" : "")}>
+      <div className="pn-strip">
+        <div className="wrap pn-strip-in">
+          <span><Clock /> Mon–Sat 8:00–18:00 · Sun 10:00–16:00</span>
+          <span className="pn-strip-mid"><Pin /> Lancashire · Nationwide delivery</span>
+          <a href={TEL}><Phone /> {PHONE}</a>
+        </div>
+      </div>
+
+      <div className="wrap pn-bar">
+        <Link className="pn-logo" href="/prestige" aria-label="ACE Prestige Motors home">
+          <AceLogo onDark />
         </Link>
-        <nav className="nav-links">
-          {LINKS.map(([t, href]) => (
-            <Link key={href} href={href}>{t}</Link>
+
+        <nav className="pn-links" aria-label="Main">
+          {LINKS.map((l) => (
+            <Link key={l.href} href={l.href} className={isActive(l.match) ? "on" : ""} aria-current={isActive(l.match) ? "page" : undefined}>
+              {l.label}
+            </Link>
           ))}
         </nav>
-        <div className="nav-call">
-          <span className="nav-phone" style={{ color: "var(--cream)" }}>07511 849893</span>
-          <a className="btn btn-amber" href="tel:07511849893">Call Now</a>
-          <MobileMenu links={LINKS.map(([label, href]) => ({ label, href }))} />
+
+        <div className="pn-actions">
+          <a className="pn-call" href={TEL} aria-label={`Call ${PHONE}`}>
+            <span className="pn-call-icon"><Phone /></span>
+            <span className="pn-call-txt"><small>Call us</small>{PHONE}</span>
+          </a>
+          <Link className="pn-cta" href="/prestige/stock">View stock</Link>
+          <button
+            className="pn-toggle"
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+            aria-controls="pn-menu"
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span /><span /><span />
+          </button>
         </div>
+      </div>
+
+      <div id="pn-menu" className="pn-menu" hidden={!open}>
+        <nav className="wrap pn-menu-in" aria-label="Menu">
+          {LINKS.map((l, i) => (
+            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} style={{ animationDelay: `${i * 40}ms` }} className={isActive(l.match) ? "on" : ""}>
+              {l.label}<i aria-hidden="true">›</i>
+            </Link>
+          ))}
+          <div className="pn-menu-cta">
+            <a className="pn-cta big" href={TEL}><Phone /> Call {PHONE}</a>
+            <Link className="pn-ghost" href="/prestige/stock" onClick={() => setOpen(false)}>View all stock</Link>
+          </div>
+          <p className="pn-menu-note">Mon–Sat 8:00–18:00 · Sun 10:00–16:00 · Lancashire</p>
+        </nav>
       </div>
     </header>
   );

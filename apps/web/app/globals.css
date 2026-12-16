@@ -327,3 +327,8 @@ h1, .display { font-weight: 800; }
   .reveal.js-anim { transition: none; opacity: 1; transform: none; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------- ACE Prestige Motors wordmark ---------- */
+.ace-logo { display:block; height:48px; width:auto; }
+.ace-logo.ace-footer { height:64px; }
+@media (max-width:600px){ .ace-logo { height:40px; } }

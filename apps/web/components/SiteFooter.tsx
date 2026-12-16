@@ -1,18 +1,23 @@
 import Link from "next/link";
 import Logo from "./Logo";
+import AceLogo from "./AceLogo";
 
-export default function SiteFooter() {
+// brand="ace" on the ACE Prestige Motors pages; the SKH Inc pages keep the SKH logo.
+export default function SiteFooter({ brand = "skh" }: { brand?: "skh" | "ace" }) {
+  const ace = brand === "ace";
   const year = new Date().getFullYear();
   return (
     <footer className="footer">
       <div className="wrap">
         <div className="footer-grid">
           <div>
-            <Link className="logo" href="/" style={{ marginBottom: 18, display: "inline-block" }}>
-              <Logo />
+            <Link className="logo" href={ace ? "/prestige" : "/"} style={{ marginBottom: 18, display: "inline-block" }}>
+              {ace ? <AceLogo onDark className="ace-footer" /> : <Logo />}
             </Link>
             <p style={{ color: "var(--tx-soft)", maxWidth: "34ch", margin: "6px 0 18px" }}>
-              Your car, sorted — under one roof. Seven specialist divisions, one trusted group.
+              {ace
+                ? "Hand-picked prestige cars, inspected and prepared in Lancashire. Part of the SKH Inc group."
+                : "Your car, sorted — under one roof. Seven specialist divisions, one trusted group."}
             </p>
             <div className="bars" aria-hidden="true">
               <i></i>
@@ -23,7 +28,7 @@ export default function SiteFooter() {
 
           <div>
             <h4>Divisions</h4>
-            <Link href="/prestige">Prestige Motors</Link>
+            <Link href="/prestige">ACE Prestige Motors</Link>
             <Link href="/divisions/finance">SKH Finance</Link>
             <Link href="/divisions/detailing">SKH Detailing</Link>
             <Link href="/divisions/mechanic">SKH Mechanic</Link>

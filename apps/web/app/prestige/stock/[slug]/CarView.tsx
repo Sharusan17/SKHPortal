@@ -264,7 +264,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 <div className={"cv-desc" + (more || !longDesc ? " open" : "")}>
                   {car.description && <p>{car.description}</p>}
                   <p>
-                    Every car at SKH Prestige is hand-picked, fully inspected and detailed before it reaches the
+                    Every car at ACE Prestige is hand-picked, fully inspected and detailed before it reaches the
                     showroom. Reserve online for £99 (fully refundable), or get in touch to arrange a viewing or
                     a no-obligation part-exchange valuation.
                   </p>

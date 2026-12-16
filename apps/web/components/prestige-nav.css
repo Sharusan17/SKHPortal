@@ -1,0 +1,85 @@
+/* ACE Prestige Motors menu bar (PrestigeNav). Dark on every Prestige page, cyan from the logo. */
+.pn { --pn-bg: rgba(10,11,13,0.94); --pn-line: rgba(255,255,255,0.08); --pn-tx: rgba(240,244,246,0.78); --pn-cyan: #2CD4E6;
+  position: sticky; top: 0; z-index: 80; background: var(--pn-bg); color: #fff;
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+  border-bottom: 1px solid var(--pn-line); transition: box-shadow .3s ease; }
+.pn.pn-scrolled { box-shadow: 0 12px 30px -18px rgba(0,0,0,0.7); }
+
+/* info strip: folds away once you scroll */
+.pn-strip { background: #050506; border-bottom: 1px solid var(--pn-line); font-size: .78rem; color: rgba(240,244,246,0.62);
+  max-height: 36px; overflow: hidden; transition: max-height .3s ease, opacity .25s ease; }
+.pn-scrolled .pn-strip { max-height: 0; opacity: 0; border-bottom-color: transparent; }
+.pn-strip-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 36px; }
+.pn-strip-in span, .pn-strip-in a { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.pn-strip svg { color: var(--pn-cyan); }
+.pn-strip a { color: #fff; font-weight: 600; }
+.pn-strip a:hover { color: var(--pn-cyan); }
+
+/* main bar */
+.pn-bar { display: flex; align-items: center; gap: 28px; height: 84px; transition: height .3s ease; }
+.pn-scrolled .pn-bar { height: 68px; }
+.pn-logo { display: inline-flex; flex: none; }
+.pn-logo .ace-logo { height: 58px; transition: height .3s ease; }
+.pn-scrolled .pn-logo .ace-logo { height: 48px; }
+
+.pn-links { display: flex; align-items: center; gap: 6px; margin: 0 auto; }
+.pn-links a { position: relative; padding: 10px 14px; font: 500 .95rem var(--font-body); color: var(--pn-tx); border-radius: 8px; white-space: nowrap; transition: color .2s ease, background .2s ease; }
+.pn-links a::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--pn-cyan);
+  transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+.pn-links a:hover { color: #fff; background: rgba(255,255,255,0.05); }
+.pn-links a:hover::after, .pn-links a.on::after { transform: scaleX(1); }
+.pn-links a.on { color: #fff; }
+.pn-links a:focus-visible, .pn-cta:focus-visible, .pn-call:focus-visible, .pn-toggle:focus-visible { outline: 2px solid var(--pn-cyan); outline-offset: 2px; }
+
+.pn-actions { display: flex; align-items: center; gap: 14px; flex: none; }
+.pn-call { display: inline-flex; align-items: center; gap: 10px; color: #fff; }
+.pn-call-icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid rgba(44,212,230,0.55); color: var(--pn-cyan); transition: background .2s, color .2s; }
+.pn-call:hover .pn-call-icon { background: var(--pn-cyan); color: #06171a; }
+.pn-call-txt { display: flex; flex-direction: column; line-height: 1.15; font: 700 .98rem var(--font-body); letter-spacing: .01em; }
+.pn-call-txt small { font-weight: 500; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: rgba(240,244,246,0.55); }
+.pn-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 10px;
+  background: var(--pn-cyan); color: #06171a; font: 700 .92rem var(--font-body); white-space: nowrap; transition: background .2s, transform .12s; }
+.pn-cta:hover { background: #5FE0EE; }
+.pn-cta:active { transform: scale(.97); }
+
+.pn-toggle { display: none; width: 44px; height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: transparent; cursor: pointer;
+  flex-direction: column; justify-content: center; align-items: center; gap: 5px; padding: 0; }
+.pn-toggle span { display: block; width: 20px; height: 2px; border-radius: 2px; background: #fff; transition: transform .25s ease, opacity .2s ease; }
+.pn-open .pn-toggle span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.pn-open .pn-toggle span:nth-child(2) { opacity: 0; }
+.pn-open .pn-toggle span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+/* phone / tablet menu */
+.pn-menu { position: absolute; left: 0; right: 0; top: 100%; height: 100vh; height: 100dvh; background: #0a0b0d; overflow-y: auto; border-top: 1px solid var(--pn-line); }
+.pn-menu[hidden] { display: none; }
+.pn-menu-in { display: flex; flex-direction: column; padding-top: 12px; padding-bottom: 32px; }
+.pn-menu-in > a { display: flex; align-items: center; justify-content: space-between; padding: 18px 4px; border-bottom: 1px solid var(--pn-line);
+  font: 700 1.35rem var(--font-display); color: #fff; animation: pn-in .3s ease both; }
+.pn-menu-in > a i { font-style: normal; color: var(--pn-cyan); font-size: 1.4rem; }
+.pn-menu-in > a.on { color: var(--pn-cyan); }
+.pn-menu-cta { display: grid; gap: 10px; margin-top: 24px; }
+.pn-cta.big { height: 54px; font-size: 1rem; }
+.pn-ghost { display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.25); color: #fff; font: 700 1rem var(--font-body); }
+.pn-menu-note { color: rgba(240,244,246,0.55); font-size: .85rem; text-align: center; margin: 20px 0 0; }
+@keyframes pn-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 1180px) {
+  .pn-call-txt { display: none; }
+  .pn-links a { padding: 10px 10px; }
+  .pn-links a::after { left: 10px; right: 10px; }
+}
+@media (max-width: 980px) {
+  .pn-links { display: none; }
+  .pn-toggle { display: inline-flex; }
+  .pn-actions { margin-left: auto; gap: 10px; }
+  .pn-strip-mid { display: none; }
+}
+@media (max-width: 600px) {
+  .pn-strip { display: none; }
+  .pn-bar, .pn-scrolled .pn-bar { height: 68px; }
+  .pn-logo .ace-logo, .pn-scrolled .pn-logo .ace-logo { height: 44px; }
+  .pn-actions .pn-cta { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pn *, .pn { transition: none !important; animation: none !important; }
+}

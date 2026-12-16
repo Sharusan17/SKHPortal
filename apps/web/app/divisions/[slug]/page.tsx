@@ -37,7 +37,7 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
             <Logo />
           </Link>
           <div className="nav-links">
-            <Link href="/prestige">Prestige Motors</Link>
+            <Link href="/prestige">ACE Prestige Motors</Link>
             <Link href="/#divisions">Divisions</Link>
             <Link href="/#about">Group</Link>
           </div>
@@ -46,7 +46,7 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
             <a className="btn btn-amber" href="tel:07511849893">Call now</a>
             <MobileMenu
               links={[
-                { label: "Prestige Motors", href: "/prestige" },
+                { label: "ACE Prestige Motors", href: "/prestige" },
                 { label: "Divisions", href: "/#divisions" },
                 { label: "Group", href: "/#about" },
               ]}
@@ -128,7 +128,7 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
           <div className="dv-grid3">
             <Link className="panel sheen dv-cross" href="/prestige">
               <Star variant="cream" size={30} />
-              <h3>SKH Prestige Motors</h3>
+              <h3>ACE Prestige Motors</h3>
               <p>Hand-picked quality used cars, prepped, inspected and finance-ready.</p>
               <span className="cross-go">Browse the showroom →</span>
             </Link>

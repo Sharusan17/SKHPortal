@@ -33,7 +33,7 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
       )}
       <div className="ph-hero-shade" aria-hidden="true" />
       <div className="wrap ph-hero-copy">
-        <p className="ph-kicker"><span className="ph-slash" aria-hidden="true">///</span> SKH Prestige Motors · Lancashire</p>
+        <p className="ph-kicker"><span className="ph-slash" aria-hidden="true">///</span> ACE Prestige Motors · Lancashire</p>
         <h1 className="ph-title">Prestige cars,<br />prepared properly.</h1>
         <p className="ph-sub">
           Hand-picked used cars, 120-point inspected and detailed before you collect. Reserve any car online for
@@ -166,7 +166,7 @@ function Stats({ vehicles }: { vehicles: Vehicle[] }) {
     ["£99", "fully refundable reservation"],
   ];
   return (
-    <section className="ph-stats" aria-label="SKH Prestige in numbers">
+    <section className="ph-stats" aria-label="ACE Prestige Motors in numbers">
       {tiles.map(([n, l], i) => (
         <div key={i} className={"ph-stat-row" + (i % 2 ? " flip" : "")}>
           <div className="ph-stat">
