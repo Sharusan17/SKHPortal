@@ -43,3 +43,22 @@
 .af-btn { gap:8px; }
 .af-btn.wa { background:#25D366; color:#06210f; }
 .af-btn.wa:hover { background:#3be07a; }
+
+/* floating WhatsApp contact button */
+.af-float { position:fixed; right:20px; bottom:20px; z-index:110; display:inline-flex; align-items:center; gap:10px;
+  height:60px; padding:0 22px 0 16px; border-radius:999px; background: var(--af-cyan, #2CD4E6); color:#06171a;
+  font: 700 .98rem var(--font-body); text-decoration:none;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.35), 0 0 0 0 rgba(44,212,230,0.55);
+  animation: af-pulse 2.6s ease-out infinite; transition: transform .18s, background .18s; }
+.af-float:hover { background:#5FE0EE; transform: translateY(-2px); }
+.af-float:active { transform: scale(.96); }
+.af-float:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@keyframes af-pulse {
+  0% { box-shadow: 0 10px 30px rgba(0,0,0,0.35), 0 0 0 0 rgba(44,212,230,0.55); }
+  70%,100% { box-shadow: 0 10px 30px rgba(0,0,0,0.35), 0 0 0 16px rgba(44,212,230,0); }
+}
+@media (max-width: 600px) {
+  .af-float { right:16px; bottom:16px; width:58px; height:58px; padding:0; justify-content:center; }
+  .af-float span { display:none; }
+}
+@media (prefers-reduced-motion: reduce) { .af-float { animation:none; } }
