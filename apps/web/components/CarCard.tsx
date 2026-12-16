@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
-import { fmt, fmtMiles, type Vehicle } from "@/lib/cars";
+import { fmt, fmtMiles, isExample, type Vehicle } from "@/lib/cars";
 
 const MAX_SLIDES = 6;
 
@@ -11,6 +11,7 @@ const MAX_SLIDES = 6;
 export default function CarCard({ car }: { car: Vehicle }) {
   const sold = car.status === "SOLD";
   const reserved = car.status === "RESERVED";
+  const example = isExample(car);
   const slides = car.images.slice(0, MAX_SLIDES);
   const [i, setI] = useState(0);
   const href = `/prestige/stock/${car.slug}`;
@@ -45,7 +46,8 @@ export default function CarCard({ car }: { car: Vehicle }) {
         )}
         <span className="sc-loc">Lancashire</span>
         {(sold || reserved) && <span className={"sc-status" + (sold ? " sold" : "")}>{sold ? "Sold" : "Reserved"}</span>}
-        {car.featured && !sold && !reserved && <span className="sc-status feat">Featured</span>}
+        {example && !sold && !reserved && <span className="sc-status example">Example</span>}
+        {car.featured && !example && !sold && !reserved && <span className="sc-status feat">Featured</span>}
       </div>
       <div className="sc-strap">{[car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ")}</div>
       <div className="sc-body">

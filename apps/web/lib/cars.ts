@@ -32,7 +32,7 @@ export type PriceBand = { label: string; value: number };
 
 export const BODY_TYPES = ["SUV", "Hatchback", "Saloon", "Estate", "Coupe", "Convertible", "MPV"];
 
-export const BRANDS = ["Ford", "Volkswagen", "BMW", "Audi", "Mercedes-Benz", "Toyota", "Nissan", "Vauxhall"];
+export const BRANDS = ["Ford", "Volkswagen", "BMW", "Audi", "Mercedes-Benz", "Toyota", "Nissan", "Vauxhall", "Land Rover", "Porsche"];
 
 export const FUELS = ["Petrol", "Diesel", "Hybrid", "Electric"];
 
@@ -65,6 +65,9 @@ export const MILEAGE_BANDS: PriceBand[] = [
   { label: "Up to 40,000", value: 40000 },
   { label: "Up to 50,000", value: 50000 },
 ];
+
+/** Example listings (shown so the site has something in it) are not for sale. */
+export const isExample = (v: { slug: string }) => v.slug.startsWith("example-");
 
 export const fmt = (n: number) => "£" + n.toLocaleString("en-GB");
 export const fmtMiles = (n: number) => n.toLocaleString("en-GB") + " mi";

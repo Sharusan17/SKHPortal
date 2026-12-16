@@ -216,3 +216,8 @@
   .sr-crumbs a, .sr-crumbs span { flex: none; }
   .sr-crumbs strong { min-width: 0; flex: 1 1 auto; }
 }
+
+/* example listings */
+.sc-status.example { background: var(--sr-bright); color:#06171a; }
+.cv-example { margin: 4px 0 14px; padding: 12px 14px; border-radius: 10px; background: var(--sr-tint); color: #0b3b46; font-size: .92rem; line-height: 1.5; }
+a.cv-btn { display:flex; align-items:center; justify-content:center; text-decoration:none; }

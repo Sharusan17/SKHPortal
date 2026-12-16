@@ -37,3 +37,9 @@
   .af-cta-btns { width: 100%; }
   .af-btn { flex: 1 1 100%; }
 }
+
+/* contact box: WhatsApp first */
+.af-kicker { display:block; margin-bottom:6px; color: var(--af-cyan); font-size:.78rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+.af-btn { gap:8px; }
+.af-btn.wa { background:#25D366; color:#06210f; }
+.af-btn.wa:hover { background:#3be07a; }
