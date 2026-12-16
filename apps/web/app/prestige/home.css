@@ -7,17 +7,6 @@
 }
 .phome .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
-/* nav on the dark home (PrestigeNav dark) */
-.nav.nav-dark, .nav.nav-dark.scrolled { background: rgba(8,8,9,0.88); border-bottom-color: rgba(255,255,255,0.08); box-shadow:none; }
-.nav-dark .nav-links a { color: rgba(244,242,238,0.75); }
-.nav-dark .nav-links a:hover { color:#fff; }
-.nav-dark .nav-links a::after { background: var(--red); }
-.nav-dark .nav-phone { color:#fff !important; }
-.nav-dark .btn-amber { background: var(--red); color:#fff; box-shadow:none; }
-.nav-dark .btn-amber:hover { background: #d9343a; }
-.nav-dark .nav-toggle { color:#fff; border-color: rgba(255,255,255,0.25); background: transparent; }
-.nav-dark .nav-toggle span, .nav-dark .nav-toggle i { background:#fff; }
-
 /* shared type */
 .ph-h2, .ph-h3, .ph-title, .ph-band-title, .ph-card-name, .ph-stat-n, .ph-stat-l, .ph-make-name, .ph-review h3 {
   font-family: var(--font-logo); text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: var(--ph-tx);
