@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PrestigeNav from "@/components/PrestigeNav";
-import SiteFooter from "@/components/SiteFooter";
+import AceFooter from "@/components/AceFooter";
 import CarView from "./CarView";
 import { getVehicle, getVehicles } from "@/lib/api";
 import { fmt, fmtMiles, type Vehicle } from "@/lib/cars";
@@ -39,7 +39,7 @@ export default async function CarPage({ params }: { params: { slug: string } }) 
     <>
       <PrestigeNav />
       <CarView car={car} related={related} />
-      <SiteFooter brand="ace" />
+      <AceFooter />
     </>
   );
 }

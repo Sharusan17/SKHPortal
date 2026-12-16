@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import PrestigeNav from "@/components/PrestigeNav";
-import SiteFooter from "@/components/SiteFooter";
+import AceFooter from "@/components/AceFooter";
 import PrestigeHome from "./PrestigeHome";
 import { getVehicles } from "@/lib/api";
 import "./prestige.css";
@@ -21,7 +21,7 @@ export default async function PrestigePage() {
     <>
       <PrestigeNav dark />
       <PrestigeHome vehicles={vehicles} />
-      <SiteFooter brand="ace" />
+      <AceFooter />
     </>
   );
 }
