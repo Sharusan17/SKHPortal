@@ -209,3 +209,10 @@
 @media (prefers-reduced-motion: reduce){
   .sc, .sc-track, .sr-side, .cv-btn { transition:none; }
 }
+
+/* phones: breadcrumbs stay on one line, the car name truncates */
+@media (max-width: 600px){
+  .sr-crumbs .wrap { flex-wrap: nowrap; overflow: hidden; }
+  .sr-crumbs a, .sr-crumbs span { flex: none; }
+  .sr-crumbs strong { min-width: 0; flex: 1 1 auto; }
+}
