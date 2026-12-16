@@ -1,108 +1,87 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Star from "@/components/Star";
-import CarCard from "@/components/CarCard";
-import {
-  BODY_TYPES,
-  BRANDS,
-  PRICE_BANDS,
-  stockQuery,
-  type Filters,
-  type Vehicle,
-} from "@/lib/cars";
+import { fmt, fmtMiles, stockQuery, type Filters, type Vehicle } from "@/lib/cars";
 
-function scrollToId(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const y = el.getBoundingClientRect().top + window.scrollY - 78;
-  window.scrollTo({ top: y, behavior: "smooth" });
-}
+const PHONE = "07511 849893";
+const TEL = "tel:07511849893";
 
-/* ---------- hero + search ---------- */
-function Hero({ onSearch }: { onSearch: (f: Partial<Filters>) => void }) {
+const photoOf = (v?: Vehicle) => v?.images[0]?.url;
+
+/* ---------- hero: full-bleed picture, search bar across the bottom ---------- */
+function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Partial<Filters>) => void }) {
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
-  const [priceMax, setPriceMax] = useState(999999);
+  const makes = useMemo(() => Array.from(new Set(vehicles.map((v) => v.brand))).sort(), [vehicles]);
+  const models = useMemo(
+    () => Array.from(new Set(vehicles.filter((v) => !make || v.brand === make).map((v) => v.name))).sort(),
+    [vehicles, make]
+  );
+  const lead = vehicles.find((v) => v.featured && photoOf(v)) ?? vehicles.find((v) => photoOf(v));
+  const bg = photoOf(lead);
+
   return (
-    <section className="hero-p">
-      <div className="hero-p-bg" />
-      <div className="hero-p-grid" />
-      <div className="wrap" style={{ position: "relative" }}>
-        <div className="reveal" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
-          <span className="chip" style={{ borderColor: "var(--hair-2)", color: "var(--cream)" }}>★ 4.8 / 5 · 600+ reviews</span>
-          <span className="chip">120-point inspected</span>
-        </div>
-        <h1 className="reveal hero-p-title">
-          <span style={{ color: "var(--cream)" }}>Find your next car,</span>
-          <br />
-          <span className="italic" style={{ color: "var(--cream)", opacity: 0.85 }}>prepped &amp; finance-ready.</span>
-        </h1>
-        <p className="reveal hero-p-sub">
-          Hand-picked used cars, fully inspected and detailed before you collect. Search the showroom or
-          reserve online for just £99 — fully refundable.
+    <section className="ph-hero" data-enter>
+      {bg ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="ph-hero-img" src={bg} alt={lead?.name ?? ""} />
+      ) : (
+        <div className="ph-hero-beams" aria-hidden="true" />
+      )}
+      <div className="ph-hero-shade" aria-hidden="true" />
+      <div className="wrap ph-hero-copy">
+        <p className="ph-kicker"><span className="ph-slash" aria-hidden="true">///</span> SKH Prestige Motors · Lancashire</p>
+        <h1 className="ph-title">Prestige cars,<br />prepared properly.</h1>
+        <p className="ph-sub">
+          Hand-picked used cars, 120-point inspected and detailed before you collect. Reserve any car online for
+          £99, fully refundable.
         </p>
-
-        <div className="reveal search-card panel sheen">
-          <div className="search-row">
-            <label className="search-field">
-              <span>Make</span>
-              <select value={make} onChange={(e) => setMake(e.target.value)}>
-                <option value="">Any make</option>
-                {BRANDS.map((b) => <option key={b} value={b}>{b}</option>)}
-              </select>
-            </label>
-            <label className="search-field">
-              <span>Model / keyword</span>
-              <input type="text" placeholder="e.g. Golf, M Sport" value={model} onChange={(e) => setModel(e.target.value)} />
-            </label>
-            <label className="search-field">
-              <span>Max price</span>
-              <select value={priceMax} onChange={(e) => setPriceMax(Number(e.target.value))}>
-                {PRICE_BANDS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
-            </label>
-            <button className="btn btn-cream search-go" onClick={() => onSearch({ make, model, priceMax })}>
-              Search stock
-            </button>
-          </div>
-        </div>
       </div>
+      <form
+        className="wrap ph-search"
+        onSubmit={(e) => { e.preventDefault(); onSearch({ make, model }); }}
+        aria-label="Search our stock"
+      >
+        <label className="ph-field">
+          <span className="sr-only">Make</span>
+          <select value={make} onChange={(e) => { setMake(e.target.value); setModel(""); }}>
+            <option value="">Choose make</option>
+            {makes.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+        <label className="ph-field">
+          <span className="sr-only">Model</span>
+          <select value={model} onChange={(e) => setModel(e.target.value)}>
+            <option value="">Choose model</option>
+            {models.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+        <button className="ph-go" type="submit">View stock</button>
+      </form>
     </section>
   );
 }
 
-/* ---------- body type tiles ---------- */
-const BODY_ICONS: Record<string, string> = {
-  SUV: "M3 13h18l-1.5-4.2A2 2 0 0017.6 7.5H6.4a2 2 0 00-1.9 1.3L3 13zm0 0v4m18-4v4M6.5 17a1.5 1.5 0 11-3 0m17 0a1.5 1.5 0 11-3 0",
-  Hatchback: "M3 13l2-5.2A2 2 0 016.9 6.5H15l4 4 .8 2.5M3 13h17m-17 0v3.5m17-3.5v3.5M7 16.5a1.5 1.5 0 11-3 0m14 0a1.5 1.5 0 11-3 0",
-  Saloon: "M2.5 13l2-4.7A2 2 0 016.4 7h9.2a2 2 0 011.7 1l2.7 4.4M2.5 13h19M2.5 13v3.4m19-3.4v3.4M6.5 16.4a1.5 1.5 0 11-3 0m15 0a1.5 1.5 0 11-3 0",
-  Estate: "M2.5 13l1.8-5A2 2 0 016.2 6.6H17l3.5 3.4.5 3M2.5 13h18.5M2.5 13v3.4m18.5-3.4v3.4M6.5 16.4a1.5 1.5 0 11-3 0m14.5 0a1.5 1.5 0 11-3 0",
-  Coupe: "M3 13l3-4.5A3 3 0 018.5 7H14c2 0 5 2.5 6 6M3 13h17M3 13v3.4m17-3.4v3.4M7 16.4a1.5 1.5 0 11-3 0m14 0a1.5 1.5 0 11-3 0",
-  Convertible: "M3 13l2-4.7A2 2 0 016.9 7H14M3 13h17l-1-3.5M3 13v3.4m17-3.4v3.4M7 16.4a1.5 1.5 0 11-3 0m14 0a1.5 1.5 0 11-3 0",
-  MPV: "M3.5 13l1-5A2 2 0 016.4 6.4h9.5a2 2 0 011.8 1.1L20.5 13M3.5 13h17M3.5 13v3.4m17-3.4v3.4M7 16.4a1.5 1.5 0 11-3 0m14 0a1.5 1.5 0 11-3 0",
-};
-function BodyTiles({ counts, onPick }: { counts: Record<string, number>; onPick: (b: string) => void }) {
+/* ---------- makes in stock ---------- */
+function Makes({ vehicles, onPick }: { vehicles: Vehicle[]; onPick: (b: string) => void }) {
+  const makes = useMemo(() => {
+    const c: Record<string, number> = {};
+    vehicles.forEach((v) => { c[v.brand] = (c[v.brand] || 0) + 1; });
+    return Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [vehicles]);
+  if (!makes.length) return null;
   return (
-    <section className="section" style={{ paddingBottom: 0 }}>
+    <section className="ph-section ph-makes">
       <div className="wrap">
-        <div className="section-head reveal">
-          <div>
-            <p className="eyebrow">Browse</p>
-            <h2>Shop by body type</h2>
-          </div>
-          <Link className="seeall" href="/prestige/stock">View all stock →</Link>
-        </div>
-        <div className="tiles reveal">
-          {BODY_TYPES.map((t) => (
-            <button key={t} className="tile" onClick={() => onPick(t)}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-                <path d={BODY_ICONS[t]} />
-              </svg>
-              <span className="tile-name">{t}</span>
-              <span className="tile-count">{counts[t] || 0} in stock</span>
+        <h2 className="ph-h2">Shop by make</h2>
+        <div className="ph-make-grid">
+          {makes.map(([m, n]) => (
+            <button key={m} className="ph-make" onClick={() => onPick(m)}>
+              <span className="ph-make-name">{m}</span>
+              <span className="ph-make-count">{n} in stock</span>
             </button>
           ))}
         </div>
@@ -111,88 +90,124 @@ function BodyTiles({ counts, onPick }: { counts: Record<string, number>; onPick:
   );
 }
 
-/* ---------- why buy ---------- */
-function WhyBuy() {
-  const items = [
-    { t: "Hand-picked quality", d: "Every car is sourced, driven and chosen by us — no auction clear-outs, no surprises.", bar: "var(--red)" },
-    { t: "120-point inspection", d: "Mechanically checked, road-tested and showroom-detailed by SKH Mechanic & Detailing before sale.", bar: "var(--amber)" },
-    { t: "Flexible finance & peace of mind", d: "In-house finance options, a 14-day money-back guarantee and total transparency on every deal.", bar: "var(--green)" },
-  ];
+/* ---------- spotlight cards ---------- */
+function SpotlightCard({ car }: { car: Vehicle }) {
+  const img = photoOf(car);
   return (
-    <section className="section" id="services">
-      <div className="wrap">
-        <div className="section-head reveal">
-          <div>
-            <p className="eyebrow">Why SKH</p>
-            <h2>Why buy from SKH Prestige</h2>
-          </div>
+    <Link className="ph-card" href={`/prestige/stock/${car.slug}`}>
+      <div className="ph-card-photo">
+        {img ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={img} alt={car.images[0]?.alt ?? car.name} loading="lazy" />
+        ) : (
+          <div className="ph-card-blank"><Star variant="silver" size={54} /></div>
+        )}
+        {car.status === "RESERVED" && <span className="ph-badge">Reserved</span>}
+      </div>
+      <div className="ph-card-body">
+        <h3 className="ph-card-name">{car.name}</h3>
+        <p className="ph-card-sub">{car.year} · {car.body}</p>
+        <ul className="ph-specs">
+          <li>{car.year}</li>
+          <li>{fmtMiles(car.mileage)}</li>
+          <li>{car.fuel}</li>
+          <li>{car.gearbox}</li>
+        </ul>
+        <span className="ph-divider" aria-hidden="true">///</span>
+        <div className="ph-card-foot">
+          <strong className="ph-price">{fmt(car.price)}</strong>
+          {car.monthly > 0 ? (
+            <span className="ph-monthly"><strong>{fmt(car.monthly)}</strong><em>/ month*</em></span>
+          ) : (
+            <span className="ph-view">View car →</span>
+          )}
         </div>
-        <div className="why-grid">
-          {items.map((it, i) => (
-            <div key={i} className="panel sheen why-card reveal">
-              <span className="why-bar" style={{ background: it.bar }} />
-              <span className="why-num">0{i + 1}</span>
-              <h3>{it.t}</h3>
-              <p>{it.d}</p>
+      </div>
+    </Link>
+  );
+}
+
+function Spotlight({ cars }: { cars: Vehicle[] }) {
+  return (
+    <section className="ph-section" id="stock">
+      <div className="wrap">
+        <div className="ph-head">
+          <h2 className="ph-h2">In the spotlight</h2>
+          <Link className="ph-outline" href="/prestige/stock">All stock</Link>
+        </div>
+        {cars.length ? (
+          <>
+            <div className="ph-card-grid">
+              {cars.map((c) => <SpotlightCard key={c.id} car={c} />)}
             </div>
-          ))}
-        </div>
+            {cars.some((c) => c.monthly > 0) && (
+              <p className="ph-fine">*Monthly figures are illustrative examples only and not a financial promotion.</p>
+            )}
+          </>
+        ) : (
+          <div className="ph-empty">
+            <Star variant="silver" size={48} />
+            <h3>New stock arriving soon</h3>
+            <p>Tell us what you&rsquo;re after and we&rsquo;ll find it for you.</p>
+            <a className="ph-solid" href={TEL}>Call {PHONE}</a>
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-/* ---------- stats band ---------- */
-function Stats() {
-  const stats: [string, string][] = [
-    ["250+", "cars in stock"],
-    ["120", "point inspection"],
-    ["£99", "refundable reservation"],
-    ["14-day", "money-back guarantee"],
-    ["9.9%", "APR representative*"],
+/* ---------- stats: number tiles alternating with pictures ---------- */
+function Stats({ vehicles }: { vehicles: Vehicle[] }) {
+  const pics = vehicles.map(photoOf).filter(Boolean) as string[];
+  const tiles: [string, string][] = [
+    [String(vehicles.length), vehicles.length === 1 ? "car in stock now" : "cars in stock now"],
+    ["120", "point inspection on every car"],
+    ["£99", "fully refundable reservation"],
   ];
   return (
-    <section className="stats-band">
-      <div className="stats-gridbg" aria-hidden="true" />
-      <div className="wrap stats-inner">
-        {stats.map(([n, l], i) => (
-          <div key={i} className="stat reveal">
-            <span className="stat-bar" />
-            <span className="stat-n">{n}</span>
-            <span className="stat-l">{l}</span>
+    <section className="ph-stats" aria-label="SKH Prestige in numbers">
+      {tiles.map(([n, l], i) => (
+        <div key={i} className={"ph-stat-row" + (i % 2 ? " flip" : "")}>
+          <div className="ph-stat">
+            <span className={"ph-stat-n" + (i === 1 ? " outline" : "")}>{n}</span>
+            <span className="ph-stat-l">{l}</span>
           </div>
-        ))}
-      </div>
-      <div className="wrap">
-        <p className="stats-foot">*Illustrative only — SKH is not yet FCA-authorised. No live finance available until authorised.</p>
-      </div>
+          <div className="ph-stat-pic">
+            {pics[i + 1] ?? pics[i] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={pics[i + 1] ?? pics[i]} alt="" loading="lazy" />
+            ) : (
+              <div className="ph-stat-mark"><Star variant="silver" size={90} /></div>
+            )}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }
 
-/* ---------- featured preview ---------- */
-function Featured({ cars }: { cars: Vehicle[] }) {
+/* ---------- brand band ---------- */
+function Band() {
   return (
-    <section className="section" id="stock">
-      <div className="wrap">
-        <div className="section-head reveal">
-          <div>
-            <p className="eyebrow">The showroom</p>
-            <h2>Featured cars</h2>
-          </div>
-          <Link className="seeall" href="/prestige/stock">View all stock →</Link>
+    <section className="ph-band" id="services">
+      <div className="wrap ph-band-inner">
+        <h2 className="ph-band-title">More than a car lot</h2>
+        <p>
+          Every car is checked by SKH Mechanic and detailed by SKH Detailing before it reaches you, with a 14-day
+          money-back guarantee and straight answers throughout.
+        </p>
+        <div className="ph-band-actions">
+          <Link className="ph-outline light" href="/prestige/stock">Browse stock</Link>
+          <a className="ph-outline light" href={TEL}>Call us</a>
         </div>
-        <div className="car-grid">
-          {cars.map((c) => <CarCard key={c.id} car={c} />)}
-        </div>
-        <p className="car-disclaimer">*Monthly figures are illustrative examples only and not a financial promotion. See the finance example below.</p>
       </div>
     </section>
   );
 }
 
-/* ---------- finance illustrative example ---------- */
-function FinanceExample() {
+/* ---------- finance example + part exchange ---------- */
+function FinanceAndPx() {
   const rows: [string, string][] = [
     ["Cash price", "£13,250"],
     ["Deposit", "£1,500"],
@@ -203,163 +218,67 @@ function FinanceExample() {
     ["Total amount payable", "£16,440"],
   ];
   return (
-    <section className="section" id="finance">
-      <div className="wrap">
-        <div className="fin-wrap panel sheen reveal">
-          <span className="fin-stripe" />
-          <div className="fin-head">
-            <div className="fin-brand">
-              <Star variant="green" size={40} />
-              <div>
-                <p className="eyebrow" style={{ color: "var(--green-deep)" }}>SKH Finance</p>
-                <h2 style={{ color: "var(--ink)" }}>Finance, made flexible</h2>
-              </div>
-            </div>
-            <p className="fin-intro">
-              Spread the cost with terms tailored to you. Here’s how a typical agreement might look on our VW Golf
-              1.5 TSI Match — figures shown as an example of the structure only.
-            </p>
-          </div>
-
-          <div className="fin-notice">
-            Illustrative example only — not a financial promotion. SKH is not yet FCA-authorised; no live finance is
-            offered until authorisation is in place.
-          </div>
-
-          <div className="fin-table">
-            {rows.map(([k, v], i) => (
-              <div key={i} className={"fin-row" + (k === "Monthly payment" || k === "Total amount payable" ? " hi" : "")}>
-                <span>{k}</span>
-                <strong>{v}</strong>
+    <section className="ph-section" id="finance">
+      <div className="wrap ph-two">
+        <div className="ph-panel">
+          <h2 className="ph-h3">Finance, made flexible</h2>
+          <p className="ph-muted">How a typical agreement is laid out. Example figures only.</p>
+          <div className="ph-fin">
+            {rows.map(([k, v]) => (
+              <div key={k} className={"ph-fin-row" + (k === "Monthly payment" ? " hi" : "")}>
+                <span>{k}</span><strong>{v}</strong>
               </div>
             ))}
           </div>
-
-          <div className="fin-cta">
-            <Link className="btn btn-green" href="/#divisions">Explore SKH Finance →</Link>
-            <span className="fin-note">Representative figures · for illustration of structure only</span>
+          <p className="ph-fine">
+            Illustrative example only, not a financial promotion. SKH is not yet FCA-authorised; no live finance is
+            offered until authorisation is in place.
+          </p>
+        </div>
+        <div className="ph-panel" id="partex">
+          <h2 className="ph-h3">Part exchange</h2>
+          <p className="ph-muted">
+            A fair, no-obligation valuation on your current car against anything in our showroom. We handle the
+            paperwork and settle any outstanding finance.
+          </p>
+          <div className="ph-steps">
+            <div><span>01</span>Tell us the reg and mileage</div>
+            <div><span>02</span>We give you a valuation</div>
+            <div><span>03</span>Drive away in your next car</div>
           </div>
+          <a className="ph-solid" href={TEL}>Get a valuation</a>
         </div>
       </div>
     </section>
   );
 }
 
-/* ---------- part exchange band ---------- */
-function PartExchange() {
-  return (
-    <section className="section" id="partex" style={{ paddingTop: 0 }}>
-      <div className="wrap">
-        <div className="px-band reveal">
-          <div className="px-glow" />
-          <div className="px-text">
-            <p className="eyebrow" style={{ color: "var(--red)" }}>Part exchange</p>
-            <h2>Trade in your current car</h2>
-            <p>
-              Get a fair, no-obligation valuation against any car in our showroom. We’ll handle the paperwork and
-              settle outstanding finance — you just drive away in the new one.
-            </p>
-          </div>
-          <div className="px-actions">
-            <a className="btn btn-amber" href="tel:07511849893">Get a valuation</a>
-            <Link className="btn btn-ghost" href="/prestige/stock">Browse stock</Link>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ---------- reviews strip ---------- */
+/* ---------- reviews ---------- */
 function Reviews() {
-  const quotes: [string, string][] = [
-    ["“Car was spotless on collection — clearly valeted properly. Finance side was painless.”", "Danielle R."],
-    ["“Found me exactly the Golf I wanted and sorted the part-ex on my old one same day.”", "Marcus T."],
-    ["“Genuinely the easiest car purchase I’ve made. No pressure, straight answers.”", "Priya S."],
+  // Placeholder quotes carried over from the previous page: replace with real reviews.
+  const quotes: [string, string, string][] = [
+    ["Spotless on collection", "Car was clearly valeted properly and the finance side was painless.", "Danielle R."],
+    ["Exactly what I wanted", "Found me the Golf I was after and sorted the part-ex the same day.", "Marcus T."],
+    ["No pressure", "Genuinely the easiest car purchase I've made. Straight answers throughout.", "Priya S."],
   ];
   return (
-    <section className="section reviews" id="contact">
+    <section className="ph-section" id="contact">
       <div className="wrap">
-        <div className="reviews-head reveal">
-          <div className="reviews-score">
-            <span className="rs-num">4.8</span>
-            <div>
-              <span className="rs-stars">★★★★★</span>
-              <span className="rs-sub">from 600+ verified reviews</span>
-            </div>
-          </div>
-          <div className="bar-underline" />
-        </div>
-        <div className="reviews-grid">
-          {quotes.map(([q, a], i) => (
-            <figure key={i} className="panel sheen review-card reveal">
-              <span className="review-stars">★★★★★</span>
+        <h2 className="ph-h2 center">Our customers</h2>
+        <div className="ph-reviews">
+          {quotes.map(([t, q, a]) => (
+            <figure key={a} className="ph-review">
+              <span className="ph-stars" aria-label="5 out of 5">★★★★★</span>
+              <h3>{t}</h3>
+              <span className="ph-rule" />
               <blockquote>{q}</blockquote>
-              <figcaption>{a} · <span>SKH Prestige customer</span></figcaption>
+              <figcaption>{a}</figcaption>
             </figure>
           ))}
         </div>
-      </div>
-    </section>
-  );
-}
-
-/* ---------- popular brands ---------- */
-function Brands({ onPick }: { onPick: (b: string) => void }) {
-  return (
-    <section className="section" style={{ paddingTop: 0 }}>
-      <div className="wrap">
-        <div className="section-head reveal">
-          <div>
-            <p className="eyebrow">Manufacturers</p>
-            <h2>Popular brands</h2>
-          </div>
-        </div>
-        <div className="brands-grid reveal">
-          {BRANDS.map((b) => (
-            <button key={b} className="brand-cell" onClick={() => onPick(b)}>
-              <span>{b}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ---------- cross links to siblings ---------- */
-function CrossLinks() {
-  const items = [
-    { t: "Need a car today?", d: "Self-drive hire from SKH Rental while you decide.", cta: "SKH Rental", variant: "amber", href: "/#divisions" },
-    { t: "Every car, fully prepped", d: "Detailed by SKH Detailing, mechanically checked by SKH Mechanic.", cta: "Our workshops", variant: "silver", href: "/#divisions" },
-    { t: "Spread the cost", d: "Flexible, tailored finance through SKH Finance.", cta: "SKH Finance", variant: "green", href: "#finance" },
-  ];
-  return (
-    <section className="section" style={{ paddingTop: 0 }}>
-      <div className="wrap">
-        <div className="cross-grid">
-          {items.map((it, i) =>
-            it.href.startsWith("#") ? (
-              <a
-                key={i}
-                className="panel sheen cross-card reveal"
-                href={it.href}
-                onClick={(e) => { e.preventDefault(); scrollToId(it.href.slice(1)); }}
-              >
-                <span className={"cross-bar cb-" + it.variant} />
-                <h3>{it.t}</h3>
-                <p>{it.d}</p>
-                <span className="cross-go">{it.cta} →</span>
-              </a>
-            ) : (
-              <Link key={i} className="panel sheen cross-card reveal" href={it.href}>
-                <span className={"cross-bar cb-" + it.variant} />
-                <h3>{it.t}</h3>
-                <p>{it.d}</p>
-                <span className="cross-go">{it.cta} →</span>
-              </Link>
-            )
-          )}
+        <div className="ph-contact">
+          <a className="ph-solid" href={TEL}>Call {PHONE}</a>
+          <Link className="ph-outline" href="/prestige/stock">Browse all stock</Link>
         </div>
       </div>
     </section>
@@ -369,46 +288,22 @@ function CrossLinks() {
 /* ---------- home ---------- */
 export default function PrestigeHome({ vehicles }: { vehicles: Vehicle[] }) {
   const router = useRouter();
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    vehicles.forEach((car) => { c[car.body] = (c[car.body] || 0) + 1; });
-    return c;
-  }, [vehicles]);
-
-  const featured = useMemo(() => {
+  const spotlight = useMemo(() => {
     const f = vehicles.filter((v) => v.featured);
-    return (f.length ? f : vehicles).slice(0, 4);
+    const rest = vehicles.filter((v) => !v.featured);
+    return [...f, ...rest].slice(0, 6);
   }, [vehicles]);
-
   const goToStock = (f: Partial<Filters>) => router.push("/prestige/stock" + stockQuery(f));
 
-  useEffect(() => {
-    const els = [...document.querySelectorAll<HTMLElement>(".reveal")];
-    els.forEach((el, i) => { el.classList.add("js-anim"); el.style.transitionDelay = Math.min(i % 4, 3) * 60 + "ms"; });
-    const io = new IntersectionObserver(
-      (ents) => {
-        ents.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-      },
-      { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
-    );
-    els.forEach((el) => io.observe(el));
-    const t = setTimeout(() => els.forEach((el) => el.classList.add("in")), 1500);
-    return () => { io.disconnect(); clearTimeout(t); };
-  });
-
   return (
-    <>
-      <Hero onSearch={goToStock} />
-      <BodyTiles counts={counts} onPick={(b) => goToStock({ body: b })} />
-      <WhyBuy />
-      <Stats />
-      <Featured cars={featured} />
-      <FinanceExample />
-      <PartExchange />
+    <div className="phome">
+      <Hero vehicles={vehicles} onSearch={goToStock} />
+      <Makes vehicles={vehicles} onPick={(b) => goToStock({ make: b })} />
+      <Spotlight cars={spotlight} />
+      <Stats vehicles={vehicles} />
+      <Band />
+      <FinanceAndPx />
       <Reviews />
-      <Brands onPick={(b) => goToStock({ make: b })} />
-      <CrossLinks />
-    </>
+    </div>
   );
 }
