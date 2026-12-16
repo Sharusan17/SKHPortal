@@ -1,40 +1,82 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import { fmt, fmtMiles, type Vehicle } from "@/lib/cars";
 
+const MAX_SLIDES = 6;
+
+// Stock card: photo slider, title, spec chips, then price and monthly boxes.
 export default function CarCard({ car }: { car: Vehicle }) {
   const sold = car.status === "SOLD";
+  const reserved = car.status === "RESERVED";
+  const slides = car.images.slice(0, MAX_SLIDES);
+  const [i, setI] = useState(0);
+  const href = `/prestige/stock/${car.slug}`;
+
+  const go = (step: number) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setI((n) => (n + step + slides.length) % slides.length);
+  };
+
   return (
-    <Link className={"panel sheen car-card reveal" + (sold ? " is-sold" : "")} href={`/prestige/stock/${car.slug}`}>
-      <div className="car-photo">
-        {car.images[0] ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className="car-img" src={car.images[0].url} alt={car.images[0].alt ?? car.name} />
+    <article className={"sc" + (sold ? " is-sold" : "")}>
+      <div className="sc-photo">
+        {slides.length ? (
+          <div className="sc-track" style={{ transform: `translateX(-${i * 100}%)` }}>
+            {slides.map((img) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={img.id} src={img.url} alt={img.alt ?? car.name} loading="lazy" />
+            ))}
+          </div>
         ) : (
           <PlaceholderPhoto label={car.name} />
         )}
-        {sold && <span className="car-sold">Sold</span>}
-        <span className="car-price">{sold ? "Sold" : fmt(car.price)}</span>
+        {slides.length > 1 && (
+          <>
+            <button className="sc-arrow prev" onClick={go(-1)} aria-label="Previous photo">‹</button>
+            <button className="sc-arrow next" onClick={go(1)} aria-label="Next photo">›</button>
+            <span className="sc-dots" aria-hidden="true">
+              {slides.map((s, n) => <i key={s.id} className={n === i ? "on" : ""} />)}
+            </span>
+          </>
+        )}
+        <span className="sc-loc">Lancashire</span>
+        {(sold || reserved) && <span className={"sc-status" + (sold ? " sold" : "")}>{sold ? "Sold" : "Reserved"}</span>}
+        {car.featured && !sold && !reserved && <span className="sc-status feat">Featured</span>}
       </div>
-      <div className="car-body">
-        <h3 className="car-name">{car.name}</h3>
-        <div className="car-chips">
-          <span className="chip">{car.year}</span>
-          <span className="chip">{fmtMiles(car.mileage)}</span>
-          <span className="chip">{car.fuel}</span>
-          <span className="chip">{car.gearbox}</span>
+      <div className="sc-strap">{[car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ")}</div>
+      <div className="sc-body">
+        <h3 className="sc-name">
+          <Link href={href} className="sc-link">{car.name}</Link>
+        </h3>
+        <p className="sc-sub">{car.brand} · {car.year} {car.body}</p>
+        <div className="sc-chips">
+          <span>{car.year}</span>
+          <span>{fmtMiles(car.mileage)}</span>
+          <span>{car.fuel}</span>
+          <span>{car.gearbox}</span>
         </div>
-        <div className="car-foot">
-          {sold ? (
-            <span className="car-mo">No longer available</span>
-          ) : car.monthly > 0 ? (
-            <span className="car-mo">from <strong>{fmt(car.monthly)}</strong>/mo<i>*</i></span>
+        <div className="sc-boxes">
+          <div className="sc-box price">
+            <strong>{sold ? "Sold" : fmt(car.price)}</strong>
+            <span>{sold ? "No longer available" : "Pay in full"}</span>
+          </div>
+          {!sold && car.monthly > 0 ? (
+            <div className="sc-box mo">
+              <strong>{fmt(car.monthly)}<i>*</i></strong>
+              <span>Per month</span>
+            </div>
           ) : (
-            <span className="car-mo">Ready to drive away</span>
+            <div className="sc-box mo">
+              <strong className="sm">{sold ? "Similar?" : reserved ? "On hold" : "£99"}</strong>
+              <span>{sold ? "Ask us to source one" : reserved ? "Ask to be next" : "Reserves it online"}</span>
+            </div>
           )}
-          <span className="btn btn-cream car-view">View</span>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }

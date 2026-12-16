@@ -44,6 +44,10 @@ export const PRICE_BANDS: PriceBand[] = [
   { label: "Up to £12,000", value: 12000 },
   { label: "Up to £15,000", value: 15000 },
   { label: "Up to £20,000", value: 20000 },
+  { label: "Up to £30,000", value: 30000 },
+  { label: "Up to £50,000", value: 50000 },
+  { label: "Up to £75,000", value: 75000 },
+  { label: "Up to £100,000", value: 100000 },
 ];
 
 export const YEAR_BANDS: PriceBand[] = [
