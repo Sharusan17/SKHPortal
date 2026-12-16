@@ -5,7 +5,7 @@ import Link from "next/link";
 import Star from "@/components/Star";
 import CarCard from "@/components/CarCard";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
-import { fmt, fmtMiles, stockQuery, type Vehicle } from "@/lib/cars";
+import { fmt, fmtMiles, isExample, stockQuery, type Vehicle } from "@/lib/cars";
 import { createReservation, createEnquiry } from "@/lib/api";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
@@ -36,7 +36,8 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   const [error, setError] = useState("");
 
   const sold = car.status === "SOLD";
-  const available = car.status === "AVAILABLE";
+  const example = isExample(car);
+  const available = car.status === "AVAILABLE" && !example;
   const images = car.images;
   const hasImages = images.length > 0;
   // Only fold the description when it's long enough to need it.
@@ -134,7 +135,8 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 )}
                 <span className="sc-loc">Lancashire</span>
                 {hasImages && <span className="cv-counter">{active + 1} / {images.length}</span>}
-                {!available && <span className={"sc-status" + (sold ? " sold" : "")}>{sold ? "Sold" : "Reserved"}</span>}
+                {example && !sold && <span className="sc-status example">Example</span>}
+                {!example && !available && <span className={"sc-status" + (sold ? " sold" : "")}>{sold ? "Sold" : "Reserved"}</span>}
               </div>
               <div className="sc-strap">{[car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ")}</div>
               {images.length > 1 && (
@@ -169,7 +171,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               <div className="cv-price">
                 <div>
                   <strong>{sold ? "Sold" : fmt(car.price)}</strong>
-                  <span>{sold ? "This car has found a new home" : car.status === "RESERVED" ? "Reserved — ask to be next in line" : "Pay in full"}</span>
+                  <span>{sold ? "This car has found a new home" : example ? "Example listing, not for sale" : car.status === "RESERVED" ? "Reserved — ask to be next in line" : "Pay in full"}</span>
                 </div>
               </div>
               {!sold && car.monthly > 0 && (
@@ -179,7 +181,18 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 </div>
               )}
 
-              {stage === "view" && (
+              {stage === "view" && example && (
+                <>
+                  <p className="cv-example">This is an example listing to show how cars look on our website. It isn’t for sale. Get in touch and we’ll find you one like it.</p>
+                  <div className="cv-cta">
+                    <a className="cv-btn solid" href="https://wa.me/447511849893" target="_blank" rel="noopener noreferrer">Ask about one on WhatsApp</a>
+                    <a className="cv-btn outline" href="/prestige/stock">See all stock</a>
+                  </div>
+                  <a className="cv-call" href="tel:07511849893">Or call 07511 849893</a>
+                </>
+              )}
+
+              {stage === "view" && !example && (
                 <>
                   <div className="cv-cta">
                     <button className="cv-btn solid" onClick={() => open("enquiring")}>

@@ -103,6 +103,7 @@ function SpotlightCard({ car }: { car: Vehicle }) {
           <div className="ph-card-blank"><Star variant="silver" size={54} /></div>
         )}
         {car.status === "RESERVED" && <span className="ph-badge">Reserved</span>}
+        {car.slug.startsWith("example-") && car.status !== "RESERVED" && <span className="ph-badge">Example</span>}
       </div>
       <div className="ph-card-body">
         <h3 className="ph-card-name">{car.name}</h3>

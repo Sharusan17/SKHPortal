@@ -16,6 +16,9 @@ router.post("/", async (req, res) => {
   try {
     const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
     if (!vehicle) return res.status(404).json({ error: "Vehicle not found" });
+    if (vehicle.slug.startsWith("example-")) {
+      return res.status(409).json({ error: "This is an example listing and can't be reserved" });
+    }
     if (vehicle.status !== "AVAILABLE") {
       return res.status(409).json({ error: "Sorry, this car is no longer available to reserve" });
     }
