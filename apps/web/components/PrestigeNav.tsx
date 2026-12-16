@@ -13,7 +13,7 @@ const LINKS: [string, string][] = [
   ["Contact", "/prestige#contact"],
 ];
 
-export default function PrestigeNav() {
+export default function PrestigeNav({ dark = false }: { dark?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const f = () => setScrolled(window.scrollY > 12);
@@ -23,7 +23,7 @@ export default function PrestigeNav() {
   }, []);
 
   return (
-    <header className={"nav" + (scrolled ? " scrolled" : "")}>
+    <header className={"nav" + (dark ? " nav-dark" : "") + (scrolled ? " scrolled" : "")}>
       <div className="wrap nav-inner">
         <Link className="logo" href="/prestige" aria-label="SKH Prestige Motors">
           <Logo />

@@ -4,6 +4,7 @@ import SiteFooter from "@/components/SiteFooter";
 import PrestigeHome from "./PrestigeHome";
 import { getVehicles } from "@/lib/api";
 import "./prestige.css";
+import "./home.css";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function PrestigePage() {
 
   return (
     <>
-      <PrestigeNav />
+      <PrestigeNav dark />
       <PrestigeHome vehicles={vehicles} />
       <SiteFooter />
     </>
