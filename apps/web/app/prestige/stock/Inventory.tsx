@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import CarCard from "@/components/CarCard";
 import Star from "@/components/Star";
 import {
@@ -22,6 +23,21 @@ import {
   type PriceBand,
 } from "@/lib/cars";
 
+const PER_PAGE = 12;
+
+// A collapsible filter group in the sidebar.
+function Group({ title, open = false, children }: { title: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details className="sf-group" open={open}>
+      <summary>
+        <span>{title}</span>
+        <i aria-hidden="true" />
+      </summary>
+      <div className="sf-body">{children}</div>
+    </details>
+  );
+}
+
 export default function Inventory({
   vehicles,
   initial,
@@ -35,179 +51,203 @@ export default function Inventory({
   const [sort, setSort] = useState<SortKey>("newest");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showSold, setShowSold] = useState(initialShowSold);
+  const [hideReserved, setHideReserved] = useState(false);
+  const [page, setPage] = useState(1);
 
   const soldCount = vehicles.filter((v) => v.status === "SOLD").length;
+  const reservedCount = vehicles.filter((v) => v.status === "RESERVED").length;
   // Makes in stock, so a car of any make can be found (not only a fixed list).
   const brands = useMemo(() => Array.from(new Set(vehicles.map((v) => v.brand))).sort(), [vehicles]);
   const results = useMemo(() => {
-    const shown = showSold ? vehicles : vehicles.filter((v) => v.status !== "SOLD");
+    const shown = vehicles.filter(
+      (v) => (showSold || v.status !== "SOLD") && (!hideReserved || v.status !== "RESERVED")
+    );
     const sorted = sortVehicles(filterVehicles(shown, filters), sort);
     // Sold cars always after the ones for sale.
     return [...sorted.filter((v) => v.status !== "SOLD"), ...sorted.filter((v) => v.status === "SOLD")];
-  }, [vehicles, filters, sort, showSold]);
+  }, [vehicles, filters, sort, showSold, hideReserved]);
   const forSale = results.filter((v) => v.status !== "SOLD").length;
   const activeCount = countActiveFilters(filters);
+  const pages = Math.max(1, Math.ceil(results.length / PER_PAGE));
+  const shownCars = results.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
 
-  const Select = ({
-    label,
+  // Back to page 1 whenever the search changes.
+  useEffect(() => setPage(1), [filters, sort, showSold, hideReserved]);
+
+  const goPage = (p: number) => {
+    setPage(p);
+    document.getElementById("stock")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const Radios = ({
+    name,
     value,
+    options,
     onChange,
-    children,
   }: {
-    label: string;
+    name: string;
     value: string | number;
+    options: { label: string; value: string | number }[];
     onChange: (v: string) => void;
-    children: React.ReactNode;
   }) => (
-    <label className="fg">
-      <span className="fg-label">{label}</span>
-      <select className="fg-select" value={value} onChange={(e) => onChange(e.target.value)}>
-        {children}
-      </select>
-    </label>
+    <div className="sf-opts">
+      {options.map((o) => (
+        <label key={String(o.value)} className={"sf-opt" + (String(value) === String(o.value) ? " on" : "")}>
+          <input
+            type="radio"
+            name={name}
+            checked={String(value) === String(o.value)}
+            onChange={() => onChange(String(o.value))}
+          />
+          <span>{o.label}</span>
+        </label>
+      ))}
+    </div>
   );
 
-  const bandOptions = (bands: PriceBand[]) =>
-    bands.map((b) => (
-      <option key={b.value} value={b.value}>
-        {b.label}
-      </option>
-    ));
+  const any = (label: string, list: string[]) => [{ label, value: "" }, ...list.map((b) => ({ label: b, value: b }))];
+  const bands = (b: PriceBand[]) => b.map((x) => ({ label: x.label, value: x.value }));
 
   return (
     <>
-      <section className="inv-hero">
-        <div className="inv-hero-bg" />
-        <div className="wrap" style={{ position: "relative" }}>
-          <p className="eyebrow" style={{ color: "var(--cream)" }}>The showroom</p>
-          <h1 className="inv-title">Find your car</h1>
-          <p className="inv-sub">
-            Every car hand-picked, 120-point inspected and detailed before collection. Filter the full
-            range, or reserve any car online for £99 — fully refundable.
-          </p>
-        </div>
-      </section>
-
-      <section className="section" id="stock" style={{ paddingTop: "clamp(8px,2vw,20px)" }}>
+      <div className="sr-crumbs">
         <div className="wrap">
-          <div className="inv-layout">
-            {/* ---- filter sidebar ---- */}
-            <aside className={"inv-sidebar" + (mobileOpen ? " open" : "")}>
-              <div className="inv-sidebar-inner panel">
-                <div className="inv-sidebar-head">
-                  <h2>Filters</h2>
-                  {activeCount > 0 && (
-                    <button className="fclear" onClick={() => setFilters(EMPTY_FILTERS)}>Clear all</button>
-                  )}
-                </div>
+          <Link href="/prestige">Home</Link>
+          <span>/</span>
+          <strong>Used cars</strong>
+        </div>
+      </div>
 
-                <Select label="Make" value={filters.make} onChange={(v) => set({ make: v })}>
+      <section className="sr-page" id="stock">
+        <div className="wrap sr-layout">
+          {/* ---- sort + filters ---- */}
+          <aside className={"sr-side" + (mobileOpen ? " open" : "")} aria-label="Sort and filter">
+            <div className="sr-side-head">
+              <h2>Sort and filter</h2>
+              <button className="sr-close" onClick={() => setMobileOpen(false)} aria-label="Close filters">×</button>
+            </div>
+
+            <div className="sr-card">
+              <label className="sr-sort">
+                <span className="sr-label">Sort</span>
+                <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+                  {SORT_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+                </select>
+              </label>
+            </div>
+
+            <div className="sr-card">
+              <div className="sr-filters-head">
+                <span className="sr-label">Filters{activeCount ? ` (${activeCount})` : ""}</span>
+                {activeCount > 0 && <button className="sr-clear" onClick={() => setFilters(EMPTY_FILTERS)}>Clear all</button>}
+              </div>
+              <label className="sr-check">
+                <input type="checkbox" checked={showSold} onChange={(e) => setShowSold(e.target.checked)} />
+                <span>Show sold cars ({soldCount})</span>
+              </label>
+              <label className="sr-check">
+                <input type="checkbox" checked={hideReserved} onChange={(e) => setHideReserved(e.target.checked)} />
+                <span>Hide reserved cars ({reservedCount})</span>
+              </label>
+
+              <Group title="Make and model" open={!!filters.make || !!filters.model}>
+                <select className="sr-input" value={filters.make} onChange={(e) => set({ make: e.target.value })} aria-label="Make">
                   <option value="">Any make</option>
                   {brands.map((b) => <option key={b} value={b}>{b}</option>)}
-                </Select>
-
-                <label className="fg">
-                  <span className="fg-label">Model / keyword</span>
-                  <input
-                    className="fg-select"
-                    type="text"
-                    placeholder="e.g. Golf, M Sport"
-                    value={filters.model}
-                    onChange={(e) => set({ model: e.target.value })}
-                  />
-                </label>
-
-                <Select label="Body type" value={filters.body} onChange={(v) => set({ body: v })}>
-                  <option value="">Any body</option>
-                  {BODY_TYPES.map((b) => <option key={b} value={b}>{b}</option>)}
-                </Select>
-
-                <Select label="Fuel" value={filters.fuel} onChange={(v) => set({ fuel: v })}>
-                  <option value="">Any fuel</option>
-                  {FUELS.map((b) => <option key={b} value={b}>{b}</option>)}
-                </Select>
-
-                <Select label="Gearbox" value={filters.gearbox} onChange={(v) => set({ gearbox: v })}>
-                  <option value="">Any gearbox</option>
-                  {GEARBOXES.map((b) => <option key={b} value={b}>{b}</option>)}
-                </Select>
-
-                <Select label="Max price" value={filters.priceMax} onChange={(v) => set({ priceMax: Number(v) })}>
-                  {bandOptions(PRICE_BANDS)}
-                </Select>
-
-                <Select label="Year" value={filters.yearMin} onChange={(v) => set({ yearMin: Number(v) })}>
-                  {bandOptions(YEAR_BANDS)}
-                </Select>
-
-                <Select label="Max mileage" value={filters.mileageMax} onChange={(v) => set({ mileageMax: Number(v) })}>
-                  {bandOptions(MILEAGE_BANDS)}
-                </Select>
-
-                <label className="inv-sold-toggle">
-                  <input type="checkbox" checked={showSold} onChange={(e) => setShowSold(e.target.checked)} />
-                  <span className="inv-switch" aria-hidden="true" />
-                  <span>Show sold cars{soldCount ? ` (${soldCount})` : ""}</span>
-                </label>
-
-                <button className="btn btn-amber inv-apply" onClick={() => setMobileOpen(false)}>
-                  Show {results.length} {results.length === 1 ? "car" : "cars"}
-                </button>
-              </div>
-            </aside>
-
-            {/* ---- results ---- */}
-            <div className="inv-results">
-              <div className="inv-bar">
-                <button className="inv-filters-toggle" onClick={() => setMobileOpen(true)}>
-                  ☰ Filters{activeCount ? ` (${activeCount})` : ""}
-                </button>
-                <span className="result-count">
-                  {forSale} {forSale === 1 ? "car" : "cars"} available
-                  {showSold && results.length > forSale ? ` · ${results.length - forSale} sold` : ""}
-                </span>
-                <label className="inv-sort">
-                  <span>Sort</span>
-                  <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-                    {SORT_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-                  </select>
-                </label>
-              </div>
-
-              {activeCount > 0 && (
-                <div className="filter-row">
-                  {filters.make && <span className="fpill">{filters.make}<button onClick={() => set({ make: "" })}>×</button></span>}
-                  {filters.body && <span className="fpill">{filters.body}<button onClick={() => set({ body: "" })}>×</button></span>}
-                  {filters.fuel && <span className="fpill">{filters.fuel}<button onClick={() => set({ fuel: "" })}>×</button></span>}
-                  {filters.gearbox && <span className="fpill">{filters.gearbox}<button onClick={() => set({ gearbox: "" })}>×</button></span>}
-                  {filters.model && <span className="fpill">“{filters.model}”<button onClick={() => set({ model: "" })}>×</button></span>}
-                  {filters.priceMax < 999999 && <span className="fpill">{"≤ " + fmt(filters.priceMax)}<button onClick={() => set({ priceMax: 999999 })}>×</button></span>}
-                  {filters.yearMin > 0 && <span className="fpill">{filters.yearMin}+<button onClick={() => set({ yearMin: 0 })}>×</button></span>}
-                  {filters.mileageMax > 0 && <span className="fpill">{"≤ " + filters.mileageMax.toLocaleString("en-GB") + " mi"}<button onClick={() => set({ mileageMax: 0 })}>×</button></span>}
-                </div>
-              )}
-
-              {results.length > 0 ? (
-                <div className="car-grid inv-grid">
-                  {results.map((c) => <CarCard key={c.id} car={c} />)}
-                </div>
-              ) : (
-                <div className="panel sheen empty">
-                  <Star variant="cream" size={48} />
-                  <h3>No cars match that search yet</h3>
-                  <p>Our stock changes daily — adjust your filters, or tell us what you’re after and we’ll source it.</p>
-                  <button className="btn btn-cream" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
-                </div>
-              )}
-
-              <p className="car-disclaimer">*Monthly figures shown on cards are illustrative examples only and not a financial promotion.</p>
+                </select>
+                <input
+                  className="sr-input"
+                  type="text"
+                  placeholder="Model or keyword, e.g. M Sport"
+                  value={filters.model}
+                  onChange={(e) => set({ model: e.target.value })}
+                  aria-label="Model or keyword"
+                />
+              </Group>
+              <Group title="Price" open={filters.priceMax < 999999}>
+                <Radios name="price" value={filters.priceMax} options={bands(PRICE_BANDS)} onChange={(v) => set({ priceMax: Number(v) })} />
+              </Group>
+              <Group title="Year" open={filters.yearMin > 0}>
+                <Radios name="year" value={filters.yearMin} options={bands(YEAR_BANDS)} onChange={(v) => set({ yearMin: Number(v) })} />
+              </Group>
+              <Group title="Mileage" open={filters.mileageMax > 0}>
+                <Radios name="miles" value={filters.mileageMax} options={bands(MILEAGE_BANDS)} onChange={(v) => set({ mileageMax: Number(v) })} />
+              </Group>
+              <Group title="Gearbox" open={!!filters.gearbox}>
+                <Radios name="gearbox" value={filters.gearbox} options={any("Any gearbox", GEARBOXES)} onChange={(v) => set({ gearbox: v })} />
+              </Group>
+              <Group title="Fuel type" open={!!filters.fuel}>
+                <Radios name="fuel" value={filters.fuel} options={any("Any fuel", FUELS)} onChange={(v) => set({ fuel: v })} />
+              </Group>
+              <Group title="Body type" open={!!filters.body}>
+                <Radios name="body" value={filters.body} options={any("Any body", BODY_TYPES)} onChange={(v) => set({ body: v })} />
+              </Group>
             </div>
+
+            <button className="sr-apply" onClick={() => setMobileOpen(false)}>
+              Show {results.length} {results.length === 1 ? "car" : "cars"}
+            </button>
+          </aside>
+
+          {/* ---- results ---- */}
+          <div className="sr-results">
+            <div className="sr-top">
+              <h1 className="sr-title">Used cars for sale</h1>
+              <span className="sr-count">
+                showing <strong>{forSale}</strong> {forSale === 1 ? "vehicle" : "vehicles"}
+                {showSold && results.length > forSale ? ` · ${results.length - forSale} sold` : ""}
+              </span>
+              <button className="sr-open" onClick={() => setMobileOpen(true)}>
+                Sort &amp; filter{activeCount ? ` (${activeCount})` : ""}
+              </button>
+            </div>
+
+            {activeCount > 0 && (
+              <div className="sr-pills">
+                {filters.make && <span className="fpill">{filters.make}<button onClick={() => set({ make: "" })} aria-label="Remove make">×</button></span>}
+                {filters.model && <span className="fpill">“{filters.model}”<button onClick={() => set({ model: "" })} aria-label="Remove keyword">×</button></span>}
+                {filters.body && <span className="fpill">{filters.body}<button onClick={() => set({ body: "" })} aria-label="Remove body">×</button></span>}
+                {filters.fuel && <span className="fpill">{filters.fuel}<button onClick={() => set({ fuel: "" })} aria-label="Remove fuel">×</button></span>}
+                {filters.gearbox && <span className="fpill">{filters.gearbox}<button onClick={() => set({ gearbox: "" })} aria-label="Remove gearbox">×</button></span>}
+                {filters.priceMax < 999999 && <span className="fpill">{"Up to " + fmt(filters.priceMax)}<button onClick={() => set({ priceMax: 999999 })} aria-label="Remove price">×</button></span>}
+                {filters.yearMin > 0 && <span className="fpill">{filters.yearMin}+<button onClick={() => set({ yearMin: 0 })} aria-label="Remove year">×</button></span>}
+                {filters.mileageMax > 0 && <span className="fpill">{"Up to " + filters.mileageMax.toLocaleString("en-GB") + " mi"}<button onClick={() => set({ mileageMax: 0 })} aria-label="Remove mileage">×</button></span>}
+              </div>
+            )}
+
+            {results.length > 0 ? (
+              <div className="sr-grid">
+                {shownCars.map((c) => <CarCard key={c.id} car={c} />)}
+              </div>
+            ) : (
+              <div className="sr-empty">
+                <Star variant="cream" size={44} />
+                <h3>No cars match that search yet</h3>
+                <p>Our stock changes often. Change the filters, or tell us what you’re after and we’ll find it.</p>
+                <div className="sr-empty-cta">
+                  <button className="btn btn-cream" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
+                  <a className="btn btn-amber" href="tel:07511849893">Call 07511 849893</a>
+                </div>
+              </div>
+            )}
+
+            {pages > 1 && (
+              <nav className="sr-pager" aria-label="Pages">
+                <button disabled={page === 1} onClick={() => goPage(page - 1)}>‹ Prev</button>
+                {Array.from({ length: pages }, (_, n) => n + 1).map((p) => (
+                  <button key={p} className={p === page ? "on" : ""} onClick={() => goPage(p)} aria-current={p === page ? "page" : undefined}>{p}</button>
+                ))}
+                <button disabled={page === pages} onClick={() => goPage(page + 1)}>Next ›</button>
+              </nav>
+            )}
+
+            <p className="car-disclaimer">*Monthly figures shown on cards are illustrative examples only and not a financial promotion.</p>
           </div>
         </div>
       </section>
 
-      {mobileOpen && <div className="inv-overlay" onClick={() => setMobileOpen(false)} />}
+      {mobileOpen && <div className="sr-overlay" onClick={() => setMobileOpen(false)} />}
     </>
   );
 }
