@@ -10,9 +10,9 @@ import "./stock.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Browse our stock — SKH Prestige Motors",
+  title: { absolute: "Browse our stock — ACE Prestige Motors" },
   description:
-    "Browse the full SKH Prestige Motors showroom. Hand-picked, 120-point inspected used cars — filter by make, model, body type and price.",
+    "Browse the full ACE Prestige Motors showroom. Hand-picked, 120-point inspected used cars — filter by make, model, body type and price.",
 };
 
 function first(v: string | string[] | undefined): string {
@@ -40,7 +40,7 @@ export default async function StockPage({
     <>
       <PrestigeNav />
       <Inventory vehicles={vehicles} initial={initial} initialShowSold={showSold} />
-      <SiteFooter />
+      <SiteFooter brand="ace" />
     </>
   );
 }

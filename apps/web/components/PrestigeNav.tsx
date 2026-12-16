@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import Logo from "@/components/Logo";
+import AceLogo from "@/components/AceLogo";
 import MobileMenu from "@/components/MobileMenu";
 
 const LINKS: [string, string][] = [
@@ -25,8 +25,8 @@ export default function PrestigeNav({ dark = false }: { dark?: boolean }) {
   return (
     <header className={"nav" + (dark ? " nav-dark" : "") + (scrolled ? " scrolled" : "")}>
       <div className="wrap nav-inner">
-        <Link className="logo" href="/prestige" aria-label="SKH Prestige Motors">
-          <Logo />
+        <Link className="logo" href="/prestige" aria-label="ACE Prestige Motors home">
+          <AceLogo onDark={dark} />
         </Link>
         <nav className="nav-links">
           {LINKS.map(([t, href]) => (

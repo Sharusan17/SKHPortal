@@ -19,7 +19,7 @@ type Division = {
 const DIVISIONS: Division[] = [
   {
     num: "01",
-    name: "Prestige Motors",
+    name: "ACE Prestige Motors",
     desc: "Hand-picked quality used cars, prepped, inspected and finance-ready.",
     accent: "#C0272D",
     href: "/prestige",
@@ -77,7 +77,7 @@ const DIVISIONS: Division[] = [
 ];
 
 const HERO_INDEX = [
-  { n: "01", nm: "Prestige Motors", href: "/prestige" },
+  { n: "01", nm: "ACE Prestige Motors", href: "/prestige" },
   { n: "02", nm: "Finance", href: "/divisions/finance" },
   { n: "03", nm: "Detailing", href: "/divisions/detailing" },
   { n: "04", nm: "Mechanic", href: "/divisions/mechanic" },
@@ -96,7 +96,7 @@ export default function Home() {
             <Logo />
           </Link>
           <div className="nav-links">
-            <Link href="/prestige">Prestige Motors</Link>
+            <Link href="/prestige">ACE Prestige Motors</Link>
             <a href="#divisions">Divisions</a>
             <a href="#about">Group</a>
           </div>
@@ -105,7 +105,7 @@ export default function Home() {
             <a className="btn btn-amber" href="tel:07511849893">Call now</a>
             <MobileMenu
               links={[
-                { label: "Prestige Motors", href: "/prestige" },
+                { label: "ACE Prestige Motors", href: "/prestige" },
                 { label: "Divisions", href: "#divisions" },
                 { label: "Group", href: "#about" },
               ]}
@@ -238,7 +238,7 @@ export default function Home() {
                   knows your car. Start where most people do.
                 </p>
                 <div className="closer-actions">
-                  <Link className="btn btn-amber" href="/prestige">Start with Prestige Motors</Link>
+                  <Link className="btn btn-amber" href="/prestige">Start with ACE Prestige Motors</Link>
                   <a className="btn btn-ghost" href="tel:07511849893">Call 07511 849893</a>
                 </div>
               </div>
