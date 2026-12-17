@@ -1,0 +1,35 @@
+/* budget calculator: light (car page) and dark (home) */
+.fc { --fc-tx:#0b0b0b; --fc-soft:#4a5a5e; --fc-line:#DDE6E9; --fc-field:#fff; --fc-chip:#EEF3F5; --fc-accent:#0E7490; --fc-on:#fff; }
+.fc-dark { --fc-tx:#f4f2ee; --fc-soft:rgba(244,242,238,0.68); --fc-line:rgba(255,255,255,0.12); --fc-field:#0f0f11; --fc-chip:#212124; --fc-accent:#2CD4E6; --fc-on:#06171a; }
+.fc { color: var(--fc-tx); display:flex; flex-direction:column; gap:16px; }
+.fc-grid { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+@media (max-width:520px){ .fc-grid { grid-template-columns: 1fr; } }
+.fc-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.fc-field > span { font-size:.78rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color: var(--fc-soft); }
+.fc-in { display:flex; align-items:center; height:46px; border:1px solid var(--fc-line); border-radius:10px; background: var(--fc-field); padding:0 12px; gap:6px; }
+.fc-in:focus-within { border-color: var(--fc-accent); box-shadow: 0 0 0 3px rgba(44,212,230,0.2); }
+.fc-in i { font-style:normal; color: var(--fc-soft); font-weight:600; }
+.fc-in input { flex:1; min-width:0; border:0; outline:0; background:transparent; color: var(--fc-tx); font: 600 1rem var(--font-body, inherit); }
+.fc-in input::placeholder { color: var(--fc-soft); opacity:.6; font-weight:400; }
+.fc-terms { display:grid; grid-template-columns: repeat(5, 1fr); gap:6px; height:46px; }
+.fc-terms button { border:1px solid var(--fc-line); border-radius:10px; background: var(--fc-chip); color: var(--fc-tx); font-weight:700; font-size:.95rem; cursor:pointer; padding:0; transition: background .15s, color .15s, transform .1s; }
+.fc-terms button small { font-weight:500; font-size:.7rem; color: var(--fc-soft); }
+.fc-terms button:hover { border-color: var(--fc-accent); }
+.fc-terms button:active { transform: scale(.97); }
+.fc-terms button.on { background: var(--fc-accent); border-color: var(--fc-accent); color: var(--fc-on); }
+.fc-terms button.on small { color: inherit; opacity:.8; }
+.fc-err { margin:0; font-size:.85rem; color:#d9534f; font-weight:600; }
+.fc-dark .fc-err { color:#ff8a80; }
+/* result: monthly on cyan beside the totals on dark, like the price boxes */
+.fc-out { display:grid; grid-template-columns: 1fr 1.2fr; border-radius:14px; overflow:hidden; }
+@media (max-width:520px){ .fc-out { grid-template-columns: 1fr; } }
+.fc-mo { background:#2CD4E6; color:#04252a; padding:16px 18px; display:flex; flex-direction:column; gap:4px; justify-content:center; }
+.fc-mo span { font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#06414a; }
+.fc-mo strong { font-family: var(--font-display, inherit); font-weight:800; font-size: clamp(1.7rem,3.4vw,2.1rem); letter-spacing:-0.02em; line-height:1.05; }
+.fc-mo em { font-style:normal; font-size:.8rem; color:#06414a; }
+.fc-rows { background:#0d1012; color:#fff; padding:12px 18px; display:flex; flex-direction:column; justify-content:center; }
+.fc-rows div { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,0.08); font-size:.9rem; }
+.fc-rows div:last-child { border-bottom:0; }
+.fc-rows span { color: rgba(255,255,255,0.65); }
+.fc-rows b { font-weight:700; white-space:nowrap; }
+.fc-note { margin:0; font-size:.78rem; line-height:1.5; color: var(--fc-soft); }

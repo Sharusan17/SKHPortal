@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import FinanceCalc from "@/components/FinanceCalc";
 import { useRouter } from "next/navigation";
 import Star from "@/components/Star";
 import { Visit, Welcome } from "./HomeExtras";
@@ -285,34 +286,15 @@ function Band() {
   );
 }
 
-/* ---------- finance example + part exchange ---------- */
+/* ---------- budget calculator + part exchange ---------- */
 function FinanceAndPx() {
-  const rows: [string, string][] = [
-    ["Cash price", "£13,250"],
-    ["Deposit", "£1,500"],
-    ["Amount of credit", "£11,750"],
-    ["Agreement term", "60 months"],
-    ["Representative APR", "9.9% APR"],
-    ["Monthly payment", "£249"],
-    ["Total amount payable", "£16,440"],
-  ];
   return (
     <section className="ph-section" id="finance">
       <div className="wrap ph-two">
         <div className="ph-panel">
-          <h2 className="ph-h3">Finance, made flexible</h2>
-          <p className="ph-muted">How a typical agreement is laid out. Example figures only.</p>
-          <div className="ph-fin">
-            {rows.map(([k, v]) => (
-              <div key={k} className={"ph-fin-row" + (k === "Monthly payment" ? " hi" : "")}>
-                <span>{k}</span><strong>{v}</strong>
-              </div>
-            ))}
-          </div>
-          <p className="ph-fine">
-            Illustrative example only, not a financial promotion. SKH is not yet FCA-authorised; no live finance is
-            offered until authorisation is in place.
-          </p>
+          <h2 className="ph-h3">Work out a monthly budget</h2>
+          <p className="ph-muted">Put in a price, your deposit and your own interest rate to see roughly what you&rsquo;d pay each month.</p>
+          <FinanceCalc theme="dark" />
         </div>
         <div className="ph-panel" id="partex">
           <h2 className="ph-h3">Valuation</h2>
