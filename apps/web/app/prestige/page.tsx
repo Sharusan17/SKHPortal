@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
 import PrestigeHome from "./PrestigeHome";
-import { getVehicles } from "@/lib/api";
+import { getInstagramPosts, getVehicles } from "@/lib/api";
 import "./prestige.css";
 import "./home.css";
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PrestigePage() {
-  const vehicles = await getVehicles();
+  const [vehicles, instagram] = await Promise.all([getVehicles(), getInstagramPosts()]);
   // The editor's group photo of the cars: drop it in public/prestige/showroom.jpg to use it.
   const groupPhoto = fs.existsSync(path.join(process.cwd(), "public", "prestige", "showroom.jpg"))
     ? "/prestige/showroom.jpg"
@@ -26,7 +26,7 @@ export default async function PrestigePage() {
   return (
     <>
       <PrestigeNav dark />
-      <PrestigeHome vehicles={vehicles} groupPhoto={groupPhoto} />
+      <PrestigeHome vehicles={vehicles} groupPhoto={groupPhoto} instagram={instagram} />
       <AceFooter />
     </>
   );
