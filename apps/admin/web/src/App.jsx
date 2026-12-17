@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2, CalendarClock, CalendarCheck, CalendarX, CheckCircle2, Circle, Car, ArrowLeftRight,
   BarChart3, Calculator, ClipboardCheck, Flag, HandCoins, PoundSterling, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
-  ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench,
+  ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench, Inbox,
 } from "lucide-react";
 import { api } from "./api.js";
 import { Badge, Select, useLoad } from "./components/ui.jsx";
@@ -29,6 +29,7 @@ import BuyPage from "./pages/dealer/BuyPage.jsx";
 import CustomersPage from "./pages/dealer/CustomersPage.jsx";
 import DeliveriesPage from "./pages/dealer/DeliveriesPage.jsx";
 import AftersalesPage from "./pages/dealer/AftersalesPage.jsx";
+import InboxPage from "./pages/dealer/InboxPage.jsx";
 import InvestmentsPage from "./pages/dealer/InvestmentsPage.jsx";
 
 // The two sides of the sidebar switch, Account and Dealer. Account is the website as it was; Dealer is the
@@ -45,6 +46,7 @@ const ACCOUNTS_PAGES = [
 
 const DEALER_PAGES = [
   { id: "dealer", label: "Home", icon: LayoutGrid, Component: DealerHomePage },
+  { id: "inbox", label: "Website Inbox", icon: Inbox, Component: InboxPage },
   { id: "stock", label: "Stock Book", icon: Car, Component: StockPage },
   { id: "invoices", label: "Create Invoice", icon: ReceiptPoundSterling, Component: InvoicesPage },
   { id: "buy", label: "Cars to Buy", icon: Calculator, Component: BuyPage },
@@ -158,7 +160,23 @@ function SidebarLogo({ name, hasLogo }) {
 
 const KIND_SHORT = { quarter: "Quarter", year: "Year", tax_year: "Tax year", financial_year: "Fin. year", all: "All time" };
 
+// New website messages waiting, for the badge on Website Inbox. Checked every minute and after any change.
+function useInboxCount(on) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!on) return undefined;
+    let live = true;
+    const load = () => api.get("/admin/api/dealer/inbox/count").then((d) => live && setN(d.open || 0)).catch(() => {});
+    load();
+    const t = setInterval(load, 60000);
+    window.addEventListener("inbox-changed", load);
+    return () => { live = false; clearInterval(t); window.removeEventListener("inbox-changed", load); };
+  }, [on]);
+  return n;
+}
+
 function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, version, me, open = false, onClose }) {
+  const inboxCount = useInboxCount(side === "dealer" && allowed(me, "inbox"));
   const isAdmin = me.role === "admin";
   const navPages = SIDES[side].pages;
   const name = business.trading_name || business.company_name;
@@ -195,6 +213,9 @@ function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, 
             aria-current={page === p.id ? "page" : undefined}>
             <p.icon size={18} />
             <span>{p.id === "approvals" && !isAdmin ? "My requests" : p.label}</span>
+            {p.id === "inbox" && inboxCount > 0 && (
+              <span className="nav-count" aria-label={`${inboxCount} new`}>{inboxCount}</span>
+            )}
             {p.id === "approvals" && me.pending_requests > 0 && (
               <span className="nav-count" aria-label={`${me.pending_requests} waiting`}>{me.pending_requests}</span>
             )}
