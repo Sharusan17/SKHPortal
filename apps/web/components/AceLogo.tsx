@@ -1,14 +1,14 @@
-// ACE Prestige Motors wordmark (vector, so it stays sharp at any size).
-// `onDark` picks the white version for dark backgrounds; otherwise the dark version.
-export default function AceLogo({ onDark = false, className }: { onDark?: boolean; className?: string }) {
+// ACE Prestige Motors logo: the owner's own artwork, cropped, with the black made see-through.
+// It is white and cyan, so it is for dark backgrounds (every place the site uses it). `onDark` is kept for callers.
+export default function AceLogo({ className }: { onDark?: boolean; className?: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       className={"ace-logo" + (className ? " " + className : "")}
-      src={onDark ? "/logos/ace-white.svg" : "/logos/ace-dark.svg"}
+      src="/logos/ace-logo.png"
       alt="ACE Prestige Motors"
-      width={300}
-      height={132}
+      width={725}
+      height={300}
     />
   );
 }

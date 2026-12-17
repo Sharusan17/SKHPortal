@@ -27,7 +27,7 @@ function Avatar({ size }: { size: number }) {
   return (
     <span className="ig-avatar" style={{ width: size, height: size }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logos/ace-white.svg" alt="" />
+      <img src="/logos/ace-logo.png" alt="" />
     </span>
   );
 }
@@ -49,7 +49,7 @@ export default function InstagramGrid({ posts = [] }: { posts?: InstaPost[] }) {
       <a className="ph-ig-head" href={ACE_INSTAGRAM} target="_blank" rel="noopener noreferrer">
         <span className="ph-ig-avatar">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logos/ace-white.svg" alt="" />
+          <img src="/logos/ace-logo.png" alt="" />
         </span>
         <span>
           <h2 id="insta-title">Follow us on Instagram</h2>

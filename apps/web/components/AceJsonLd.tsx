@@ -8,7 +8,7 @@ export const ACE_BUSINESS = {
   "@id": `${SITE_URL}/prestige#dealer`,
   name: "ACE Prestige Motors",
   url: `${SITE_URL}/prestige`,
-  logo: `${SITE_URL}/logos/ace-dark.svg`,
+  logo: `${SITE_URL}/logos/ace-logo-square.jpg`,
   image: `${SITE_URL}/prestige/opengraph-image.png`,
   telephone: `+44${ACE_PHONE.replace(/\s/g, "").slice(1)}`,
   email: ACE_EMAIL,

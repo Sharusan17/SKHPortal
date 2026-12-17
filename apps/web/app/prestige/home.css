@@ -74,6 +74,7 @@
 }
 .ph-field select option { color:#111; text-transform:none; }
 .ph-field select:focus-visible { outline: 2px solid var(--ph-accent); outline-offset: -2px; }
+.ph-field select:disabled { opacity:.5; cursor:not-allowed; }
 .ph-go { height: 64px; border: 1px solid rgba(255,255,255,0.5); color:#fff; background: rgba(20,20,22,0.82); padding: 0 34px; }
 .ph-go:hover { background: var(--ph-accent); border-color: var(--ph-accent); color: var(--ph-on-accent); }
 @media (max-width: 720px) {
