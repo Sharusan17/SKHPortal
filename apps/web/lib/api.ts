@@ -1,4 +1,4 @@
-// SKHPortal frontend — backend API client.
+// SKHPortal frontend: backend API client.
 
 import type { Vehicle } from "./cars";
 import type { InstaPost } from "@/app/prestige/InstagramGrid";

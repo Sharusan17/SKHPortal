@@ -1,4 +1,4 @@
-// SKH 8-point geometric star — the brand mark, recoloured per context.
+// SKH 8-point geometric star: the brand mark, recoloured per context.
 
 const STAR_D =
   "M50 3 L55.36 37.07 L76.87 23.13 L62.93 44.64 L97 50 L62.93 55.36 L76.87 76.87 L55.36 62.93 L50 97 L44.64 62.93 L23.13 76.87 L37.07 55.36 L3 50 L37.07 44.64 L23.13 23.13 L44.64 37.07 Z";
@@ -12,11 +12,11 @@ const OCT_D =
 export type StarTone = { from: string; to: string; line: string };
 
 export const STAR_TONES = {
-  // light/silver — for dark backgrounds (nav over hero, footer)
+  // light/silver: for dark backgrounds (nav over hero, footer)
   silver: { from: "#dfe3e8", to: "#5a6172", line: "rgba(255,255,255,0.38)" },
-  // faint dark star — the giant graphic mark bleeding off the hero
+  // faint dark star: the giant graphic mark bleeding off the hero
   heroDark: { from: "#3a3f4a", to: "#181b20", line: "rgba(255,255,255,0.10)" },
-  // division tones — tuned to read on the light editorial cards
+  // division tones: tuned to read on the light editorial cards
   prestige: { from: "#fbe9e2", to: "#c9a89e", line: "rgba(20,24,40,0.18)" },
   finance: { from: "#2fe39a", to: "#0a7d52", line: "rgba(20,24,40,0.20)" },
   detailing: { from: "#bfe0fb", to: "#5fa8e0", line: "rgba(20,24,40,0.18)" },

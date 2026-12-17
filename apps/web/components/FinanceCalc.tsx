@@ -74,14 +74,14 @@ export default function FinanceCalc({ price = 0, theme = "light" }: { price?: nu
       <div className="fc-out" aria-live="polite">
         <div className="fc-mo">
           <span>Monthly payment</span>
-          <strong>{ready ? gbp(mo, 2) : "—"}</strong>
+          <strong>{ready ? gbp(mo, 2) : "–"}</strong>
           {!ready && !err && <em>Enter a price and your interest rate</em>}
           {ready && <em>over {t} months</em>}
         </div>
         <div className="fc-rows">
-          <div><span>Amount borrowed</span><b>{ready ? gbp(borrow) : "—"}</b></div>
-          <div><span>Total interest</span><b>{ready ? gbp(interest, 2) : "—"}</b></div>
-          <div><span>Total payable</span><b>{ready ? gbp(mo * t + depN, 2) : "—"}</b></div>
+          <div><span>Amount borrowed</span><b>{ready ? gbp(borrow) : "–"}</b></div>
+          <div><span>Total interest</span><b>{ready ? gbp(interest, 2) : "–"}</b></div>
+          <div><span>Total payable</span><b>{ready ? gbp(mo * t + depN, 2) : "–"}</b></div>
         </div>
       </div>
 

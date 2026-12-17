@@ -1,4 +1,4 @@
-// ACE Prestige Motors — vehicle types, UI constants and helpers.
+// ACE Prestige Motors: vehicle types, UI constants and helpers.
 // Vehicle data now comes from the backend API (see lib/api.ts).
 
 export type VehicleImage = {

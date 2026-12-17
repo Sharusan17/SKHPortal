@@ -13,10 +13,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { absolute: "Used cars for sale in Ilford | ACE Prestige Motors" },
   alternates: { canonical: "/prestige/stock" },
-  openGraph: { title: "Browse our stock — ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
+  openGraph: { title: "Browse our stock | ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
   twitter: { card: "summary_large_image" },
   description:
-    "Browse the full ACE Prestige Motors showroom. Hand-picked, 120-point inspected used cars — filter by make, model, body type and price.",
+    "Browse the full ACE Prestige Motors showroom. Hand-picked, 120-point inspected used cars. Filter by make, model, body type and price.",
 };
 
 function first(v: string | string[] | undefined): string {

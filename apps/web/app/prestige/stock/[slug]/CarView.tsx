@@ -85,7 +85,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
       setRef(res.ref);
       setStage("reserved");
     } catch {
-      setError("Something went wrong — please try again, or call us on 07398 984736.");
+      setError("Something went wrong. Please try again, or call us on 07398 984736.");
     } finally {
       setBusy(false);
     }
@@ -106,7 +106,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
       });
       setStage("enquired");
     } catch {
-      setError("Something went wrong — please try again, or call us on 07398 984736.");
+      setError("Something went wrong. Please try again, or call us on 07398 984736.");
     } finally {
       setBusy(false);
     }
@@ -246,7 +246,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               {stage === "reserved" && (
                 <div className="cd-success cv-form">
                   <Star variant="cream" size={44} />
-                  <h2 className="cd-title">Reserved — nicely done.</h2>
+                  <h2 className="cd-title">Reserved. Nicely done.</h2>
                   <p className="cd-sub">We’ve provisionally held the <strong>{car.name}</strong> for you. A member of the team will call shortly to confirm.</p>
                   <div className="cd-ref">Reference <strong>{ref}</strong></div>
                   <div className="cd-actions">
@@ -275,7 +275,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               {stage === "enquired" && (
                 <div className="cd-success cv-form">
                   <Star variant="cream" size={44} />
-                  <h2 className="cd-title">Enquiry sent — thank you.</h2>
+                  <h2 className="cd-title">Enquiry sent. Thank you.</h2>
                   <p className="cd-sub">Thanks {form.name || "there"}. We’ve got your enquiry about the <strong>{car.name}</strong> and will be in touch shortly.</p>
                   <div className="cd-actions">
                     <a className="cv-btn solid" href="tel:07398984736">Call us now</a>

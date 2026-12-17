@@ -12,7 +12,7 @@ export default function SiteFooter() {
               <Logo />
             </Link>
             <p style={{ color: "var(--tx-soft)", maxWidth: "34ch", margin: "6px 0 18px" }}>
-              Your car, sorted — under one roof. Seven specialist divisions, one trusted group.
+              Your car, sorted, under one roof. Seven specialist divisions, one trusted group.
             </p>
             <div className="bars" aria-hidden="true">
               <i></i>
@@ -55,7 +55,7 @@ export default function SiteFooter() {
         <div className="legal">
           <span>© {year} SKH Inc. All rights reserved.</span>
           <span>
-            SKH Inc — regulatory details coming soon. Finance figures shown are illustrative only.
+            SKH Inc: regulatory details coming soon. Finance figures shown are illustrative only.
           </span>
         </div>
       </div>
