@@ -12,3 +12,6 @@ export const waWithText = (text: string) => `${ACE_WHATSAPP}?text=${encodeURICom
 // TODO: swap in the real Facebook page when it is set up.
 export const ACE_FACEBOOK = "https://www.facebook.com/";
 export const ACE_INSTAGRAM = "https://www.instagram.com/4c3prestigemotors";
+// Placeholders until the real TikTok and YouTube pages are set up.
+export const ACE_TIKTOK = "https://www.tiktok.com/";
+export const ACE_YOUTUBE = "https://www.youtube.com/";

@@ -48,7 +48,7 @@ export default function Inventory({
   initialShowSold?: boolean;
 }) {
   const [filters, setFilters] = useState<Filters>(initial);
-  const [sort, setSort] = useState<SortKey>("newest");
+  const [sort, setSort] = useState<SortKey>("featured");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showSold, setShowSold] = useState(initialShowSold);
   const [hideReserved, setHideReserved] = useState(false);
@@ -120,6 +120,20 @@ export default function Inventory({
       </div>
 
       <section className="sr-page" id="stock">
+        {/* phone and tablet: sort and filter bar that stays under the header while you scroll */}
+        <div className="sr-mbar">
+          <button className="sr-mbtn" onClick={() => setMobileOpen(true)} aria-label={`Filter${activeCount ? `, ${activeCount} on` : ""}`}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            Filter{activeCount ? <b>{activeCount}</b> : null}
+          </button>
+          <label className="sr-mbtn sr-msort">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" /></svg>
+            <span className="sr-msort-txt">{SORT_OPTIONS.find((o) => o.key === sort)?.label}</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort by">
+              {SORT_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </select>
+          </label>
+        </div>
         <div className="wrap sr-layout">
           {/* ---- sort + filters ---- */}
           <aside className={"sr-side" + (mobileOpen ? " open" : "")} aria-label="Sort and filter">
@@ -128,7 +142,7 @@ export default function Inventory({
               <button className="sr-close" onClick={() => setMobileOpen(false)} aria-label="Close filters">×</button>
             </div>
 
-            <div className="sr-card">
+            <div className="sr-card sr-sortcard">
               <label className="sr-sort">
                 <span className="sr-label">Sort</span>
                 <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
@@ -198,9 +212,6 @@ export default function Inventory({
                 showing <strong>{forSale}</strong> {forSale === 1 ? "vehicle" : "vehicles"}
                 {showSold && results.length > forSale ? ` · ${results.length - forSale} sold` : ""}
               </span>
-              <button className="sr-open" onClick={() => setMobileOpen(true)}>
-                Sort &amp; filter{activeCount ? ` (${activeCount})` : ""}
-              </button>
             </div>
 
             {activeCount > 0 && (

@@ -96,7 +96,11 @@ export const EMPTY_FILTERS: Filters = {
 
 export function filterVehicles(vehicles: Vehicle[], f: Filters): Vehicle[] {
   return vehicles.filter((v) => {
-    if (f.make && v.brand !== f.make) return false;
+    // Make names may differ slightly ("Mercedes" / "Mercedes-Benz"), so compare letters only, by prefix.
+    if (f.make) {
+      const a = f.make.toLowerCase().replace(/[^a-z]/g, ""), b = v.brand.toLowerCase().replace(/[^a-z]/g, "");
+      if (!(a.startsWith(b) || b.startsWith(a))) return false;
+    }
     if (f.body && v.body !== f.body) return false;
     if (f.fuel && v.fuel !== f.fuel) return false;
     if (f.gearbox && v.gearbox !== f.gearbox) return false;
@@ -111,9 +115,10 @@ export function filterVehicles(vehicles: Vehicle[], f: Filters): Vehicle[] {
   });
 }
 
-export type SortKey = "newest" | "price-asc" | "price-desc" | "mileage-asc" | "monthly-asc";
+export type SortKey = "featured" | "newest" | "price-asc" | "price-desc" | "mileage-asc" | "monthly-asc";
 
 export const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: "featured", label: "Best featured" },
   { key: "newest", label: "Newest first" },
   { key: "price-asc", label: "Price: Low to High" },
   { key: "price-desc", label: "Price: High to Low" },
@@ -128,6 +133,8 @@ export function sortVehicles(vehicles: Vehicle[], key: SortKey): Vehicle[] {
     case "price-desc": return arr.sort((a, b) => b.price - a.price);
     case "mileage-asc": return arr.sort((a, b) => a.mileage - b.mileage);
     case "monthly-asc": return arr.sort((a, b) => a.monthly - b.monthly);
+    // Featured cars first, then the newest.
+    case "featured": return arr.sort((a, b) => Number(b.featured) - Number(a.featured) || b.year - a.year);
     case "newest":
     default: return arr.sort((a, b) => b.year - a.year);
   }
