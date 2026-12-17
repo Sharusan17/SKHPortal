@@ -249,3 +249,25 @@
 @media (max-width: 560px){ .ph-ig-grid { grid-template-columns: repeat(3, minmax(0,1fr)); } .ph-ig-tile:nth-child(n+7) { display:none; }
   .ph-ig-avatar { width:52px; height:52px; } }
 @media (prefers-reduced-motion: reduce){ .ph-brand, .ph-ig-tile img { transition:none; } }
+
+/* ---------- in the spotlight: rolling sideways carousel ---------- */
+.ph-carousel { position:relative; }
+.ph-car-track { display:flex; gap:22px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth;
+  scrollbar-width:none; overscroll-behavior-x:contain; padding-bottom:4px; }
+.ph-car-track::-webkit-scrollbar { display:none; }
+.ph-car-slide { flex: 0 0 calc((100% - 44px) / 3); scroll-snap-align:start; display:flex; }
+.ph-car-slide > .ph-card { width:100%; }
+@media (max-width: 1000px) { .ph-car-slide { flex-basis: calc((100% - 22px) / 2); } }
+@media (max-width: 620px) { .ph-car-track { gap:14px; } .ph-car-slide { flex-basis: 86%; } }
+.ph-car-ctrl { display:flex; align-items:center; justify-content:center; gap:16px; margin-top:22px; }
+.ph-car-arrow { width:44px; height:44px; border-radius:50%; border:1px solid var(--ph-line); background: var(--ph-panel); color:#fff;
+  font-size:1.6rem; line-height:1; display:grid; place-items:center; padding-bottom:3px; cursor:pointer; transition: border-color .2s, color .2s, transform .12s; }
+.ph-car-arrow:hover { border-color:#2CD4E6; color:#2CD4E6; }
+.ph-car-arrow:active { transform: scale(.94); }
+.ph-car-dots { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+.ph-car-dots button { width:8px; height:8px; padding:0; border:0; border-radius:4px; background: rgba(255,255,255,0.25); cursor:pointer; transition: width .25s, background .25s; }
+.ph-car-dots button.on { width:24px; background:#2CD4E6; }
+.ph-car-arrow:focus-visible, .ph-car-dots button:focus-visible { outline:2px solid #2CD4E6; outline-offset:3px; }
+@media (prefers-reduced-motion: reduce) { .ph-car-track { scroll-behavior:auto; } .ph-car-dots button { transition:none; } }
+/* phones: swipe and dots only, so the floating WhatsApp button never covers an arrow */
+@media (max-width: 620px) { .ph-car-arrow { display:none; } .ph-head .ph-outline { white-space:nowrap; } }
