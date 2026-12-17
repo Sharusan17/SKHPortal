@@ -21,6 +21,18 @@ export async function getVehicle(slug: string): Promise<Vehicle | null> {
   return res.json();
 }
 
+/** Latest ACE Instagram posts from the backend. Never throws: an empty list means "show stock photos". */
+export async function getInstagramPosts(): Promise<{ image: string; url: string; alt: string }[]> {
+  try {
+    const res = await fetch(`${API_URL}/api/instagram`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { posts?: { image: string; url: string; caption: string }[] };
+    return (body.posts ?? []).map((p) => ({ image: p.image, url: p.url, alt: p.caption || "ACE Prestige Motors post" }));
+  } catch {
+    return [];
+  }
+}
+
 // ── Writes (used in the browser from client components) ──
 
 export type EnquiryInput = {
@@ -30,6 +42,8 @@ export type EnquiryInput = {
   division?: string;
   message: string;
   vehicleId?: string;
+  /** Optional photos as data URLs (JPEG), already shrunk on the device. */
+  photos?: string[];
 };
 
 export async function createEnquiry(input: EnquiryInput): Promise<void> {

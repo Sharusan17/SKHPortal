@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Star from "@/components/Star";
 import { Visit, Welcome } from "./HomeExtras";
 import BrandStrip from "./BrandStrip";
-import InstagramGrid from "./InstagramGrid";
+import InstagramGrid, { type InstaPost } from "./InstagramGrid";
 import BodyTypes from "./BodyTypes";
 import { fmt, fmtMiles, stockQuery, type Filters, type Vehicle } from "@/lib/cars";
 
@@ -383,7 +383,7 @@ function Reviews() {
 }
 
 /* ---------- home ---------- */
-export default function PrestigeHome({ vehicles, groupPhoto }: { vehicles: Vehicle[]; groupPhoto: string | null }) {
+export default function PrestigeHome({ vehicles, groupPhoto, instagram = [] }: { vehicles: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[] }) {
   const router = useRouter();
   const spotlight = useMemo(() => {
     const f = vehicles.filter((v) => v.featured);
@@ -404,7 +404,7 @@ export default function PrestigeHome({ vehicles, groupPhoto }: { vehicles: Vehic
       <Band />
       <FinanceAndPx />
       <Reviews />
-      <InstagramGrid vehicles={vehicles.filter((v) => v.status !== "SOLD")} />
+      <InstagramGrid vehicles={vehicles.filter((v) => v.status !== "SOLD")} posts={instagram} />
       <Visit />
     </div>
   );
