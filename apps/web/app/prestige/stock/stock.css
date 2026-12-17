@@ -117,19 +117,20 @@
 .sc-sub { color: var(--tx-dim); font-size:.84rem; margin:0; }
 .sc-chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:2px; }
 .sc-chips span { background: var(--sr-grey-tint); border-radius:6px; padding:4px 8px; font-size:.76rem; color: var(--tx-soft); white-space:nowrap; }
-/* price strip: one dark panel split in two, matching the car page */
-.sc-boxes { display:grid; grid-template-columns: 1fr 1fr; gap:0; margin-top:auto; border-radius:12px; overflow:hidden;
-  background: radial-gradient(120% 160% at 100% 0%, rgba(44,212,230,0.14) 0%, rgba(44,212,230,0) 60%), linear-gradient(160deg,#121518 0%,#0c0e10 100%);
-  border:1px solid rgba(44,212,230,0.24); }
-.sc-box { border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:2px; min-width:0; }
+/* price strip (style 2): cash on dark, monthly on solid cyan */
+.sc-boxes { display:grid; grid-template-columns: 1.25fr 1fr; gap:0; margin-top:auto; border-radius:12px; overflow:hidden; }
+.sc-box { padding:10px 12px; display:flex; flex-direction:column; gap:2px; min-width:0; }
 .sc-box strong { font-family: var(--font-display); font-weight:800; font-size:1.3rem; letter-spacing:-0.02em; line-height:1.1; white-space:nowrap; }
 .sc-box strong.sm { font-size:1.1rem; }
-.sc-box strong i { font-style:normal; font-size:.8rem; color: rgba(255,255,255,0.5); }
-.sc-box span { font-size:.74rem; color: rgba(255,255,255,0.62); }
+.sc-box strong i { font-style:normal; font-size:.8rem; }
+.sc-box span { order:-1; font-size:.68rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.sc-box.price { background:#0d1012; }
 .sc-box.price strong { color:#fff; }
-.sc-box.price span { color:#2CD4E6; font-weight:600; }
-.sc-box.mo { border-left:1px solid rgba(255,255,255,0.1); }
-.sc-box.mo strong { color:#2CD4E6; }
+.sc-box.price span { color:#9fb3b8; }
+.sc-box.mo { background:#2CD4E6; }
+.sc-box.mo strong { color:#04252a; }
+.sc-box.mo strong i { color:#06414a; }
+.sc-box.mo span { color:#06414a; }
 
 /* ============ CAR PAGE ============ */
 .cv { background: var(--sr-bg); padding: 20px 0 72px; }
@@ -153,19 +154,22 @@
 .cv-box { position:sticky; top:88px; background:#fff; border:1px solid var(--sr-line); border-radius:14px; padding: clamp(18px,2.4vw,26px); display:flex; flex-direction:column; gap:10px; scroll-margin-top:96px; }
 @media (max-width:960px){ .cv-box{ position:static; } }
 .cv-title { font-size: clamp(1.5rem,2.8vw,2rem); line-height:1.15; margin:0; }
-/* price panel: dark, soft cyan glow, status tag, big price, monthly example under a hairline */
-.cv-price { position:relative; overflow:hidden; margin-top:10px; padding:18px 20px 16px; border-radius:16px;
-  background: radial-gradient(120% 140% at 100% 0%, rgba(44,212,230,0.16) 0%, rgba(44,212,230,0) 55%), linear-gradient(160deg,#121518 0%,#0c0e10 100%);
-  border:1px solid rgba(44,212,230,0.28); box-shadow: 0 14px 34px rgba(8,20,24,0.22); color:#fff; }
-.cv-price-tag { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background: rgba(44,212,230,0.12);
-  color:#2CD4E6; font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+/* split price (style 2): cash price on dark, monthly on solid cyan */
+.cv-price-tag { align-self:flex-start; display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:4px 10px; border-radius:999px;
+  background:#E0F7FA; color:#0E7490; font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
 .cv-price-tag::before { content:""; width:6px; height:6px; border-radius:50%; background:#2CD4E6; }
-.cv-price-amt { display:block; margin-top:10px; font-family: var(--font-display); font-weight:800; font-size: clamp(2rem,4vw,2.6rem); letter-spacing:-0.03em; line-height:1; color:#fff; }
-.cv-price-note { display:block; margin-top:6px; font-size:.86rem; color: rgba(255,255,255,0.68); }
-.cv-price-mo { display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.1); }
-.cv-price-mo span { color: rgba(255,255,255,0.72); font-size:.92rem; }
-.cv-price-mo strong { font-family: var(--font-display); font-weight:800; font-size:1.35rem; color:#2CD4E6; letter-spacing:-0.02em; }
-.cv-price-mo em { font-style:normal; font-size:.76rem; color: rgba(255,255,255,0.5); }
+.cv-split { display:grid; grid-template-columns: 1.3fr 1fr; border-radius:14px; overflow:hidden; box-shadow: 0 12px 30px rgba(8,20,24,0.16); }
+.cv-split.one { grid-template-columns: 1fr; }
+.cv-split > div { padding:16px 18px; display:flex; flex-direction:column; gap:4px; min-width:0; }
+.cv-split span { font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+.cv-split strong { font-family: var(--font-display); font-weight:800; font-size: clamp(1.7rem,3.6vw,2.2rem); letter-spacing:-0.03em; line-height:1.05; white-space:nowrap; }
+.cv-split-cash { background:#0d1012; }
+.cv-split-cash span { color:#9fb3b8; }
+.cv-split-cash strong { color:#fff; }
+.cv-split-mo { background:#2CD4E6; }
+.cv-split-mo span { color:#06414a; }
+.cv-split-mo strong { color:#04252a; }
+.cv-split-fine { margin:-4px 0 0; font-size:.76rem; color: var(--tx-dim); }
 .cv-cta { display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:6px; }
 @media (max-width:420px){ .cv-cta{ grid-template-columns:1fr; } }
 .cv-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; min-height:50px; padding:8px 16px; border-radius:10px; font: 700 .95rem var(--font-body); cursor:pointer; text-align:center; transition: background .15s, color .15s, border-color .15s, transform .1s; }

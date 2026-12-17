@@ -363,15 +363,6 @@
   .ph-card-photo::after { transition:none; }
 }
 
-/* spotlight price: the same dark strip with a cyan edge as the stock cards */
-.ph-card-foot { padding:12px 14px; border-radius:10px; align-items:center;
-  background: radial-gradient(120% 160% at 100% 0%, rgba(44,212,230,0.14) 0%, rgba(44,212,230,0) 60%), linear-gradient(160deg,#121518 0%,#0c0e10 100%);
-  border:1px solid rgba(44,212,230,0.24); }
-.ph-card-foot .ph-price { color:#fff; line-height:1; }
-.ph-card-foot .ph-monthly { padding-left:14px; border-left:1px solid rgba(255,255,255,0.1); }
-.ph-card-foot .ph-monthly strong { color:#2CD4E6; }
-.ph-card-foot .ph-monthly em { color: rgba(255,255,255,0.6); }
-.ph-card-foot .ph-view { color:#2CD4E6; }
 /* ---------- shop by body type ---------- */
 .ph-bt { padding-top: 0; }
 .ph-bt-grid { display:grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap:14px; }
