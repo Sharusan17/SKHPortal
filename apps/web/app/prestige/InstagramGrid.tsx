@@ -6,10 +6,10 @@ export type InstaPost = { image: string; url: string; alt: string };
 const HANDLE = "@4c3prestigemotors";
 
 // "Follow us on Instagram": two rows of square tiles that open the ACE Instagram.
-// Until the Instagram API is connected, the tiles are photos of our own stock. To show real posts later,
-// pass `posts` (image + post link) and they replace the stock photos.
+// The tiles are our latest Instagram posts (from the backend's /api/instagram, each opening its post).
+// With fewer than 6 posts (no token yet, or Instagram down) they fall back to photos of our own stock.
 export default function InstagramGrid({ vehicles, posts }: { vehicles: Vehicle[]; posts?: InstaPost[] }) {
-  const tiles: InstaPost[] = (posts && posts.length ? posts : vehicles.flatMap((v) =>
+  const tiles: InstaPost[] = (posts && posts.length >= 6 ? posts : vehicles.flatMap((v) =>
     v.images.slice(0, 2).map((img) => ({ image: img.url, url: ACE_INSTAGRAM, alt: v.name }))
   )).filter((t) => t.image).slice(0, 16);
   if (tiles.length < 6) return null;
@@ -25,7 +25,7 @@ export default function InstagramGrid({ vehicles, posts }: { vehicles: Vehicle[]
       <div className="ph-ig-grid">
         {tiles.map((t, i) => (
           <a key={i} className="ph-ig-tile" href={t.url} target="_blank" rel="noopener noreferrer" aria-label={`${t.alt} on Instagram`}>
-            <img src={t.image} alt="" loading="lazy" />
+            <img src={t.image} alt="" loading="lazy" referrerPolicy="no-referrer" />
             <span className="ph-ig-ic"><InstagramIcon size={20} /></span>
           </a>
         ))}
