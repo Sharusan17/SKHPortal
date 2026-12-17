@@ -35,7 +35,7 @@ const CSS = `
   .ib-kind b { font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #0E7490; color: #fff; display: inline-grid; place-items: center; }
   .ib-list { display: flex; flex-direction: column; gap: 10px; }
   .ib-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 16px 18px; border: 1px solid var(--border);
-    border-left: 4px solid var(--tone); border-radius: 12px; background: var(--surface); }
+    border-radius: 12px; background: var(--surface); }
   .ib-item.is-done { opacity: .72; }
   @media (max-width: 760px) { .ib-item { grid-template-columns: minmax(0, 1fr); } }
   .ib-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
