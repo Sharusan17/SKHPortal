@@ -27,7 +27,7 @@ PERMISSIONS = {
     "stock": "Add and edit vehicles in the stock book",
     "expenses": "Add and edit expenses",
     "documents": "Attach and remove documents and receipts",
-    "dealer": "Dealer: cars to buy, deliveries, bookings, call backs and MOT reminders",
+    "dealer": "Dealer: cars to buy, deliveries, bookings, call backs, MOT reminders and the website inbox",
 }
 
 SCHEMA = """
@@ -209,7 +209,7 @@ def who(conn, auth: admin_auth.Auth, email: str | None) -> dict | None:
 
 # Pages a user sees (the rest are hidden and refused).
 USER_PAGES = ["home", "stock", "invoices", "expenses", "flags", "reports",
-              "dealer", "buy", "customers", "deliveries", "aftersales"]
+              "dealer", "inbox", "buy", "customers", "deliveries", "aftersales"]
 
 # Reads a user may make. Everything else under /api/ is refused for users.
 _USER_READS = [
@@ -264,6 +264,12 @@ def decide(person: dict, method: str, path: str, perms: dict[str, bool]) -> tupl
             return "allow", ""
         return "deny", "That part of the app is for admins."
     if method == "POST" and _match(_USER_LOOKUPS, path):
+        return "allow", ""
+    # Marking a website message handled, or confirming a reservation, is a reply to a customer,
+    # not a change to the books: no approval, but only with the dealer area switched on.
+    if method == "POST" and re.fullmatch(r"/api/dealer/inbox/(enquiry|reservation)/[\w-]+/state", path):
+        if not perms.get("dealer", True):
+            return "deny", "Your admin has switched that off for users."
         return "allow", ""
     # Questions and answers on flags are a conversation, not a change to the books: no approval.
     if method == "POST" and re.fullmatch(r"/api/flags/\d+/(comments|state)", path):

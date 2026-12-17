@@ -31,6 +31,7 @@ import investments
 import business_profiles
 import car_photos
 import listings
+import web_inbox
 import service_invoices
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
@@ -1318,6 +1319,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     service_invoices.register(app, db)
     car_photos.register(app, db)
     listings.register(app, db)
+    web_inbox.register(app, db)
 
     @app.middleware("http")
     async def keep_website_in_step(request: Request, call_next):
