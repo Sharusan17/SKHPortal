@@ -84,7 +84,7 @@ export default function AceFooter() {
       </div>
       {/* floating contact button, bottom right on every ACE page */}
       <a className="af-float" href={WHATSAPP} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp">
-        <WaIcon size={28} />
+        <WaIcon size={22} />
         <span>Chat with us</span>
       </a>
     </footer>

@@ -23,7 +23,7 @@
 .af h3 { font: 600 .74rem var(--font-body); letter-spacing:.14em; text-transform:uppercase; color: var(--af-cyan); margin:0 0 14px; }
 .af-grid a { display:block; color: var(--af-tx); padding:5px 0; transition: color .18s; }
 .af-grid a:hover { color:#fff; }
-.af-grid .af-phone { color:#fff; font: 700 1.15rem var(--font-body); }
+.af-grid .af-phone { color:#fff; font-weight:700; font-size:inherit; }
 .af-grid .af-phone:hover { color: var(--af-cyan); }
 .af-hours { display:grid; grid-template-columns:auto auto; justify-content:start; gap:6px 18px; margin:0; color: var(--af-tx); }
 .af-hours strong { color:#fff; font-weight:600; }
@@ -45,9 +45,9 @@
 .af-btn.wa:hover { background:#3be07a; }
 
 /* floating WhatsApp contact button */
-.af-float { position:fixed; right:20px; bottom:20px; z-index:110; display:inline-flex; align-items:center; gap:10px;
-  height:60px; padding:0 22px 0 16px; border-radius:999px; background:#25D366; color:#fff;
-  font: 700 .98rem var(--font-body); text-decoration:none;
+.af-float { position:fixed; right:20px; bottom:20px; z-index:110; display:inline-flex; align-items:center; gap:8px;
+  height:48px; padding:0 18px 0 13px; border-radius:999px; background:#25D366; color:#fff;
+  font: 700 .88rem var(--font-body); text-decoration:none;
   box-shadow: 0 10px 30px rgba(0,0,0,0.35), 0 0 0 0 rgba(37,211,102,0.55);
   animation: af-pulse 2.6s ease-out infinite; transition: transform .18s, background .18s; }
 .af-float:hover { background:#1EBE5A; transform: translateY(-2px); }
@@ -55,10 +55,10 @@
 .af-float:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @keyframes af-pulse {
   0% { box-shadow: 0 10px 30px rgba(0,0,0,0.35), 0 0 0 0 rgba(37,211,102,0.55); }
-  70%,100% { box-shadow: 0 10px 30px rgba(0,0,0,0.35), 0 0 0 16px rgba(37,211,102,0); }
+  70%,100% { box-shadow: 0 10px 30px rgba(0,0,0,0.35), 0 0 0 12px rgba(37,211,102,0); }
 }
 @media (max-width: 600px) {
-  .af-float { right:16px; bottom:16px; width:58px; height:58px; padding:0; justify-content:center; }
+  .af-float { right:16px; bottom:16px; width:48px; height:48px; padding:0; justify-content:center; }
   .af-float span { display:none; }
 }
 @media (prefers-reduced-motion: reduce) { .af-float { animation:none; } }
@@ -72,9 +72,9 @@ html:has(footer.af) { background:#0a0b0d; }
 
 /* Get in touch: email and showroom link in white like the number */
 .af-grid a.af-strong { color:#fff; font-weight:600; }
-.af-grid a.af-email { font-size:.9rem; letter-spacing:-.005em; word-break:keep-all; overflow-wrap:normal; }
-.af-grid a.af-find { margin-top:10px; font-size:.92rem; color: var(--af-cyan); }
-.af-grid a.af-find:hover { color:#fff; }
+.af-grid a.af-email { font-size:inherit; letter-spacing:-.005em; word-break:keep-all; overflow-wrap:normal; }
+.af-grid a.af-find { margin-top:10px; font-size:inherit; color:#fff; }
+.af-grid a.af-find:hover { color: var(--af-cyan); }
 .af-grid a.af-strong:hover { color: var(--af-cyan); }
 /* phones: logo, line and social buttons centred */
 @media (max-width: 520px){
