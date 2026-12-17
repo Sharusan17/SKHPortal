@@ -255,7 +255,10 @@
 .ph-car-track { display:flex; gap:22px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth;
   scrollbar-width:none; overscroll-behavior-x:contain; padding-bottom:4px; }
 .ph-car-track::-webkit-scrollbar { display:none; }
-.ph-car-slide { flex: 0 0 calc((100% - 44px) / 3); scroll-snap-align:start; display:flex; }
+/* full-width row: 4 across on big screens, 3 on laptops, 2 on tablets, swipe on phones */
+.ph-car-wide { padding-inline: clamp(20px, 2.4vw, 44px); }
+.ph-car-slide { flex: 0 0 calc((100% - 66px) / 4); scroll-snap-align:start; display:flex; }
+@media (max-width: 1279px) { .ph-car-slide { flex-basis: calc((100% - 44px) / 3); } }
 .ph-car-slide > .ph-card { width:100%; }
 @media (max-width: 1000px) { .ph-car-slide { flex-basis: calc((100% - 22px) / 2); } }
 @media (max-width: 620px) { .ph-car-track { gap:14px; } .ph-car-slide { flex-basis: 86%; } }
@@ -272,6 +275,21 @@
 /* phones: swipe and dots only, so the floating WhatsApp button never covers an arrow */
 @media (max-width: 620px) { .ph-car-arrow { display:none; } .ph-head .ph-outline { white-space:nowrap; } }
 
+/* spotlight hover: card lights up in our cyan and a View car button slides up over the photo */
+.ph-car-track { padding-block: 6px 10px; }
+.ph-car-slide > .ph-card { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.ph-card-cta { position:absolute; left:50%; bottom:14px; transform: translate(-50%, 12px); opacity:0;
+  display:inline-flex; align-items:center; gap:8px; padding:10px 18px; border-radius:999px;
+  background:#2CD4E6; color:#06171a; font-weight:700; font-size:.9rem; white-space:nowrap;
+  box-shadow: 0 8px 22px rgba(0,0,0,0.35); transition: opacity .25s ease, transform .25s ease; pointer-events:none; }
+.ph-card-cta span { transition: transform .25s ease; }
+.ph-car-slide > .ph-card:hover, .ph-car-slide > .ph-card:focus-visible {
+  border-color:#2CD4E6; box-shadow: 0 0 0 1px #2CD4E6, 0 16px 40px rgba(44,212,230,0.18); outline:none; }
+.ph-card:hover .ph-card-cta, .ph-card:focus-visible .ph-card-cta { opacity:1; transform: translate(-50%, 0); }
+.ph-card:hover .ph-card-cta span { transform: translateX(3px); }
+.ph-car-slide > .ph-card:hover .ph-card-name, .ph-car-slide > .ph-card:focus-visible .ph-card-name { color:#2CD4E6; }
+@media (hover: none) { .ph-card-cta { display:none; } }
+@media (prefers-reduced-motion: reduce) { .ph-card-cta, .ph-card-cta span { transition:none; } }
 /* ---------- shop by body type ---------- */
 .ph-bt { padding-top: 0; }
 .ph-bt-grid { display:grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap:14px; }
