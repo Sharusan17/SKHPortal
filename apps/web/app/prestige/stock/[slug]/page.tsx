@@ -20,10 +20,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const car = await getVehicle(params.slug);
   if (!car) return { title: { absolute: "Car not found | ACE Prestige Motors" } };
-  const title = `${car.year} ${car.name} — ${fmt(car.price)} | ACE Prestige Motors`;
+  const title = `${car.year} ${car.name}, ${fmt(car.price)} | ACE Prestige Motors`;
   const description = `${car.name}. ${car.year} · ${fmtMiles(car.mileage)} · ${car.fuel} · ${car.gearbox}. ${fmt(
     car.price
-  )} at ACE Prestige Motors, Ilford — 120-point inspected, reserve online for £99.`;
+  )} at ACE Prestige Motors, Ilford. 120-point inspected, reserve online for £99.`;
   const photo = car.images[0]?.url;
   // the car's own photo as the share preview (falls back to the ACE picture when it has none)
   const images = [
@@ -35,8 +35,8 @@ export async function generateMetadata({
     title: { absolute: title },
     description,
     alternates: { canonical: `/prestige/stock/${car.slug}` },
-    openGraph: { title: `${car.name} — ${fmt(car.price)}`, description, siteName: "ACE Prestige Motors", type: "website", locale: "en_GB", images },
-    twitter: { card: "summary_large_image", title: `${car.name} — ${fmt(car.price)}`, description, images: images.map((i) => i.url) },
+    openGraph: { title: `${car.name}, ${fmt(car.price)}`, description, siteName: "ACE Prestige Motors", type: "website", locale: "en_GB", images },
+    twitter: { card: "summary_large_image", title: `${car.name}, ${fmt(car.price)}`, description, images: images.map((i) => i.url) },
   };
 }
 

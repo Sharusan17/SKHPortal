@@ -9,7 +9,7 @@ import "../ace-pages.css";
 export const metadata: Metadata = {
   title: { absolute: "After sale: warranty, servicing and MOT | ACE Prestige Motors" },
   alternates: { canonical: "/prestige/after-sale" },
-  openGraph: { title: "After sale: warranty, servicing and help — ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
+  openGraph: { title: "After sale: warranty, servicing and help | ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
   twitter: { card: "summary_large_image" },
   description:
     "Bought a car from ACE Prestige Motors? Warranty, servicing and MOT, and help with your car from our Ilford team.",

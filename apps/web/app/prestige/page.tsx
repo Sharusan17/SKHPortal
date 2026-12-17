@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { absolute: "ACE Prestige Motors | Prestige used cars in Ilford, Essex" },
   alternates: { canonical: "/prestige" },
-  openGraph: { title: "ACE Prestige Motors — Quality used cars, finance-ready", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website" },
+  openGraph: { title: "ACE Prestige Motors | Quality used cars, finance-ready", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website" },
   twitter: { card: "summary_large_image" },
   description:
     "Hand-picked used cars, fully inspected and detailed before you collect. Browse the ACE Prestige Motors showroom or reserve online for £99, fully refundable.",

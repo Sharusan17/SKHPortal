@@ -25,15 +25,15 @@ const logo = Saira_Condensed({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "SKH Inc — Your car, sorted. Under one roof.",
+    default: "SKH Inc | Your car, sorted. Under one roof.",
     template: "%s · SKH Inc",
   },
   description:
-    "SKH Inc is a Lancashire automotive group with seven specialist divisions — from the showroom floor to finance, servicing and beyond.",
+    "SKH Inc is a Lancashire automotive group with seven specialist divisions, from the showroom floor to finance, servicing and beyond.",
   openGraph: {
-    title: "SKH Inc — Your car, sorted. Under one roof.",
+    title: "SKH Inc | Your car, sorted. Under one roof.",
     description:
-      "One group, seven specialist divisions — prestige used cars, finance, detailing, mechanic, rental, recovery and custom.",
+      "One group, seven specialist divisions: prestige used cars, finance, detailing, mechanic, rental, recovery and custom.",
     type: "website",
     locale: "en_GB",
     siteName: "SKH Inc",

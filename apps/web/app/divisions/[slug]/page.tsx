@@ -17,7 +17,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   const d = getDivision(params.slug);
   if (!d) return { title: "Not found · SKH Inc" };
   return {
-    title: `${d.full} — ${d.tagline}`,
+    title: `${d.full} | ${d.tagline}`,
     description: d.blurb,
   };
 }
@@ -106,7 +106,7 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
               <p className="eyebrow" style={{ color: "var(--dv)" }}>Be first to know</p>
               <h2>Register your interest</h2>
               <p className="dv-register-sub">
-                {d.full} is launching soon. Leave your details and we’ll be in touch the moment it goes live —
+                {d.full} is launching soon. Leave your details and we’ll be in touch the moment it goes live,
                 no spam, just a heads-up.
               </p>
             </div>

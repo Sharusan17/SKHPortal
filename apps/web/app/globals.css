@@ -1,36 +1,36 @@
 /* ============================================================
-   SKH Inc — shared brand system
+   SKH Inc: shared brand system
    Light + dark · modern · sleek · editorial
    ============================================================ */
 
 :root {
-  /* Fonts — self-hosted via next/font (see app/layout.tsx) */
+  /* Fonts: self-hosted via next/font (see app/layout.tsx) */
   --font-display: var(--font-display-next), system-ui, sans-serif;
   --font-body:    var(--font-body-next), system-ui, sans-serif;
   --font-logo:    var(--font-logo-next), system-ui, sans-serif;
 
-  /* Surfaces — warm paper whites */
+  /* Surfaces: warm paper whites */
   --paper:      #F6F5F1;   /* page base */
   --paper-2:    #FBFAF7;   /* alt sections */
-  --ink:        #17181C;   /* near-black — text & primary action */
+  --ink:        #17181C;   /* near-black: text & primary action */
   --char:       #EFEDE7;   /* deeper warm panel (footer / bands) */
   --char-2:     #F3F1EC;
   --panel:      #FFFFFF;   /* raised card */
   --panel-2:    #FBFAF7;
 
-  /* Metal — for the star / logo marks */
+  /* Metal: for the star / logo marks */
   --gun:        #484E5C;
   --graphite:   #5A6172;
   --steel-lo:   #9AA0A8;
   --steel-hi:   #D8DCE0;
 
-  /* Accents — used sparingly */
+  /* Accents: used sparingly */
   --red:        #C0272D;   /* brand bar / quiet active accent */
   --amber:      #C8941A;   /* logo bar + star glyphs only */
   --cream:      #2A2520;   /* Prestige = warm espresso ink (readable on white) */
   --blush:      #F3E8E3;   /* Prestige tint surface */
-  --green:      #0B8F5D;   /* finance accent — bars, stars, large headings */
-  --green-deep: #076E48;   /* finance text / buttons — AA on white & with white text */
+  --green:      #0B8F5D;   /* finance accent: bars, stars, large headings */
+  --green-deep: #076E48;   /* finance text / buttons: AA on white & with white text */
   --green-tint: #E7F3EC;
 
   /* Text */
@@ -40,7 +40,7 @@
   --hair:       rgba(23,24,28,0.09);
   --hair-2:     rgba(23,24,28,0.15);
 
-  /* Dark surfaces — anchoring weight */
+  /* Dark surfaces: anchoring weight */
   --dark:       #14161B;   /* deep cool ink */
   --dark-2:     #1B1E25;   /* raised dark panel */
   --dark-3:     #232730;   /* dark hover / chip */
@@ -95,7 +95,7 @@ a { color: inherit; text-decoration: none; }
   text-wrap: balance;
 }
 h1, .display { font-weight: 800; }
-.italic { font-style: normal; }   /* legacy hook — no longer italic */
+.italic { font-style: normal; }   /* legacy hook: no longer italic */
 .eyebrow {
   font-family: var(--font-body);
   text-transform: uppercase;
@@ -115,7 +115,7 @@ h1, .display { font-weight: 800; }
   border-radius: var(--r-lg);
   box-shadow: var(--shadow);
 }
-/* legacy sheen hook — intentionally inert in the light system */
+/* legacy sheen hook: intentionally inert in the light system */
 .sheen::before { content: none; }
 
 .silver-text {
@@ -150,7 +150,7 @@ h1, .display { font-weight: 800; }
 }
 .btn:active { transform: translateY(1px); }
 
-/* primary — solid ink */
+/* primary: solid ink */
 .btn-amber {
   background: var(--ink);
   color: #fff;
@@ -158,7 +158,7 @@ h1, .display { font-weight: 800; }
 }
 .btn-amber:hover { transform: translateY(-2px); background: #25272d; box-shadow: 0 18px 34px -14px rgba(20,22,30,0.5); }
 
-/* secondary — outline on white */
+/* secondary: outline on white */
 .btn-cream {
   background: #fff;
   color: var(--ink);
@@ -167,7 +167,7 @@ h1, .display { font-weight: 800; }
 }
 .btn-cream:hover { transform: translateY(-2px); border-color: var(--ink); }
 
-/* tertiary — ghost */
+/* tertiary: ghost */
 .btn-ghost {
   background: transparent;
   border-color: var(--hair-2);
@@ -175,7 +175,7 @@ h1, .display { font-weight: 800; }
 }
 .btn-ghost:hover { border-color: var(--ink); background: rgba(23,24,28,0.04); transform: translateY(-2px); }
 
-/* finance — green */
+/* finance: green */
 .btn-green {
   background: var(--green-deep);
   color: #fff;

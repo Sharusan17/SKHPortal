@@ -37,7 +37,7 @@ const DIVISIONS: Division[] = [
   {
     num: "03",
     name: "Detailing",
-    desc: "Showroom-grade valeting and detailing — every car leaves immaculate.",
+    desc: "Showroom-grade valeting and detailing. Every car leaves immaculate.",
     accent: "#5FA8E0",
     href: "/divisions/detailing",
     star: "detailing",
@@ -45,7 +45,7 @@ const DIVISIONS: Division[] = [
   {
     num: "04",
     name: "Mechanic",
-    desc: "Servicing, MOT and repairs you can trust — main-dealer care, fair pricing.",
+    desc: "Servicing, MOT and repairs you can trust: main-dealer care, fair pricing.",
     accent: "#22B3BD",
     href: "/divisions/mechanic",
     star: "mechanic",
@@ -69,7 +69,7 @@ const DIVISIONS: Division[] = [
   {
     num: "07",
     name: "Custom",
-    desc: "Modifications and styling, done properly — wheels, wraps, the lot.",
+    desc: "Modifications and styling, done properly: wheels, wraps, the lot.",
     accent: "#8B6FD0",
     href: "/divisions/custom",
     star: "custom",
@@ -127,13 +127,13 @@ export default function Home() {
                 <i></i>
                 <i></i>
               </span>
-              <span>SKH Inc — Automotive Group · Lancashire</span>
+              <span>SKH Inc · Automotive Group · Lancashire</span>
             </div>
             <h1 className="hero-title reveal">
               Your car, sorted.<em>Under one roof.</em>
             </h1>
             <p className="hero-lead reveal">
-              One group, seven specialist divisions — from the showroom floor to finance, servicing and
+              One group, seven specialist divisions, from the showroom floor to finance, servicing and
               beyond. Whatever your car needs, the same name stands behind it.
             </p>
             <div className="hero-actions reveal">
@@ -178,7 +178,7 @@ export default function Home() {
               <h2>Seven divisions, one standard.</h2>
             </div>
             <p className="r reveal">
-              Everything your car needs, handled by specialists who answer to the same name — and the
+              Everything your car needs, handled by specialists who answer to the same name, and the
               same standard.
             </p>
           </header>
@@ -234,7 +234,7 @@ export default function Home() {
                   One account. <span className="accentword">Seven services.</span> No runaround.
                 </h2>
                 <p>
-                  Buy, finance, service, valet, hire or modify — handled by one group that already
+                  Buy, finance, service, valet, hire or modify, handled by one group that already
                   knows your car. Start where most people do.
                 </p>
                 <div className="closer-actions">

@@ -32,11 +32,11 @@ export default function DivisionEnquiry({
         email: form.email,
         phone: form.phone,
         division,
-        message: form.message || `Register interest — ${full}`,
+        message: form.message || `Register interest: ${full}`,
       });
       setDone(true);
     } catch {
-      setError("Something went wrong — please try again, or call us on 07398 984736.");
+      setError("Something went wrong. Please try again, or call us on 07398 984736.");
     } finally {
       setBusy(false);
     }
@@ -46,8 +46,8 @@ export default function DivisionEnquiry({
     return (
       <div className="dv-form-done">
         <Star variant={star} size={50} />
-        <h3>You’re on the list — thank you.</h3>
-        <p>Thanks {form.name || "there"} — we’ve registered your interest in <strong>{full}</strong> and we’ll be in touch the moment it launches.</p>
+        <h3>You’re on the list. Thank you.</h3>
+        <p>Thanks {form.name || "there"}, we’ve registered your interest in <strong>{full}</strong> and we’ll be in touch the moment it launches.</p>
       </div>
     );
   }

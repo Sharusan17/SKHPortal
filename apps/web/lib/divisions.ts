@@ -1,4 +1,4 @@
-// SKH Inc divisions — content for the division landing pages.
+// SKH Inc divisions: content for the division landing pages.
 import type { StarVariant } from "@/components/Star";
 
 export type Division = {
@@ -24,7 +24,7 @@ export const DIVISIONS: Division[] = [
     badge: "/logos/SKH Finance.png",
     tagline: "Flexible car finance, tailored to you.",
     blurb:
-      "SKH Finance will make funding your next car simple — clear, tailored agreements with no jargon and no surprises, arranged alongside the showroom so it all happens under one roof.",
+      "SKH Finance will make funding your next car simple: clear, tailored agreements with no jargon and no surprises, arranged alongside the showroom so it all happens under one roof.",
     offerings: [
       "PCP & HP options tailored to your budget",
       "Clear, illustrative examples before you commit",
@@ -42,7 +42,7 @@ export const DIVISIONS: Division[] = [
     badge: "/logos/SKH Detailing.png",
     tagline: "Showroom-grade valeting & detailing.",
     blurb:
-      "From a full valet to paint correction and ceramic coating, SKH Detailing will bring every car back to its best — the same standard we apply to every car that leaves our showroom.",
+      "From a full valet to paint correction and ceramic coating, SKH Detailing will bring every car back to its best, the same standard we apply to every car that leaves our showroom.",
     offerings: [
       "Full interior & exterior valeting",
       "Machine polishing & paint correction",
@@ -78,7 +78,7 @@ export const DIVISIONS: Division[] = [
     badge: "/logos/SKH Rental.png",
     tagline: "Self-drive hire, ready when you are.",
     blurb:
-      "Need a set of keys today? SKH Rental will offer flexible self-drive hire — daily, weekly or longer — whether you're between cars, need something bigger for the weekend, or just want to try before you buy.",
+      "Need a set of keys today? SKH Rental will offer flexible self-drive hire (daily, weekly or longer), whether you're between cars, need something bigger for the weekend, or just want to try before you buy.",
     offerings: [
       "Daily, weekly & monthly hire",
       "A range of vehicles for every need",
@@ -96,7 +96,7 @@ export const DIVISIONS: Division[] = [
     badge: "/logos/SKH Recovery.png",
     tagline: "24/7 breakdown recovery & transport.",
     blurb:
-      "Stuck at the roadside or need a car moved? SKH Recovery will be there around the clock — quick, careful vehicle recovery and transport, whenever and wherever you need it.",
+      "Stuck at the roadside or need a car moved? SKH Recovery will be there around the clock: quick, careful vehicle recovery and transport, whenever and wherever you need it.",
     offerings: [
       "24/7 breakdown recovery",
       "Accident & non-runner recovery",
@@ -114,7 +114,7 @@ export const DIVISIONS: Division[] = [
     badge: "/logos/SKH Custom.png",
     tagline: "Modifications & styling, done properly.",
     blurb:
-      "Make it yours. SKH Custom will handle styling and modifications the right way — wheels, wraps, tints and more, finished to the standard you'd expect from the SKH name.",
+      "Make it yours. SKH Custom will handle styling and modifications the right way: wheels, wraps, tints and more, finished to the standard you'd expect from the SKH name.",
     offerings: [
       "Alloy wheels & refurbishment",
       "Vinyl wraps & styling",
