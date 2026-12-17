@@ -71,10 +71,8 @@ export default function AceFooter() {
           <div>
             <h3>Get in touch</h3>
             <a className="af-phone" href={TEL}>{PHONE}</a>
-            <a href={WHATSAPP} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-            <a href={`mailto:${ACE_EMAIL}`}>{ACE_EMAIL}</a>
-            <a href={ACE_INSTAGRAM} target="_blank" rel="noopener noreferrer">Instagram</a>
-            <Link href="/prestige#visit">Find the showroom</Link>
+            <a className="af-strong" href={`mailto:${ACE_EMAIL}`}>{ACE_EMAIL}</a>
+            <Link className="af-strong" href="/prestige#visit">Find the showroom</Link>
           </div>
         </div>
 

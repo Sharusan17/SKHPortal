@@ -214,3 +214,38 @@
 .ph-insta-ic { flex:none; display:grid; place-items:center; width:44px; height:44px; border-radius:12px; background: linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7); color:#fff; }
 .ph-insta strong { display:block; font-size:1rem; }
 .ph-insta span:last-child { font-size:.86rem; color: rgba(255,255,255,0.8); }
+
+/* ---------- car makes: dark logo tiles on angled light streaks ---------- */
+.ph-brands { position:relative; overflow:hidden; background:#050506; padding: clamp(28px,4vw,44px) 0; }
+.ph-brands::before { content:""; position:absolute; inset:-40% -10%; pointer-events:none;
+  background: repeating-linear-gradient(115deg, transparent 0 22%, rgba(255,255,255,0.045) 22% 27%, transparent 27% 33%); }
+.ph-brands-row { position:relative; display:grid; grid-template-columns: repeat(9, minmax(0,1fr)); gap:8px; padding: 0 clamp(12px,2vw,30px); }
+.ph-brand { display:grid; place-items:center; aspect-ratio: 1; background: rgba(20,21,24,0.82); border:1px solid rgba(255,255,255,0.05);
+  color:#e9ecee; transition: transform .2s cubic-bezier(.2,.7,.2,1), color .2s, border-color .2s, background .2s; }
+.ph-brand:hover { transform: translateY(-2px); color:#2CD4E6; border-color: rgba(44,212,230,0.35); background: rgba(24,26,30,0.95); }
+.ph-brand:active { transform: translateY(0) scale(.98); }
+.ph-brand:focus-visible { outline:2px solid #2CD4E6; outline-offset:2px; }
+.ph-brand-logo { display:block; width:42%; max-width:84px; }
+.ph-brand-logo.wide { width:52%; max-width:96px; }
+.ph-brand-logo svg { display:block; width:100%; height:auto; }
+@media (max-width: 900px){ .ph-brands-row { grid-template-columns: repeat(3, minmax(0,1fr)); } .ph-brand { aspect-ratio: 4/3; } .ph-brand-logo { width:34%; } .ph-brand-logo.wide { width:46%; } }
+
+/* ---------- follow us on Instagram ---------- */
+.ph-ig { background:#0f1012; padding: clamp(44px,6vw,72px) 0 0; }
+.ph-ig-head { display:flex; align-items:center; justify-content:center; gap:16px; margin: 0 auto clamp(24px,3vw,36px); width:max-content; max-width:92vw; color:#fff; text-decoration:none; }
+.ph-ig-avatar { flex:none; display:grid; place-items:center; width:64px; height:64px; border-radius:50%; background:#0a0b0d; padding:4px;
+  box-shadow: 0 0 0 2px #0f1012, 0 0 0 4px #2CD4E6; }
+.ph-ig-avatar img { width:84%; height:auto; }
+.ph-ig-head h2 { margin:0; font-size: clamp(1.4rem,3vw,2.1rem); letter-spacing:.04em; text-transform:uppercase; color:#fff; }
+.ph-ig-handle { display:block; margin-top:2px; color:#2CD4E6; font-weight:700; letter-spacing:.06em; font-size:.92rem; }
+.ph-ig-head:hover h2 { color:#2CD4E6; }
+.ph-ig-grid { display:grid; grid-template-columns: repeat(8, minmax(0,1fr)); grid-auto-rows: auto; }
+.ph-ig-tile { position:relative; display:block; aspect-ratio:1; overflow:hidden; background:#16181b; }
+.ph-ig-tile img { width:100%; height:100%; object-fit:cover; transition: transform .35s cubic-bezier(.2,.7,.2,1), filter .35s; }
+.ph-ig-tile:hover img { transform: scale(1.03); filter: brightness(.8); }
+.ph-ig-ic { position:absolute; right:8px; bottom:8px; color:#fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
+.ph-ig-tile:focus-visible { outline:2px solid #2CD4E6; outline-offset:-2px; }
+@media (max-width: 1100px){ .ph-ig-grid { grid-template-columns: repeat(4, minmax(0,1fr)); } .ph-ig-tile:nth-child(n+9) { display:none; } }
+@media (max-width: 560px){ .ph-ig-grid { grid-template-columns: repeat(3, minmax(0,1fr)); } .ph-ig-tile:nth-child(n+7) { display:none; }
+  .ph-ig-avatar { width:52px; height:52px; } }
+@media (prefers-reduced-motion: reduce){ .ph-brand, .ph-ig-tile img { transition:none; } }

@@ -96,7 +96,11 @@ export const EMPTY_FILTERS: Filters = {
 
 export function filterVehicles(vehicles: Vehicle[], f: Filters): Vehicle[] {
   return vehicles.filter((v) => {
-    if (f.make && v.brand !== f.make) return false;
+    // Make names may differ slightly ("Mercedes" / "Mercedes-Benz"), so compare letters only, by prefix.
+    if (f.make) {
+      const a = f.make.toLowerCase().replace(/[^a-z]/g, ""), b = v.brand.toLowerCase().replace(/[^a-z]/g, "");
+      if (!(a.startsWith(b) || b.startsWith(a))) return false;
+    }
     if (f.body && v.body !== f.body) return false;
     if (f.fuel && v.fuel !== f.fuel) return false;
     if (f.gearbox && v.gearbox !== f.gearbox) return false;

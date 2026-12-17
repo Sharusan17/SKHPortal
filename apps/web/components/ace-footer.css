@@ -69,3 +69,13 @@
 
 /* Past the end of the page (phone overscroll, short pages) show the footer's dark, not the light page colour. */
 html:has(footer.af) { background:#0a0b0d; }
+
+/* Get in touch: email and showroom link in white like the number */
+.af-grid a.af-strong { color:#fff; font-weight:600; overflow-wrap:anywhere; }
+.af-grid a.af-strong:hover { color: var(--af-cyan); }
+/* phones: logo, line and social buttons centred */
+@media (max-width: 520px){
+  .af-brand { display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .af-brand p { margin-left:auto; margin-right:auto; }
+  .af-social { justify-content:center; }
+}
