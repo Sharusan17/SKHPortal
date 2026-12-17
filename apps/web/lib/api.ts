@@ -1,6 +1,7 @@
 // SKHPortal frontend — backend API client.
 
 import type { Vehicle } from "./cars";
+import type { InstaPost } from "@/app/prestige/InstagramGrid";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
@@ -22,12 +23,23 @@ export async function getVehicle(slug: string): Promise<Vehicle | null> {
 }
 
 /** Latest ACE Instagram posts from the backend. Never throws: an empty list means "show stock photos". */
-export async function getInstagramPosts(): Promise<{ image: string; url: string; alt: string }[]> {
+export async function getInstagramPosts(): Promise<InstaPost[]> {
   try {
     const res = await fetch(`${API_URL}/api/instagram`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
     if (!res.ok) return [];
-    const body = (await res.json()) as { posts?: { image: string; url: string; caption: string }[] };
-    return (body.posts ?? []).map((p) => ({ image: p.image, url: p.url, alt: p.caption || "ACE Prestige Motors post" }));
+    const body = (await res.json()) as { posts?: Partial<InstaPost>[] };
+    // older backends send fewer fields: fill the gaps so the grid and pop-up always have what they need
+    return (body.posts ?? []).filter((p) => p.image && p.url).map((p) => ({
+      id: p.id ?? p.url!,
+      image: p.image!,
+      images: p.images?.length ? p.images : [p.image!],
+      url: p.url!,
+      caption: p.caption ?? "",
+      fullCaption: p.fullCaption ?? p.caption ?? "",
+      takenAt: p.takenAt ?? null,
+      likes: p.likes ?? null,
+      comments: p.comments ?? null,
+    }));
   } catch {
     return [];
   }
