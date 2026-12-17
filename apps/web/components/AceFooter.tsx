@@ -62,7 +62,7 @@ export default function AceFooter() {
           <div>
             <h3>Opening hours</h3>
             <p className="af-hours">
-              <span>Mon–Sat</span><strong>8:00–18:00</strong>
+              <span>Mon–Sat</span><strong>08:00–20:00</strong>
               <span>Sunday</span><strong>10:00–16:00</strong>
             </p>
             <p className="af-muted">Unit E1 11, 17 Fowler Rd, Ilford, IG6 3UJ · Nationwide delivery</p>

@@ -385,7 +385,7 @@ export default function PrestigeHome({ vehicles, groupPhoto, instagram = [] }: {
       <Band />
       <FinanceAndPx />
       <Reviews />
-      <InstagramGrid vehicles={vehicles.filter((v) => v.status !== "SOLD")} posts={instagram} />
+      <InstagramGrid posts={instagram} />
       <Visit />
     </div>
   );

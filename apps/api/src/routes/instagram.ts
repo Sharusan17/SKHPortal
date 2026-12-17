@@ -11,23 +11,37 @@ const router = Router();
 // Any problem (no token, expired token, Instagram down) returns an empty list and the
 // website falls back to stock photos; the reason is logged, never sent to the browser.
 
-export type InstaPost = { id: string; image: string; url: string; caption: string; takenAt: string | null };
+export type InstaPost = {
+  id: string;
+  image: string;            // grid picture (a video's cover)
+  images: string[];         // every picture of the post (several for an album)
+  url: string;
+  caption: string;          // first line, for the grid
+  fullCaption: string;      // whole caption, for the pop-up
+  takenAt: string | null;
+  likes: number | null;
+  comments: number | null;
+};
 
 const TTL_MS = 60 * 60 * 1000;
 const RETRY_MS = 5 * 60 * 1000; // after a failure, try again sooner
 const LIMIT = 16;
-const FIELDS = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp";
+const BASIC = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp";
+// Extra detail for the pop-up; if Instagram refuses any of it we fall back to BASIC.
+const FULL = `${BASIC},like_count,comments_count,children{media_type,media_url,thumbnail_url}`;
 
 let cache: { posts: InstaPost[]; until: number } = { posts: [], until: 0 };
 let inflight: Promise<InstaPost[]> | null = null;
 
-type RawMedia = {
-  id: string; caption?: string; media_type?: string; media_url?: string;
-  thumbnail_url?: string; permalink?: string; timestamp?: string;
+type RawChild = { media_type?: string; media_url?: string; thumbnail_url?: string };
+type RawMedia = RawChild & {
+  id: string; caption?: string; permalink?: string; timestamp?: string;
+  like_count?: number; comments_count?: number; children?: { data?: RawChild[] };
 };
+const picture = (m: RawChild) => (m.media_type === "VIDEO" ? m.thumbnail_url : m.media_url) ?? "";
 
-export function feedUrl(token: string, userId?: string): string | null {
-  const q = `fields=${FIELDS}&limit=${LIMIT}&access_token=${encodeURIComponent(token)}`;
+export function feedUrl(token: string, userId?: string, fields = FULL): string | null {
+  const q = `fields=${fields}&limit=${LIMIT}&access_token=${encodeURIComponent(token)}`;
   if (token.startsWith("IG")) return `https://graph.instagram.com/v21.0/me/media?${q}`;
   if (userId) return `https://graph.facebook.com/v21.0/${encodeURIComponent(userId)}/media?${q}`;
   return null;
@@ -36,30 +50,44 @@ export function feedUrl(token: string, userId?: string): string | null {
 /** Turn Instagram's media list into grid tiles: videos use their cover image, anything without a picture is dropped. */
 export function toPosts(data: RawMedia[]): InstaPost[] {
   return data
-    .map((m) => ({
-      id: m.id,
-      image: (m.media_type === "VIDEO" ? m.thumbnail_url : m.media_url) ?? "",
-      url: m.permalink ?? "https://www.instagram.com/4c3prestigemotors",
-      caption: (m.caption ?? "").split("\n")[0].slice(0, 140),
-      takenAt: m.timestamp ?? null,
-    }))
+    .map((m) => {
+      const image = picture(m);
+      const kids = (m.children?.data ?? []).map(picture).filter((u) => u.startsWith("https://"));
+      return {
+        id: m.id,
+        image,
+        images: kids.length ? kids : [image],
+        url: m.permalink ?? "https://www.instagram.com/4c3prestigemotors",
+        caption: (m.caption ?? "").split("\n")[0].slice(0, 140),
+        fullCaption: (m.caption ?? "").slice(0, 2200),
+        takenAt: m.timestamp ?? null,
+        likes: typeof m.like_count === "number" ? m.like_count : null,
+        comments: typeof m.comments_count === "number" ? m.comments_count : null,
+      };
+    })
     .filter((p) => p.image.startsWith("https://"));
 }
 
 async function load(): Promise<InstaPost[]> {
   const token = process.env.INSTAGRAM_TOKEN?.trim();
   if (!token) return [];
-  const url = feedUrl(token, process.env.INSTAGRAM_USER_ID?.trim());
-  if (!url) {
+  const userId = process.env.INSTAGRAM_USER_ID?.trim();
+  if (!feedUrl(token, userId)) {
     console.warn("Instagram: an EAA token also needs INSTAGRAM_USER_ID");
     return [];
   }
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  const body = (await res.json().catch(() => ({}))) as { data?: RawMedia[]; error?: { message?: string } };
-  if (!res.ok || !Array.isArray(body.data)) {
-    throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+  const get = async (fields: string) => {
+    const res = await fetch(feedUrl(token, userId, fields)!, { signal: AbortSignal.timeout(8000) });
+    const body = (await res.json().catch(() => ({}))) as { data?: RawMedia[]; error?: { message?: string } };
+    if (!res.ok || !Array.isArray(body.data)) throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+    return body.data;
+  };
+  try {
+    return toPosts(await get(FULL));
+  } catch (err) {
+    console.warn("Instagram: detailed fields refused, using basic ones:", err instanceof Error ? err.message : err);
+    return toPosts(await get(BASIC));
   }
-  return toPosts(body.data);
 }
 
 export async function getPosts(): Promise<InstaPost[]> {

@@ -68,7 +68,7 @@ export function Visit() {
             </div>
             <div>
               <h3>Opening hours</h3>
-              <p>Mon–Sat 8:00–18:00<br />Sunday 10:00–16:00</p>
+              <p>Mon–Sat 08:00–20:00<br />Sunday 10:00–16:00</p>
             </div>
             <div className="ph-visit-btns">
               <a className="ph-solid" href={`https://www.google.com/maps/dir/?api=1&destination=${q}`} target="_blank" rel="noopener noreferrer">Get directions</a>

@@ -66,7 +66,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
     <header className={"pn" + (scrolled ? " pn-scrolled" : "") + (open ? " pn-open" : "")}>
       <div className="pn-strip">
         <div className="wrap pn-strip-in">
-          <span><Clock /> Mon–Sat 8:00–18:00 · Sun 10:00–16:00</span>
+          <span><Clock /> Mon–Sat 08:00–20:00 · Sun 10:00–16:00</span>
           <span className="pn-strip-mid"><Pin /> Ilford, Essex · Nationwide delivery</span>
           <span className="pn-strip-right">
             <a className="pn-social" href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on Facebook"><FacebookIcon /></a>
@@ -122,7 +122,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
             <a href={FACEBOOK} target="_blank" rel="noopener noreferrer"><FacebookIcon size={18} /> Facebook</a>
             <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer"><InstagramIcon size={18} /> Instagram</a>
           </div>
-          <p className="pn-menu-note">Mon–Sat 8:00–18:00 · Sun 10:00–16:00 · Ilford</p>
+          <p className="pn-menu-note">Mon–Sat 08:00–20:00 · Sun 10:00–16:00 · Ilford</p>
         </nav>
       </div>
     </header>
