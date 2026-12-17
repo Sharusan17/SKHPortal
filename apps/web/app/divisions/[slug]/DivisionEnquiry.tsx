@@ -36,7 +36,7 @@ export default function DivisionEnquiry({
       });
       setDone(true);
     } catch {
-      setError("Something went wrong — please try again, or call us on 07511 849893.");
+      setError("Something went wrong — please try again, or call us on 07398 984736.");
     } finally {
       setBusy(false);
     }

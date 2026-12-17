@@ -101,8 +101,8 @@ export default function Home() {
             <a href="#about">Group</a>
           </div>
           <div className="nav-call">
-            <span className="nav-phone">07511 849893</span>
-            <a className="btn btn-amber" href="tel:07511849893">Call now</a>
+            <span className="nav-phone">07398 984736</span>
+            <a className="btn btn-amber" href="tel:07398984736">Call now</a>
             <MobileMenu
               links={[
                 { label: "ACE Prestige Motors", href: "/prestige" },
@@ -239,7 +239,7 @@ export default function Home() {
                 </p>
                 <div className="closer-actions">
                   <Link className="btn btn-amber" href="/prestige">Start with ACE Prestige Motors</Link>
-                  <a className="btn btn-ghost" href="tel:07511849893">Call 07511 849893</a>
+                  <a className="btn btn-ghost" href="tel:07398984736">Call 07398 984736</a>
                 </div>
               </div>
             </div>

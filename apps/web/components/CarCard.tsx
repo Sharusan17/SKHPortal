@@ -44,7 +44,7 @@ export default function CarCard({ car }: { car: Vehicle }) {
             </span>
           </>
         )}
-        <span className="sc-loc">Lancashire</span>
+        <span className="sc-loc">Ilford</span>
         {(sold || reserved) && <span className={"sc-status" + (sold ? " sold" : "")}>{sold ? "Sold" : "Reserved"}</span>}
         {example && !sold && !reserved && <span className="sc-status example">Example</span>}
         {car.featured && !example && !sold && !reserved && <span className="sc-status feat">Featured</span>}

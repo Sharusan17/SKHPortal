@@ -42,7 +42,7 @@ export default function SiteFooter() {
 
           <div>
             <h4>Get in touch</h4>
-            <a href="tel:07511849893">07511 849893</a>
+            <a href="tel:07398984736">07398 984736</a>
             <a href="mailto:info@skhinc.co.uk">info@skhinc.co.uk</a>
             <p style={{ color: "var(--tx-soft)", fontSize: "0.92rem", margin: "14px 0 0" }}>
               Mon–Sat &nbsp;8:00–18:00

@@ -4,10 +4,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Star from "@/components/Star";
+import { Visit, Welcome } from "./HomeExtras";
 import { fmt, fmtMiles, stockQuery, type Filters, type Vehicle } from "@/lib/cars";
 
-const PHONE = "07511 849893";
-const TEL = "tel:07511849893";
+const PHONE = "07398 984736";
+const TEL = "tel:07398984736";
 
 const photoOf = (v?: Vehicle) => v?.images[0]?.url;
 
@@ -33,7 +34,7 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
       )}
       <div className="ph-hero-shade" aria-hidden="true" />
       <div className="wrap ph-hero-copy">
-        <p className="ph-kicker"><span className="ph-slash" aria-hidden="true">///</span> ACE Prestige Motors · Lancashire</p>
+        <p className="ph-kicker"><span className="ph-slash" aria-hidden="true">///</span> ACE Prestige Motors · Ilford</p>
         <h1 className="ph-title">Prestige cars,<br />prepared properly.</h1>
         <p className="ph-sub">
           Hand-picked used cars, 120-point inspected and detailed before you collect. Reserve any car online for
@@ -237,17 +238,17 @@ function FinanceAndPx() {
           </p>
         </div>
         <div className="ph-panel" id="partex">
-          <h2 className="ph-h3">Part exchange</h2>
+          <h2 className="ph-h3">Valuation</h2>
           <p className="ph-muted">
-            A fair, no-obligation valuation on your current car against anything in our showroom. We handle the
-            paperwork and settle any outstanding finance.
+            Sell your car to us, or part exchange it against anything in our showroom. A fair, no-obligation
+            valuation; we handle the paperwork and settle any outstanding finance.
           </p>
           <div className="ph-steps">
             <div><span>01</span>Tell us the reg and mileage</div>
             <div><span>02</span>We give you a valuation</div>
             <div><span>03</span>Drive away in your next car</div>
           </div>
-          <a className="ph-solid" href={TEL}>Get a valuation</a>
+          <Link className="ph-solid" href="/prestige/valuation">Get a valuation</Link>
         </div>
       </div>
     </section>
@@ -287,7 +288,7 @@ function Reviews() {
 }
 
 /* ---------- home ---------- */
-export default function PrestigeHome({ vehicles }: { vehicles: Vehicle[] }) {
+export default function PrestigeHome({ vehicles, groupPhoto }: { vehicles: Vehicle[]; groupPhoto: string | null }) {
   const router = useRouter();
   const spotlight = useMemo(() => {
     const f = vehicles.filter((v) => v.featured);
@@ -299,12 +300,14 @@ export default function PrestigeHome({ vehicles }: { vehicles: Vehicle[] }) {
   return (
     <div className="phome">
       <Hero vehicles={vehicles} onSearch={goToStock} />
+      <Welcome groupPhoto={groupPhoto} vehicles={spotlight} />
       <Makes vehicles={vehicles} onPick={(b) => goToStock({ make: b })} />
       <Spotlight cars={spotlight} />
       <Stats vehicles={vehicles} />
       <Band />
       <FinanceAndPx />
       <Reviews />
+      <Visit />
     </div>
   );
 }

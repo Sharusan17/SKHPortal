@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { Metadata } from "next";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
@@ -16,11 +18,15 @@ export const metadata: Metadata = {
 
 export default async function PrestigePage() {
   const vehicles = await getVehicles();
+  // The editor's group photo of the cars: drop it in public/prestige/showroom.jpg to use it.
+  const groupPhoto = fs.existsSync(path.join(process.cwd(), "public", "prestige", "showroom.jpg"))
+    ? "/prestige/showroom.jpg"
+    : null;
 
   return (
     <>
       <PrestigeNav dark />
-      <PrestigeHome vehicles={vehicles} />
+      <PrestigeHome vehicles={vehicles} groupPhoto={groupPhoto} />
       <AceFooter />
     </>
   );

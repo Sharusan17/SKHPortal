@@ -72,7 +72,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
       setRef(res.ref);
       setStage("reserved");
     } catch {
-      setError("Something went wrong — please try again, or call us on 07511 849893.");
+      setError("Something went wrong — please try again, or call us on 07398 984736.");
     } finally {
       setBusy(false);
     }
@@ -93,7 +93,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
       });
       setStage("enquired");
     } catch {
-      setError("Something went wrong — please try again, or call us on 07511 849893.");
+      setError("Something went wrong — please try again, or call us on 07398 984736.");
     } finally {
       setBusy(false);
     }
@@ -133,7 +133,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                     <button className="sc-arrow next" onClick={() => step(1)} aria-label="Next photo">›</button>
                   </>
                 )}
-                <span className="sc-loc">Lancashire</span>
+                <span className="sc-loc">Ilford</span>
                 {hasImages && <span className="cv-counter">{active + 1} / {images.length}</span>}
                 {example && !sold && <span className="sc-status example">Example</span>}
                 {!example && !available && <span className={"sc-status" + (sold ? " sold" : "")}>{sold ? "Sold" : "Reserved"}</span>}
@@ -185,10 +185,10 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 <>
                   <p className="cv-example">This is an example listing to show how cars look on our website. It isn’t for sale. Get in touch and we’ll find you one like it.</p>
                   <div className="cv-cta">
-                    <a className="cv-btn solid" href="https://wa.me/447511849893" target="_blank" rel="noopener noreferrer">Ask about one on WhatsApp</a>
+                    <a className="cv-btn solid" href="https://wa.me/447398984736" target="_blank" rel="noopener noreferrer">Ask about one on WhatsApp</a>
                     <a className="cv-btn outline" href="/prestige/stock">See all stock</a>
                   </div>
-                  <a className="cv-call" href="tel:07511849893">Or call 07511 849893</a>
+                  <a className="cv-call" href="tel:07398984736">Or call 07398 984736</a>
                 </>
               )}
 
@@ -204,7 +204,8 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                       </button>
                     )}
                   </div>
-                  <a className="cv-call" href="tel:07511849893">Or call 07511 849893</a>
+                  <a className="cv-call" href="tel:07398984736">Or call 07398 984736</a>
+                  {available && <a className="cv-call" href={`/prestige/valuation?car=${car.slug}`}>Part exchange your car against this one</a>}
                   {!sold && car.monthly > 0 && (
                     <p className="cdp-note">*Monthly figures are illustrative examples only and not a financial promotion. SKH is not yet FCA-authorised; no live finance is offered until authorisation is in place.</p>
                   )}
@@ -233,7 +234,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   <p className="cd-sub">We’ve provisionally held the <strong>{car.name}</strong> for you. A member of the team will call shortly to confirm.</p>
                   <div className="cd-ref">Reference <strong>{ref}</strong></div>
                   <div className="cd-actions">
-                    <a className="cv-btn solid" href="tel:07511849893">Call us now</a>
+                    <a className="cv-btn solid" href="tel:07398984736">Call us now</a>
                     <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
                   </div>
                 </div>
@@ -261,7 +262,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   <h2 className="cd-title">Enquiry sent — thank you.</h2>
                   <p className="cd-sub">Thanks {form.name || "there"}. We’ve got your enquiry about the <strong>{car.name}</strong> and will be in touch shortly.</p>
                   <div className="cd-actions">
-                    <a className="cv-btn solid" href="tel:07511849893">Call us now</a>
+                    <a className="cv-btn solid" href="tel:07398984736">Call us now</a>
                     <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
                   </div>
                 </div>
@@ -305,7 +306,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 <h2 className="cv-h2">Book a viewing</h2>
                 <p>Can’t call right now? Send us a message and we’ll arrange a viewing or call you back.</p>
                 <button className="cv-btn solid" onClick={() => open("enquiring")}>Book a viewing</button>
-                <a className="cv-btn outline" href="tel:07511849893">Call 07511 849893</a>
+                <a className="cv-btn outline" href="tel:07398984736">Call 07398 984736</a>
               </div>
               <div className="cv-card">
                 <h2 className="cv-h2">Included with every car</h2>

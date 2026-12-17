@@ -4,16 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AceLogo from "@/components/AceLogo";
+import { FacebookIcon, InstagramIcon } from "@/components/SocialIcons";
+import { ACE_FACEBOOK as FACEBOOK, ACE_INSTAGRAM as INSTAGRAM } from "@/lib/ace";
 import "./prestige-nav.css";
 
-const PHONE = "07511 849893";
-const TEL = "tel:07511849893";
+import { ACE_PHONE as PHONE, ACE_TEL as TEL } from "@/lib/ace";
 
 const LINKS: { label: string; href: string; match?: string }[] = [
   { label: "Find a car", href: "/prestige/stock", match: "/prestige/stock" },
   { label: "Finance", href: "/prestige#finance" },
-  { label: "Part exchange", href: "/prestige#partex" },
+  { label: "Valuation", href: "/prestige/valuation", match: "/prestige/valuation" },
   { label: "Services", href: "/prestige#services" },
+  { label: "After sale", href: "/prestige/after-sale", match: "/prestige/after-sale" },
   { label: "Contact", href: "/prestige#contact" },
 ];
 
@@ -65,8 +67,12 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
       <div className="pn-strip">
         <div className="wrap pn-strip-in">
           <span><Clock /> Mon–Sat 8:00–18:00 · Sun 10:00–16:00</span>
-          <span className="pn-strip-mid"><Pin /> Lancashire · Nationwide delivery</span>
-          <a href={TEL}><Phone /> {PHONE}</a>
+          <span className="pn-strip-mid"><Pin /> Ilford, Essex · Nationwide delivery</span>
+          <span className="pn-strip-right">
+            <a className="pn-social" href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on Facebook"><FacebookIcon /></a>
+            <a className="pn-social" href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on Instagram"><InstagramIcon /></a>
+            <a href={TEL}><Phone /> {PHONE}</a>
+          </span>
         </div>
       </div>
 
@@ -112,7 +118,11 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
             <a className="pn-cta big" href={TEL}><Phone /> Call {PHONE}</a>
             <Link className="pn-ghost" href="/prestige/stock" onClick={() => setOpen(false)}>View all stock</Link>
           </div>
-          <p className="pn-menu-note">Mon–Sat 8:00–18:00 · Sun 10:00–16:00 · Lancashire</p>
+          <div className="pn-menu-social">
+            <a href={FACEBOOK} target="_blank" rel="noopener noreferrer"><FacebookIcon size={18} /> Facebook</a>
+            <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer"><InstagramIcon size={18} /> Instagram</a>
+          </div>
+          <p className="pn-menu-note">Mon–Sat 8:00–18:00 · Sun 10:00–16:00 · Ilford</p>
         </nav>
       </div>
     </header>
