@@ -1,40 +1,80 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createEnquiry } from "@/lib/api";
 import { ACE_PHONE, waWithText } from "@/lib/ace";
 
 type CarOption = { id: string; slug: string; label: string };
 type Mode = "sell" | "partex";
 
+const MAX_PHOTOS = 6;
+
+// Shrink a photo on the device (longest side 1600px, JPEG) so uploads stay quick on mobile data.
+function shrink(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("unreadable")); };
+    img.src = url;
+  });
+}
+
 export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; preselect: string }) {
   const initialCar = cars.find((c) => c.slug === preselect);
   const [mode, setMode] = useState<Mode>(initialCar ? "partex" : "sell");
   const [f, setF] = useState({
-    reg: "", mileage: "", makeModel: "", notes: "", finance: "No",
+    reg: "", mileage: "", makeModel: "", notes: "", finance: "No", service: "", keys: "",
     target: initialCar?.id ?? "", targetText: "",
     name: "", phone: "", email: "",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [photoNote, setPhotoNote] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  async function addPhotos(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []).filter((x) => x.type.startsWith("image/"));
+    e.target.value = "";
+    const room = MAX_PHOTOS - photos.length;
+    setPhotoNote(files.length > room ? `Up to ${MAX_PHOTOS} photos, so we added the first ${Math.max(room, 0)}.` : "");
+    const shrunk: string[] = [];
+    for (const file of files.slice(0, Math.max(room, 0))) {
+      try { shrunk.push(await shrink(file)); } catch { setPhotoNote("One photo couldn't be read, so we left it out."); }
+    }
+    setPhotos((p) => [...p, ...shrunk].slice(0, MAX_PHOTOS));
+  }
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF((s) => ({ ...s, [k]: e.target.value }));
 
   const targetLabel = cars.find((c) => c.id === f.target)?.label ?? f.targetText;
 
-  function summary() {
+  // forWhatsApp: the chat can't carry the photos, so ask the customer to send them there instead.
+  function summary(forWhatsApp = false) {
     const lines = [
-      mode === "sell" ? "Valuation request: SELL my car" : "Valuation request: PART EXCHANGE",
+      mode === "sell" ? "Valuation request: Sell My Car" : "Valuation request: Part Exchange",
       `Reg: ${f.reg.toUpperCase()}`,
       `Mileage: ${f.mileage}`,
       f.makeModel && `Car: ${f.makeModel}`,
+      `Service history: ${f.service}`,
+      `Keys: ${f.keys}`,
       `Outstanding finance: ${f.finance}`,
       mode === "partex" && `Against: ${targetLabel || "not chosen yet"}`,
       f.notes && `Notes: ${f.notes}`,
       `Name: ${f.name}`,
       `Phone: ${f.phone}`,
+      photos.length > 0 && (forWhatsApp ? "Photos: I'll send them in this chat" : `Photos: ${photos.length} attached`),
     ];
     return lines.filter(Boolean).join("\n");
   }
@@ -52,6 +92,7 @@ export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; 
         division: "valuation",
         message,
         vehicleId: mode === "partex" && f.target ? f.target : undefined,
+        photos: photos.length ? photos : undefined,
       });
       setSent(message);
     } catch {
@@ -67,10 +108,11 @@ export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; 
         <h2>Thanks, {f.name.split(" ")[0] || "we've got it"}</h2>
         <div className="ap-done">
           <strong>Your valuation request is in.</strong>
+          {photos.length > 0 && <>Your {photos.length} {photos.length === 1 ? "photo is" : "photos are"} with it. </>}
           We’ll come back to you on {f.phone}, usually the same day. Want an answer faster? Send it to us on WhatsApp too.
         </div>
         <div className="ap-actions">
-          <a className="ap-btn wa" href={waWithText(sent)} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+          <a className="ap-btn wa" href={waWithText(summary(true))} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
           <a className="ap-btn outline" href="/prestige/stock">Browse stock</a>
         </div>
       </div>
@@ -103,8 +145,41 @@ export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; 
         <label className="ap-field"><span>Any finance left on it?</span>
           <select value={f.finance} onChange={set("finance")}><option>No</option><option>Yes</option><option>Not sure</option></select>
         </label>
+        <label className="ap-field"><span>Service history</span>
+          <select required value={f.service} onChange={set("service")}>
+            <option value="" disabled>Choose…</option>
+            <option>Full service history</option><option>Part service history</option><option>No service history</option>
+          </select>
+        </label>
+        <label className="ap-field"><span>How many keys?</span>
+          <select required value={f.keys} onChange={set("keys")}>
+            <option value="" disabled>Choose…</option>
+            <option>1</option><option>2</option><option>3 or more</option>
+          </select>
+        </label>
       </div>
-      <label className="ap-field"><span>Condition, service history, extras (optional)</span><textarea value={f.notes} onChange={set("notes")} placeholder="Full service history, two keys, small scuff on the rear bumper…" /></label>
+      <label className="ap-field"><span>Condition and extras (optional)</span><textarea value={f.notes} onChange={set("notes")} placeholder="Small scuff on the rear bumper, panoramic roof, new tyres…" /></label>
+
+      <div className="ap-field">
+        <span>Photos of your car (optional, up to {MAX_PHOTOS})</span>
+        <p className="ap-hint">Front, back, both sides, the interior and any damage help us give you a better price.</p>
+        <div className="ap-photos">
+          {photos.map((src, i) => (
+            <div className="ap-photo" key={i}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={`Photo ${i + 1} of your car`} />
+              <button type="button" onClick={() => { setPhotos((p) => p.filter((_, j) => j !== i)); setPhotoNote(""); }} aria-label={`Remove photo ${i + 1}`}>×</button>
+            </div>
+          ))}
+          {photos.length < MAX_PHOTOS && (
+            <button type="button" className="ap-photo-add" onClick={() => fileInput.current?.click()}>
+              <span aria-hidden="true">+</span>{photos.length ? "Add more" : "Add photos"}
+            </button>
+          )}
+        </div>
+        <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={addPhotos} />
+        {photoNote && <p className="ap-hint">{photoNote}</p>}
+      </div>
 
       {mode === "partex" && (
         <>
@@ -132,8 +207,9 @@ export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; 
       {error && <p className="ap-error">{error}</p>}
       <div className="ap-actions">
         <button className="ap-btn solid" type="submit" disabled={busy}>{busy ? "Sending…" : "Get my valuation"}</button>
-        <a className="ap-btn wa" href={waWithText(summary())} target="_blank" rel="noopener noreferrer">Send on WhatsApp instead</a>
+        <a className="ap-btn wa" href={waWithText(summary(true))} target="_blank" rel="noopener noreferrer">Send on WhatsApp instead</a>
       </div>
+      {photos.length > 0 && <p className="ap-hint">On WhatsApp, attach your photos in the chat after the message opens.</p>}
     </form>
   );
 }

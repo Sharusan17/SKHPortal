@@ -44,6 +44,11 @@ const CSS = `
   .ib-when { font-size: 12.5px; color: var(--muted); }
   .ib-state { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); color: var(--muted); }
   .ib-msg { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: var(--ink); line-height: 1.5; }
+  .ib-pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .ib-pics a { display: block; width: 88px; height: 66px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); transition: transform .15s; }
+  .ib-pics a:hover { transform: translateY(-1px); }
+  .ib-pics a:focus-visible { outline: 2px solid #0E7490; outline-offset: 2px; }
+  .ib-pics img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ib-car { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; font-weight: 500; color: #0E7490; }
   .ib-contact { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
   .ib-contact span { user-select: text; color: var(--muted); }
@@ -81,6 +86,15 @@ function Message({ m, onState, busy }) {
           {m.type === "enquiry" && done && <span className="ib-state">Handled</span>}
         </div>
         <p className="ib-msg">{m.message}</p>
+        {m.photos?.length > 0 && (
+          <div className="ib-pics" aria-label={`${m.photos.length} photos from ${m.name}`}>
+            {m.photos.map((id, i) => (
+              <a key={id} href={`/admin/api/dealer/inbox/photo/${id}`} target="_blank" rel="noopener noreferrer" title="Open full size">
+                <img src={`/admin/api/dealer/inbox/photo/${id}`} alt={`Photo ${i + 1} from ${m.name}`} loading="lazy" />
+              </a>
+            ))}
+          </div>
+        )}
         {m.vehicle && (
           <a className="ib-car" href={m.vehicle.url} target="_blank" rel="noopener noreferrer">
             <Car size={14} /> {m.vehicle.name} · £{Number(m.vehicle.price).toLocaleString("en-GB")} <ExternalLink size={12} />

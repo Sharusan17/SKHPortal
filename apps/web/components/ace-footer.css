@@ -15,7 +15,7 @@
 .af-btn.outline { border:1.5px solid rgba(44,212,230,0.6); color:#fff; }
 .af-btn.outline:hover { background: rgba(44,212,230,0.12); }
 
-.af-grid { display:grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap:40px; padding: 52px 0 40px; }
+.af-grid { display:grid; grid-template-columns: 1.3fr .9fr 1.1fr 1.2fr; gap:40px; padding: 52px 0 40px; }
 @media (max-width: 900px){ .af-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px){ .af-grid { grid-template-columns: 1fr; gap:30px; } }
 .af-logo.ace-logo { height: 70px; }
@@ -71,7 +71,10 @@
 html:has(footer.af) { background:#0a0b0d; }
 
 /* Get in touch: email and showroom link in white like the number */
-.af-grid a.af-strong { color:#fff; font-weight:600; overflow-wrap:anywhere; }
+.af-grid a.af-strong { color:#fff; font-weight:600; }
+.af-grid a.af-email { font-size:.9rem; letter-spacing:-.005em; word-break:keep-all; overflow-wrap:normal; }
+.af-grid a.af-find { margin-top:10px; font-size:.92rem; color: var(--af-cyan); }
+.af-grid a.af-find:hover { color:#fff; }
 .af-grid a.af-strong:hover { color: var(--af-cyan); }
 /* phones: logo, line and social buttons centred */
 @media (max-width: 520px){

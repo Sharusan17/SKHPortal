@@ -21,11 +21,12 @@ def test_routes_and_who_can_use_them():
     wi.register(app, fake_db)
     paths = {r.path for r in app.routes}
     for p in ("/api/dealer/inbox", "/api/dealer/inbox/count", "/api/dealer/inbox/enquiry/{enquiry_id}/state",
-              "/api/dealer/inbox/reservation/{reservation_id}/state"):
+              "/api/dealer/inbox/reservation/{reservation_id}/state", "/api/dealer/inbox/photo/{photo_id}"):
         assert p in paths, p
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     assert users.decide(user, "GET", "/api/dealer/inbox", perms) == ("allow", "")
     assert users.decide(user, "GET", "/api/dealer/inbox/count", perms) == ("allow", "")
+    assert users.decide(user, "GET", "/api/dealer/inbox/photo/p1", perms) == ("allow", "")
     eid = "3f0c2a8e-1b2c-4d5e-9f00-123456789abc"
     # Replying to a customer needs no approval...
     assert users.decide(user, "POST", f"/api/dealer/inbox/enquiry/{eid}/state", perms) == ("allow", "")
@@ -55,6 +56,9 @@ CREATE TABLE "{s}"."Reservation" (
   id TEXT PRIMARY KEY, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), ref TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
   email TEXT NOT NULL, phone TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 99, status TEXT NOT NULL DEFAULT 'pending',
   "vehicleId" TEXT NOT NULL REFERENCES "{s}"."Vehicle"(id) ON DELETE CASCADE);
+CREATE TABLE "{s}"."EnquiryPhoto" (
+  id TEXT PRIMARY KEY, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), mime TEXT NOT NULL, data BYTEA NOT NULL,
+  "enquiryId" TEXT NOT NULL REFERENCES "{s}"."Enquiry"(id) ON DELETE CASCADE);
 """
 
 
@@ -116,3 +120,28 @@ def test_no_website_tables(conn, monkeypatch):
     monkeypatch.setenv("WEBSITE_SCHEMA", "no_such_schema")
     assert wi.messages(conn) == {"ready": False, "items": [], "counts": {"ready": False, "open": 0, "by_kind": {}}}
     assert wi.counts(conn)["open"] == 0
+
+
+def test_enquiry_photos(conn):
+    _add(conn, "Enquiry", {"id": "e1", "name": "Sam", "email": "s@x.test", "division": "valuation",
+                           "message": "Valuation request: Sell My Car"})
+    _add(conn, "Enquiry", {"id": "e2", "name": "Ali", "email": "a@x.test", "message": "Hi"})
+    jpeg = b"\xff\xd8\xff\xe0fake-jpeg"
+    _add(conn, "EnquiryPhoto", {"id": "p1", "enquiryId": "e1", "mime": "image/jpeg", "data": jpeg,
+                                "createdAt": "2026-12-01 10:00"})
+    _add(conn, "EnquiryPhoto", {"id": "p2", "enquiryId": "e1", "mime": "image/jpeg", "data": jpeg,
+                                "createdAt": "2026-12-01 10:01"})
+    items = {m["id"]: m for m in wi.messages(conn)["items"]}
+    assert items["e1"]["photos"] == ["p1", "p2"]
+    assert items["e2"]["photos"] == []
+    assert wi.photo(conn, "p1") == ("image/jpeg", jpeg)
+    with pytest.raises(LookupError):
+        wi.photo(conn, "nope")
+
+
+def test_photos_table_missing_is_fine(conn):
+    conn.execute(f'DROP TABLE "{wi.website_schema()}"."EnquiryPhoto"')
+    _add(conn, "Enquiry", {"id": "e1", "name": "Sam", "email": "s@x.test", "message": "Hi"})
+    assert wi.messages(conn)["items"][0]["photos"] == []
+    with pytest.raises(LookupError):
+        wi.photo(conn, "p1")
