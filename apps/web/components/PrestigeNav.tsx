@@ -48,12 +48,14 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
+    document.body.classList.toggle("pn-menu-open", open); // hides the WhatsApp bubble over the menu
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
+      document.body.classList.remove("pn-menu-open");
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
