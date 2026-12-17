@@ -10,7 +10,8 @@ import "./stock.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { absolute: "Browse our stock — ACE Prestige Motors" },
+  title: { absolute: "ACE Prestige Motors" },
+  openGraph: { title: "Browse our stock — ACE Prestige Motors" },
   description:
     "Browse the full ACE Prestige Motors showroom. Hand-picked, 120-point inspected used cars — filter by make, model, body type and price.",
 };

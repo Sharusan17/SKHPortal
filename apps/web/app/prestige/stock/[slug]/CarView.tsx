@@ -168,18 +168,19 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 <span>{car.body}</span>
               </div>
 
+              {/* one panel: status, cash price, and the monthly example underneath */}
               <div className="cv-price">
-                <div>
-                  <strong>{sold ? "Sold" : fmt(car.price)}</strong>
-                  <span>{sold ? "This car has found a new home" : example ? "Example listing, not for sale" : car.status === "RESERVED" ? "Reserved — ask to be next in line" : "Pay in full"}</span>
-                </div>
+                <span className="cv-price-tag">{sold ? "Sold" : example ? "Example listing · not for sale" : car.status === "RESERVED" ? "Reserved" : "Cash price"}</span>
+                <strong className="cv-price-amt">{sold ? "Sold" : fmt(car.price)}</strong>
+                {sold && <span className="cv-price-note">This car has found a new home</span>}
+                {!sold && car.status === "RESERVED" && <span className="cv-price-note">Ask to be next in line</span>}
+                {!sold && car.monthly > 0 && (
+                  <div className="cv-price-mo">
+                    <span><strong>{fmt(car.monthly)}</strong> / month*</span>
+                    <em>Illustrative example</em>
+                  </div>
+                )}
               </div>
-              {!sold && car.monthly > 0 && (
-                <div className="cv-mo">
-                  <strong>{fmt(car.monthly)}<i>*</i></strong>
-                  <span>Per month, illustrative example</span>
-                </div>
-              )}
 
               {stage === "view" && example && (
                 <>

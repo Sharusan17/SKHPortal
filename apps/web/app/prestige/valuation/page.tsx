@@ -9,7 +9,8 @@ import "../ace-pages.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { absolute: "Car valuation: sell or part exchange — ACE Prestige Motors" },
+  title: { absolute: "ACE Prestige Motors" },
+  openGraph: { title: "Car valuation: sell or part exchange — ACE Prestige Motors" },
   description:
     "Get a free, no-obligation valuation from ACE Prestige Motors in Ilford. Sell your car to us or part exchange it against any car in our showroom.",
 };

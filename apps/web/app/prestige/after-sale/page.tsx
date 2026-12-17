@@ -6,7 +6,8 @@ import AfterSaleForm from "./AfterSaleForm";
 import "../ace-pages.css";
 
 export const metadata: Metadata = {
-  title: { absolute: "After sale: warranty, servicing and help — ACE Prestige Motors" },
+  title: { absolute: "ACE Prestige Motors" },
+  openGraph: { title: "After sale: warranty, servicing and help — ACE Prestige Motors" },
   description:
     "Bought a car from ACE Prestige Motors? Warranty, servicing and MOT, and help with your car from our Ilford team.",
 };
