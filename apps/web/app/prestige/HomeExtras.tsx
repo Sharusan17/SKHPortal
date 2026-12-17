@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ACE_ADDRESS, ACE_INSTAGRAM as INSTAGRAM, ACE_PHONE, ACE_TEL } from "@/lib/ace";
 import { InstagramIcon } from "@/components/SocialIcons";
 import type { Vehicle } from "@/lib/cars";
+import { photoProps } from "@/lib/photo";
 
 /* ---------- welcome ---------- */
 // The group photo comes from public/prestige/showroom.jpg (the editor's picture of the cars
@@ -34,7 +35,7 @@ export function Welcome({ groupPhoto, vehicles }: { groupPhoto: string | null; v
           ) : collage.length > 0 ? (
             collage.map((v) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={v.id} src={v.images[0].url} alt={v.images[0].alt ?? v.name} loading="lazy" />
+              <img key={v.id} {...photoProps(v.images[0].url, "(max-width: 900px) 50vw, 25vw", [400, 800])} alt={v.images[0].alt ?? v.name} loading="lazy" decoding="async" />
             ))
           ) : (
             <div className="ph-welcome-empty" aria-hidden="true">ACE</div>

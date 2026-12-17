@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ACE_SHARE_IMAGE } from "@/lib/site";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
 import { getVehicles } from "@/lib/api";
@@ -9,8 +10,10 @@ import "../ace-pages.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { absolute: "ACE Prestige Motors" },
-  openGraph: { title: "Car valuation: sell or part exchange — ACE Prestige Motors" },
+  title: { absolute: "Value my car: sell or part exchange | ACE Prestige Motors" },
+  alternates: { canonical: "/prestige/valuation" },
+  openGraph: { title: "Car valuation: sell or part exchange — ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
+  twitter: { card: "summary_large_image" },
   description:
     "Get a free, no-obligation valuation from ACE Prestige Motors in Ilford. Sell your car to us or part exchange it against any car in our showroom.",
 };

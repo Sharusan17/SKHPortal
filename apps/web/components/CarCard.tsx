@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import { fmt, fmtMiles, isExample, type Vehicle } from "@/lib/cars";
+import { photoProps } from "@/lib/photo";
 
 const MAX_SLIDES = 6;
 
@@ -29,7 +30,7 @@ export default function CarCard({ car }: { car: Vehicle }) {
           <div className="sc-track" style={{ transform: `translateX(-${i * 100}%)` }}>
             {slides.map((img) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={img.id} src={img.url} alt={img.alt ?? car.name} loading="lazy" />
+              <img key={img.id} {...photoProps(img.url, "(max-width: 620px) 92vw, (max-width: 1000px) 46vw, 30vw", [480, 800, 1200])} alt={img.alt ?? car.name} loading="lazy" decoding="async" />
             ))}
           </div>
         ) : (

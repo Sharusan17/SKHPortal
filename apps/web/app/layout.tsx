@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Schibsted_Grotesk, Hanken_Grotesk, Saira_Condensed } from "next/font/google";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 const display = Schibsted_Grotesk({
   subsets: ["latin"],
@@ -22,7 +23,7 @@ const logo = Saira_Condensed({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://skhinc.co.uk"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "SKH Inc — Your car, sorted. Under one roof.",
     template: "%s · SKH Inc",
