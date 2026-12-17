@@ -40,7 +40,7 @@ export default function MobileMenu({ links }: { links: NavLink[] }) {
                 <a key={l.href} href={l.href} onClick={close}>{l.label}</a>
               )
             )}
-            <a className="btn btn-amber" href="tel:07511849893" onClick={close}>Call 07511 849893</a>
+            <a className="btn btn-amber" href="tel:07398984736" onClick={close}>Call 07398 984736</a>
           </nav>
         </div>
       )}

@@ -221,3 +221,15 @@
 .sc-status.example { background: var(--sr-bright); color:#06171a; }
 .cv-example { margin: 4px 0 14px; padding: 12px 14px; border-radius: 10px; background: var(--sr-tint); color: #0b3b46; font-size: .92rem; line-height: 1.5; }
 a.cv-btn { display:flex; align-items:center; justify-content:center; text-decoration:none; }
+
+/* ---- desktop: filters as a flush-left panel joined to the page, stock gets the rest ---- */
+@media (min-width: 961px){
+  .sr-page { padding: 0; }
+  .sr-page > .sr-layout.wrap { width:100%; max-width:none; margin:0; grid-template-columns: 300px minmax(0,1fr); gap:0; align-items:stretch; }
+  .sr-side { top: 84px; max-height: calc(100vh - 84px); gap:0; background:#fff; border-right:1px solid var(--sr-line); padding: 8px 22px 28px; }
+  .sr-side .sr-card { border:none; border-radius:0; padding: 18px 0; background:transparent; }
+  .sr-side .sr-card + .sr-card { border-top:1px solid var(--sr-line); }
+  .sr-results { padding: 28px clamp(20px,2.6vw,40px) 72px; min-width:0; }
+}
+@media (min-width: 1600px){ .sr-grid { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+@media (min-width: 961px){ .sr-crumbs:has(+ .sr-page) .wrap { width:100%; max-width:none; margin:0; padding-left:22px; padding-right:22px; } }

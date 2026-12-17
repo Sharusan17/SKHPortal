@@ -1,0 +1,14 @@
+// ACE Prestige Motors contact details, shared by the ACE pages.
+export const ACE_PHONE = "07398 984736";
+export const ACE_TEL = "tel:07398984736";
+export const ACE_WA_NUMBER = "447398984736";
+export const ACE_WHATSAPP = `https://wa.me/${ACE_WA_NUMBER}`;
+export const ACE_EMAIL = "aceprestigemotors@outlook.com";
+export const ACE_ADDRESS = "Unit E1 11, 17 Fowler Rd, Ilford, IG6 3UJ";
+
+/** A WhatsApp link that opens a chat with the message already typed in. */
+export const waWithText = (text: string) => `${ACE_WHATSAPP}?text=${encodeURIComponent(text)}`;
+
+// TODO: swap in the real Facebook page when it is set up.
+export const ACE_FACEBOOK = "https://www.facebook.com/";
+export const ACE_INSTAGRAM = "https://www.instagram.com/4c3prestigemotors";

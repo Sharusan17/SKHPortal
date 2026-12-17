@@ -227,7 +227,7 @@ export default function Inventory({
                 <p>Our stock changes often. Change the filters, or tell us what you’re after and we’ll find it.</p>
                 <div className="sr-empty-cta">
                   <button className="btn btn-cream" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
-                  <a className="btn btn-amber" href="tel:07511849893">Call 07511 849893</a>
+                  <a className="btn btn-amber" href="tel:07398984736">Call 07398 984736</a>
                 </div>
               </div>
             )}
