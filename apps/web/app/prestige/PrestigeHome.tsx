@@ -60,8 +60,8 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
         </label>
         <label className="ph-field">
           <span className="sr-only">Model</span>
-          <select value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="">Choose model</option>
+          <select value={model} onChange={(e) => setModel(e.target.value)} disabled={!make}>
+            <option value="">{make ? "Any model" : "Choose a make first"}</option>
             {models.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </label>
