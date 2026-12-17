@@ -7,6 +7,7 @@ import Star from "@/components/Star";
 import { Visit, Welcome } from "./HomeExtras";
 import BrandStrip from "./BrandStrip";
 import InstagramGrid, { type InstaPost } from "./InstagramGrid";
+import BodyTypes from "./BodyTypes";
 import { fmt, fmtMiles, stockQuery, type Filters, type Vehicle } from "@/lib/cars";
 
 const PHONE = "07398 984736";
@@ -405,6 +406,7 @@ export default function PrestigeHome({ vehicles, groupPhoto, instagram = [] }: {
       <Welcome groupPhoto={groupPhoto} vehicles={spotlight.slice(0, 6)} />
       <Makes vehicles={vehicles} onPick={(b) => goToStock({ make: b })} />
       <Spotlight cars={spotlight} />
+      <BodyTypes vehicles={vehicles} />
       <Stats vehicles={vehicles} />
       <Band />
       <FinanceAndPx />
