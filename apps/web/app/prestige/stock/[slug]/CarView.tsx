@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import FinanceCalc from "@/components/FinanceCalc";
 import Star from "@/components/Star";
 import CarCard from "@/components/CarCard";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
@@ -314,6 +315,13 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   ))}
                 </div>
               </div>
+
+              {!sold && (
+                <div className="cv-card" id="budget">
+                  <h2 className="cv-h2">Work out a monthly budget</h2>
+                  <FinanceCalc price={car.price} />
+                </div>
+              )}
             </div>
 
             <aside className="cv-aside">
