@@ -69,31 +69,6 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
   );
 }
 
-/* ---------- makes in stock ---------- */
-function Makes({ vehicles, onPick }: { vehicles: Vehicle[]; onPick: (b: string) => void }) {
-  const makes = useMemo(() => {
-    const c: Record<string, number> = {};
-    vehicles.forEach((v) => { c[v.brand] = (c[v.brand] || 0) + 1; });
-    return Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [vehicles]);
-  if (!makes.length) return null;
-  return (
-    <section className="ph-section ph-makes">
-      <div className="wrap">
-        <h2 className="ph-h2">Shop by make</h2>
-        <div className="ph-make-grid">
-          {makes.map(([m, n]) => (
-            <button key={m} className="ph-make" onClick={() => onPick(m)}>
-              <span className="ph-make-name">{m}</span>
-              <span className="ph-make-count">{n} in stock</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ---------- spotlight cards ---------- */
 function SpotlightCard({ car }: { car: Vehicle }) {
   const img = photoOf(car);
@@ -404,7 +379,6 @@ export default function PrestigeHome({ vehicles, groupPhoto, instagram = [] }: {
       <Hero vehicles={vehicles} onSearch={goToStock} />
       <BrandStrip />
       <Welcome groupPhoto={groupPhoto} vehicles={spotlight.slice(0, 6)} />
-      <Makes vehicles={vehicles} onPick={(b) => goToStock({ make: b })} />
       <Spotlight cars={spotlight} />
       <BodyTypes vehicles={vehicles} />
       <Stats vehicles={vehicles} />
