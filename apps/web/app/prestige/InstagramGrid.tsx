@@ -6,12 +6,14 @@ export type InstaPost = { image: string; url: string; alt: string };
 const HANDLE = "@4c3prestigemotors";
 
 // "Follow us on Instagram": two rows of square tiles that open the ACE Instagram.
-// The tiles are our latest Instagram posts (from the backend's /api/instagram, each opening its post).
-// With fewer than 6 posts (no token yet, or Instagram down) they fall back to photos of our own stock.
-export default function InstagramGrid({ vehicles, posts }: { vehicles: Vehicle[]; posts?: InstaPost[] }) {
-  const tiles: InstaPost[] = (posts && posts.length >= 6 ? posts : vehicles.flatMap((v) =>
+// Our latest Instagram posts come first (from the backend's /api/instagram, each opening its post);
+// photos of our own stock fill the rest of the grid, so it stays full while the account is new
+// (or shows only stock if Instagram is down).
+export default function InstagramGrid({ vehicles, posts = [] }: { vehicles: Vehicle[]; posts?: InstaPost[] }) {
+  const stock: InstaPost[] = vehicles.flatMap((v) =>
     v.images.slice(0, 2).map((img) => ({ image: img.url, url: ACE_INSTAGRAM, alt: v.name }))
-  )).filter((t) => t.image).slice(0, 16);
+  );
+  const tiles: InstaPost[] = [...posts, ...stock].filter((t) => t.image).slice(0, 16);
   if (tiles.length < 6) return null;
   return (
     <section className="ph-ig" aria-labelledby="insta-title">
