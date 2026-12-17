@@ -53,13 +53,13 @@
 .pn-menu { position: absolute; left: 0; right: 0; top: 100%; height: 100vh; height: 100dvh; background: #0a0b0d; overflow-y: auto; border-top: 1px solid var(--pn-line); }
 .pn-menu[hidden] { display: none; }
 .pn-menu-in { display: flex; flex-direction: column; padding-top: 12px; padding-bottom: 32px; }
-.pn-menu-in > a { display: flex; align-items: center; justify-content: space-between; padding: 18px 4px; border-bottom: 1px solid var(--pn-line);
-  font: 700 1.35rem var(--font-display); color: #fff; animation: pn-in .3s ease both; }
-.pn-menu-in > a i { font-style: normal; color: var(--pn-cyan); font-size: 1.4rem; }
+.pn-menu-in > a { display: flex; align-items: center; justify-content: space-between; padding: 13px 4px; border-bottom: 1px solid var(--pn-line);
+  font: 700 1.06rem var(--font-display); color: #fff; animation: pn-in .3s ease both; }
+.pn-menu-in > a i { font-style: normal; color: var(--pn-cyan); font-size: 1.15rem; }
 .pn-menu-in > a.on { color: var(--pn-cyan); }
-.pn-menu-cta { display: grid; gap: 10px; margin-top: 24px; }
-.pn-cta.big { height: 54px; font-size: 1rem; }
-.pn-ghost { display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.25); color: #fff; font: 700 1rem var(--font-body); }
+.pn-menu-cta { display: grid; gap: 10px; margin-top: 20px; }
+.pn-cta.big { height: 48px; font-size: .95rem; }
+.pn-ghost { display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.25); color: #fff; font: 700 .95rem var(--font-body); }
 .pn-menu-note { color: rgba(240,244,246,0.55); font-size: .85rem; text-align: center; margin: 20px 0 0; }
 @keyframes pn-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
@@ -90,4 +90,7 @@
 .pn-strip-in .pn-social { display:inline-grid; gap:0; flex:none; place-items:center; width:26px; height:26px; border-radius:50%; border:1px solid rgba(44,212,230,0.45); color:#2CD4E6; transition: background .15s, color .15s; }
 .pn-strip-in .pn-social:hover { background:#2CD4E6; color:#06171a; }
 .pn-menu-social { display:flex; gap:12px; margin-top:16px; }
-.pn-menu-social a { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px; height:46px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); color:#fff; font-weight:600; }
+.pn-menu-social a { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px; height:44px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); color:#fff; font-weight:600; font-size:.92rem; }
+
+/* the WhatsApp bubble would sit over the menu buttons */
+body.pn-menu-open .af-float { display:none; }
