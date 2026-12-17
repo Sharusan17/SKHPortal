@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ACE_SHARE_IMAGE } from "@/lib/site";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
 import { ACE_EMAIL, ACE_PHONE, ACE_TEL, ACE_WHATSAPP } from "@/lib/ace";
@@ -6,8 +7,10 @@ import AfterSaleForm from "./AfterSaleForm";
 import "../ace-pages.css";
 
 export const metadata: Metadata = {
-  title: { absolute: "ACE Prestige Motors" },
-  openGraph: { title: "After sale: warranty, servicing and help — ACE Prestige Motors" },
+  title: { absolute: "After sale: warranty, servicing and MOT | ACE Prestige Motors" },
+  alternates: { canonical: "/prestige/after-sale" },
+  openGraph: { title: "After sale: warranty, servicing and help — ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
+  twitter: { card: "summary_large_image" },
   description:
     "Bought a car from ACE Prestige Motors? Warranty, servicing and MOT, and help with your car from our Ilford team.",
 };

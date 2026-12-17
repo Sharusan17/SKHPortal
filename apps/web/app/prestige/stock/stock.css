@@ -264,3 +264,28 @@ a.cv-btn { display:flex; align-items:center; justify-content:center; text-decora
   .sr-msort:focus-within { border-color: var(--sr-accent); box-shadow: 0 0 0 3px rgba(6,182,212,0.18); }
   .sr-side .sr-sortcard { display:none; }  /* sort lives in the bar on phones */
 }
+
+/* ---- phone bar on car pages: price + WhatsApp + Call, slides up once the price box is off screen ---- */
+.cv-mbar { display:none; }
+@media (max-width:960px){
+  .cv-mbar { display:grid; grid-template-columns: minmax(0,1fr) auto auto; align-items:center; gap:8px;
+    position:fixed; left:0; right:0; bottom:0; z-index:115; padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.97); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-top:1px solid var(--sr-line); box-shadow:0 -8px 24px rgba(18,19,23,.10);
+    transform: translateY(110%); transition: transform .28s cubic-bezier(.2,.7,.2,1); }
+  .cv-mbar.on { transform:none; }
+  .cv-mbar-price { display:flex; flex-direction:column; align-items:flex-start; min-width:0; background:none; border:0; padding:0 4px; text-align:left; cursor:pointer; color:inherit; font:inherit; }
+  .cv-mbar-price span { font-size:12px; color:#5d6470; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cv-mbar-price strong { font-size:19px; font-weight:800; line-height:1.15; }
+  .cv-mbar-btn { display:inline-flex; align-items:center; gap:6px; height:44px; padding:0 16px; border-radius:999px; font-weight:700; font-size:15px; text-decoration:none; transition: transform .15s ease, background .15s ease; }
+  .cv-mbar-btn:active { transform: scale(.96); }
+  .cv-mbar-btn.wa { background:#25D366; color:#fff; }
+  .cv-mbar-btn.wa:hover { background:#1EBE5A; }
+  .cv-mbar-btn.call { background:#121317; color:#fff; }
+  .cv-mbar-btn.call:hover { background:#2CD4E6; color:#121317; }
+  /* the floating chat button would sit on top of the bar */
+  body:has(.cv-mbar) .af-float { display:none; }
+  body:has(.cv-mbar) .af { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media (max-width:380px){ .cv-mbar-btn { padding:0 12px; font-size:14px; } .cv-mbar-btn.call svg { display:none; } }
+@media (prefers-reduced-motion: reduce){ .cv-mbar { transition:none; } }

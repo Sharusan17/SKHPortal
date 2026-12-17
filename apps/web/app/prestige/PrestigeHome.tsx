@@ -9,6 +9,7 @@ import BrandStrip from "./BrandStrip";
 import InstagramGrid, { type InstaPost } from "./InstagramGrid";
 import BodyTypes from "./BodyTypes";
 import { fmt, fmtMiles, stockQuery, type Filters, type Vehicle } from "@/lib/cars";
+import { photoProps } from "@/lib/photo";
 
 const PHONE = "07398 984736";
 const TEL = "tel:07398984736";
@@ -31,7 +32,7 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
     <section className="ph-hero" data-enter>
       {bg ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="ph-hero-img" src={bg} alt={lead?.name ?? ""} />
+        <img className="ph-hero-img" {...photoProps(bg, "100vw", [800, 1200, 1600, 2000])} alt={lead?.name ?? ""} fetchPriority="high" />
       ) : (
         <div className="ph-hero-beams" aria-hidden="true" />
       )}
@@ -77,7 +78,7 @@ function SpotlightCard({ car }: { car: Vehicle }) {
       <div className="ph-card-photo">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt={car.images[0]?.alt ?? car.name} loading="lazy" />
+          <img {...photoProps(img, "(max-width: 620px) 86vw, (max-width: 1000px) 46vw, (max-width: 1279px) 32vw, 25vw", [480, 800, 1200])} alt={car.images[0]?.alt ?? car.name} loading="lazy" decoding="async" />
         ) : (
           <div className="ph-card-blank"><Star variant="silver" size={54} /></div>
         )}
@@ -255,7 +256,7 @@ function Stats({ vehicles }: { vehicles: Vehicle[] }) {
           <div className="ph-stat-pic">
             {pics[i + 1] ?? pics[i] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={pics[i + 1] ?? pics[i]} alt="" loading="lazy" />
+              <img {...photoProps((pics[i + 1] ?? pics[i])!, "(max-width: 900px) 50vw, 25vw", [400, 800])} alt="" loading="lazy" decoding="async" />
             ) : (
               <div className="ph-stat-mark"><Star variant="silver" size={90} /></div>
             )}

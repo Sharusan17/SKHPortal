@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Star from "@/components/Star";
 import CarCard from "@/components/CarCard";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import { fmt, fmtMiles, isExample, stockQuery, type Vehicle } from "@/lib/cars";
+import { photoProps, sized } from "@/lib/photo";
+import { ACE_TEL, waWithText } from "@/lib/ace";
+import { WaIcon } from "@/components/AceFooter";
 import { createReservation, createEnquiry } from "@/lib/api";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
@@ -34,6 +37,15 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // phone bar: shown once the price box has scrolled out of view
+  const [boxGone, setBoxGone] = useState(false);
+  useEffect(() => {
+    const box = document.getElementById("cv-box");
+    if (!box || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setBoxGone(!e.isIntersecting), { rootMargin: "-70px 0px 0px 0px" });
+    io.observe(box);
+    return () => io.disconnect();
+  }, []);
 
   const sold = car.status === "SOLD";
   const example = isExample(car);
@@ -123,7 +135,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               <div className="cv-stage">
                 {hasImages ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={images[active].url} alt={images[active].alt ?? car.name} />
+                  <img {...photoProps(images[active].url, "(max-width: 1000px) 100vw, 62vw", [800, 1200, 1600])} alt={images[active].alt ?? car.name} fetchPriority={active === 0 ? "high" : undefined} />
                 ) : (
                   <PlaceholderPhoto label={car.name} />
                 )}
@@ -149,7 +161,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                       aria-label={`Photo ${i + 1}`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img.url} alt="" />
+                      <img src={sized(img.url, 240)} alt="" loading="lazy" decoding="async" />
                     </button>
                   ))}
                 </div>
@@ -333,6 +345,21 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
           )}
         </div>
       </section>
+
+      {/* phones and tablets: price, WhatsApp and Call stay at the bottom while reading */}
+      <div className={"cv-mbar" + (boxGone && stage === "view" ? " on" : "")} aria-hidden={!boxGone}>
+        <button className="cv-mbar-price" onClick={() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" })} tabIndex={boxGone ? 0 : -1}>
+          <span>{car.name}</span>
+          <strong>{sold ? "Sold" : fmt(car.price)}</strong>
+        </button>
+        <a className="cv-mbar-btn wa" href={waWithText(example ? `Hi, I'm interested in a car like the ${car.name}.` : `Hi, I'm interested in the ${car.year} ${car.name} (${fmt(car.price)}).`)} target="_blank" rel="noopener noreferrer" tabIndex={boxGone ? 0 : -1}>
+          <WaIcon size={18} /> WhatsApp
+        </a>
+        <a className="cv-mbar-btn call" href={ACE_TEL} tabIndex={boxGone ? 0 : -1} aria-label="Call 07398 984736">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
+          Call
+        </a>
+      </div>
     </>
   );
 }

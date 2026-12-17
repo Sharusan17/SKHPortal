@@ -72,3 +72,16 @@
 .ap-photo-add span { font-size:1.6rem; line-height:1; }
 .ap-photo-add:hover { border-color:#0E7490; background:#E0F7FA; }
 .ap-photo-add:focus-visible { outline:2px solid #0E7490; outline-offset:2px; }
+
+/* ---- 404 ---- */
+.ap:has(.ap-404) { padding-bottom:0; }
+.ap-404 { padding: clamp(72px,12vw,140px) 0 clamp(64px,10vw,120px); min-height: 52vh; }
+.ap-404-links { display:flex; flex-wrap:wrap; gap:10px; margin-top:28px; }
+.ap-404-btn { display:inline-flex; align-items:center; height:48px; padding:0 22px; border-radius:999px; font-weight:700; text-decoration:none;
+  color:#fff; border:1px solid rgba(255,255,255,.28); transition: transform .15s ease, background .15s ease, border-color .15s ease; }
+.ap-404-btn:hover { border-color:#2CD4E6; transform: translateY(-2px); }
+.ap-404-btn:active { transform: scale(.97); }
+.ap-404-btn.solid { background:#2CD4E6; border-color:#2CD4E6; color:#0b0b0c; }
+.ap-404-btn.solid:hover { background:#5fe1ef; }
+.ap-404-contact { font-size:.95rem; }
+.ap-404-contact a { color:#2CD4E6; font-weight:600; }
