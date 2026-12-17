@@ -73,8 +73,8 @@ html:has(footer.af) { background:#0a0b0d; }
 /* Get in touch: email and showroom link in white like the number */
 .af-grid a.af-strong { color:#fff; font-weight:600; }
 .af-grid a.af-email { font-size:inherit; letter-spacing:-.005em; word-break:keep-all; overflow-wrap:normal; }
-.af-grid a.af-find { margin-top:10px; font-size:inherit; color:#fff; }
-.af-grid a.af-find:hover { color: var(--af-cyan); }
+.af-grid a.af-find { margin-top:10px; font-size:inherit; color: var(--af-cyan); }
+.af-grid a.af-find:hover { color:#fff; }
 .af-grid a.af-strong:hover { color: var(--af-cyan); }
 /* phones: logo, line and social buttons centred */
 @media (max-width: 520px){
