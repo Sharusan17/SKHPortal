@@ -76,7 +76,7 @@ export function Visit() {
             </div>
             <a className="ph-insta" href={INSTAGRAM} target="_blank" rel="noopener noreferrer">
               <span className="ph-insta-ic"><InstagramIcon size={22} /></span>
-              <span><strong>Follow us on Instagram</strong>@4c3prestigemotors · new arrivals first</span>
+              <span><strong>Follow us on Instagram</strong>ACE Prestige Motors</span>
             </a>
           </div>
         </div>

@@ -107,6 +107,7 @@ function SpotlightCard({ car }: { car: Vehicle }) {
         )}
         {car.status === "RESERVED" && <span className="ph-badge">Reserved</span>}
         {car.slug.startsWith("example-") && car.status !== "RESERVED" && <span className="ph-badge">Example</span>}
+        <span className="ph-card-cta" aria-hidden="true">View car <span>→</span></span>
       </div>
       <div className="ph-card-body">
         <h3 className="ph-card-name">{car.name}</h3>
@@ -233,14 +234,7 @@ function Spotlight({ cars }: { cars: Vehicle[] }) {
           <h2 className="ph-h2">In the spotlight</h2>
           <Link className="ph-outline" href="/prestige/stock">All stock</Link>
         </div>
-        {cars.length ? (
-          <>
-            <SpotlightCarousel cars={cars} />
-            {cars.some((c) => c.monthly > 0) && (
-              <p className="ph-fine">*Monthly figures are illustrative examples only and not a financial promotion.</p>
-            )}
-          </>
-        ) : (
+        {!cars.length && (
           <div className="ph-empty">
             <Star variant="silver" size={48} />
             <h3>New stock arriving soon</h3>
@@ -249,6 +243,19 @@ function Spotlight({ cars }: { cars: Vehicle[] }) {
           </div>
         )}
       </div>
+      {cars.length > 0 && (
+        <>
+          {/* the row runs the full width of the screen, past the page margin */}
+          <div className="ph-car-wide">
+            <SpotlightCarousel cars={cars} />
+          </div>
+          {cars.some((c) => c.monthly > 0) && (
+            <div className="wrap">
+              <p className="ph-fine">*Monthly figures are illustrative examples only and not a financial promotion.</p>
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }
