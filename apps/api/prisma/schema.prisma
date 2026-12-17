@@ -74,9 +74,24 @@ model Enquiry {
   vehicleId String?
   vehicle   Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
 
+  photos    EnquiryPhoto[]
+
   @@index([createdAt])
   @@index([status])
   @@index([division])
+}
+
+// Photos a customer attaches to an enquiry (e.g. their car for a valuation). Kept private:
+// the website never serves them; the dealer kit reads them from the shared database.
+model EnquiryPhoto {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  enquiryId String
+  enquiry   Enquiry  @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  mime      String
+  data      Bytes
+
+  @@index([enquiryId])
 }
 
 // ── £99 reservations on a vehicle ──────────────────────────

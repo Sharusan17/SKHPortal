@@ -5,6 +5,9 @@ shared database, the same schema listings.py publishes cars into. This module re
 dealer kit and changes only their status: an enquiry is "new" or "done"; a reservation is
 "pending", "confirmed" or "cancelled".
 
+Customers may attach photos to an enquiry (website table "EnquiryPhoto"); the inbox lists their ids
+and serves them at /api/dealer/inbox/photo/{id}, so they are only visible inside the dealer kit.
+
 Routes sit under /api/dealer/inbox. Reading is open to users; changing a status is a reply to a
 customer, not a change to the books, so users with the dealer area switched on do it straight
 away (see users.decide).
@@ -12,6 +15,7 @@ away (see users.decide).
 from __future__ import annotations
 
 from fastapi import Depends, HTTPException
+from fastapi.responses import Response
 
 from listings import website_schema
 
@@ -40,6 +44,31 @@ def ready(conn) -> bool:
     return bool(r and r["a"] and r["b"])
 
 
+def _photos_ready(conn) -> bool:
+    r = conn.execute("SELECT to_regclass(?) AS a", (_t("EnquiryPhoto"),)).fetchone()
+    return bool(r and r["a"])
+
+
+def _photo_ids(conn) -> dict[str, list[str]]:
+    """Photo ids per enquiry, oldest first (the website adds them in the order the customer chose)."""
+    if not _photos_ready(conn):
+        return {}
+    out: dict[str, list[str]] = {}
+    for r in conn.execute(f'SELECT id, "enquiryId" AS eid FROM {_t("EnquiryPhoto")} ORDER BY "createdAt", id').fetchall():
+        out.setdefault(r["eid"], []).append(r["id"])
+    return out
+
+
+def photo(conn, photo_id: str) -> tuple[str, bytes]:
+    """One customer photo (mime type, bytes). Only ever served to the dealer kit."""
+    if not _photos_ready(conn):
+        raise LookupError("Photo not found.")
+    r = conn.execute(f'SELECT mime, data FROM {_t("EnquiryPhoto")} WHERE id = ?', (photo_id,)).fetchone()
+    if not r:
+        raise LookupError("Photo not found.")
+    return r["mime"], bytes(r["data"])
+
+
 def _kind(division: str | None, vehicle_id: str | None) -> str:
     d = (division or "general").lower()
     if d in ("valuation", "aftersale"):
@@ -66,6 +95,7 @@ def _enquiries(conn) -> list[dict]:
         f'e.status, e."vehicleId" AS vehicle_id, v.name AS v_name, v.slug AS v_slug, v.price AS v_price '
         f'FROM {_t("Enquiry")} e LEFT JOIN {_t("Vehicle")} v ON v.id = e."vehicleId"'
     ).fetchall()
+    pics = _photo_ids(conn)
     out = []
     for r in rows:
         kind = _kind(r["division"], r["vehicle_id"])
@@ -74,6 +104,7 @@ def _enquiries(conn) -> list[dict]:
             "created_at": _when(r["created"]), "name": r["name"], "email": r["email"], "phone": r["phone"],
             "message": r["message"], "status": r["status"] or "new",
             "open": (r["status"] or "new") == "new", "vehicle": _vehicle(r),
+            "photos": pics.get(r["id"], []),
         })
     return out
 
@@ -93,6 +124,7 @@ def _reservations(conn) -> list[dict]:
             "message": f"£{r['amount']} reservation on {car} (ref {r['ref']}).",
             "ref": r["ref"], "amount": r["amount"], "status": r["status"] or "pending",
             "open": (r["status"] or "pending") == "pending", "vehicle": _vehicle(r),
+            "photos": [],
         })
     return out
 
@@ -165,6 +197,12 @@ def register(app, db) -> None:
     @app.get("/api/dealer/inbox/count")
     def get_inbox_count(conn=Depends(db)):
         return counts(conn)
+
+    @app.get("/api/dealer/inbox/photo/{photo_id}")
+    def get_inbox_photo(photo_id: str, conn=Depends(db)):
+        mime, data = run(photo, conn, photo_id)
+        # private: the browser may keep it, shared caches may not
+        return Response(content=data, media_type=mime, headers={"Cache-Control": "private, max-age=86400"})
 
     @app.post("/api/dealer/inbox/enquiry/{enquiry_id}/state")
     def post_enquiry_state(enquiry_id: str, body: dict, conn=Depends(db)):

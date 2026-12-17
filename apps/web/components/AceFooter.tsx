@@ -66,13 +66,14 @@ export default function AceFooter() {
               <span>Sunday</span><strong>10:00–16:00</strong>
             </p>
             <p className="af-muted">Unit E1 11, 17 Fowler Rd, Ilford, IG6 3UJ · Nationwide delivery</p>
+            <Link className="af-strong af-find" href="/prestige#visit">Find the showroom →</Link>
           </div>
 
           <div>
             <h3>Get in touch</h3>
             <a className="af-phone" href={TEL}>{PHONE}</a>
-            <a className="af-strong" href={`mailto:${ACE_EMAIL}`}>{ACE_EMAIL}</a>
-            <Link className="af-strong" href="/prestige#visit">Find the showroom</Link>
+            {/* break only after the @ on narrow screens, never mid-word */}
+            <a className="af-strong af-email" href={`mailto:${ACE_EMAIL}`}>{ACE_EMAIL.split("@")[0]}<wbr />@{ACE_EMAIL.split("@")[1]}</a>
           </div>
         </div>
 

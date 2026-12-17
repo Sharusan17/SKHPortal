@@ -30,6 +30,8 @@ export type EnquiryInput = {
   division?: string;
   message: string;
   vehicleId?: string;
+  /** Optional photos as data URLs (JPEG), already shrunk on the device. */
+  photos?: string[];
 };
 
 export async function createEnquiry(input: EnquiryInput): Promise<void> {

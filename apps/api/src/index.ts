@@ -15,6 +15,8 @@ const origins = (process.env.CORS_ORIGIN ?? "")
   .filter(Boolean);
 
 app.use(cors(origins.length ? { origin: origins } : undefined));
+// Enquiries may carry up to 6 shrunk photos, so they get a bigger body limit; everything else keeps the default.
+app.use("/api/enquiries", express.json({ limit: "15mb" }));
 app.use(express.json());
 
 app.get("/health", (_req, res) => {
