@@ -47,7 +47,9 @@ def test_kind():
 # ---------------------------------------------------------------- database
 
 SITE_SQL = """
-CREATE TABLE "{s}"."Vehicle" (id TEXT PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, price INTEGER NOT NULL);
+CREATE TYPE "{s}"."VehicleStatus" AS ENUM ('AVAILABLE', 'RESERVED', 'SOLD');
+CREATE TABLE "{s}"."Vehicle" (id TEXT PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, price INTEGER NOT NULL,
+  status "{s}"."VehicleStatus" NOT NULL DEFAULT 'AVAILABLE', "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT now());
 CREATE TABLE "{s}"."Enquiry" (
   id TEXT PRIMARY KEY, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), name TEXT NOT NULL, email TEXT NOT NULL,
   phone TEXT, division TEXT NOT NULL DEFAULT 'general', message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new',
@@ -145,3 +147,48 @@ def test_photos_table_missing_is_fine(conn):
     assert wi.messages(conn)["items"][0]["photos"] == []
     with pytest.raises(LookupError):
         wi.photo(conn, "p1")
+
+
+def _status(conn, vid):
+    return conn.execute(f'SELECT status::text AS s FROM "{wi.website_schema()}"."Vehicle" WHERE id = ?',
+                        (vid,)).fetchone()["s"]
+
+
+def test_enquiry_statuses(conn):
+    _add(conn, "Vehicle", {"id": "v1", "slug": "golf-1", "name": "VW Golf", "price": 9000})
+    for i, st in enumerate(["new", "replied", "viewing", "sold", "lost", "done"], start=1):
+        _add(conn, "Enquiry", {"id": f"e{i}", "name": "Pat", "email": "p@x.test", "message": "Hi", "status": st,
+                               "createdAt": f"2026-12-0{i} 10:00"})
+    open_ids = {m["id"] for m in wi.messages(conn)["items"]}
+    assert open_ids == {"e1", "e2", "e3"}
+    assert {m["id"] for m in wi.messages(conn, show="done")["items"]} == {"e4", "e5", "e6"}
+    assert wi.counts(conn)["open"] == 1  # only the new one counts for the badge
+    items = {m["id"]: m for m in wi.messages(conn, show="all")["items"]}
+    assert items["e6"]["status_label"] == "Replied"  # legacy done reads as replied
+    assert items["e2"]["status_label"] == "Replied"
+    wi.set_enquiry(conn, "e1", "sold")
+    assert wi.counts(conn)["open"] == 0
+    with pytest.raises(ValueError):
+        wi.set_enquiry(conn, "e1", "archived")
+
+
+def test_reservation_keeps_car_in_step(conn):
+    _add(conn, "Vehicle", {"id": "v2", "slug": "golf-2", "name": "VW Polo", "price": 7000})
+    for rid, st in (("r2", "pending"), ("r3", "confirmed")):
+        _add(conn, "Reservation", {"id": rid, "ref": f"SKH-{rid}", "name": "Kim", "email": "k@x.test",
+                                   "phone": "07000000000", "vehicleId": "v2", "status": st})
+    _add(conn, "Reservation", {"id": "r4", "ref": "SKH-r4", "name": "Kim", "email": "k@x.test",
+                               "phone": "07000000000", "vehicleId": "v2", "status": "pending"})
+    wi.set_reservation(conn, "r2", "confirmed")
+    assert _status(conn, "v2") == "RESERVED"
+    wi.set_reservation(conn, "r2", "cancelled")  # r3 still holds the car
+    assert _status(conn, "v2") == "RESERVED"
+    wi.set_reservation(conn, "r3", "cancelled")
+    wi.set_reservation(conn, "r4", "cancelled")
+    assert _status(conn, "v2") == "AVAILABLE"
+
+    conn.execute(f'UPDATE "{wi.website_schema()}"."Vehicle" SET status = ?::"{wi.website_schema()}"."VehicleStatus" WHERE id = ?', ("SOLD", "v2"))
+    _add(conn, "Reservation", {"id": "r5", "ref": "SKH-r5", "name": "Kim", "email": "k@x.test",
+                               "phone": "07000000000", "vehicleId": "v2", "status": "pending"})
+    wi.set_reservation(conn, "r5", "confirmed")
+    assert _status(conn, "v2") == "SOLD"  # a sold car is never changed by a reservation

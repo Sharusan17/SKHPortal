@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { EyeOff, Globe, Save, Send } from "lucide-react";
+import { Copy, EyeOff, ExternalLink, Globe, Save, Send } from "lucide-react";
 import { api } from "../../api.js";
 import {
   Alert, Badge, Button, Card, Field, Input, MoneyInput, Select, Textarea, Toggle, useAction, useLoad,
 } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { ukDate } from "../../format.js";
+import { ListingChips } from "./ListingChips.jsx";
 
 const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured"];
 const str = (v) => (v === null || v === undefined ? "" : String(v));
@@ -20,11 +21,20 @@ function formFrom(l) {
 export default function CarListing({ car, onPhotos }) {
   const { version, refresh } = useApp();
   const load = useLoad(() => api.get(`/admin/api/dealer/listings/${car.id}`), [car.id, version]);
+  // This car's website numbers (views, enquiries, days in stock). Optional: the car page works without them.
+  const stats = useLoad(() => api.get("/admin/api/dealer/listings/stats").catch(() => null), [car.id, version]);
   const [form, setForm] = useState(null);
   const [act, busy] = useAction();
+  const [copied, setCopied] = useState(false);
   const l = load.data;
+  const stat = stats.data?.cars?.[car.id];
 
   useEffect(() => { if (l) setForm(formFrom(l)); }, [l]);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
 
   if (!l || !form) return <Card title="Website" icon={Globe}><p className="muted">Loading…</p></Card>;
 
@@ -33,7 +43,16 @@ export default function CarListing({ car, onPhotos }) {
   const opts = (list, blank) => [{ value: "", label: blank }, ...list.map((o) => ({ value: o, label: o }))];
   const body = () => ({ ...form });
 
-  const after = (res) => { if (res) { load.reload(); refresh(); } };
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin + l.url);
+      setCopied(true);
+    } catch {
+      window.prompt("Copy this link:", window.location.origin + l.url);
+    }
+  };
+
+  const after = (res) => { if (res) { load.reload(); stats.reload(); refresh(); } };
   const save = async () => after(await act(() => api.patch(`/admin/api/dealer/listings/${car.id}`, body())));
   const publish = async () => after(await act(() => api.post(`/admin/api/dealer/listings/${car.id}/publish`, body())));
   const unpublish = async () => {
@@ -57,9 +76,24 @@ export default function CarListing({ car, onPhotos }) {
             on Show sold cars), with no way to reserve it.</Alert>
         )}
         {l.published && (
-          <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-            <span className="small muted">Live since {ukDate(l.published_at)}.</span>
-            {l.url && <a className="small" href={l.url} target="_blank" rel="noreferrer">View on the website</a>}
+          <div className="stack-sm">
+            <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+              <span className="small muted">Live since {ukDate(l.published_at)}.</span>
+              {l.url && (
+                <a className="btn btn-secondary btn-sm" href={l.url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink size={16} /><span>View on website</span>
+                </a>
+              )}
+              {l.url && (
+                <Button size="sm" icon={Copy} onClick={copyLink}>{copied ? "Copied" : "Copy link"}</Button>
+              )}
+            </div>
+            {stat && (
+              <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                <ListingChips stat={stat} />
+                {stat.days_in_stock != null && !l.sold && <span className="small muted">{stat.days_in_stock} days in stock</span>}
+              </div>
+            )}
           </div>
         )}
 

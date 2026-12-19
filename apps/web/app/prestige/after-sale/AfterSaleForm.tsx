@@ -2,11 +2,15 @@
 
 import { useState } from "react";
 import { createEnquiry } from "@/lib/api";
-import { ACE_PHONE, waWithText } from "@/lib/ace";
+import { useAce } from "@/components/AceSettingsProvider";
+import { waLink } from "@/lib/ace-settings";
 
 const TOPICS = ["Warranty claim", "Book a service or MOT", "Question about my car", "Paperwork or finance"];
 
 export default function AfterSaleForm() {
+  const ace = useAce();
+  const ACE_PHONE = ace.phone;
+  const waWithText = (t: string) => waLink(ace, t);
   const [f, setF] = useState({ topic: TOPICS[0], reg: "", bought: "", details: "", name: "", phone: "", email: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

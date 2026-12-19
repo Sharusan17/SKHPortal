@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ACE_ADDRESS, ACE_INSTAGRAM as INSTAGRAM, ACE_PHONE, ACE_TEL } from "@/lib/ace";
+import { ACE_ADDRESS } from "@/lib/ace";
+import { useAce } from "@/components/AceSettingsProvider";
+import { splitHours } from "@/lib/ace-settings";
 import { InstagramIcon } from "@/components/SocialIcons";
 import type { Vehicle } from "@/lib/cars";
 import { photoProps } from "@/lib/photo";
@@ -48,6 +50,9 @@ export function Welcome({ groupPhoto, vehicles }: { groupPhoto: string | null; v
 
 /* ---------- showroom map + Instagram ---------- */
 export function Visit() {
+  const ace = useAce();
+  const { phone: ACE_PHONE, tel: ACE_TEL, instagram: INSTAGRAM } = ace;
+  const hours = [ace.hoursWeekday, ace.hoursSunday].map((h) => splitHours(h).join(" "));
   const q = encodeURIComponent(`ACE Prestige Motors, ${ACE_ADDRESS}`);
   return (
     <section className="ph-section ph-visit" id="visit">
@@ -69,7 +74,7 @@ export function Visit() {
             </div>
             <div>
               <h3>Opening hours</h3>
-              <p>Mon–Sat 08:00–20:00<br />Sunday 10:00–16:00</p>
+              <p>{hours[0]}<br />{hours[1]}</p>
             </div>
             <div className="ph-visit-btns">
               <a className="ph-solid" href={`https://www.google.com/maps/dir/?api=1&destination=${q}`} target="_blank" rel="noopener noreferrer">Get directions</a>

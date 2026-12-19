@@ -1,12 +1,14 @@
 import Link from "next/link";
 import PrestigeNav from "./PrestigeNav";
 import AceFooter from "./AceFooter";
-import { ACE_PHONE, ACE_TEL, ACE_WHATSAPP } from "@/lib/ace";
+import { getAceSettings } from "@/lib/ace-settings-server";
 import "@/app/prestige/prestige.css";
 import "@/app/prestige/ace-pages.css";
 
 // The "page not found" page: a dead link or a sold car's old address still leads somewhere useful.
-export default function AceNotFound({ car = false }: { car?: boolean }) {
+export default async function AceNotFound({ car = false }: { car?: boolean }) {
+  const ace = await getAceSettings();
+  const { phone: ACE_PHONE, tel: ACE_TEL, whatsapp: ACE_WHATSAPP } = ace;
   return (
     <>
       <PrestigeNav />

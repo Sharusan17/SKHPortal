@@ -298,3 +298,8 @@ a.cv-btn { display:flex; align-items:center; justify-content:center; text-decora
 .sc-reserve:hover { background:#15803D; transform: translateY(-1px); }
 .sc-reserve:active { transform: scale(.98); }
 .sc-reserve:focus-visible { outline:2px solid #15803D; outline-offset:2px; }
+/* Price reduced / Just arrived (set from the dealer kit) */
+.sc-status.cut { background:#E5484D; color:#fff; }
+.sc-status.new { background:#2CD4E6; color:#06171a; }
+.sc-box.price span s { text-decoration-thickness:1.5px; color:#cfdadd; }
+.cv-split-cash span s { text-decoration-thickness:1.5px; }

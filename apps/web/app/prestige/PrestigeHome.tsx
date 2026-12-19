@@ -9,11 +9,10 @@ import { Visit, Welcome } from "./HomeExtras";
 import BrandStrip from "./BrandStrip";
 import InstagramGrid, { type InstaPost } from "./InstagramGrid";
 import BodyTypes from "./BodyTypes";
-import { fmt, fmtMiles, stockQuery, type Filters, type Vehicle } from "@/lib/cars";
+import { useAce } from "@/components/AceSettingsProvider";
+import { fmt, fmtMiles, isJustArrived, priceCut, stockQuery, type Filters, type Vehicle } from "@/lib/cars";
 import { photoProps } from "@/lib/photo";
 
-const PHONE = "07398 984736";
-const TEL = "tel:07398984736";
 
 const photoOf = (v?: Vehicle) => v?.images[0]?.url;
 
@@ -85,6 +84,8 @@ function SpotlightCard({ car }: { car: Vehicle }) {
         )}
         {car.status === "RESERVED" && <span className="ph-badge">Reserved</span>}
         {car.slug.startsWith("example-") && car.status !== "RESERVED" && <span className="ph-badge">Example</span>}
+        {car.status === "AVAILABLE" && priceCut(car) && <span className="ph-badge cut">Price reduced</span>}
+        {car.status === "AVAILABLE" && !priceCut(car) && isJustArrived(car) && <span className="ph-badge new">Just arrived</span>}
         <span className="ph-card-cta" aria-hidden="true">View car <span>→</span></span>
       </div>
       <div className="ph-card-body">
@@ -98,7 +99,7 @@ function SpotlightCard({ car }: { car: Vehicle }) {
         </ul>
         <span className="ph-divider" aria-hidden="true">///</span>
         <div className="ph-card-foot">
-          <strong className="ph-price">{fmt(car.price)}</strong>
+          <strong className="ph-price">{priceCut(car) && <s className="ph-was">{fmt(priceCut(car)!)}</s>}{fmt(car.price)}</strong>
           {car.monthly > 0 ? (
             <span className="ph-monthly"><strong>{fmt(car.monthly)}</strong><em>/ month*</em></span>
           ) : (
@@ -205,6 +206,7 @@ function SpotlightCarousel({ cars }: { cars: Vehicle[] }) {
 }
 
 function Spotlight({ cars }: { cars: Vehicle[] }) {
+  const { phone: PHONE, tel: TEL } = useAce();
   return (
     <section className="ph-section" id="stock">
       <div className="wrap">
@@ -270,6 +272,7 @@ function Stats({ vehicles }: { vehicles: Vehicle[] }) {
 
 /* ---------- brand band ---------- */
 function Band() {
+  const { phone: PHONE, tel: TEL } = useAce();
   return (
     <section className="ph-band" id="services">
       <div className="wrap ph-band-inner">
@@ -317,6 +320,7 @@ function FinanceAndPx() {
 
 /* ---------- reviews ---------- */
 function Reviews() {
+  const { phone: PHONE, tel: TEL } = useAce();
   // Placeholder quotes carried over from the previous page: replace with real reviews.
   const quotes: [string, string, string][] = [
     ["Spotless on collection", "Car was clearly valeted properly and the finance side was painless.", "Danielle R."],

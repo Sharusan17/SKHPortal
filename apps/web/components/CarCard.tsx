@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
-import { fmt, fmtMiles, isExample, type Vehicle } from "@/lib/cars";
+import { fmt, fmtMiles, isExample, isJustArrived, priceCut, type Vehicle } from "@/lib/cars";
 import { photoProps } from "@/lib/photo";
 
 const MAX_SLIDES = 6;
@@ -13,6 +13,8 @@ export default function CarCard({ car }: { car: Vehicle }) {
   const sold = car.status === "SOLD";
   const reserved = car.status === "RESERVED";
   const example = isExample(car);
+  const was = priceCut(car);
+  const fresh = isJustArrived(car);
   const slides = car.images.slice(0, MAX_SLIDES);
   const [i, setI] = useState(0);
   const href = `/prestige/stock/${car.slug}`;
@@ -48,7 +50,9 @@ export default function CarCard({ car }: { car: Vehicle }) {
         <span className="sc-loc">Ilford</span>
         {(sold || reserved) && <span className={"sc-status" + (sold ? " sold" : "")}>{sold ? "Sold" : "Reserved"}</span>}
         {example && !sold && !reserved && <span className="sc-status example">Example</span>}
-        {car.featured && !example && !sold && !reserved && <span className="sc-status feat">Featured</span>}
+        {!sold && !reserved && was && <span className="sc-status cut">Price reduced</span>}
+        {!sold && !reserved && !was && fresh && <span className="sc-status new">Just arrived</span>}
+        {car.featured && !example && !sold && !reserved && !was && !fresh && <span className="sc-status feat">Featured</span>}
       </div>
       <div className="sc-strap">{[car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ")}</div>
       <div className="sc-body">
@@ -65,7 +69,7 @@ export default function CarCard({ car }: { car: Vehicle }) {
         <div className="sc-boxes">
           <div className="sc-box price">
             <strong>{sold ? "Sold" : fmt(car.price)}</strong>
-            <span>{sold ? "No longer available" : "Pay in full"}</span>
+            <span>{sold ? "No longer available" : was ? <>Was <s>{fmt(was)}</s></> : "Pay in full"}</span>
           </div>
           {!sold && car.monthly > 0 ? (
             <div className="sc-box mo">

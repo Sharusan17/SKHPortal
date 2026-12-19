@@ -209,7 +209,7 @@ def who(conn, auth: admin_auth.Auth, email: str | None) -> dict | None:
 
 # Pages a user sees (the rest are hidden and refused).
 USER_PAGES = ["home", "stock", "invoices", "expenses", "flags", "reports",
-              "dealer", "inbox", "buy", "customers", "deliveries", "aftersales"]
+              "dealer", "inbox", "website", "buy", "customers", "deliveries", "aftersales"]
 
 # Reads a user may make. Everything else under /api/ is refused for users.
 _USER_READS = [
@@ -242,7 +242,7 @@ _USER_WRITES = [
     ("POST", r"/api/invoices/\d+/(regenerate|void|payments|credit-notes|refunds)", "invoices"),
     ("DELETE", r"/api/payments/\d+", "invoices"),
     ("POST", r"/api/dealer/.*", "dealer"), ("PATCH", r"/api/dealer/.*", "dealer"),
-    ("DELETE", r"/api/dealer/.*", "dealer"),
+    ("DELETE", r"/api/dealer/.*", "dealer"), ("PUT", r"/api/dealer/website/settings", "dealer"),
 ]
 
 # Admin-only, whatever the method.
@@ -302,6 +302,7 @@ _WHAT = [  # (method, pattern, words) for a readable summary
     ("POST", r"/api/invoices/(\d+)/credit-notes", "Raise a credit note on invoice"),
     ("POST", r"/api/invoices/(\d+)/refunds", "Record a refund on invoice"),
     ("DELETE", r"/api/payments/(\d+)", "Remove payment"),
+    ("PUT", r"/api/dealer/website/settings", "Change the website's settings"),
 ]
 
 
