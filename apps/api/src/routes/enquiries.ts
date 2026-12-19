@@ -1,5 +1,8 @@
 import { Router } from "express";
 import { prisma } from "../db";
+import { sendAlert } from "../alerts";
+
+const KIND: Record<string, string> = { valuation: "Valuation request", aftersale: "Aftersale request", sourcing: "Car sourcing request", car: "Car enquiry" };
 
 const router = Router();
 
@@ -52,6 +55,21 @@ router.post("/", async (req, res) => {
       },
     });
     res.status(201).json({ id: enquiry.id, createdAt: enquiry.createdAt, photos: parsed.length });
+    // Email the dealer (only if alerts are set up); never holds up the customer.
+    const car = vehicleId ? await prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { name: true, price: true } }).catch(() => null) : null;
+    const kind = KIND[enquiry.division] ?? (car ? "Car enquiry" : "Website enquiry");
+    void sendAlert(
+      `${kind} from ${name}`,
+      [
+        ["Name", name],
+        ["Phone", phone],
+        ["Email", email],
+        ["Car", car ? `${car.name} (£${car.price.toLocaleString("en-GB")})` : undefined],
+        ["Photos", parsed.length || undefined],
+      ],
+      message,
+      email,
+    );
   } catch (err) {
     console.error("POST /api/enquiries failed:", err);
     res.status(500).json({ error: "Could not save enquiry" });

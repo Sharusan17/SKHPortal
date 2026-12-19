@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createEnquiry } from "@/lib/api";
 import { useAce } from "@/components/AceSettingsProvider";
 import { waLink } from "@/lib/ace-settings";
+import SentPanel from "@/components/SentPanel";
 
 const TOPICS = ["Warranty claim", "Book a service or MOT", "Question about my car", "Paperwork or finance"];
 
@@ -46,14 +47,17 @@ export default function AfterSaleForm() {
   if (sent) {
     return (
       <div className="ap-card">
-        <h2>Thanks, we’ve got it</h2>
-        <div className="ap-done">
-          <strong>Your message is with the team.</strong>
-          We’ll call you back on {f.phone}. If you have photos or a video, send them on WhatsApp with your message.
-        </div>
-        <div className="ap-actions">
-          <a className="ap-btn wa" href={waWithText(sent)} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
-        </div>
+        <SentPanel
+          title="Thanks, we’ve got it"
+          steps={[
+            "The team reads your message.",
+            `We call you back on ${f.phone}.`,
+            "We book the car in, or sort it over the phone if we can.",
+          ]}
+          actions={<a className="ap-btn wa" href={waWithText(sent)} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>}
+        >
+          Your message is with the team. If you have photos or a video, send them on WhatsApp too.
+        </SentPanel>
       </div>
     );
   }

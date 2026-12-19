@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import FinanceCalc from "@/components/FinanceCalc";
-import Star from "@/components/Star";
+import SentPanel from "@/components/SentPanel";
 import CarCard from "@/components/CarCard";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import { fmt, fmtMiles, isExample, isJustArrived, priceCut, stockQuery, type Vehicle } from "@/lib/cars";
@@ -266,15 +266,22 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               )}
 
               {stage === "reserved" && (
-                <div className="cd-success cv-form">
-                  <Star variant="cream" size={44} />
-                  <h2 className="cd-title">Reserved. Nicely done.</h2>
-                  <p className="cd-sub">We’ve provisionally held the <strong>{car.name}</strong> for you. A member of the team will call shortly to confirm.</p>
-                  <div className="cd-ref">Reference <strong>{ref}</strong></div>
-                  <div className="cd-actions">
-                    <a className="cv-btn solid" href={ace.tel}>Call us now</a>
-                    <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
-                  </div>
+                <div className="cv-form">
+                  <SentPanel
+                    title="Reserved. Nicely done."
+                    reference={ref ?? undefined}
+                    steps={[
+                      "We call you to confirm, usually the same day.",
+                      "We take your £99 deposit, fully refundable, and agree a viewing or collection time.",
+                      "Pay the balance when you collect and drive away.",
+                    ]}
+                    actions={<>
+                      <a className="cv-btn solid" href={ace.tel}>Call us now</a>
+                      <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
+                    </>}
+                  >
+                    We’ve held the <strong>{car.name}</strong> for you, so nobody else can reserve it.
+                  </SentPanel>
                 </div>
               )}
 
@@ -295,14 +302,21 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               )}
 
               {stage === "enquired" && (
-                <div className="cd-success cv-form">
-                  <Star variant="cream" size={44} />
-                  <h2 className="cd-title">Enquiry sent. Thank you.</h2>
-                  <p className="cd-sub">Thanks {form.name || "there"}. We’ve got your enquiry about the <strong>{car.name}</strong> and will be in touch shortly.</p>
-                  <div className="cd-actions">
-                    <a className="cv-btn solid" href={ace.tel}>Call us now</a>
-                    <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
-                  </div>
+                <div className="cv-form">
+                  <SentPanel
+                    title="Enquiry sent. Thank you."
+                    steps={[
+                      "We reply by phone, WhatsApp or email, usually the same day.",
+                      "We answer your questions and can send a walk-round video.",
+                      "Book a viewing, or reserve it online for £99.",
+                    ]}
+                    actions={<>
+                      <a className="cv-btn solid" href={ace.tel}>Call us now</a>
+                      <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
+                    </>}
+                  >
+                    Thanks {form.name.split(" ")[0] || "there"}. We’ve got your enquiry about the <strong>{car.name}</strong>.
+                  </SentPanel>
                 </div>
               )}
             </aside>
