@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { inPreview, useAce } from "./AceSettingsProvider";
@@ -43,30 +43,11 @@ export default function AceTopBars() {
     };
   }, [pathname]);
 
-  // The menu bar is fixed to the top of the window. These bars sit above it in the page, so the menu
-  // starts below them and slides up to the top as they scroll away (--ace-bars: what's still showing).
-  const barsRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = barsRef.current;
-    const root = document.documentElement;
-    if (!el) return;
-    const update = () => root.style.setProperty("--ace-bars", `${Math.max(0, el.offsetHeight - window.scrollY)}px`);
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    window.addEventListener("scroll", update, { passive: true });
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("scroll", update);
-      root.style.setProperty("--ace-bars", "0px");
-    };
-  }, []);
-
   const link = ace.announcementLink;
   const external = /^https?:\/\//.test(link);
 
   return (
-    <div ref={barsRef} className="ace-bars">
+    <>
       {owner && (
         <div className="aot" role="region" aria-label="Owner toolbar">
           <div className="wrap aot-in">
@@ -95,6 +76,6 @@ export default function AceTopBars() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
