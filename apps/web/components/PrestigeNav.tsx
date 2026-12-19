@@ -77,8 +77,9 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
 
   return (
     <>
-    {/* holds the header's full height in the page, so the header shrinking on scroll never moves the content */}
-    <div className="pn-space" aria-hidden="true" />
+    {/* sticky frame that keeps the header's full height in the page, so the header shrinking on
+        scroll never moves the content; the announcement and owner bars above it scroll away normally */}
+    <div className="pn-wrap">
     <header className={"pn" + (scrolled ? " pn-scrolled" : "") + (open ? " pn-open" : "")}>
       <div className="pn-strip">
         <div className="wrap pn-strip-in">
@@ -142,6 +143,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
         </nav>
       </div>
     </header>
+    </div>
     </>
   );
 }
