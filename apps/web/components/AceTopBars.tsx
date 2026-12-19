@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAce } from "./AceSettingsProvider";
+import { inPreview, useAce } from "./AceSettingsProvider";
 import "./ace-topbars.css";
 
 type Owner = { name: string; carId: number | null };
@@ -18,6 +18,8 @@ export default function AceTopBars() {
 
   useEffect(() => {
     let dead = false;
+    // the dealer kit's preview shows the site as customers see it: no owner toolbar
+    if (inPreview()) return;
     (async () => {
       try {
         const me = await fetch("/admin/api/auth/me", { credentials: "same-origin", cache: "no-store" });

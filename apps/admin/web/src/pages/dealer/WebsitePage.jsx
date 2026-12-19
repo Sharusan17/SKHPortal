@@ -127,7 +127,23 @@ function ResetLink({ field, form, defaults, set }) {
   );
 }
 
-function Preview({ version }) {
+function Preview({ version, draft }) {
+  const frameRef = useRef(null);
+  // Send the unsaved settings to the website in the frame, so every change shows as you make it.
+  // The website asks for them when it loads ("ace-preview-ready") and gets them again on each change.
+  const send = () => {
+    const w = frameRef.current?.contentWindow;
+    if (w) w.postMessage({ type: "ace-preview", settings: draft }, window.location.origin);
+  };
+  useEffect(send, [JSON.stringify(draft)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const on = (e) => {
+      if (e.origin === window.location.origin && e.source === frameRef.current?.contentWindow
+        && e.data?.type === "ace-preview-ready") send();
+    };
+    window.addEventListener("message", on);
+    return () => window.removeEventListener("message", on);
+  });
   const [view, setView] = useState("desktop");
   const [path, setPath] = useState("/prestige");
   const boxRef = useRef(null);
@@ -165,14 +181,14 @@ function Preview({ version }) {
           <div className="web-frame-bar"><i /><i /><i /><span>skhinc.co.uk{path}</span></div>
           <div ref={boxRef} className={`web-frame-box ${view}`}>
             {view === "desktop" ? (
-              <iframe key={src} title="Website preview" src={src}
+              <iframe ref={frameRef} key={src} title="Website preview" src={src}
                 style={{ width: 1280, height: 620 / scale, transform: `scale(${scale})` }} />
             ) : (
-              <iframe key={src} title="Website preview (phone)" src={src} />
+              <iframe ref={frameRef} key={src} title="Website preview (phone)" src={src} />
             )}
           </div>
         </div>
-        <span className="small muted"><RotateCw size={12} style={{ verticalAlign: "-1px" }} /> Refreshes after you save. You're signed in, so the website shows your owner bar too.</span>
+        <span className="small muted"><RotateCw size={12} style={{ verticalAlign: "-1px" }} /> Changes show here as you make them. Customers see them once you save.</span>
       </div>
     </Card>
   );
@@ -380,7 +396,7 @@ export default function WebsitePage() {
         </div>
 
         <div className="web-side">
-          <Preview version={version} />
+          <Preview version={version} draft={payloadOf(form, announcementOn)} />
         </div>
       </div>
 
