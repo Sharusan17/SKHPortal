@@ -10,15 +10,23 @@ the website, so a user's save waits for an admin's approval (see users._USER_WRI
 """
 from __future__ import annotations
 
+import json
 import re
+from datetime import date
 
 from fastapi import Depends, HTTPException
 
 from listings import website_schema
 
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+# Opening hours: each day [open, close] as "HH:MM", or null when closed. Stored as JSON text.
+DEFAULT_HOURS = {d: ["08:00", "20:00"] for d in DAYS[:6]} | {"sun": ["10:00", "16:00"]}
+ANNOUNCEMENT_STYLES = ("dark", "cyan", "red")
+MAX_CLOSED_DATES = 40
+
 DEFAULTS = {
-    "hours_weekday": "Mon–Sat 08:00–20:00",
-    "hours_sunday": "Sun 10:00–16:00",
+    "hours": json.dumps(DEFAULT_HOURS, separators=(",", ":")),
+    "closed_dates": "[]",  # JSON list of {"date": "YYYY-MM-DD", "note": "Christmas Day"}
     "phone": "07398 984736",
     "email": "aceprestigemotors@outlook.com",
     "whatsapp": "07398 984736",
@@ -28,14 +36,19 @@ DEFAULTS = {
     "youtube": "",
     "announcement": "",
     "announcement_link": "",
+    "announcement_style": "dark",
+    "announcement_from": "",  # YYYY-MM-DD, or "" for straight away
+    "announcement_until": "",  # YYYY-MM-DD (last day shown), or "" for no end
 }
 LABELS = {
-    "hours_weekday": "Weekday hours", "hours_sunday": "Sunday hours", "phone": "Phone", "email": "Email",
+    "hours": "Opening hours", "closed_dates": "Closed dates", "phone": "Phone", "email": "Email",
     "whatsapp": "WhatsApp", "instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok",
     "youtube": "YouTube", "announcement": "Announcement", "announcement_link": "Announcement link",
+    "announcement_style": "Announcement colour", "announcement_from": "Announcement start",
+    "announcement_until": "Announcement end",
 }
 LINKS = ("instagram", "facebook", "tiktok", "youtube")
-REQUIRED = ("hours_weekday", "hours_sunday", "phone", "email")  # the website can't show these blank
+REQUIRED = ("hours", "phone", "email")  # the website can't show these blank
 MAX_LENGTH = 200
 MAX_ANNOUNCEMENT = 160
 
@@ -43,6 +56,68 @@ _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 _PHONE = re.compile(r"[0-9+ ]+")
 _HTTPS = re.compile(r"https://\S{3,}")
 _PATH = re.compile(r"/(?!/)\S*")  # a page on the website: starts with one slash
+_TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _date(v: str, label: str) -> str:
+    if not _DATE.fullmatch(v):
+        raise ValueError(f"{label} must be a date.")
+    try:
+        date.fromisoformat(v)
+    except ValueError:
+        raise ValueError(f"{label} isn't a real date.") from None
+    return v
+
+
+def _clean_hours(v: str) -> str:
+    """Opening hours sent as JSON: every day open/close times, or null for closed."""
+    try:
+        h = json.loads(v)
+    except ValueError:
+        raise ValueError("The opening hours didn't come through properly. Reload the page and try again.") from None
+    if not isinstance(h, dict) or set(h) != set(DAYS):
+        raise ValueError("Opening hours need an entry for every day of the week.")
+    out = {}
+    for d in DAYS:
+        day = h[d]
+        if day is None:
+            out[d] = None
+            continue
+        if not (isinstance(day, list) and len(day) == 2 and all(isinstance(t, str) and _TIME.fullmatch(t) for t in day)):
+            raise ValueError(f"Pick an opening and closing time for {d.title()}, or mark it closed.")
+        if day[0] >= day[1]:
+            raise ValueError(f"On {d.title()} the closing time must be after the opening time.")
+        out[d] = day
+    if all(v is None for v in out.values()):
+        raise ValueError("At least one day must be open.")
+    return json.dumps(out, separators=(",", ":"))
+
+
+def _clean_closed(v: str) -> str:
+    """Holiday closures sent as JSON: [{"date": "YYYY-MM-DD", "note": "..."}], sorted, no repeats."""
+    try:
+        items = json.loads(v or "[]")
+    except ValueError:
+        raise ValueError("The closed dates didn't come through properly. Reload the page and try again.") from None
+    if not isinstance(items, list):
+        raise ValueError("Closed dates must be a list.")
+    if len(items) > MAX_CLOSED_DATES:
+        raise ValueError(f"Keep it to {MAX_CLOSED_DATES} closed dates or fewer. Remove ones that have passed.")
+    seen, out = set(), []
+    for it in items:
+        if not isinstance(it, dict):
+            raise ValueError("Each closed date needs a date.")
+        d = _date(str(it.get("date") or "").strip(), "Each closed date")
+        note = str(it.get("note") or "").strip()
+        if len(note) > 60:
+            raise ValueError("Keep each closed date's note to 60 characters.")
+        if d in seen:
+            continue
+        seen.add(d)
+        out.append({"date": d, "note": note})
+    out.sort(key=lambda x: x["date"])
+    return json.dumps(out, separators=(",", ":"))
 
 
 def _table() -> str:
@@ -70,7 +145,7 @@ def clean(data: dict) -> dict:
         if not isinstance(raw, str):
             raise ValueError(f"{label} must be text.")
         v = raw.strip()
-        limit = MAX_ANNOUNCEMENT if key == "announcement" else MAX_LENGTH
+        limit = MAX_ANNOUNCEMENT if key == "announcement" else 4000 if key in ("hours", "closed_dates") else MAX_LENGTH
         if len(v) > limit:
             raise ValueError(f"{label} must be {limit} characters or fewer.")
         if not v and key in REQUIRED:
@@ -83,7 +158,19 @@ def clean(data: dict) -> dict:
             raise ValueError(f"{label} must be a full link starting https://, or left blank.")
         if v and key == "announcement_link" and not (_PATH.fullmatch(v) or _HTTPS.fullmatch(v)):
             raise ValueError("The announcement link must be a page on the website (starting /) or a full https:// link.")
+        if key == "hours":
+            v = _clean_hours(v)
+        elif key == "closed_dates":
+            v = _clean_closed(v)
+        elif key == "announcement_style" and v not in ANNOUNCEMENT_STYLES:
+            raise ValueError("Pick dark, cyan or red for the announcement colour.")
+        elif key in ("announcement_from", "announcement_until") and v:
+            v = _date(v, label)
         out[key] = v
+    start = out.get("announcement_from", "")
+    end = out.get("announcement_until", "")
+    if start and end and end < start:
+        raise ValueError("The announcement's end date must be on or after its start date.")
     return out
 
 

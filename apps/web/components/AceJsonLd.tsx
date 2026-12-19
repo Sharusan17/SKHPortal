@@ -7,7 +7,7 @@ import { SITE_URL } from "@/lib/site";
 export const ACE_BUSINESS_ID = `${SITE_URL}/prestige#dealer`;
 
 export function aceBusiness(s: AceSettings = DEFAULT_SETTINGS) {
-  const hours = hoursForGoogle([s.hoursWeekday, s.hoursSunday]);
+  const hours = hoursForGoogle(s);
   return {
     "@type": "AutoDealer",
     "@id": ACE_BUSINESS_ID,
@@ -25,7 +25,8 @@ export function aceBusiness(s: AceSettings = DEFAULT_SETTINGS) {
       postalCode: "IG6 3UJ",
       addressCountry: "GB",
     },
-    ...(hours.length ? { openingHoursSpecification: hours } : {}),
+    openingHoursSpecification: hours.regular,
+    ...(hours.special.length ? { specialOpeningHoursSpecification: hours.special } : {}),
     sameAs: [s.instagram, s.facebook, s.tiktok, s.youtube].filter(Boolean),
     priceRange: "££££",
   };

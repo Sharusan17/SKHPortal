@@ -29,7 +29,7 @@ export default function AceFooter() {
     { href: ace.youtube, label: "YouTube", icon: <YouTubeIcon size={20} /> },
     { href: ace.instagram, label: "Instagram", icon: <InstagramIcon size={18} /> },
   ].filter((x) => x.href);
-  const hours = [ace.hoursWeekday, ace.hoursSunday].map(splitHours);
+  const hours = ace.hoursLines.map(splitHours);
   return (
     <footer className="af">
       <AceJsonLd settings={ace} />

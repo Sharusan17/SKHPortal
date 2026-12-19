@@ -5,6 +5,7 @@ import {
   ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench, Inbox,
 } from "lucide-react";
 import { api } from "./api.js";
+import aceMark from "./assets/ace-mark.png";
 import { Badge, Select, useLoad } from "./components/ui.jsx";
 import { AppCtx } from "./context.js";
 import { currentPage, interceptLinks, navigate } from "./router.js";
@@ -48,7 +49,8 @@ const ACCOUNTS_PAGES = [
 const DEALER_PAGES = [
   { id: "dealer", label: "Home", icon: LayoutGrid, Component: DealerHomePage },
   { id: "inbox", label: "Website Inbox", icon: Inbox, Component: InboxPage },
-  { id: "website", label: "Website", icon: Globe, Component: WebsitePage },
+  // Website settings: opened from the ACE logo in the top bar, not listed in the sidebar.
+  { id: "website", label: "Website", icon: Globe, Component: WebsitePage, hidden: true },
   { id: "stock", label: "Stock Book", icon: Car, Component: StockPage },
   { id: "invoices", label: "Create Invoice", icon: ReceiptPoundSterling, Component: InvoicesPage },
   { id: "buy", label: "Cars to Buy", icon: Calculator, Component: BuyPage },
@@ -210,7 +212,7 @@ function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, 
       <SideSwitch side={side} />
 
       <nav className="nav" aria-label="Main">
-        {navPages.filter((p) => allowed(me, p.id)).map((p) => (
+        {navPages.filter((p) => !p.hidden && allowed(me, p.id)).map((p) => (
           <a key={p.id} href={`/admin/${p.id}`} className={page === p.id ? "active" : ""}
             aria-current={page === p.id ? "page" : undefined}>
             <p.icon size={18} />
@@ -458,10 +460,12 @@ function Dashboard() {
               )}
             </a>
             <Reminders />
-            <a href="/prestige" target="_blank" rel="noopener noreferrer" className="icon-square top-link"
-              aria-label="Open website" title="Open the ACE website (new tab)">
-              <Globe size={18} />
-            </a>
+            {allowed(me, "website") && (
+              <a href="/admin/website" className={`icon-square top-link ace-top ${page === "website" ? "active" : ""}`}
+                aria-label="Website" title="Website: settings and preview" aria-current={page === "website" ? "page" : undefined}>
+                <img src={aceMark} alt="" width={38} height={38} />
+              </a>
+            )}
             <a href="/admin/users" className={`icon-square top-link ${page === "users" ? "active" : ""}`}
               aria-label={isAdmin ? "Users and your account" : "Your account"} title={isAdmin ? "Users and your account" : "Your account"}
               aria-current={page === "users" ? "page" : undefined}>

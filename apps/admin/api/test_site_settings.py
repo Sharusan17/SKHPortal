@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import uuid
 
+import json
+
 import pytest
 from fastapi import FastAPI
 
@@ -32,11 +34,20 @@ def test_clean_accepts_and_trims():
     ({"instagram": "http://insecure.example"}, "https://"),
     ({"youtube": "www.youtube.com/x"}, "https://"),
     ({"announcement": "x" * 161}, "160"),
-    ({"hours_weekday": "x" * 201}, "200"),
+    ({"facebook": "https://" + "x" * 200}, "200"),
     ({"phone": ""}, "can't be blank"),
     ({"announcement_link": "//evil.example"}, "announcement link"),
     ({"announcement_link": "javascript:alert(1)"}, "announcement link"),
-    ({"hours_sunday": 5}, "must be text"),
+    ({"email": 5}, "must be text"),
+    ({"hours": "not json"}, "didn't come through"),
+    ({"hours": '{"mon":["08:00","20:00"]}'}, "every day"),
+    ({"hours": json.dumps({**ss.DEFAULT_HOURS, "sat": ["20:00", "08:00"]})}, "closing time must be after"),
+    ({"hours": json.dumps({**ss.DEFAULT_HOURS, "tue": ["8am", "20:00"]})}, "Pick an opening"),
+    ({"hours": json.dumps({d: None for d in ss.DAYS})}, "At least one day"),
+    ({"closed_dates": '[{"date": "2026-02-30"}]'}, "real date"),
+    ({"closed_dates": '[{"date": "25/12/2026"}]'}, "must be a date"),
+    ({"announcement_style": "green"}, "dark, cyan or red"),
+    ({"announcement_from": "2026-12-27", "announcement_until": "2026-12-20"}, "end date"),
 ])
 def test_clean_rejects(data, text):
     with pytest.raises(ValueError, match=text):
@@ -109,3 +120,13 @@ def test_not_set_up_yet(conn, monkeypatch):
     assert ss.current(conn) == ss.DEFAULTS
     with pytest.raises(ValueError):
         ss.save(conn, {"phone": "07000 111222"})
+
+
+def test_hours_and_closed_dates_are_normalised():
+    hours = {**ss.DEFAULT_HOURS, "sun": None}
+    out = ss.clean({"hours": json.dumps(hours, indent=2)})
+    assert json.loads(out["hours"]) == hours and " " not in out["hours"]
+    closed = ss.clean({"closed_dates": json.dumps([
+        {"date": "2026-12-26", "note": " Boxing Day "}, {"date": "2026-12-25", "note": "Christmas Day"},
+        {"date": "2026-12-25", "note": "again"}])})["closed_dates"]
+    assert json.loads(closed) == [{"date": "2026-12-25", "note": "Christmas Day"}, {"date": "2026-12-26", "note": "Boxing Day"}]

@@ -387,3 +387,6 @@
 .ph-badge.new { background:#2CD4E6; color:#06171a; }
 .ph-card-photo .ph-badge + .ph-badge { top:44px; }
 .ph-was { font-size:.62em; font-weight:600; opacity:.55; margin-right:8px; vertical-align:middle; }
+
+/* holiday closures under the opening hours */
+.ph-closures { display:flex; flex-direction:column; gap:2px; margin-top:8px; font-size:.92rem; font-weight:600; color:#E5484D; }

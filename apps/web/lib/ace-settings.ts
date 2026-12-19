@@ -3,9 +3,21 @@
 // looks the same as before until something is changed.
 import { ACE_ADDRESS } from "./ace";
 
+export type Day = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+export const DAY_KEYS: Day[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const DAY_SHORT: Record<Day, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+const DAY_LONG: Record<Day, string> = {
+  mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday",
+};
+
+/** Each day's [open, close] ("HH:MM"), or null when closed. */
+export type Week = Record<Day, [string, string] | null>;
+export type ClosedDate = { date: string; note: string }; // date "YYYY-MM-DD"
+
 export type AceSettings = {
-  hoursWeekday: string; // e.g. "Mon–Sat 08:00–20:00"
-  hoursSunday: string; // e.g. "Sun 10:00–16:00"
+  week: Week;
+  hoursLines: string[]; // grouped for display, e.g. ["Mon–Sat 08:00–20:00", "Sun 10:00–16:00"]
+  closedDates: ClosedDate[]; // holiday closures, today onwards
   phone: string; // as shown, e.g. "07398 984736"
   tel: string; // tel: link
   email: string;
@@ -15,14 +27,18 @@ export type AceSettings = {
   facebook: string; // "" hides the icon
   tiktok: string;
   youtube: string;
-  announcement: string; // "" = no announcement bar
+  announcement: string; // "" = no announcement bar (also "" outside its start/end dates)
   announcementLink: string;
+  announcementStyle: "dark" | "cyan" | "red";
   address: string;
 };
 
+const DEFAULT_WEEK: Week = {
+  mon: ["08:00", "20:00"], tue: ["08:00", "20:00"], wed: ["08:00", "20:00"], thu: ["08:00", "20:00"],
+  fri: ["08:00", "20:00"], sat: ["08:00", "20:00"], sun: ["10:00", "16:00"],
+};
+
 const DEFAULTS = {
-  hours_weekday: "Mon–Sat 08:00–20:00",
-  hours_sunday: "Sun 10:00–16:00",
   phone: "07398 984736",
   email: "aceprestigemotors@outlook.com",
   whatsapp: "07398 984736",
@@ -32,7 +48,67 @@ const DEFAULTS = {
   youtube: "",
   announcement: "",
   announcement_link: "",
+  announcement_style: "dark",
+  announcement_from: "",
+  announcement_until: "",
 };
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function parseWeek(raw: unknown): Week {
+  try {
+    const h = typeof raw === "string" ? JSON.parse(raw) : null;
+    if (!h || typeof h !== "object") return DEFAULT_WEEK;
+    const out = {} as Week;
+    for (const d of DAY_KEYS) {
+      const v = h[d];
+      out[d] = Array.isArray(v) && v.length === 2 && TIME.test(v[0]) && TIME.test(v[1]) ? [v[0], v[1]] : null;
+    }
+    return DAY_KEYS.some((d) => out[d]) ? out : DEFAULT_WEEK;
+  } catch {
+    return DEFAULT_WEEK;
+  }
+}
+
+function parseClosed(raw: unknown, today: string): ClosedDate[] {
+  try {
+    const list = typeof raw === "string" ? JSON.parse(raw) : [];
+    return (Array.isArray(list) ? list : [])
+      .filter((x) => x && typeof x.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date >= today)
+      .map((x) => ({ date: x.date, note: typeof x.note === "string" ? x.note : "" }));
+  } catch {
+    return [];
+  }
+}
+
+/** Days with the same hours side by side become one line: "Mon–Sat 08:00–20:00", "Sun Closed". */
+export function weekLines(week: Week): string[] {
+  const label = (d: Day) => (week[d] ? `${week[d]![0]}–${week[d]![1]}` : "Closed");
+  const lines: string[] = [];
+  let i = 0;
+  while (i < DAY_KEYS.length) {
+    let j = i;
+    while (j + 1 < DAY_KEYS.length && label(DAY_KEYS[j + 1]) === label(DAY_KEYS[i])) j++;
+    const days = i === j ? DAY_SHORT[DAY_KEYS[i]] : `${DAY_SHORT[DAY_KEYS[i]]}–${DAY_SHORT[DAY_KEYS[j]]}`;
+    lines.push(`${days} ${label(DAY_KEYS[i])}`);
+    i = j + 1;
+  }
+  return lines;
+}
+
+/** Today's date, time and weekday in the UK, whatever the visitor's or server's own clock zone. */
+export function ukNow(at = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23",
+    })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  );
+  const day = String(parts.weekday).toLowerCase().slice(0, 3) as Day;
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, day };
+}
 
 /** A UK number as typed ("07398 984736", "+44 7398...") to digits with the country code. */
 export function intlNumber(n: string): string {
@@ -42,16 +118,24 @@ export function intlNumber(n: string): string {
   return d;
 }
 
-export function toSettings(raw: Record<string, string> = {}): AceSettings {
+export function toSettings(raw: Record<string, string> = {}, at = new Date()): AceSettings {
   const v = (k: keyof typeof DEFAULTS) => {
     const x = raw[k];
     return typeof x === "string" && x.trim() !== "" ? x.trim() : DEFAULTS[k];
   };
   const phone = v("phone");
   const waNumber = intlNumber(v("whatsapp"));
+  const week = parseWeek(raw.hours);
+  const today = ukNow(at).date;
+  // the announcement only shows between its start and end dates (UK dates, both days included)
+  const from = v("announcement_from");
+  const until = v("announcement_until");
+  const showing = (!from || today >= from) && (!until || today <= until);
+  const style = v("announcement_style");
   return {
-    hoursWeekday: v("hours_weekday"),
-    hoursSunday: v("hours_sunday"),
+    week,
+    hoursLines: weekLines(week),
+    closedDates: parseClosed(raw.closed_dates, today),
     phone,
     tel: `tel:${phone.replace(/[^\d+]/g, "")}`,
     email: v("email"),
@@ -61,8 +145,9 @@ export function toSettings(raw: Record<string, string> = {}): AceSettings {
     facebook: v("facebook"),
     tiktok: v("tiktok"),
     youtube: v("youtube"),
-    announcement: v("announcement"),
+    announcement: showing ? v("announcement") : "",
     announcementLink: v("announcement_link"),
+    announcementStyle: style === "cyan" || style === "red" ? style : "dark",
     address: ACE_ADDRESS,
   };
 }
@@ -74,23 +159,41 @@ export const waLink = (s: AceSettings, text: string) => `${s.whatsapp}?text=${en
 
 /** "Mon–Sat 08:00–20:00" -> ["Mon–Sat", "08:00–20:00"]: label and times, for the footer's two columns. */
 export function splitHours(line: string): [string, string] {
-  const m = line.match(/^(.*?)\s+(\d.*|closed.*)$/i);
-  return m ? [m[1], m[2]] : [line, ""];
+  const i = line.indexOf(" ");
+  return i < 0 ? [line, ""] : [line.slice(0, i), line.slice(i + 1)];
 }
 
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+/** Opening hours for Google: each open day, plus holiday closures as special hours. */
+export function hoursForGoogle(s: AceSettings) {
+  const regular = DAY_KEYS.filter((d) => s.week[d]).map((d) => ({
+    "@type": "OpeningHoursSpecification", dayOfWeek: DAY_LONG[d], opens: s.week[d]![0], closes: s.week[d]![1],
+  }));
+  const special = s.closedDates.map((c) => ({
+    "@type": "OpeningHoursSpecification", validFrom: c.date, validThrough: c.date, opens: "00:00", closes: "00:00",
+  }));
+  return { regular, special };
+}
 
-/** Opening hours for Google, read from lines like "Mon–Sat 08:00–20:00"; lines it can't read are left out. */
-export function hoursForGoogle(lines: string[]) {
-  const out: { "@type": string; dayOfWeek: string[]; opens: string; closes: string }[] = [];
-  for (const line of lines) {
-    const m = line.match(/^([A-Za-z]{3})[a-z]*(?:\s*[–-]\s*([A-Za-z]{3})[a-z]*)?\s+(\d{1,2}[:.]\d{2})\s*[–-]\s*(\d{1,2}[:.]\d{2})/);
-    if (!m) continue;
-    const a = DAYS.findIndex((d) => d.startsWith(m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()));
-    const b = m[2] ? DAYS.findIndex((d) => d.startsWith(m[2][0].toUpperCase() + m[2].slice(1).toLowerCase())) : a;
-    if (a < 0 || b < a) continue;
-    const t = (x: string) => x.replace(".", ":").padStart(5, "0");
-    out.push({ "@type": "OpeningHoursSpecification", dayOfWeek: DAYS.slice(a, b + 1), opens: t(m[3]), closes: t(m[4]) });
+const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+
+/** "Open now · closes 20:00" or "Closed · opens 10:00 tomorrow", from the hours and closed dates (UK time). */
+export function openState(s: AceSettings, at = new Date()): { open: boolean; text: string } {
+  const now = ukNow(at);
+  const closure = (date: string) => s.closedDates.find((c) => c.date === date);
+  const shut = closure(now.date);
+  const today = shut ? null : s.week[now.day];
+  if (today && mins(now.time) >= mins(today[0]) && mins(now.time) < mins(today[1])) {
+    return { open: true, text: `Open now · closes ${today[1]}` };
   }
-  return out;
+  if (today && mins(now.time) < mins(today[0])) {
+    return { open: false, text: `Closed · opens ${today[0]} today` };
+  }
+  const why = shut ? `Closed today${shut.note ? ` (${shut.note})` : ""}` : "Closed";
+  // the next day that opens, up to two weeks ahead
+  for (let n = 1; n <= 14; n++) {
+    const next = ukNow(new Date(at.getTime() + n * 86400000));
+    const h = closure(next.date) ? null : s.week[next.day];
+    if (h) return { open: false, text: `${why} · opens ${h[0]} ${n === 1 ? "tomorrow" : DAY_SHORT[next.day]}` };
+  }
+  return { open: false, text: why };
 }
