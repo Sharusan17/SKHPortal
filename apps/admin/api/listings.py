@@ -14,6 +14,7 @@ the open photo route under /api/public, which only serves photos of cars that ar
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import uuid
@@ -31,6 +32,43 @@ GEARBOXES = ["Manual", "Automatic"]
 TEXT_FIELDS = ("title", "brand", "body", "fuel", "gearbox", "description")
 INT_FIELDS = ("year", "mileage", "price", "monthly")
 MAX_DESCRIPTION = 4000
+
+# "Features & comfort" on the car page: key -> label, in groups for the tick-list. The website has
+# the same keys (apps/web/lib/features.ts) with an icon for each; unknown keys are ignored there.
+FEATURE_GROUPS = [
+    ("Comfort", [("heated_seats", "Heated seats"), ("ventilated_seats", "Cooled seats"),
+                 ("heated_wheel", "Heated steering wheel"), ("leather", "Leather seats"),
+                 ("electric_seats", "Electric seats"), ("climate", "Climate control"),
+                 ("keyless", "Keyless entry and start"), ("cruise", "Cruise control"),
+                 ("adaptive_cruise", "Adaptive cruise control")]),
+    ("Tech", [("sat_nav", "Sat nav"), ("carplay", "Apple CarPlay"), ("android_auto", "Android Auto"),
+              ("bluetooth", "Bluetooth"), ("premium_audio", "Premium sound system"),
+              ("wireless_charging", "Wireless phone charging"), ("head_up", "Head-up display"),
+              ("digital_dash", "Digital dashboard")]),
+    ("Safety and parking", [("rear_camera", "Reversing camera"), ("camera_360", "360° camera"),
+                            ("parking_sensors", "Parking sensors"), ("park_assist", "Self parking"),
+                            ("lane_assist", "Lane assist"), ("blind_spot", "Blind spot monitor"),
+                            ("isofix", "ISOFIX child seat points")]),
+    ("Exterior", [("panoramic_roof", "Panoramic roof"), ("sunroof", "Sunroof"), ("led_lights", "LED headlights"),
+                  ("alloys", "Alloy wheels"), ("power_tailgate", "Electric tailgate"), ("tow_bar", "Tow bar"),
+                  ("privacy_glass", "Privacy glass")]),
+]
+FEATURES = {k: label for _, items in FEATURE_GROUPS for k, label in items}
+
+
+def _features(raw) -> list[str]:
+    """Stored JSON list -> known keys, in catalogue order."""
+    try:
+        keys = set(json.loads(raw)) if raw else set()
+    except (TypeError, ValueError):
+        keys = set()
+    return [k for k in FEATURES if k in keys]
+
+
+def _plate(reg) -> str:
+    """A stock book reg as it goes on a plate: capitals, one space before the last three (AB12 CDE)."""
+    s = re.sub(r"[^A-Z0-9]", "", str(reg or "").upper())
+    return f"{s[:-3]} {s[-3:]}" if re.fullmatch(r"[A-Z]{2}\d{2}[A-Z]{3}", s) else s
 
 # The car_listings table is made with the rest of the schema in core.py (the stock board reads it).
 
@@ -84,6 +122,14 @@ def _car(conn, car_id: int):
     return car
 
 
+def _val(r, key):
+    """A column that older databases may not have yet (added by core's migrations)."""
+    try:
+        return r[key]
+    except (KeyError, IndexError):
+        return None
+
+
 def _row(conn, car_id: int):
     return conn.execute("SELECT * FROM car_listings WHERE car_id = ?", (car_id,)).fetchone()
 
@@ -104,7 +150,7 @@ def defaults(car) -> dict:
             pass
     return {"title": mm, "brand": mm.split(" ")[0] if mm else "", "body": "", "fuel": "", "gearbox": "",
             "year": year, "mileage": int(miles) if miles else None, "price": sold_for, "monthly": None,
-            "description": "", "featured": False}
+            "description": "", "featured": False, "features": [], "show_reg": False}
 
 
 def get(conn, car_id: int) -> dict:
@@ -114,6 +160,8 @@ def get(conn, car_id: int) -> dict:
     if r:
         base.update({k: r[k] if r[k] is not None else base.get(k) for k in TEXT_FIELDS + INT_FIELDS})
         base["featured"] = bool(r["featured"])
+        base["features"] = _features(_val(r, "features"))
+        base["show_reg"] = bool(_val(r, "show_reg"))
     live = bool(r and r["published"])
     return {
         "car_id": car_id, **base, "saved": bool(r), "published": live,
@@ -121,7 +169,10 @@ def get(conn, car_id: int) -> dict:
         "url": page_url(r["slug"]) if live else None, "sold": bool(car["sale_date"]),
         "photos": len(car_photos.list_photos(conn, car_id)),
         "website_ready": website_ready(conn),
-        "options": {"body": BODY_TYPES, "fuel": FUELS, "gearbox": GEARBOXES},
+        "reg": _plate(car["reg"]),
+        "options": {"body": BODY_TYPES, "fuel": FUELS, "gearbox": GEARBOXES,
+                    "features": [{"group": g, "items": [{"key": k, "label": lab} for k, lab in items]}
+                                 for g, items in FEATURE_GROUPS]},
     }
 
 
@@ -153,6 +204,16 @@ def _clean(data: dict) -> dict:
             out[k] = n
     if "featured" in data:
         out["featured"] = 1 if data.get("featured") else 0
+    if "show_reg" in data:
+        out["show_reg"] = 1 if data.get("show_reg") else 0
+    if "features" in data:
+        raw = data.get("features") or []
+        if not isinstance(raw, list) or any(not isinstance(k, str) for k in raw):
+            raise ValueError("Features must be a list.")
+        unknown = [k for k in raw if k not in FEATURES]
+        if unknown:
+            raise ValueError(f"Unknown feature: {unknown[0]}.")
+        out["features"] = json.dumps([k for k in FEATURES if k in set(raw)])
     return out
 
 
@@ -166,7 +227,8 @@ def save(conn, car_id: int, data: dict) -> dict:
                 conn.execute(f"UPDATE car_listings SET {', '.join(f'{k} = ?' for k in fields)}, updated_at = ? "
                              "WHERE car_id = ?", [*fields.values(), now, car_id])
         else:
-            first = {**{k: v for k, v in defaults(_car(conn, car_id)).items() if k != "featured"}, **fields}
+            first = {**{k: v for k, v in defaults(_car(conn, car_id)).items()
+                        if k not in ("featured", "features", "show_reg")}, **fields}
             first.setdefault("featured", 0)
             first["featured"] = 1 if first["featured"] else 0
             conn.execute(f"INSERT INTO car_listings (car_id, {', '.join(first)}, published, updated_at) "
@@ -267,6 +329,11 @@ def push(conn, car_id: int) -> None:
     # The website's "featured" is a real boolean, but the db layer sends Python booleans as 1/0
     # (the admin's own tables keep flags as integers), so it goes in as a literal.
     featured = "TRUE" if r["featured"] else "FALSE"
+    # reg (only when switched on) and features, once the website has those columns
+    if _has_column(conn, "Vehicle", "reg"):
+        values["reg"] = _plate(car["reg"]) or None if _val(r, "show_reg") else None
+    if _has_column(conn, "Vehicle", "features"):
+        values["features"] = _features(_val(r, "features"))
     with conn:
         if current:
             was = _was_price(current["price"], r["price"], current["wasPrice"]) if has_was else None
