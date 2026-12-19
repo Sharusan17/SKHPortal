@@ -15,3 +15,10 @@
 .aan a span { color:#2CD4E6; }
 .aan a:hover { color:#2CD4E6; }
 @media (max-width:560px){ .aan { font-size:13px; } .aot-in { font-size:12px; } }
+.aan-cyan { background:#2CD4E6; color:#06171a; border-bottom-color:#1fb4c4; }
+.aan-cyan a, .aan-cyan a span { color:#06171a; }
+.aan-cyan a:hover { color:#06171a; text-decoration:underline; }
+.aan-red { background:#E5484D; border-bottom-color:#c23a3f; }
+.aan-red a span { color:#fff; }
+.aan-red a:hover { color:#fff; text-decoration:underline; }
+.aot + .aan-cyan { border-top:1px solid rgba(6,23,26,.28); }

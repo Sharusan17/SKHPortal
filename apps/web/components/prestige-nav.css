@@ -94,3 +94,8 @@
 
 /* the WhatsApp bubble would sit over the menu buttons */
 body.pn-menu-open .af-float { display:none; }
+
+/* Open now / Closed in the top strip (from the dealer kit hours) */
+.pn-open { font-weight:700; color:#ff8a8d; }
+.pn-open.on { color:#2CD4E6; }
+@media (max-width:1100px){ .pn-hours-full { display:none; } }

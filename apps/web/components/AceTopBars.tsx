@@ -60,7 +60,7 @@ export default function AceTopBars() {
         </div>
       )}
       {ace.announcement && (
-        <div className="aan" role="status">
+        <div className={`aan aan-${ace.announcementStyle}`} role="status">
           <div className="wrap aan-in">
             {link ? (
               external ? (

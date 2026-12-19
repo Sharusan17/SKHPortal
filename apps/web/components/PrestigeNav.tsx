@@ -8,6 +8,7 @@ import { FacebookIcon, InstagramIcon } from "@/components/SocialIcons";
 import "./prestige-nav.css";
 
 import { useAce } from "@/components/AceSettingsProvider";
+import { openState } from "@/lib/ace-settings";
 
 const LINKS: { label: string; href: string; match?: string }[] = [
   { label: "Find a car", href: "/prestige/stock", match: "/prestige/stock" },
@@ -36,7 +37,15 @@ const Pin = () => (
 export default function PrestigeNav(_props: { dark?: boolean }) {
   const ace = useAce();
   const { phone: PHONE, tel: TEL, facebook: FACEBOOK, instagram: INSTAGRAM } = ace;
-  const hours = `${ace.hoursWeekday} · ${ace.hoursSunday}`;
+  const hours = ace.hoursLines.join(" · ");
+  // "Open now · closes 20:00": worked out in the browser (UK time), refreshed every minute
+  const [state, setState] = useState<{ open: boolean; text: string } | null>(null);
+  useEffect(() => {
+    const tick = () => setState(openState(ace));
+    tick();
+    const t = setInterval(tick, 60000);
+    return () => clearInterval(t);
+  }, [ace]);
   const pathname = usePathname() ?? "";
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -70,7 +79,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
     <header className={"pn" + (scrolled ? " pn-scrolled" : "") + (open ? " pn-open" : "")}>
       <div className="pn-strip">
         <div className="wrap pn-strip-in">
-          <span><Clock /> {hours}</span>
+          <span><Clock /> {state ? <><b className={"pn-open" + (state.open ? " on" : "")}>{state.text}</b><span className="pn-hours-full"> · {hours}</span></> : hours}</span>
           <span className="pn-strip-mid"><Pin /> Ilford, Essex · Nationwide delivery</span>
           <span className="pn-strip-right">
             {FACEBOOK && <a className="pn-social" href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on Facebook"><FacebookIcon /></a>}

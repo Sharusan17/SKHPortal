@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ACE_ADDRESS } from "@/lib/ace";
 import { useAce } from "@/components/AceSettingsProvider";
-import { splitHours } from "@/lib/ace-settings";
 import { InstagramIcon } from "@/components/SocialIcons";
 import type { Vehicle } from "@/lib/cars";
 import { photoProps } from "@/lib/photo";
@@ -52,7 +51,7 @@ export function Welcome({ groupPhoto, vehicles }: { groupPhoto: string | null; v
 export function Visit() {
   const ace = useAce();
   const { phone: ACE_PHONE, tel: ACE_TEL, instagram: INSTAGRAM } = ace;
-  const hours = [ace.hoursWeekday, ace.hoursSunday].map((h) => splitHours(h).join(" "));
+  const hours = ace.hoursLines;
   const q = encodeURIComponent(`ACE Prestige Motors, ${ACE_ADDRESS}`);
   return (
     <section className="ph-section ph-visit" id="visit">
@@ -74,7 +73,14 @@ export function Visit() {
             </div>
             <div>
               <h3>Opening hours</h3>
-              <p>{hours[0]}<br />{hours[1]}</p>
+              <p>{hours.map((h, i) => <span key={h}>{i > 0 && <br />}{h}</span>)}</p>
+              {ace.closedDates.length > 0 && (
+                <p className="ph-closures">
+                  {ace.closedDates.slice(0, 4).map((c) => (
+                    <span key={c.date}>Closed {new Date(c.date + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}{c.note ? ` (${c.note})` : ""}</span>
+                  ))}
+                </p>
+              )}
             </div>
             <div className="ph-visit-btns">
               <a className="ph-solid" href={`https://www.google.com/maps/dir/?api=1&destination=${q}`} target="_blank" rel="noopener noreferrer">Get directions</a>
