@@ -12,6 +12,7 @@ import { useAce } from "@/components/AceSettingsProvider";
 import { waLink } from "@/lib/ace-settings";
 import { WaIcon } from "@/components/AceFooter";
 import { createReservation, createEnquiry, recordView } from "@/lib/api";
+import ShareCar from "@/components/ShareCar";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -391,6 +392,10 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
       <span hidden data-ace-vehicle={car.id} />
 
       {/* phones and tablets: price, WhatsApp and Call stay at the bottom while reading */}
+      <ShareCar
+        title={`${car.year} ${car.name} | ACE Prestige Motors`}
+        text={example ? `Take a look at this ${car.name} at ACE Prestige Motors` : `Take a look at this ${car.year} ${car.name}, ${fmt(car.price)} at ACE Prestige Motors`}
+      />
       <div className={"cv-mbar" + (boxGone && stage === "view" ? " on" : "")} aria-hidden={!boxGone}>
         <button className="cv-mbar-price" onClick={() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" })} tabIndex={boxGone ? 0 : -1}>
           <span>{car.name}</span>

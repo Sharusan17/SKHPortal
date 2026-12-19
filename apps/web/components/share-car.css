@@ -1,0 +1,38 @@
+/* floating Share button on car pages: bottom left on computers, opposite the WhatsApp bubble */
+.shc { position:fixed; left:20px; bottom:20px; z-index:110; display:flex; flex-direction:column; align-items:flex-start; gap:10px; }
+.shc-btn { display:inline-flex; align-items:center; gap:8px; height:48px; padding:0 18px 0 16px; border-radius:999px; border:1px solid rgba(44,212,230,.35);
+  background:#0d1012; color:#fff; font: 700 .95rem var(--font-body, inherit); cursor:pointer;
+  box-shadow: 0 10px 26px -10px rgba(0,0,0,.55); transition: transform .15s ease, background .15s ease, border-color .15s ease; }
+.shc-btn svg { color:#2CD4E6; }
+.shc-btn:hover { transform: translateY(-2px); border-color:#2CD4E6; }
+.shc-btn:active { transform: scale(.96); }
+.shc-btn:focus-visible { outline: 3px solid #2CD4E6; outline-offset: 3px; }
+.shc.open .shc-btn { background:#2CD4E6; color:#06171a; border-color:#2CD4E6; }
+.shc.open .shc-btn svg { color:#06171a; }
+
+.shc-menu { width:220px; padding:8px; border-radius:14px; background:#0d1012; border:1px solid rgba(255,255,255,.08);
+  box-shadow: 0 24px 50px -18px rgba(0,0,0,.65); display:flex; flex-direction:column; gap:2px; transform-origin: bottom left; animation: shc-in .16s ease-out; }
+@keyframes shc-in { from { opacity:0; transform: translateY(6px) scale(.98); } to { opacity:1; transform:none; } }
+.shc-h { padding:6px 10px 8px; font-size:.7rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#2CD4E6; }
+.shc-menu button, .shc-menu a { display:flex; align-items:center; gap:12px; width:100%; padding:9px 10px; border:0; border-radius:9px; background:none;
+  color:rgba(240,244,246,.9); font: 600 .93rem var(--font-body, inherit); text-align:left; text-decoration:none; cursor:pointer; transition: background .12s ease; }
+.shc-menu button:hover, .shc-menu a:hover, .shc-menu button:focus-visible, .shc-menu a:focus-visible { background:rgba(255,255,255,.07); outline:none; color:#fff; }
+.shc-menu i { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; color:#fff; }
+.shc-menu .fb i { background:#1877F2; }
+.shc-menu .x i { background:#000; border:1px solid rgba(255,255,255,.18); }
+.shc-menu .wa i { background:#25D366; }
+.shc-menu .em i { background:#3d4a4d; }
+.shc-menu .cp i { background:#2CD4E6; color:#06171a; }
+.shc-live { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+/* phones: the WhatsApp bubble is hidden on car pages, so Share takes the right corner as a round button,
+   and lifts above the price bar once that slides up */
+@media (max-width:960px) {
+  .shc { left:auto; right:16px; bottom:16px; align-items:flex-end; transition: bottom .28s cubic-bezier(.2,.7,.2,1); }
+  .shc-btn { width:48px; padding:0; justify-content:center; }
+  .shc-btn span { display:none; }
+  .shc-menu { transform-origin: bottom right; }
+  body:has(.cv-mbar.on) .shc { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+body.pn-menu-open .shc { display:none; }
+@media (prefers-reduced-motion: reduce) { .shc-menu { animation:none; } }
