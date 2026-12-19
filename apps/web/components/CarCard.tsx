@@ -79,6 +79,12 @@ export default function CarCard({ car }: { car: Vehicle }) {
             </div>
           )}
         </div>
+        {!sold && !reserved && !example && (
+          <Link className="sc-reserve" href={`${href}?journey=reserve`}>
+            <strong>Reserve for £99</strong>
+            <span>Fully refundable deposit</span>
+          </Link>
+        )}
       </div>
     </article>
   );
