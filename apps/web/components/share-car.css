@@ -25,14 +25,18 @@
 .shc-menu .cp i { background:#2CD4E6; color:#06171a; }
 .shc-live { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
 
-/* phones: the WhatsApp bubble is hidden on car pages, so Share takes the right corner as a round button,
-   and lifts above the price bar once that slides up */
+/* inline Share on phones, on the right of "Back to results"; the floating one is for computers */
+.shc-inline { display:none; }
 @media (max-width:960px) {
-  .shc { left:auto; right:16px; bottom:16px; align-items:flex-end; transition: bottom .28s cubic-bezier(.2,.7,.2,1); }
-  .shc-btn { width:48px; padding:0; justify-content:center; }
-  .shc-btn span { display:none; }
-  .shc-menu { transform-origin: bottom right; }
-  body:has(.cv-mbar.on) .shc { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .shc-float { display:none; }
+  .shc-inline { display:flex; position:relative; left:auto; bottom:auto; z-index:20; align-items:flex-end; }
+  .shc-inline .shc-btn { height:36px; padding:0 14px 0 12px; gap:7px; font-size:.88rem; box-shadow:none;
+    background:#fff; color:#0E7490; border:1px solid var(--sr-line, #DDE6E9); }
+  .shc-inline .shc-btn svg { color:#0E7490; }
+  .shc-inline .shc-btn:hover { transform:none; border-color:#0E7490; }
+  .shc-inline.open .shc-btn { background:#0E7490; color:#fff; border-color:#0E7490; }
+  .shc-inline.open .shc-btn svg { color:#fff; }
+  .shc-inline .shc-menu { position:absolute; top:calc(100% + 8px); right:0; transform-origin: top right; }
 }
-body.pn-menu-open .shc { display:none; }
+body.pn-menu-open .shc-float { display:none; }
 @media (prefers-reduced-motion: reduce) { .shc-menu { animation:none; } }

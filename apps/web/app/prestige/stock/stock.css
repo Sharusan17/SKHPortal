@@ -135,7 +135,8 @@
 
 /* ============ CAR PAGE ============ */
 .cv { background: var(--sr-bg); padding: 20px 0 72px; }
-.cv-back { display:inline-flex; align-items:center; gap:6px; margin-bottom:16px; color: var(--sr-accent); font: 600 .92rem var(--font-body); transition: gap .18s; }
+.cv-backrow { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.cv-back { display:inline-flex; align-items:center; gap:6px; color: var(--sr-accent); font: 600 .92rem var(--font-body); transition: gap .18s; }
 .cv-back:hover { gap:10px; }
 .cd-error { color: var(--sr-accent); font-size:.9rem; margin:14px 0 0; font-weight:600; }
 

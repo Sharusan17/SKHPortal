@@ -142,7 +142,11 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
 
       <section className="cv">
         <div className="wrap">
-          <Link className="cv-back" href="/prestige/stock">‹ Back to results</Link>
+          <div className="cv-backrow">
+            <Link className="cv-back" href="/prestige/stock">‹ Back to results</Link>
+            {/* phones: share sits here; computers get the floating button in the corner */}
+            <ShareCar inline title={`${car.year} ${car.name} | ACE Prestige Motors`} text={example ? `Take a look at this ${car.name} at ACE Prestige Motors` : `Take a look at this ${car.year} ${car.name}, ${fmt(car.price)} at ACE Prestige Motors`} />
+          </div>
 
           <div className="cv-top">
             {/* ---- gallery ---- */}
