@@ -1,72 +1,198 @@
-// Email alert to the dealer when a website enquiry or reservation comes in.
-// Sent through Resend (https://resend.com) only when RESEND_API_KEY is set; otherwise it does nothing
-// and the enquiry is still saved and shown in the dealer kit inbox. It goes to ALERT_EMAIL if set,
-// else the contact email from the dealer kit's website settings, else the footer address.
-// A failed alert is logged and never stops the customer's request.
+// Emails from the website, sent through Resend (https://resend.com) only when RESEND_API_KEY is set.
+// Without it nothing is sent, and enquiries and reservations are still saved for the dealer kit inbox.
+//
+// 1. Alerts to the dealer: one per enquiry or reservation. They go only to the address set on the
+//    dealer kit's Website page ("Send alerts to"; blank means that page's contact email). Each type
+//    (enquiries, reservations, valuations, aftersale) can be switched off there.
+// 2. Confirmations to the customer: "thanks, we've got it" with what happens next. Switched on or
+//    off on the same page. Replies go to the dealer's contact email.
+//    Note: Resend only delivers to other people's addresses once a domain is verified there. Until
+//    then the customer email is refused, logged here, and the customer's request still goes through.
+//
+// A failed email is logged and never stops the customer's request.
 
 import { prisma } from "./db";
 
-/** The footer address on the website (apps/web/lib/ace-settings.ts default). */
-export const DEFAULT_ALERT_EMAIL = "aceprestigemotors@outlook.com";
+/** Settings the dealer kit saves that are about email. Never sent to the public website. */
+export const PRIVATE_SETTINGS = [
+  "alert_email", "alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "customer_emails",
+];
+
+/** The contact email when the dealer kit hasn't set one (the website's own default). */
+const DEFAULT_CONTACT_EMAIL = "aceprestigemotors@outlook.com";
+const DEFAULT_PHONE = "07398 984736";
+
+export type AlertType = "enquiry" | "reservation" | "valuation" | "aftersale";
+export type AlertRow = [label: string, value: unknown];
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-export type AlertRow = [label: string, value: unknown];
-
-export function alertsEnabled() {
+export function emailEnabled() {
   return !!process.env.RESEND_API_KEY?.trim();
 }
 
-async function recipients(): Promise<string[]> {
-  const fromEnv = process.env.ALERT_EMAIL?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
-  if (fromEnv.length) return fromEnv;
-  try {
-    const row = await (prisma as any).siteSetting?.findUnique({ where: { key: "email" } });
-    const v = typeof row?.value === "string" ? row.value.trim() : "";
-    if (/^[^\s@]+@[^\s@]+$/.test(v)) return [v];
-  } catch {
-    // settings table not reachable: use the footer address
-  }
-  return [DEFAULT_ALERT_EMAIL];
+/** The settings the emails need, from the dealer kit's Website page (stored as SiteSetting rows). */
+export type EmailSettings = {
+  alertTo: string | null; // where dealer alerts go; null = nowhere
+  alertOn: Record<AlertType, boolean>;
+  customerEmails: boolean;
+  contactEmail: string; // reply-to on customer emails
+  phone: string;
+};
+
+export function readEmailSettings(stored: Record<string, string>): EmailSettings {
+  const v = (k: string) => (typeof stored[k] === "string" ? stored[k].trim() : "");
+  const contactEmail = EMAIL.test(v("email")) ? v("email") : DEFAULT_CONTACT_EMAIL;
+  const alertEmail = v("alert_email");
+  return {
+    alertTo: alertEmail ? (EMAIL.test(alertEmail) ? alertEmail : null) : contactEmail,
+    alertOn: {
+      enquiry: v("alert_enquiry") !== "off",
+      reservation: v("alert_reservation") !== "off",
+      valuation: v("alert_valuation") !== "off",
+      aftersale: v("alert_aftersale") !== "off",
+    },
+    customerEmails: v("customer_emails") !== "off",
+    contactEmail,
+    phone: v("phone") || DEFAULT_PHONE,
+  };
 }
 
-/** Build the alert (exported for tests). */
-export function buildAlert(subject: string, rows: AlertRow[], message?: string) {
-  const shown = rows.filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
-  const text = [subject, "", ...shown.map(([k, v]) => `${k}: ${v}`), ...(message ? ["", message] : []), "", "Open the dealer kit inbox to reply."].join("\n");
-  const html = `<div style="font-family:Arial,sans-serif;color:#0b0b0b;max-width:560px">
+async function loadSettings(): Promise<EmailSettings> {
+  let stored: Record<string, string> = {};
+  try {
+    const rows = await prisma.siteSetting.findMany();
+    stored = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  } catch {
+    // settings table not reachable: the defaults (alerts to the contact email)
+  }
+  return readEmailSettings(stored);
+}
+
+function frame(eyebrow: string, title: string, body: string) {
+  return `<div style="font-family:Arial,sans-serif;color:#0b0b0b;max-width:560px">
 <div style="background:#0d1012;color:#fff;padding:16px 20px;border-radius:12px 12px 0 0;border-bottom:3px solid #2CD4E6">
-<div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#2CD4E6">ACE Prestige Motors website</div>
-<div style="font-size:20px;font-weight:bold;margin-top:4px">${esc(subject)}</div></div>
-<table style="width:100%;border-collapse:collapse;border:1px solid #DDE6E9;border-top:0">
-${shown.map(([k, v]) => `<tr><td style="padding:10px 16px;color:#4a5a5e;width:34%;border-bottom:1px solid #EEF3F5">${esc(k)}</td><td style="padding:10px 16px;font-weight:bold;border-bottom:1px solid #EEF3F5">${esc(v)}</td></tr>`).join("\n")}
-</table>
+<div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#2CD4E6">${esc(eyebrow)}</div>
+<div style="font-size:20px;font-weight:bold;margin-top:4px">${esc(title)}</div></div>
+${body}</div>`;
+}
+
+const table = (rows: AlertRow[]) => `<table style="width:100%;border-collapse:collapse;border:1px solid #DDE6E9;border-top:0">
+${rows.map(([k, v]) => `<tr><td style="padding:10px 16px;color:#4a5a5e;width:34%;border-bottom:1px solid #EEF3F5">${esc(k)}</td><td style="padding:10px 16px;font-weight:bold;border-bottom:1px solid #EEF3F5">${esc(v)}</td></tr>`).join("\n")}
+</table>`;
+
+const shownRows = (rows: AlertRow[]) => rows.filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
+
+/** The dealer alert (exported for tests). */
+export function buildAlert(subject: string, rows: AlertRow[], message?: string) {
+  const shown = shownRows(rows);
+  const text = [subject, "", ...shown.map(([k, v]) => `${k}: ${v}`), ...(message ? ["", message] : []), "", "Open the dealer kit inbox to reply."].join("\n");
+  const html = frame("ACE Prestige Motors website", subject, `${table(shown)}
 ${message ? `<div style="padding:16px;border:1px solid #DDE6E9;border-top:0;white-space:pre-wrap;line-height:1.5">${esc(message)}</div>` : ""}
-<p style="color:#4a5a5e;font-size:13px">Open the dealer kit inbox to reply.</p></div>`;
+<p style="color:#4a5a5e;font-size:13px">Open the dealer kit inbox to reply.</p>`);
   return { subject: `ACE website: ${subject}`, text, html };
 }
 
-/** Send an alert; resolves quietly whether or not it worked. */
-export async function sendAlert(subject: string, rows: AlertRow[], message?: string, replyTo?: string) {
-  if (!alertsEnabled()) return;
-  const mail = buildAlert(subject, rows, message);
+const NEXT: Record<AlertType, { subject: string; title: string; steps: string[] }> = {
+  enquiry: {
+    subject: "We've got your enquiry",
+    title: "Thanks, we've got your enquiry",
+    steps: [
+      "One of the team reads it during opening hours.",
+      "We'll call or email you back with answers, and finance figures if you asked for them.",
+      "If you'd like to see the car, we'll book a viewing at a time that suits you.",
+    ],
+  },
+  reservation: {
+    subject: "Your car is reserved",
+    title: "Your car is reserved",
+    steps: [
+      "The car is now marked Reserved, so no one else can reserve it.",
+      "We'll call you to confirm and take the £99 reservation fee, which is fully refundable.",
+      "We'll agree a collection or delivery date with you.",
+    ],
+  },
+  valuation: {
+    subject: "We've got your valuation request",
+    title: "Thanks, we've got your valuation request",
+    steps: [
+      "We check your car's details and photos against today's market.",
+      "We'll come back to you with a price as soon as we can.",
+      "If you're happy, we arrange a quick inspection and payment.",
+    ],
+  },
+  aftersale: {
+    subject: "We've got your request",
+    title: "Thanks, we've got your request",
+    steps: [
+      "The team looks at what you need: warranty, servicing, MOT or help with your car.",
+      "We'll call or email you to sort it out as soon as we can.",
+    ],
+  },
+};
+
+/** The customer's confirmation (exported for tests). */
+export function buildConfirmation(type: AlertType, name: string, rows: AlertRow[], s: Pick<EmailSettings, "contactEmail" | "phone">) {
+  const n = NEXT[type];
+  const first = String(name).trim().split(/\s+/)[0] || "there";
+  const shown = shownRows(rows);
+  const text = [
+    `Hi ${first},`, "", `${n.title}.`, "",
+    ...shown.map(([k, v]) => `${k}: ${v}`), ...(shown.length ? [""] : []),
+    "What happens next:", ...n.steps.map((t, i) => `${i + 1}. ${t}`), "",
+    `Questions? Reply to this email, call ${s.phone} or message us on WhatsApp.`, "",
+    "ACE Prestige Motors, Ilford",
+  ].join("\n");
+  const html = frame("ACE Prestige Motors", n.title, `<div style="padding:16px 20px;border:1px solid #DDE6E9;border-top:0;line-height:1.5">
+<p style="margin:0 0 8px">Hi ${esc(first)},</p><p style="margin:0">${esc(n.title)}. Here's what happens next.</p></div>
+${shown.length ? table(shown) : ""}
+<ol style="margin:0;padding:16px 20px 16px 40px;border:1px solid #DDE6E9;border-top:0;line-height:1.6">${n.steps.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
+<p style="color:#4a5a5e;font-size:13px">Questions? Reply to this email, call ${esc(s.phone)} or message us on WhatsApp.<br>ACE Prestige Motors, Ilford</p>`);
+  return { subject: `ACE Prestige Motors: ${n.subject}`, text, html };
+}
+
+async function send(to: string, mail: { subject: string; text: string; html: string }, replyTo: string | undefined, what: string) {
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.ALERT_FROM?.trim() || "ACE Website <onboarding@resend.dev>",
-        to: await recipients(),
-        reply_to: replyTo && /^[^\s@]+@[^\s@]+$/.test(replyTo) ? replyTo : undefined,
+        from: process.env.ALERT_FROM?.trim() || "ACE Prestige Motors <onboarding@resend.dev>",
+        to: [to],
+        reply_to: replyTo && EMAIL.test(replyTo) ? replyTo : undefined,
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
       }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) console.error("Alert email failed:", res.status, (await res.text()).slice(0, 200));
+    if (!res.ok) console.error(`${what} email failed:`, res.status, (await res.text()).slice(0, 200));
   } catch (err) {
-    console.error("Alert email failed:", err instanceof Error ? err.message : err);
+    console.error(`${what} email failed:`, err instanceof Error ? err.message : err);
   }
+}
+
+/** Everything one website request sends: the dealer alert and the customer's confirmation.
+ *  Resolves quietly whether or not it worked. */
+export async function notify(opts: {
+  type: AlertType;
+  subject: string; // dealer alert subject
+  rows: AlertRow[]; // dealer alert details
+  message?: string;
+  customer: { name: string; email: string };
+  customerRows?: AlertRow[]; // what the customer's email repeats back (car, reference)
+}) {
+  if (!emailEnabled()) return;
+  const s = await loadSettings();
+  const jobs: Promise<void>[] = [];
+  if (s.alertTo && s.alertOn[opts.type]) {
+    jobs.push(send(s.alertTo, buildAlert(opts.subject, opts.rows, opts.message), opts.customer.email, "Alert"));
+  }
+  if (s.customerEmails && EMAIL.test(opts.customer.email)) {
+    jobs.push(send(opts.customer.email, buildConfirmation(opts.type, opts.customer.name, opts.customerRows ?? [], s), s.contactEmail, "Customer"));
+  }
+  await Promise.all(jobs);
 }

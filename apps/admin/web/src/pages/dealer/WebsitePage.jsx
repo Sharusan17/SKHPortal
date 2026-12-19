@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CalendarX, Clock, ExternalLink, Megaphone, Monitor, Phone, Plus, RotateCw, Save, Share2, Smartphone, Trash2, Undo2,
+  CalendarX, Clock, ExternalLink, Mail, Megaphone, Monitor, Phone, Plus, RotateCw, Save, Share2, Smartphone, Trash2, Undo2,
 } from "lucide-react";
 import { api } from "../../api.js";
 import {
@@ -40,7 +40,19 @@ const SOCIAL = [
   { key: "youtube", label: "YouTube" },
 ];
 
+const ALERT_TYPES = [
+  { key: "alert_enquiry", label: "Car enquiries", hint: "Questions about a car, including finance." },
+  { key: "alert_reservation", label: "£99 reservations", hint: "Someone reserves a car online." },
+  { key: "alert_valuation", label: "Valuations", hint: "Sell my car and part exchange requests." },
+  { key: "alert_aftersale", label: "Aftersale", hint: "Warranty, servicing and MOT, help with a car." },
+];
+
 const CSS = `
+  .web-switches { display: grid; gap: 6px; }
+  .web-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px;
+    border-radius: 10px; background: var(--panel-2, #f6f6f6); }
+  .web-switch strong { display: block; font-size: 14px; }
+  .web-switch span.small { display: block; }
   .web-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 0.9fr); gap: 20px; align-items: start; }
   @media (max-width: 1180px) { .web-layout { grid-template-columns: minmax(0, 1fr); } }
   .web-side { position: sticky; top: 16px; }
@@ -380,6 +392,41 @@ export default function WebsitePage() {
                   <ResetLink field={f.key} form={form} defaults={defaults} set={set} />
                 </Field>
               ))}
+            </div>
+          </Card>
+
+          <Card title="Emails" icon={Mail}>
+            <div className="stack">
+              <Field label="Send alerts to"
+                hint={`Every alert goes to this one address. Leave blank to use your contact email (${form.email || defaults.email}).`}>
+                <Input type="email" value={form.alert_email} placeholder={form.email || defaults.email}
+                  onChange={(e) => set("alert_email", e.target.value)} disabled={!d.ready} />
+              </Field>
+              <div className="stack-sm">
+                <span className="small muted">Email me when someone sends</span>
+                <div className="web-switches">
+                  {ALERT_TYPES.map((t) => (
+                    <div key={t.key} className="web-switch">
+                      <div><strong>{t.label}</strong><span className="small muted">{t.hint}</span></div>
+                      <Toggle checked={form[t.key] !== "off"} label={form[t.key] !== "off" ? "On" : "Off"}
+                        onChange={(on) => set(t.key, on ? "on" : "off")} disabled={!d.ready} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="web-switch">
+                <div>
+                  <strong>Confirmation emails to customers</strong>
+                  <span className="small muted">"Thanks, we've got it" with what happens next, after every enquiry, reservation, valuation and aftersale request. Their replies come to your contact email.</span>
+                </div>
+                <Toggle checked={form.customer_emails !== "off"} label={form.customer_emails !== "off" ? "On" : "Off"}
+                  onChange={(on) => set("customer_emails", on ? "on" : "off")} disabled={!d.ready} />
+              </div>
+              <Alert tone="info" title="Before emails can go out">
+                Emails are sent through Resend once its key is added on Railway. Until you verify your own domain in Resend,
+                it only delivers to the email you signed up to Resend with: use that address above, and customer emails
+                start working once the domain is verified.
+              </Alert>
             </div>
           </Card>
 

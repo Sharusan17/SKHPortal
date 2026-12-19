@@ -39,6 +39,13 @@ DEFAULTS = {
     "announcement_style": "dark",
     "announcement_from": "",  # YYYY-MM-DD, or "" for straight away
     "announcement_until": "",  # YYYY-MM-DD (last day shown), or "" for no end
+    # Emails (sent by the website's API through Resend; never shown on the public website)
+    "alert_email": "",  # where alerts go; "" = the contact email above
+    "alert_enquiry": "on",
+    "alert_reservation": "on",
+    "alert_valuation": "on",
+    "alert_aftersale": "on",
+    "customer_emails": "on",
 }
 LABELS = {
     "hours": "Opening hours", "closed_dates": "Closed dates", "phone": "Phone", "email": "Email",
@@ -46,7 +53,10 @@ LABELS = {
     "youtube": "YouTube", "announcement": "Announcement", "announcement_link": "Announcement link",
     "announcement_style": "Announcement colour", "announcement_from": "Announcement start",
     "announcement_until": "Announcement end",
+    "alert_email": "Send alerts to", "alert_enquiry": "Enquiry alerts", "alert_reservation": "Reservation alerts",
+    "alert_valuation": "Valuation alerts", "alert_aftersale": "Aftersale alerts", "customer_emails": "Customer emails",
 }
+SWITCHES = ("alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "customer_emails")
 LINKS = ("instagram", "facebook", "tiktok", "youtube")
 REQUIRED = ("hours", "phone", "email")  # the website can't show these blank
 MAX_LENGTH = 200
@@ -152,7 +162,7 @@ def clean(data: dict) -> dict:
             raise ValueError(f"{label} can't be blank. Use Reset to default to go back to {DEFAULTS[key]}.")
         if v and key in ("phone", "whatsapp") and not _PHONE.fullmatch(v):
             raise ValueError(f"{label} can use only numbers, spaces and a + sign.")
-        if v and key == "email" and not _EMAIL.fullmatch(v):
+        if v and key in ("email", "alert_email") and not _EMAIL.fullmatch(v):
             raise ValueError("That email address doesn't look right.")
         if v and key in LINKS and not _HTTPS.fullmatch(v):
             raise ValueError(f"{label} must be a full link starting https://, or left blank.")
@@ -162,6 +172,8 @@ def clean(data: dict) -> dict:
             v = _clean_hours(v)
         elif key == "closed_dates":
             v = _clean_closed(v)
+        elif key in SWITCHES and v not in ("on", "off"):
+            raise ValueError(f"{label} must be on or off.")
         elif key == "announcement_style" and v not in ANNOUNCEMENT_STYLES:
             raise ValueError("Pick dark, cyan or red for the announcement colour.")
         elif key in ("announcement_from", "announcement_until") and v:

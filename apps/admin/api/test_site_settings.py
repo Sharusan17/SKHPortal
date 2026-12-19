@@ -47,6 +47,9 @@ def test_clean_accepts_and_trims():
     ({"closed_dates": '[{"date": "2026-02-30"}]'}, "real date"),
     ({"closed_dates": '[{"date": "25/12/2026"}]'}, "must be a date"),
     ({"announcement_style": "green"}, "dark, cyan or red"),
+    ({"alert_email": "not-an-email"}, "email"),
+    ({"alert_enquiry": "yes"}, "on or off"),
+    ({"customer_emails": ""}, "on or off"),
     ({"announcement_from": "2026-12-27", "announcement_until": "2026-12-20"}, "end date"),
 ])
 def test_clean_rejects(data, text):
@@ -130,3 +133,9 @@ def test_hours_and_closed_dates_are_normalised():
         {"date": "2026-12-26", "note": " Boxing Day "}, {"date": "2026-12-25", "note": "Christmas Day"},
         {"date": "2026-12-25", "note": "again"}])})["closed_dates"]
     assert json.loads(closed) == [{"date": "2026-12-25", "note": "Christmas Day"}, {"date": "2026-12-26", "note": "Boxing Day"}]
+
+
+def test_email_settings():
+    out = ss.clean({"alert_email": " me@example.com ", "alert_valuation": "off", "customer_emails": "on"})
+    assert out == {"alert_email": "me@example.com", "alert_valuation": "off", "customer_emails": "on"}
+    assert ss.clean({"alert_email": ""}) == {"alert_email": ""}  # blank: alerts go to the contact email
