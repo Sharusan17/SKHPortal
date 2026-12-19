@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { createEnquiry } from "@/lib/api";
 import { useAce } from "@/components/AceSettingsProvider";
 import { waLink } from "@/lib/ace-settings";
+import SentPanel from "@/components/SentPanel";
 
 type CarOption = { id: string; slug: string; label: string };
 type Mode = "sell" | "partex";
@@ -109,16 +110,20 @@ export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; 
   if (sent) {
     return (
       <div className="ap-card">
-        <h2>Thanks, {f.name.split(" ")[0] || "we've got it"}</h2>
-        <div className="ap-done">
-          <strong>Your valuation request is in.</strong>
-          {photos.length > 0 && <>Your {photos.length} {photos.length === 1 ? "photo is" : "photos are"} with it. </>}
-          We’ll come back to you on {f.phone}, usually the same day. Want an answer faster? Send it to us on WhatsApp too.
-        </div>
-        <div className="ap-actions">
-          <a className="ap-btn wa" href={waWithText(summary(true))} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
-          <a className="ap-btn outline" href="/prestige/stock">Browse stock</a>
-        </div>
+        <SentPanel
+          title={`Thanks, ${f.name.split(" ")[0] || "we've got it"}`}
+          steps={[
+            "We look over your car's details" + (photos.length ? " and photos." : "."),
+            `We call you on ${f.phone} with a valuation, usually the same day.`,
+            mode === "sell" ? "Agree a price and we collect the car and pay you." : "Agree a price and put it towards your next car.",
+          ]}
+          actions={<>
+            <a className="ap-btn wa" href={waWithText(summary(true))} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+            <a className="ap-btn outline" href="/prestige/stock">Browse stock</a>
+          </>}
+        >
+          Your valuation request is in{photos.length > 0 ? `, with ${photos.length} ${photos.length === 1 ? "photo" : "photos"}` : ""}. Want an answer faster? Send it to us on WhatsApp too.
+        </SentPanel>
       </div>
     );
   }
