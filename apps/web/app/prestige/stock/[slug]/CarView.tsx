@@ -70,12 +70,15 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   };
 
   // Arriving from a stock card's Reserve button (?journey=reserve): open the reserve form straight away.
+  // Example listings can't be reserved, so they show a note instead.
+  const [exampleReserve, setExampleReserve] = useState(false);
   useEffect(() => {
-    if (available && new URLSearchParams(window.location.search).get("journey") === "reserve") {
-      setStage("reserving");
-      setTimeout(() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
-    }
-  }, [available]);
+    if (new URLSearchParams(window.location.search).get("journey") !== "reserve") return;
+    if (available) setStage("reserving");
+    else if (example && !sold) setExampleReserve(true);
+    else return;
+    setTimeout(() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+  }, [available, example, sold]);
 
   const specs: [string, string | number][] = [
     ["Make", car.brand],
@@ -211,7 +214,14 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
 
               {stage === "view" && example && (
                 <>
-                  <p className="cv-example">This is an example listing to show how cars look on our website. It isn’t for sale. Get in touch and we’ll find you one like it.</p>
+                  {exampleReserve ? (
+                    <p className="cv-example cv-example-res">
+                      <strong>This one’s an example, so it can’t be reserved.</strong> Tell us what you’re after and we’ll find
+                      you one like it. You can then reserve it for £99, fully refundable.
+                    </p>
+                  ) : (
+                    <p className="cv-example">This is an example listing to show how cars look on our website. It isn’t for sale. Get in touch and we’ll find you one like it.</p>
+                  )}
                   <div className="cv-cta">
                     <a className="cv-btn solid" href={ace.whatsapp} target="_blank" rel="noopener noreferrer">Ask about one on WhatsApp</a>
                     <a className="cv-btn outline" href="/prestige/stock">See all stock</a>

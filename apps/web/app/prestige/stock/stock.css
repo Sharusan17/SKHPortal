@@ -303,3 +303,9 @@ a.cv-btn { display:flex; align-items:center; justify-content:center; text-decora
 .sc-status.new { background:#2CD4E6; color:#06171a; }
 .sc-box.price span s { text-decoration-thickness:1.5px; color:#cfdadd; }
 .cv-split-cash span s { text-decoration-thickness:1.5px; }
+
+/* a second badge on a stock card photo sits under the first */
+.sc-photo .sc-status ~ .sc-status { top:44px; }
+/* example car reached from a Reserve button */
+.cv-example-res { border:1.5px solid #16A34A; background:#F0FDF4; color:#14532D; }
+.cv-example-res strong { display:block; margin-bottom:2px; }
