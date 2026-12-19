@@ -69,6 +69,14 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
     document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  // Arriving from a stock card's Reserve button (?journey=reserve): open the reserve form straight away.
+  useEffect(() => {
+    if (available && new URLSearchParams(window.location.search).get("journey") === "reserve") {
+      setStage("reserving");
+      setTimeout(() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+    }
+  }, [available]);
+
   const specs: [string, string | number][] = [
     ["Make", car.brand],
     ["Model", car.name],
