@@ -1,6 +1,6 @@
 /* ACE Prestige Motors menu bar (PrestigeNav). Dark on every Prestige page, cyan from the logo. */
 .pn { --pn-bg: rgba(10,11,13,0.94); --pn-line: rgba(255,255,255,0.08); --pn-tx: rgba(240,244,246,0.78); --pn-cyan: #2CD4E6;
-  position: fixed; top: 0; left: 0; right: 0; z-index: 80; background: var(--pn-bg); color: #fff;
+  position: fixed; top: var(--ace-bars, 0px); left: 0; right: 0; z-index: 80; background: var(--pn-bg); color: #fff;
   -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
   border-bottom: 1px solid var(--pn-line); transition: box-shadow .3s ease; }
 /* space the fixed header takes at the top: strip 36, bar 84, bottom border 1 */

@@ -460,12 +460,6 @@ function Dashboard() {
               )}
             </a>
             <Reminders />
-            {allowed(me, "website") && (
-              <a href="/admin/website" className={`icon-square top-link ace-top ${page === "website" ? "active" : ""}`}
-                aria-label="Website" title="Website: settings and preview" aria-current={page === "website" ? "page" : undefined}>
-                <img src={aceMark} alt="" width={38} height={38} />
-              </a>
-            )}
             <a href="/admin/users" className={`icon-square top-link ${page === "users" ? "active" : ""}`}
               aria-label={isAdmin ? "Users and your account" : "Your account"} title={isAdmin ? "Users and your account" : "Your account"}
               aria-current={page === "users" ? "page" : undefined}>
@@ -478,6 +472,12 @@ function Dashboard() {
                   <Building2 size={18} />
                 </a>
               </>
+            )}
+            {allowed(me, "website") && (
+              <a href="/admin/website" className={`icon-square top-link ace-top ${page === "website" ? "active" : ""}`}
+                aria-label="Website" title="Website: settings and preview" aria-current={page === "website" ? "page" : undefined}>
+                <img src={aceMark} alt="" width={32} height={32} />
+              </a>
             )}
           </div>
           <StaleBanner />
