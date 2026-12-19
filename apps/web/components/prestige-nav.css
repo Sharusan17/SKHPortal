@@ -89,6 +89,8 @@
 .pn-strip-in .pn-strip-right { display:inline-flex; align-items:center; gap:12px; }
 .pn-strip-in .pn-social { display:inline-grid; gap:0; flex:none; place-items:center; width:26px; height:26px; border-radius:50%; border:1px solid rgba(44,212,230,0.45); color:#2CD4E6; transition: background .15s, color .15s; }
 .pn-strip-in .pn-social:hover { background:#2CD4E6; color:#06171a; }
+/* the strip colours every svg cyan; let the social marks follow the link so they turn dark on the cyan hover */
+.pn-strip-in .pn-social svg { color: inherit; }
 .pn-menu-social { display:flex; gap:12px; margin-top:16px; }
 .pn-menu-social a { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px; height:44px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); color:#fff; font-weight:600; font-size:.92rem; }
 
