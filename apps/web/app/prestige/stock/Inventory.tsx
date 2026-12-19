@@ -60,6 +60,17 @@ export default function Inventory({
   const reservedCount = vehicles.filter((v) => v.status === "RESERVED").length;
   // Makes in stock, so a car of any make can be found (not only a fixed list).
   const brands = useMemo(() => Array.from(new Set(vehicles.map((v) => v.brand))).sort(), [vehicles]);
+  // Models in stock for the chosen make: the car name without the make, e.g. "M4 Competition".
+  const models = useMemo(() => {
+    if (!filters.make) return [];
+    const inMake = filterVehicles(vehicles, { ...EMPTY_FILTERS, make: filters.make });
+    const list = inMake.map((v) => {
+      const n = v.name.trim();
+      return n.toLowerCase().startsWith(v.brand.toLowerCase() + " ") ? n.slice(v.brand.length + 1).trim() : n;
+    });
+    if (filters.model) list.push(filters.model);
+    return Array.from(new Set(list)).sort((a, b) => a.localeCompare(b));
+  }, [vehicles, filters.make, filters.model]);
   const results = useMemo(() => {
     const shown = vehicles.filter(
       (v) => (showSold || v.status !== "SOLD") && (!hideReserved || v.status !== "RESERVED")
@@ -168,18 +179,20 @@ export default function Inventory({
               </label>
 
               <Group title="Make and model" open={!!filters.make || !!filters.model}>
-                <select className="sr-input" value={filters.make} onChange={(e) => set({ make: e.target.value })} aria-label="Make">
+                <select className="sr-input" value={filters.make} onChange={(e) => set({ make: e.target.value, model: "" })} aria-label="Make">
                   <option value="">Any make</option>
                   {brands.map((b) => <option key={b} value={b}>{b}</option>)}
                 </select>
-                <input
+                <select
                   className="sr-input"
-                  type="text"
-                  placeholder="Model or keyword, e.g. M Sport"
                   value={filters.model}
                   onChange={(e) => set({ model: e.target.value })}
-                  aria-label="Model or keyword"
-                />
+                  disabled={!filters.make}
+                  aria-label="Model"
+                >
+                  <option value="">{filters.make ? "Any model" : "Pick a make first"}</option>
+                  {models.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
               </Group>
               <Group title="Price" open={filters.priceMax < 999999}>
                 <Radios name="price" value={filters.priceMax} options={bands(PRICE_BANDS)} onChange={(v) => set({ priceMax: Number(v) })} />
@@ -218,8 +231,8 @@ export default function Inventory({
 
             {activeCount > 0 && (
               <div className="sr-pills">
-                {filters.make && <span className="fpill">{filters.make}<button onClick={() => set({ make: "" })} aria-label="Remove make">×</button></span>}
-                {filters.model && <span className="fpill">“{filters.model}”<button onClick={() => set({ model: "" })} aria-label="Remove keyword">×</button></span>}
+                {filters.make && <span className="fpill">{filters.make}<button onClick={() => set({ make: "", model: "" })} aria-label="Remove make">×</button></span>}
+                {filters.model && <span className="fpill">{filters.model}<button onClick={() => set({ model: "" })} aria-label="Remove model">×</button></span>}
                 {filters.body && <span className="fpill">{filters.body}<button onClick={() => set({ body: "" })} aria-label="Remove body">×</button></span>}
                 {filters.fuel && <span className="fpill">{filters.fuel}<button onClick={() => set({ fuel: "" })} aria-label="Remove fuel">×</button></span>}
                 {filters.gearbox && <span className="fpill">{filters.gearbox}<button onClick={() => set({ gearbox: "" })} aria-label="Remove gearbox">×</button></span>}
