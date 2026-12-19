@@ -15,3 +15,7 @@ export const ACE_INSTAGRAM = "https://www.instagram.com/4c3prestigemotors";
 // Placeholders until the real TikTok and YouTube pages are set up.
 export const ACE_TIKTOK = "https://www.tiktok.com/";
 export const ACE_YOUTUBE = "https://www.youtube.com/";
+
+/** Google Maps: directions to the showroom, and the embedded map. */
+export const ACE_DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`ACE Prestige Motors, ${ACE_ADDRESS}`)}`;
+export const ACE_MAP_EMBED = `https://maps.google.com/maps?q=${encodeURIComponent(ACE_ADDRESS)}&z=15&output=embed`;

@@ -9,6 +9,8 @@ import "./prestige-nav.css";
 
 import { useAce } from "@/components/AceSettingsProvider";
 import { openState } from "@/lib/ace-settings";
+import { ACE_DIRECTIONS } from "@/lib/ace";
+import { WhatsAppIcon } from "@/components/SocialIcons";
 
 const LINKS: { label: string; href: string; match?: string }[] = [
   { label: "Find a car", href: "/prestige/stock", match: "/prestige/stock" },
@@ -16,7 +18,7 @@ const LINKS: { label: string; href: string; match?: string }[] = [
   { label: "Valuation", href: "/prestige/valuation", match: "/prestige/valuation" },
   { label: "Services", href: "/prestige#services" },
   { label: "Aftersale", href: "/prestige/after-sale", match: "/prestige/after-sale" },
-  { label: "Contact", href: "/prestige#contact" },
+  { label: "Contact", href: "/prestige/contact", match: "/prestige/contact" },
 ];
 
 const Phone = () => (
@@ -29,6 +31,10 @@ const Clock = () => (
 );
 const Pin = () => (
   <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+);
+
+const Mail = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
 );
 
 // ACE Prestige Motors menu bar: info strip, logo, links, call and stock buttons, phone menu.
@@ -107,11 +113,37 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
         </Link>
 
         <nav className="pn-links" aria-label="Main">
-          {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className={isActive(l.match) ? "on" : ""} aria-current={isActive(l.match) ? "page" : undefined}>
-              {l.label}
-            </Link>
-          ))}
+          {LINKS.map((l) => {
+            const link = (
+              <Link key={l.href} href={l.href} className={isActive(l.match) ? "on" : ""} aria-current={isActive(l.match) ? "page" : undefined}>
+                {l.label}
+              </Link>
+            );
+            if (l.label !== "Contact") return link;
+            // Contact: hover or focus shows the details; a click goes to the Contact page
+            return (
+              <div className="pn-dd" key={l.href}>
+                {link}
+                <div className="pn-panel" role="group" aria-label="Contact details">
+                  <div className="pn-panel-top">
+                    <span className="pn-panel-k">ACE Prestige Motors</span>
+                    <p className="pn-panel-addr"><Pin /> {ace.address}</p>
+                    <p className="pn-panel-hours"><Clock /> {state ? <b className={"pn-open" + (state.open ? " on" : "")}>{state.text}</b> : null}</p>
+                    <ul className="pn-panel-list">
+                      {ace.hoursLines.map((h) => <li key={h}>{h}</li>)}
+                    </ul>
+                  </div>
+                  <div className="pn-panel-btns">
+                    <a href={TEL}><Phone /> Call</a>
+                    <a href={ace.whatsapp} target="_blank" rel="noopener noreferrer"><WhatsAppIcon size={16} /> WhatsApp</a>
+                    <a href={`mailto:${ace.email}`}><Mail /> Email</a>
+                    <a href={ACE_DIRECTIONS} target="_blank" rel="noopener noreferrer"><Pin /> Directions</a>
+                  </div>
+                  <Link className="pn-panel-more" href="/prestige/contact">Contact page and map <span aria-hidden="true">→</span></Link>
+                </div>
+              </div>
+            );
+          })}
         </nav>
 
         <div className="pn-actions">
