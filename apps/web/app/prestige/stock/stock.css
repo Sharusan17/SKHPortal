@@ -309,23 +309,33 @@ a.cv-btn { display:flex; align-items:center; justify-content:center; text-decora
 /* a second badge on a stock card photo sits under the first */
 .sc-photo .sc-status ~ .sc-status { top:44px; }
 
-/* ---- number plate beside the car name (only when the dealer shows the reg) ---- */
+/* ---- number plate beside the car name (components/RegPlate.tsx) ---- */
 .cv-titlerow { display:flex; align-items:center; justify-content:space-between; gap:10px 14px; flex-wrap:wrap; }
 .cv-titlerow .cv-title { margin:0; }
-.cv-plate { display:inline-flex; align-items:stretch; flex:none; height:34px; border-radius:6px; overflow:hidden;
-  background:#FFD500; color:#111; border:1.5px solid #111; box-shadow: 0 2px 0 rgba(0,0,0,.12);
-  font: 700 1.12rem/32px "Charles Wright", "Arial Narrow", Arial, sans-serif; letter-spacing:.06em; padding-right:10px; white-space:nowrap; }
-.cv-plate i { display:grid; place-items:center; width:22px; margin-right:9px; background:#1d4fbf; color:#fff;
-  font: 700 .6rem/1 var(--font-body); font-style:normal; letter-spacing:0; }
+.cv-plate { display:block; flex:none; width:196px; height:auto; filter: drop-shadow(0 6px 10px rgba(110,80,0,.28)); }
+@media (max-width:560px){ .cv-plate { width:164px; } }
 
-/* ---- Features & comfort icon grid, under Specification ---- */
-.cv-feat { list-style:none; margin:0; padding:0; display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
-.cv-feat li { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; text-align:center;
-  padding:16px 10px 14px; border:1px solid var(--sr-line); border-radius:12px; background:#F7FAFB;
-  font-weight:600; font-size:.9rem; line-height:1.3; color:#1f2a2d; transition: border-color .15s ease, transform .15s ease; }
-.cv-feat li:hover { border-color: var(--sr-accent); transform: translateY(-2px); }
-.cv-feat-ic { width:48px; height:48px; border-radius:50%; display:grid; place-items:center; background:#0d1012; color:#2CD4E6; }
+/* ---- Features & comfort: grouped, compact icon rows ---- */
+.cv-feat { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:22px 28px; }
+@media (max-width:560px){ .cv-feat { grid-template-columns: minmax(0,1fr); gap:18px; } }
+.cv-feat-g { --fc:#0E7490; --fb:#E0F7FA; }
+.cv-feat-g.comfort { --fc:#C2410C; --fb:#FFEDD5; }
+.cv-feat-g.tech { --fc:#4F46E5; --fb:#E0E7FF; }
+.cv-feat-g.safety { --fc:#047857; --fb:#D1FAE5; }
+.cv-feat-g.exterior { --fc:#0E7490; --fb:#CFFAFE; }
+.cv-feat-g h3 { display:flex; align-items:center; gap:8px; margin:0 0 8px; padding-bottom:8px; border-bottom:2px solid var(--fb);
+  font: 700 .74rem var(--font-body); letter-spacing:.12em; text-transform:uppercase; color: var(--fc); }
+.cv-feat-g h3 span { margin-left:auto; min-width:22px; height:20px; padding:0 6px; border-radius:999px; background:var(--fb); color:var(--fc);
+  display:grid; place-items:center; font-size:.7rem; letter-spacing:0; }
+.cv-feat-g ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
+.cv-feat-g li { display:flex; align-items:center; gap:11px; padding:6px 4px; border-radius:8px; font-size:.93rem; font-weight:500; color:#1f2a2d; line-height:1.3; }
+.cv-feat-g li:hover { background:#F5F8F9; }
+.cv-feat-g li:hover .cv-feat-ic { background:var(--fc); color:#fff; }
+.cv-feat-ic { transition: background .15s ease, color .15s ease; }
+.cv-feat-ic { flex:none; width:32px; height:32px; border-radius:9px; display:grid; place-items:center; background:var(--fb); color:var(--fc); }
 @media (max-width:560px){
-  .cv-feat { grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px; }
-  .cv-feat li { padding:14px 8px 12px; font-size:.86rem; }
+  .cv-feat-g ul { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:4px 8px; }
+  .cv-feat-g li { gap:8px; padding:5px 2px; font-size:.84rem; }
+  .cv-feat-ic { width:26px; height:26px; border-radius:7px; }
+  .cv-feat-ic svg { width:15px; height:15px; }
 }
