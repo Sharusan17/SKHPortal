@@ -1,10 +1,11 @@
 /* ACE Prestige Motors menu bar (PrestigeNav). Dark on every Prestige page, cyan from the logo. */
 .pn { --pn-bg: rgba(10,11,13,0.94); --pn-line: rgba(255,255,255,0.08); --pn-tx: rgba(240,244,246,0.78); --pn-cyan: #2CD4E6;
-  position: fixed; top: 0; left: 0; right: 0; z-index: 80; background: var(--pn-bg); color: #fff;
+  position: relative; pointer-events: auto; background: var(--pn-bg); color: #fff;
   -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
   border-bottom: 1px solid var(--pn-line); transition: box-shadow .3s ease; }
-/* space the fixed header takes at the top: strip 36, bar 84, bottom border 1 */
-.pn-space { height: 121px; }
+/* sticky frame at the header's full height (strip 36, bar 84, border 1); clicks pass through the
+   empty band left under the header once it shrinks */
+.pn-wrap { position: sticky; top: 0; z-index: 80; height: 121px; pointer-events: none; }
 .pn.pn-scrolled { box-shadow: 0 12px 30px -18px rgba(0,0,0,0.7); }
 
 /* info strip: folds away once you scroll */
@@ -77,7 +78,7 @@
   .pn-strip-mid { display: none; }
 }
 @media (max-width: 600px) {
-  .pn-space { height: 69px; }
+  .pn-wrap { height: 69px; }
   .pn-strip { display: none; }
   .pn-bar, .pn-scrolled .pn-bar { height: 68px; }
   .pn-logo .ace-logo, .pn-scrolled .pn-logo .ace-logo { height: 44px; }
