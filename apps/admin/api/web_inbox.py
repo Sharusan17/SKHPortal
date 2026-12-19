@@ -3,7 +3,8 @@
 The website (apps/api, Prisma) stores them in its own "Enquiry" and "Reservation" tables in the
 shared database, the same schema listings.py publishes cars into. This module reads them for the
 dealer kit and changes only their status: an enquiry is "new" or "done"; a reservation is
-"pending", "confirmed" or "cancelled".
+"pending", "confirmed" or "cancelled". Changing a reservation also keeps its car's website status in step
+(see _sync_vehicle).
 
 Customers may attach photos to an enquiry (website table "EnquiryPhoto"); the inbox lists their ids
 and serves them at /api/dealer/inbox/photo/{id}, so they are only visible inside the dealer kit.
@@ -19,8 +20,16 @@ from fastapi.responses import Response
 
 from listings import website_schema
 
-ENQUIRY_STATUSES = ("new", "done")
+# An enquiry is new, replied, viewing (open) or sold, lost (closed). "done" is the old closed status,
+# still accepted and read as "replied" (it sits under Closed, as before).
+ENQUIRY_STATUSES = ("new", "replied", "viewing", "sold", "lost", "done")
+OPEN_ENQUIRY = ("new", "replied", "viewing")
+ENQUIRY_LABELS = {"new": "New", "replied": "Replied", "viewing": "Viewing", "sold": "Sold", "lost": "Lost",
+                  "done": "Replied"}
+ENQUIRY_MESSAGES = {"new": "Moved back to new.", "replied": "Marked as replied.", "viewing": "Marked as viewing.",
+                    "sold": "Marked as sold.", "lost": "Marked as lost.", "done": "Marked as replied."}
 RESERVATION_STATUSES = ("pending", "confirmed", "cancelled")
+RESERVATION_LABELS = {"pending": "Pending", "confirmed": "Confirmed", "cancelled": "Cancelled"}
 KINDS = ("all", "valuation", "aftersale", "car", "general", "reservation")
 SHOW = ("open", "done", "all")
 
@@ -99,11 +108,12 @@ def _enquiries(conn) -> list[dict]:
     out = []
     for r in rows:
         kind = _kind(r["division"], r["vehicle_id"])
+        status = r["status"] or "new"
         out.append({
             "type": "enquiry", "id": r["id"], "kind": kind, "label": LABELS.get(kind, kind.title()),
             "created_at": _when(r["created"]), "name": r["name"], "email": r["email"], "phone": r["phone"],
-            "message": r["message"], "status": r["status"] or "new",
-            "open": (r["status"] or "new") == "new", "vehicle": _vehicle(r),
+            "message": r["message"], "status": status, "status_label": ENQUIRY_LABELS.get(status, status.title()),
+            "open": status in OPEN_ENQUIRY, "vehicle": _vehicle(r),
             "photos": pics.get(r["id"], []),
         })
     return out
@@ -118,24 +128,27 @@ def _reservations(conn) -> list[dict]:
     out = []
     for r in rows:
         car = r["v_name"] or "a car"
+        status = r["status"] or "pending"
         out.append({
             "type": "reservation", "id": r["id"], "kind": "reservation", "label": LABELS["reservation"],
             "created_at": _when(r["created"]), "name": r["name"], "email": r["email"], "phone": r["phone"],
             "message": f"£{r['amount']} reservation on {car} (ref {r['ref']}).",
-            "ref": r["ref"], "amount": r["amount"], "status": r["status"] or "pending",
-            "open": (r["status"] or "pending") == "pending", "vehicle": _vehicle(r),
+            "ref": r["ref"], "amount": r["amount"], "status": status,
+            "status_label": RESERVATION_LABELS.get(status, status.title()),
+            "open": status == "pending", "vehicle": _vehicle(r),
             "photos": [],
         })
     return out
 
 
 def counts(conn) -> dict:
-    """How many are waiting: new enquiries and pending reservations, in total and by kind."""
+    """What the badge shows: enquiries still marked new, and reservations waiting to be confirmed
+    (pending). Replied and viewing enquiries no longer count."""
     if not ready(conn):
         return {"ready": False, "open": 0, "by_kind": {}}
     by: dict[str, int] = {}
     for m in _enquiries(conn) + _reservations(conn):
-        if m["open"]:
+        if (m["type"] == "enquiry" and m["status"] == "new") or (m["type"] == "reservation" and m["open"]):
             by[m["kind"]] = by.get(m["kind"], 0) + 1
     return {"ready": True, "open": sum(by.values()), "by_kind": by}
 
@@ -153,14 +166,14 @@ def messages(conn, kind: str = "all", show: str = "open") -> dict:
     if show == "open":
         items = [m for m in items if m["open"]]
     elif show == "done":
-        items = [m for m in items if not m["open"]]
+        items = [m for m in items if not m["open"]]  # closed: sold, lost, handled reservations
     items.sort(key=lambda m: m["created_at"] or "", reverse=True)
     return {"ready": True, "items": items, "counts": counts(conn)}
 
 
 def set_enquiry(conn, enquiry_id: str, status: str) -> dict:
     if status not in ENQUIRY_STATUSES:
-        raise ValueError("Status must be new or done.")
+        raise ValueError("Status must be new, replied, viewing, sold or lost.")
     if not ready(conn):
         raise LookupError("The website's inbox isn't in this database.")
     r = conn.execute(f'UPDATE {_t("Enquiry")} SET status = ? WHERE id = ? RETURNING id', (status, enquiry_id)).fetchone()
@@ -174,11 +187,35 @@ def set_reservation(conn, reservation_id: str, status: str) -> dict:
         raise ValueError("Status must be pending, confirmed or cancelled.")
     if not ready(conn):
         raise LookupError("The website's inbox isn't in this database.")
-    r = conn.execute(f'UPDATE {_t("Reservation")} SET status = ? WHERE id = ? RETURNING id',
+    r = conn.execute(f'UPDATE {_t("Reservation")} SET status = ? WHERE id = ? RETURNING id, "vehicleId" AS vid',
                      (status, reservation_id)).fetchone()
     if not r:
         raise LookupError("Reservation not found.")
+    _sync_vehicle(conn, r["vid"], status)
     return {"id": reservation_id, "status": status}
+
+
+def _sync_vehicle(conn, vehicle_id: str | None, status: str) -> None:
+    """A held car shows as reserved on the website. A reservation taken (pending or confirmed) holds an
+    available car; cancelling it frees the car again, unless another reservation still holds it.
+    A sold car is never changed here."""
+    if not vehicle_id:
+        return
+    v = conn.execute(f'SELECT status::text AS status FROM {_t("Vehicle")} WHERE id = ?', (vehicle_id,)).fetchone()
+    if not v or v["status"] == "SOLD":
+        return
+    if status in ("pending", "confirmed") and v["status"] == "AVAILABLE":
+        new = "RESERVED"
+    elif status == "cancelled" and v["status"] == "RESERVED":
+        held = conn.execute(f'SELECT 1 FROM {_t("Reservation")} WHERE "vehicleId" = ? '
+                            "AND status IN ('pending', 'confirmed') LIMIT 1", (vehicle_id,)).fetchone()
+        if held:
+            return
+        new = "AVAILABLE"
+    else:
+        return
+    conn.execute(f'UPDATE {_t("Vehicle")} SET status = ?::"{website_schema()}"."VehicleStatus", '
+                 '"updatedAt" = now() WHERE id = ?', (new, vehicle_id))
 
 
 def register(app, db) -> None:
@@ -207,7 +244,7 @@ def register(app, db) -> None:
     @app.post("/api/dealer/inbox/enquiry/{enquiry_id}/state")
     def post_enquiry_state(enquiry_id: str, body: dict, conn=Depends(db)):
         out = run(set_enquiry, conn, enquiry_id, str(body.get("status", "")))
-        return {**out, "message": "Marked as handled." if out["status"] == "done" else "Moved back to new."}
+        return {**out, "message": ENQUIRY_MESSAGES[out["status"]]}
 
     @app.post("/api/dealer/inbox/reservation/{reservation_id}/state")
     def post_reservation_state(reservation_id: str, body: dict, conn=Depends(db)):

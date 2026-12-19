@@ -23,6 +23,7 @@ export type Vehicle = {
   description: string | null;
   status: "AVAILABLE" | "RESERVED" | "SOLD";
   featured: boolean;
+  wasPrice?: number | null; // the price before the last cut ("Price reduced"), set by the dealer kit
   images: VehicleImage[];
   createdAt: string;
   updatedAt: string;
@@ -68,6 +69,15 @@ export const MILEAGE_BANDS: PriceBand[] = [
 
 /** Example listings (shown so the site has something in it) are not for sale. */
 export const isExample = (v: { slug: string }) => v.slug.startsWith("example-");
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+/** On the website for under a week (real cars only, still for sale). */
+export const isJustArrived = (v: Vehicle, now = Date.now()) =>
+  !isExample(v) && v.status === "AVAILABLE" && now - Date.parse(v.createdAt) < WEEK;
+
+/** The old price when it was lowered in the dealer kit, else null. */
+export const priceCut = (v: Vehicle) => (v.status !== "SOLD" && v.wasPrice && v.wasPrice > v.price ? v.wasPrice : null);
 
 export const fmt = (n: number) => "£" + n.toLocaleString("en-GB");
 export const fmtMiles = (n: number) => n.toLocaleString("en-GB") + " mi";

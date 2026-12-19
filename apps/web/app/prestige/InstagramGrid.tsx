@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ACE_INSTAGRAM } from "@/lib/ace";
+import { useAce } from "@/components/AceSettingsProvider";
 import { InstagramIcon } from "@/components/SocialIcons";
 
 export type InstaPost = {
@@ -35,6 +35,7 @@ function Avatar({ size }: { size: number }) {
 // "Follow us on Instagram": our real posts only, centred, filling outward as we post more (two rows at most).
 // Hovering a post shows its caption with our logo; clicking opens it in a pop-up with the full caption.
 export default function InstagramGrid({ posts = [] }: { posts?: InstaPost[] }) {
+  const { instagram: ACE_INSTAGRAM } = useAce();
   const tiles = posts.filter((p) => p.image).slice(0, MAX);
   const [open, setOpen] = useState<number | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2, CalendarClock, CalendarCheck, CalendarX, CheckCircle2, Circle, Car, ArrowLeftRight,
-  BarChart3, Calculator, ClipboardCheck, Flag, HandCoins, PoundSterling, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
+  BarChart3, Calculator, ClipboardCheck, Flag, Globe, HandCoins, PoundSterling, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
   ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench, Inbox,
 } from "lucide-react";
 import { api } from "./api.js";
@@ -30,6 +30,7 @@ import CustomersPage from "./pages/dealer/CustomersPage.jsx";
 import DeliveriesPage from "./pages/dealer/DeliveriesPage.jsx";
 import AftersalesPage from "./pages/dealer/AftersalesPage.jsx";
 import InboxPage from "./pages/dealer/InboxPage.jsx";
+import WebsitePage from "./pages/dealer/WebsitePage.jsx";
 import InvestmentsPage from "./pages/dealer/InvestmentsPage.jsx";
 
 // The two sides of the sidebar switch, Account and Dealer. Account is the website as it was; Dealer is the
@@ -47,6 +48,7 @@ const ACCOUNTS_PAGES = [
 const DEALER_PAGES = [
   { id: "dealer", label: "Home", icon: LayoutGrid, Component: DealerHomePage },
   { id: "inbox", label: "Website Inbox", icon: Inbox, Component: InboxPage },
+  { id: "website", label: "Website", icon: Globe, Component: WebsitePage },
   { id: "stock", label: "Stock Book", icon: Car, Component: StockPage },
   { id: "invoices", label: "Create Invoice", icon: ReceiptPoundSterling, Component: InvoicesPage },
   { id: "buy", label: "Cars to Buy", icon: Calculator, Component: BuyPage },
@@ -456,6 +458,10 @@ function Dashboard() {
               )}
             </a>
             <Reminders />
+            <a href="/prestige" target="_blank" rel="noopener noreferrer" className="icon-square top-link"
+              aria-label="Open website" title="Open the ACE website (new tab)">
+              <Globe size={18} />
+            </a>
             <a href="/admin/users" className={`icon-square top-link ${page === "users" ? "active" : ""}`}
               aria-label={isAdmin ? "Users and your account" : "Your account"} title={isAdmin ? "Users and your account" : "Your account"}
               aria-current={page === "users" ? "page" : undefined}>

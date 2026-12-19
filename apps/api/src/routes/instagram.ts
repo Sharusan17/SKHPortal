@@ -107,7 +107,7 @@ export async function getPosts(): Promise<InstaPost[]> {
   return inflight;
 }
 
-// GET /api/instagram — latest posts for the website grid (public data only, no token).
+// GET /api/instagram: latest posts for the website grid (public data only, no token).
 router.get("/", async (_req, res) => {
   const posts = await getPosts();
   res.set("Cache-Control", "public, max-age=600");

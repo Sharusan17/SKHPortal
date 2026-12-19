@@ -3,13 +3,13 @@ import { prisma } from "../db";
 
 const router = Router();
 
-// GET /api/vehicles — all available vehicles (newest/featured first).
+// GET /api/vehicles: cars for sale and reserved ones (newest/featured first).
 // ?sold=1 adds sold cars after them, for the stock page's "Show sold cars" toggle.
 router.get("/", async (req, res) => {
   const withSold = req.query.sold === "1" || req.query.sold === "true";
   try {
     const vehicles = await prisma.vehicle.findMany({
-      where: withSold ? { status: { in: ["AVAILABLE", "SOLD"] } } : { status: "AVAILABLE" },
+      where: { status: { in: withSold ? ["AVAILABLE", "RESERVED", "SOLD"] : ["AVAILABLE", "RESERVED"] } },
       orderBy: [{ status: "asc" }, { featured: "desc" }, { createdAt: "desc" }],
       include: { images: { orderBy: { position: "asc" } } },
     });
@@ -20,7 +20,7 @@ router.get("/", async (req, res) => {
   }
 });
 
-// GET /api/vehicles/:slug — a single vehicle (any status, so its page still loads).
+// GET /api/vehicles/:slug: a single vehicle (any status, so its page still loads).
 router.get("/:slug", async (req, res) => {
   try {
     const vehicle = await prisma.vehicle.findUnique({
@@ -33,6 +33,19 @@ router.get("/:slug", async (req, res) => {
     console.error("GET /api/vehicles/:slug failed:", err);
     res.status(500).json({ error: "Could not load vehicle" });
   }
+});
+
+// POST /api/vehicles/:slug/view: one page view (the car page sends it once per visit).
+// Shown per car in the dealer kit. Example cars aren't counted.
+router.post("/:slug/view", async (req, res) => {
+  const slug = req.params.slug;
+  if (slug.startsWith("example-")) return res.status(204).end();
+  try {
+    await prisma.vehicle.updateMany({ where: { slug }, data: { views: { increment: 1 } } });
+  } catch (err) {
+    console.error("POST /api/vehicles/:slug/view failed:", err);
+  }
+  res.status(204).end();
 });
 
 export default router;

@@ -381,3 +381,9 @@
 .ph-bt-link { color: var(--ph-accent); font-size:.88rem; font-weight:600; text-decoration: underline; text-underline-offset:3px; }
 @media (max-width: 560px) { .ph-bt-tile { padding:8px 8px 12px; } .ph-bt-name { font-size:.95rem; } .ph-bt-link { font-size:.8rem; } }
 @media (prefers-reduced-motion: reduce) { .ph-bt-tile, .ph-bt-car { transition:none; } }
+
+/* Price reduced / Just arrived on spotlight cards */
+.ph-badge.cut { background:#E5484D; color:#fff; }
+.ph-badge.new { background:#2CD4E6; color:#06171a; }
+.ph-card-photo .ph-badge + .ph-badge { top:44px; }
+.ph-was { font-size:.62em; font-weight:600; opacity:.55; margin-right:8px; vertical-align:middle; }

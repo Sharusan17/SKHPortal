@@ -1,5 +1,6 @@
 "use client";
 
+import { useAce } from "@/components/AceSettingsProvider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import CarCard from "@/components/CarCard";
@@ -47,6 +48,7 @@ export default function Inventory({
   initial: Filters;
   initialShowSold?: boolean;
 }) {
+  const ace = useAce();
   const [filters, setFilters] = useState<Filters>(initial);
   const [sort, setSort] = useState<SortKey>("featured");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -238,7 +240,7 @@ export default function Inventory({
                 <p>Our stock changes often. Change the filters, or tell us what you’re after and we’ll find it.</p>
                 <div className="sr-empty-cta">
                   <button className="btn btn-cream" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
-                  <a className="btn btn-amber" href="tel:07398984736">Call 07398 984736</a>
+                  <a className="btn btn-amber" href={ace.tel}>Call {ace.phone}</a>
                 </div>
               </div>
             )}

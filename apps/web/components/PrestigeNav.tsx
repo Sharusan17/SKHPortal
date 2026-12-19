@@ -5,10 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AceLogo from "@/components/AceLogo";
 import { FacebookIcon, InstagramIcon } from "@/components/SocialIcons";
-import { ACE_FACEBOOK as FACEBOOK, ACE_INSTAGRAM as INSTAGRAM } from "@/lib/ace";
 import "./prestige-nav.css";
 
-import { ACE_PHONE as PHONE, ACE_TEL as TEL } from "@/lib/ace";
+import { useAce } from "@/components/AceSettingsProvider";
 
 const LINKS: { label: string; href: string; match?: string }[] = [
   { label: "Find a car", href: "/prestige/stock", match: "/prestige/stock" },
@@ -35,6 +34,9 @@ const Pin = () => (
 // Dark on every Prestige page. (`dark` is kept for older callers; it has no effect now.)
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export default function PrestigeNav(_props: { dark?: boolean }) {
+  const ace = useAce();
+  const { phone: PHONE, tel: TEL, facebook: FACEBOOK, instagram: INSTAGRAM } = ace;
+  const hours = `${ace.hoursWeekday} · ${ace.hoursSunday}`;
   const pathname = usePathname() ?? "";
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -68,10 +70,10 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
     <header className={"pn" + (scrolled ? " pn-scrolled" : "") + (open ? " pn-open" : "")}>
       <div className="pn-strip">
         <div className="wrap pn-strip-in">
-          <span><Clock /> Mon–Sat 08:00–20:00 · Sun 10:00–16:00</span>
+          <span><Clock /> {hours}</span>
           <span className="pn-strip-mid"><Pin /> Ilford, Essex · Nationwide delivery</span>
           <span className="pn-strip-right">
-            <a className="pn-social" href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on Facebook"><FacebookIcon /></a>
+            {FACEBOOK && <a className="pn-social" href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on Facebook"><FacebookIcon /></a>}
             <a className="pn-social" href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on Instagram"><InstagramIcon /></a>
             <a href={TEL}><Phone /> {PHONE}</a>
           </span>
@@ -121,10 +123,10 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
             <Link className="pn-ghost" href="/prestige/stock" onClick={() => setOpen(false)}>View all stock</Link>
           </div>
           <div className="pn-menu-social">
-            <a href={FACEBOOK} target="_blank" rel="noopener noreferrer"><FacebookIcon size={18} /> Facebook</a>
+            {FACEBOOK && <a href={FACEBOOK} target="_blank" rel="noopener noreferrer"><FacebookIcon size={18} /> Facebook</a>}
             <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer"><InstagramIcon size={18} /> Instagram</a>
           </div>
-          <p className="pn-menu-note">Mon–Sat 08:00–20:00 · Sun 10:00–16:00 · Ilford</p>
+          <p className="pn-menu-note">{hours} · Ilford</p>
         </nav>
       </div>
     </header>

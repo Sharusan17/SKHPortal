@@ -3,12 +3,13 @@ import { ChevronRight } from "lucide-react";
 import { Badge, Segmented } from "../../components/ui.jsx";
 import { money, ukDate } from "../../format.js";
 import { CarThumb } from "./CarPhotos.jsx";
+import { ListingChips } from "./ListingChips.jsx";
 
 const FILTERS = ["All", "In stock", "Sold"];
 const STAGE_TONE = { completed: "green", sold: "blue", in_prep: "orange", for_sale: "teal" };
 
 // Read-only list of every car; a row opens the car's own page, where its details are edited.
-export default function StockList({ cars, onOpen }) {
+export default function StockList({ cars, stats = {}, onOpen }) {
   const [filter, setFilter] = useState("All");
   const shown = cars.filter((c) => (filter === "In stock" ? !c.sale_date : filter === "Sold" ? !!c.sale_date : true));
   return (
@@ -42,6 +43,7 @@ export default function StockList({ cars, onOpen }) {
                     <div style={{ minWidth: 0 }}>
                       <div className="sl-reg">{c.reg || "No reg"}{c.on_website && <span className="sl-web">On website</span>}</div>
                       <div className="small muted sl-model">{c.make_model || "No make or model yet"}</div>
+                      {stats[c.id] && <div className="sl-chips"><ListingChips stat={stats[c.id]} /></div>}
                     </div>
                   </div>
                 </td>
@@ -79,6 +81,7 @@ export default function StockList({ cars, onOpen }) {
         .sl-reg { font-weight: 600; letter-spacing: .02em; }
         .sl-web { margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); border-radius: 6px; padding: 2px 6px; }
         .sl-model { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+        .sl-chips { margin-top: 6px; }
       `}</style>
     </div>
   );

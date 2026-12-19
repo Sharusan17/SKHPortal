@@ -6,11 +6,12 @@ import FinanceCalc from "@/components/FinanceCalc";
 import Star from "@/components/Star";
 import CarCard from "@/components/CarCard";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
-import { fmt, fmtMiles, isExample, stockQuery, type Vehicle } from "@/lib/cars";
+import { fmt, fmtMiles, isExample, isJustArrived, priceCut, stockQuery, type Vehicle } from "@/lib/cars";
 import { photoProps, sized } from "@/lib/photo";
-import { ACE_TEL, waWithText } from "@/lib/ace";
+import { useAce } from "@/components/AceSettingsProvider";
+import { waLink } from "@/lib/ace-settings";
 import { WaIcon } from "@/components/AceFooter";
-import { createReservation, createEnquiry } from "@/lib/api";
+import { createReservation, createEnquiry, recordView } from "@/lib/api";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -31,6 +32,8 @@ const TRUST = [
 ];
 
 export default function CarView({ car, related }: { car: Vehicle; related: Vehicle[] }) {
+  const ace = useAce();
+  const waWithText = (t: string) => waLink(ace, t);
   const [stage, setStage] = useState<Stage>("view");
   const [active, setActive] = useState(0);
   const [more, setMore] = useState(false);
@@ -38,6 +41,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => recordView(car.slug), [car.slug]);
   // phone bar: shown once the price box has scrolled out of view
   const [boxGone, setBoxGone] = useState(false);
   useEffect(() => {
@@ -85,7 +89,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
       setRef(res.ref);
       setStage("reserved");
     } catch {
-      setError("Something went wrong. Please try again, or call us on 07398 984736.");
+      setError(`Something went wrong. Please try again, or call us on ${ace.phone}.`);
     } finally {
       setBusy(false);
     }
@@ -106,7 +110,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
       });
       setStage("enquired");
     } catch {
-      setError("Something went wrong. Please try again, or call us on 07398 984736.");
+      setError(`Something went wrong. Please try again, or call us on ${ace.phone}.`);
     } finally {
       setBusy(false);
     }
@@ -182,10 +186,10 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               </div>
 
               {/* split price: cash on dark, monthly on cyan; status tag above */}
-              <span className="cv-price-tag">{sold ? "Sold" : example ? "Example listing · not for sale" : car.status === "RESERVED" ? "Reserved · ask to be next in line" : "Available now"}</span>
+              <span className="cv-price-tag">{sold ? "Sold" : example ? "Example listing · not for sale" : car.status === "RESERVED" ? "Reserved · ask to be next in line" : priceCut(car) ? "Price reduced" : isJustArrived(car) ? "Just arrived" : "Available now"}</span>
               <div className={"cv-split" + (!sold && car.monthly > 0 ? "" : " one")}>
                 <div className="cv-split-cash">
-                  <span>{sold ? "This car has found a new home" : "Pay in full"}</span>
+                  <span>{sold ? "This car has found a new home" : priceCut(car) ? <>Was <s>{fmt(priceCut(car)!)}</s></> : "Pay in full"}</span>
                   <strong>{sold ? "Sold" : fmt(car.price)}</strong>
                 </div>
                 {!sold && car.monthly > 0 && (
@@ -201,10 +205,10 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 <>
                   <p className="cv-example">This is an example listing to show how cars look on our website. It isn’t for sale. Get in touch and we’ll find you one like it.</p>
                   <div className="cv-cta">
-                    <a className="cv-btn solid" href="https://wa.me/447398984736" target="_blank" rel="noopener noreferrer">Ask about one on WhatsApp</a>
+                    <a className="cv-btn solid" href={ace.whatsapp} target="_blank" rel="noopener noreferrer">Ask about one on WhatsApp</a>
                     <a className="cv-btn outline" href="/prestige/stock">See all stock</a>
                   </div>
-                  <a className="cv-call" href="tel:07398984736">Or call 07398 984736</a>
+                  <a className="cv-call" href={ace.tel}>Or call {ace.phone}</a>
                 </>
               )}
 
@@ -220,7 +224,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                       </button>
                     )}
                   </div>
-                  <a className="cv-call" href="tel:07398984736">Or call 07398 984736</a>
+                  <a className="cv-call" href={ace.tel}>Or call {ace.phone}</a>
                   {available && <a className="cv-call" href={`/prestige/valuation?car=${car.slug}`}>Part exchange your car against this one</a>}
                   {!sold && car.monthly > 0 && (
                     <p className="cdp-note">*Monthly figures are illustrative examples only and not a financial promotion. SKH is not yet FCA-authorised; no live finance is offered until authorisation is in place.</p>
@@ -250,7 +254,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   <p className="cd-sub">We’ve provisionally held the <strong>{car.name}</strong> for you. A member of the team will call shortly to confirm.</p>
                   <div className="cd-ref">Reference <strong>{ref}</strong></div>
                   <div className="cd-actions">
-                    <a className="cv-btn solid" href="tel:07398984736">Call us now</a>
+                    <a className="cv-btn solid" href={ace.tel}>Call us now</a>
                     <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
                   </div>
                 </div>
@@ -278,7 +282,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   <h2 className="cd-title">Enquiry sent. Thank you.</h2>
                   <p className="cd-sub">Thanks {form.name || "there"}. We’ve got your enquiry about the <strong>{car.name}</strong> and will be in touch shortly.</p>
                   <div className="cd-actions">
-                    <a className="cv-btn solid" href="tel:07398984736">Call us now</a>
+                    <a className="cv-btn solid" href={ace.tel}>Call us now</a>
                     <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
                   </div>
                 </div>
@@ -329,7 +333,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 <h2 className="cv-h2">Book a viewing</h2>
                 <p>Can’t call right now? Send us a message and we’ll arrange a viewing or call you back.</p>
                 <button className="cv-btn solid" onClick={() => open("enquiring")}>Book a viewing</button>
-                <a className="cv-btn outline" href="tel:07398984736">Call 07398 984736</a>
+                <a className="cv-btn outline" href={ace.tel}>Call {ace.phone}</a>
               </div>
               <div className="cv-card">
                 <h2 className="cv-h2">Included with every car</h2>
@@ -354,6 +358,9 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
         </div>
       </section>
 
+      {/* lets the owner toolbar link this car to the dealer kit */}
+      <span hidden data-ace-vehicle={car.id} />
+
       {/* phones and tablets: price, WhatsApp and Call stay at the bottom while reading */}
       <div className={"cv-mbar" + (boxGone && stage === "view" ? " on" : "")} aria-hidden={!boxGone}>
         <button className="cv-mbar-price" onClick={() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" })} tabIndex={boxGone ? 0 : -1}>
@@ -363,7 +370,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
         <a className="cv-mbar-btn wa" href={waWithText(example ? `Hi, I'm interested in a car like the ${car.name}.` : `Hi, I'm interested in the ${car.year} ${car.name} (${fmt(car.price)}).`)} target="_blank" rel="noopener noreferrer" tabIndex={boxGone ? 0 : -1}>
           <WaIcon size={18} /> WhatsApp
         </a>
-        <a className="cv-mbar-btn call" href={ACE_TEL} tabIndex={boxGone ? 0 : -1} aria-label="Call 07398 984736">
+        <a className="cv-mbar-btn call" href={ace.tel} tabIndex={boxGone ? 0 : -1} aria-label={`Call ${ace.phone}`}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
           Call
         </a>
