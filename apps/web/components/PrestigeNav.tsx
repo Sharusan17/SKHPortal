@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AceLogo from "@/components/AceLogo";
@@ -50,8 +50,15 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
+  // The strip folds away only once the header is pinned to the top and the page has scrolled at
+  // least the height it loses when folded (51px) past that point. Folding earlier (with an announcement bar above, the
+  // header isn't pinned yet) half-hid the strip and left a gap under the header.
+  const markRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const f = () => setScrolled(window.scrollY > 24);
+    const f = () => {
+      const top = markRef.current?.getBoundingClientRect().top ?? -window.scrollY;
+      setScrolled(top <= -52); // full header 121px, folded 70px: by now the page sits under the folded header
+    };
     f();
     window.addEventListener("scroll", f, { passive: true });
     return () => window.removeEventListener("scroll", f);
@@ -79,6 +86,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
     <>
     {/* sticky frame that keeps the header's full height in the page, so the header shrinking on
         scroll never moves the content; the announcement and owner bars above it scroll away normally */}
+    <div ref={markRef} aria-hidden="true" />
     <div className="pn-wrap">
     <header className={"pn" + (scrolled ? " pn-scrolled" : "") + (open ? " pn-open" : "")}>
       <div className="pn-strip">
