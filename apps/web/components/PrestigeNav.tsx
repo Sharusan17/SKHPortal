@@ -67,6 +67,9 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
   const isActive = (m?: string) => !!m && pathname.startsWith(m);
 
   return (
+    <>
+    {/* holds the header's full height in the page, so the header shrinking on scroll never moves the content */}
+    <div className="pn-space" aria-hidden="true" />
     <header className={"pn" + (scrolled ? " pn-scrolled" : "") + (open ? " pn-open" : "")}>
       <div className="pn-strip">
         <div className="wrap pn-strip-in">
@@ -130,5 +133,6 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
         </nav>
       </div>
     </header>
+    </>
   );
 }
