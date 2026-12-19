@@ -16,11 +16,15 @@ router.post("/", async (req, res) => {
   try {
     const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
     if (!vehicle) return res.status(404).json({ error: "Vehicle not found" });
-    if (vehicle.slug.startsWith("example-")) {
-      return res.status(409).json({ error: "This is an example listing and can't be reserved" });
-    }
     if (vehicle.status !== "AVAILABLE") {
       return res.status(409).json({ error: "Sorry, this car is no longer available to reserve" });
+    }
+
+    // Example listings can be reserved to try the site out (it lands in the inbox like any other),
+    // but the car stays available, so the demo can be repeated and no one sees it stuck on Reserved.
+    if (vehicle.slug.startsWith("example-")) {
+      const demo = await prisma.reservation.create({ data: { ref: makeRef(), name, email, phone, vehicleId } });
+      return res.status(201).json({ ref: demo.ref, createdAt: demo.createdAt });
     }
 
     // Only one reservation can win: the car moves to RESERVED only if it is still available.
