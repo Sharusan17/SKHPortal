@@ -35,6 +35,8 @@ model Vehicle {
   featured    Boolean       @default(false)
   wasPrice    Int? // the price before the last cut, shown crossed out ("Price reduced"); set by the dealer kit
   views       Int           @default(0) // car page views, shown in the dealer kit
+  reg         String? // number plate, only when the dealer shows it
+  features    String[]      @default([]) // "Features & comfort" keys (web lib/features.ts)
 
   images       VehicleImage[]
   enquiries    Enquiry[]

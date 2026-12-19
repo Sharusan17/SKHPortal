@@ -24,6 +24,8 @@ export type Vehicle = {
   status: "AVAILABLE" | "RESERVED" | "SOLD";
   featured: boolean;
   wasPrice?: number | null; // the price before the last cut ("Price reduced"), set by the dealer kit
+  reg?: string | null; // number plate, only when the dealer shows it
+  features?: string[]; // "Features & comfort" keys (lib/features.tsx)
   images: VehicleImage[];
   createdAt: string;
   updatedAt: string;

@@ -25,6 +25,15 @@ def test_clean_and_slug():
     with pytest.raises(ValueError):
         ls._clean({"price": "lots"})
     assert ls._slug("Audi RS Q8 4.0 TFSI", 2021, 7) == "2021-audi-rs-q8-4-0-tfsi-7"
+    assert ls._clean({"features": ["sat_nav", "heated_seats", "sat_nav"], "show_reg": True}) == \
+        {"features": '["heated_seats", "sat_nav"]', "show_reg": 1}
+    with pytest.raises(ValueError, match="Unknown feature"):
+        ls._clean({"features": ["jetpack"]})
+    with pytest.raises(ValueError):
+        ls._clean({"features": "sat_nav"})
+    assert ls._plate("ab12cde") == "AB12 CDE" and ls._plate(" AB12 CDE ") == "AB12 CDE"
+    assert ls._plate("A123 BCD") == "A123BCD" and ls._plate(None) == ""
+    assert ls._features('["tow_bar", "nope", "sat_nav"]') == ["sat_nav", "tow_bar"] and ls._features(None) == []
     assert ls._missing({"title": "X", "brand": "", "year": 2020}) == \
         ["the make", "the mileage", "a price", "the body type", "the fuel", "the gearbox"]
 
@@ -56,7 +65,7 @@ CREATE TABLE "{s}"."Vehicle" (
   price INTEGER NOT NULL, monthly INTEGER NOT NULL, description TEXT,
   status "{s}"."VehicleStatus" NOT NULL DEFAULT 'AVAILABLE', featured BOOLEAN NOT NULL DEFAULT false,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP(3) NOT NULL,
-  "wasPrice" INTEGER, views INTEGER NOT NULL DEFAULT 0);
+  "wasPrice" INTEGER, views INTEGER NOT NULL DEFAULT 0, reg TEXT, features TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]);
 CREATE TABLE "{s}"."VehicleImage" (
   id TEXT PRIMARY KEY, "vehicleId" TEXT NOT NULL REFERENCES "{s}"."Vehicle"(id) ON DELETE CASCADE,
   url TEXT NOT NULL, alt TEXT, position INTEGER NOT NULL DEFAULT 0, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now());
@@ -123,6 +132,22 @@ def test_publish_sell_and_take_down(conn):
 
     ls.unpublish(conn, car)
     assert _site(conn, "Vehicle") == [] and not ls.get(conn, car)["published"]
+
+
+def test_reg_and_features_reach_the_website(conn):
+    car = core.add_car(conn, "ab12cde", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="50000")
+    draft = ls.get(conn, car)
+    assert draft["reg"] == "AB12 CDE" and draft["features"] == [] and not draft["show_reg"]
+    assert any(g["group"] == "Tech" for g in draft["options"]["features"])
+    ls.publish(conn, car, {**FULL, "features": ["sat_nav", "heated_seats"]})
+    v = _site(conn, "Vehicle")[0]
+    assert v["reg"] is None and v["features"] == ["heated_seats", "sat_nav"]  # reg stays private by default
+    out = ls.save(conn, car, {"show_reg": True, "features": []})
+    assert out["show_reg"] and out["features"] == []
+    v = _site(conn, "Vehicle")[0]
+    assert v["reg"] == "AB12 CDE" and v["features"] == []
+    ls.save(conn, car, {"show_reg": False})
+    assert _site(conn, "Vehicle")[0]["reg"] is None
 
 
 def test_sold_car_can_be_published_as_sold(conn):

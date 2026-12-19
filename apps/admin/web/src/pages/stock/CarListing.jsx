@@ -8,12 +8,13 @@ import { useApp } from "../../context.js";
 import { ukDate } from "../../format.js";
 import { ListingChips } from "./ListingChips.jsx";
 
-const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured"];
+const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured", "show_reg"];
 const str = (v) => (v === null || v === undefined ? "" : String(v));
 
 function formFrom(l) {
   const f = {};
-  for (const k of KEYS) f[k] = k === "featured" ? !!l[k] : str(l[k]);
+  for (const k of KEYS) f[k] = k === "featured" || k === "show_reg" ? !!l[k] : str(l[k]);
+  f.features = [...(l.features || [])];
   return f;
 }
 
@@ -122,6 +123,42 @@ export default function CarListing({ car, onPhotos }) {
           <Textarea rows={8} {...inp("description")} />
         </Field>
         <Toggle checked={form.featured} onChange={put("featured")} label="Featured (shown first on the website)" />
+        <div className="stack-sm">
+          <Toggle
+            checked={form.show_reg}
+            onChange={put("show_reg")}
+            disabled={!l.reg}
+            label={l.reg ? `Show the reg on the website (${l.reg})` : "Show the reg on the website (add a reg to the car first)"}
+          />
+          <p className="small muted" style={{ margin: 0 }}>Shown as a number plate next to the car's name. Off by default.</p>
+        </div>
+
+        <Field label="Features & comfort" hint="Tick what the car has. They show as an icon grid on the car page.">
+          <div className="lf-groups">
+            {(l.options.features || []).map((g) => (
+              <fieldset key={g.group} className="lf-group">
+                <legend>{g.group}</legend>
+                {g.items.map((it) => {
+                  const on = form.features.includes(it.key);
+                  return (
+                    <label key={it.key} className={"lf-item" + (on ? " on" : "")}>
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => setForm((f) => ({
+                          ...f,
+                          features: on ? f.features.filter((k) => k !== it.key) : [...f.features, it.key],
+                        }))}
+                      />
+                      <span>{it.label}</span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            ))}
+          </div>
+          <span className="small muted">{form.features.length} ticked</span>
+        </Field>
         <p className="small muted" style={{ margin: 0 }}>
           {l.photos
             ? `${l.photos} photo${l.photos === 1 ? "" : "s"} will show, main photo first. `
@@ -140,7 +177,14 @@ export default function CarListing({ car, onPhotos }) {
         </div>
       </div>
       <style>{`.link-button { background: none; border: 0; padding: 0; color: var(--accent, inherit);
-        text-decoration: underline; cursor: pointer; font: inherit; }`}</style>
+        text-decoration: underline; cursor: pointer; font: inherit; }
+        .lf-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+        .lf-group { border: 1px solid var(--border, #e3e7ea); border-radius: 10px; padding: 10px 12px 12px; margin: 0; min-width: 0; }
+        .lf-group legend { padding: 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #667); }
+        .lf-item { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 7px; cursor: pointer; font-size: 14px; }
+        .lf-item:hover { background: rgba(0,0,0,.04); }
+        .lf-item.on { font-weight: 600; }
+        .lf-item input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent, #0E7490); }`}</style>
     </Card>
   );
 }

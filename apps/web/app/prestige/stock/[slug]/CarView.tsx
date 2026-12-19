@@ -13,6 +13,7 @@ import { waLink } from "@/lib/ace-settings";
 import { WaIcon } from "@/components/AceFooter";
 import { createReservation, createEnquiry, recordView } from "@/lib/api";
 import ShareCar from "@/components/ShareCar";
+import { FEATURES, knownFeatures } from "@/lib/features";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -79,6 +80,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
     setTimeout(() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
   }, [reservable]);
 
+  const features = knownFeatures(car.features);
   const specs: [string, string | number][] = [
     ["Make", car.brand],
     ["Model", car.name],
@@ -189,7 +191,10 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
 
             {/* ---- price box ---- */}
             <aside className="cv-box" id="cv-box">
-              <h1 className="cv-title">{car.name}</h1>
+              <div className="cv-titlerow">
+                <h1 className="cv-title">{car.name}</h1>
+                {car.reg && <span className="cv-plate" aria-label={`Registration ${car.reg}`}><i aria-hidden="true">UK</i>{car.reg}</span>}
+              </div>
               <p className="sc-sub">{car.brand} · {car.year} {car.body}</p>
               <div className="sc-chips">
                 <span>{car.year}</span>
@@ -353,6 +358,17 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   ))}
                 </div>
               </div>
+
+              {features.length > 0 && (
+                <div className="cv-card">
+                  <h2 className="cv-h2">Features &amp; comfort</h2>
+                  <ul className="cv-feat">
+                    {features.map((k) => (
+                      <li key={k}><span className="cv-feat-ic">{FEATURES[k].icon}</span>{FEATURES[k].label}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {!sold && (
                 <div className="cv-card" id="budget">
