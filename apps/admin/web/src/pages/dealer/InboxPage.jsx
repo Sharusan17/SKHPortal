@@ -3,14 +3,14 @@ import { Car, Check, ExternalLink, Inbox, Mail, MessageCircle, Phone, RotateCcw,
 import { Alert, Button, Empty, Segmented, Select, useLoad, useToast } from "../../components/ui.jsx";
 import { api } from "../../api.js";
 
-// Website inbox: valuations, after-sale requests, car enquiries and £99 reservations sent from the
+// Website inbox: valuations, aftersale requests, car enquiries and £99 reservations sent from the
 // ACE Prestige Motors website. Read from the website's own tables; only their status changes here.
 // An enquiry goes new, replied, viewing, then sold or lost. Replying on WhatsApp or by email marks a new one replied.
 
 const KINDS = [
   { value: "all", label: "All" },
   { value: "valuation", label: "Valuations" },
-  { value: "aftersale", label: "After sale" },
+  { value: "aftersale", label: "Aftersale" },
   { value: "car", label: "Car enquiries" },
   { value: "reservation", label: "Reservations" },
   { value: "general", label: "General" },
@@ -215,7 +215,7 @@ export default function InboxPage() {
         <span className="ib-chip"><Inbox size={22} /></span>
         <div>
           <h1>Website inbox</h1>
-          <p>Valuations, after-sale requests, car enquiries and reservations from the ACE website.</p>
+          <p>Valuations, aftersale requests, car enquiries and reservations from the ACE website.</p>
         </div>
       </div>
 

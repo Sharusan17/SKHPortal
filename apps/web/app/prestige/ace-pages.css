@@ -1,4 +1,4 @@
-/* ============ ACE info pages (valuation, after sale) ============ */
+/* ============ ACE info pages (valuation, aftersale) ============ */
 .ap { background:#F2F6F7; padding-bottom:80px; }
 .ap-hero { background: radial-gradient(700px 360px at 85% 0%, rgba(44,212,230,0.18), transparent 65%), #0b0b0c; color:#fff; padding: 56px 0 48px; }
 .ap-kicker { color:#2CD4E6; font: 700 .78rem var(--font-body); letter-spacing:.16em; text-transform:uppercase; margin:0 0 10px; }
@@ -50,7 +50,7 @@
 .ap-contact a { display:flex; align-items:center; gap:10px; padding:10px 0; color: var(--ink); font-weight:600; border-bottom:1px solid #EEF3F5; }
 .ap-contact a:last-child { border-bottom:none; }
 
-/* after sale sections */
+/* aftersale sections */
 .ap-tiles { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:16px; margin-top:-24px; }
 @media (max-width:900px){ .ap-tiles{ grid-template-columns:minmax(0,1fr); } }
 .ap-tile { background:#fff; border:1px solid #DDE6E9; border-radius:16px; padding:22px; display:flex; flex-direction:column; gap:10px; }

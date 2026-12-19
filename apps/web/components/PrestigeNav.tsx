@@ -14,7 +14,7 @@ const LINKS: { label: string; href: string; match?: string }[] = [
   { label: "Finance", href: "/prestige#finance" },
   { label: "Valuation", href: "/prestige/valuation", match: "/prestige/valuation" },
   { label: "Services", href: "/prestige#services" },
-  { label: "After sale", href: "/prestige/after-sale", match: "/prestige/after-sale" },
+  { label: "Aftersale", href: "/prestige/after-sale", match: "/prestige/after-sale" },
   { label: "Contact", href: "/prestige#contact" },
 ];
 

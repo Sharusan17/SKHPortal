@@ -20,7 +20,7 @@ export default function AfterSaleForm() {
 
   const summary = () =>
     [
-      `After sale: ${f.topic}`,
+      `Aftersale: ${f.topic}`,
       `Reg: ${f.reg.toUpperCase()}`,
       f.bought && `Bought: ${f.bought}`,
       `Details: ${f.details}`,

@@ -7,9 +7,9 @@ import AfterSaleForm from "./AfterSaleForm";
 import "../ace-pages.css";
 
 export const metadata: Metadata = {
-  title: { absolute: "After sale: warranty, servicing and MOT | ACE Prestige Motors" },
+  title: { absolute: "Aftersale: warranty, servicing and MOT | ACE Prestige Motors" },
   alternates: { canonical: "/prestige/after-sale" },
-  openGraph: { title: "After sale: warranty, servicing and help | ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
+  openGraph: { title: "Aftersale: warranty, servicing and help | ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
   twitter: { card: "summary_large_image" },
   description:
     "Bought a car from ACE Prestige Motors? Warranty, servicing and MOT, and help with your car from our Ilford team.",
@@ -33,7 +33,7 @@ export default async function AfterSalePage() {
       <main className="ap">
         <section className="ap-hero">
           <div className="wrap">
-            <p className="ap-kicker">After sale</p>
+            <p className="ap-kicker">Aftersale</p>
             <h1>We’re here after you drive away</h1>
             <p>Your relationship with ACE doesn’t end at handover. Warranty, servicing and MOT, and a direct line to the team who sold you the car.</p>
           </div>
