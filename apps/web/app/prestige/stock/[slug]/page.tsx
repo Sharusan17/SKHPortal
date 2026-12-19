@@ -5,7 +5,7 @@ import AceFooter from "@/components/AceFooter";
 import CarView from "./CarView";
 import { getVehicle, getVehicles } from "@/lib/api";
 import { fmt, fmtMiles, isExample, type Vehicle } from "@/lib/cars";
-import { JsonLd, ACE_BUSINESS } from "@/components/AceJsonLd";
+import { JsonLd, ACE_BUSINESS_ID } from "@/components/AceJsonLd";
 import { sized } from "@/lib/photo";
 import { absolute, SITE_URL } from "@/lib/site";
 import "../../prestige.css";
@@ -86,7 +86,7 @@ function carData(car: Vehicle) {
       price: car.price,
       priceCurrency: "GBP",
       availability: car.status === "AVAILABLE" ? "https://schema.org/InStock" : car.status === "RESERVED" ? "https://schema.org/LimitedAvailability" : "https://schema.org/SoldOut",
-      seller: { "@id": ACE_BUSINESS["@id"] },
+      seller: { "@id": ACE_BUSINESS_ID },
     },
   };
 }

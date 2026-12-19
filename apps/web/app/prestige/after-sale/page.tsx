@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ACE_SHARE_IMAGE } from "@/lib/site";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
-import { ACE_EMAIL, ACE_PHONE, ACE_TEL, ACE_WHATSAPP } from "@/lib/ace";
+import { getAceSettings } from "@/lib/ace-settings-server";
 import AfterSaleForm from "./AfterSaleForm";
 import "../ace-pages.css";
 
@@ -25,7 +25,8 @@ const Chat = () => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /></svg>
 );
 
-export default function AfterSalePage() {
+export default async function AfterSalePage() {
+  const { email: ACE_EMAIL, phone: ACE_PHONE, tel: ACE_TEL, whatsapp: ACE_WHATSAPP } = await getAceSettings();
   return (
     <>
       <PrestigeNav />

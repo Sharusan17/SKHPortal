@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { createEnquiry } from "@/lib/api";
-import { ACE_PHONE, waWithText } from "@/lib/ace";
+import { useAce } from "@/components/AceSettingsProvider";
+import { waLink } from "@/lib/ace-settings";
 
 type CarOption = { id: string; slug: string; label: string };
 type Mode = "sell" | "partex";
@@ -29,6 +30,9 @@ function shrink(file: File): Promise<string> {
 }
 
 export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; preselect: string }) {
+  const ace = useAce();
+  const ACE_PHONE = ace.phone;
+  const waWithText = (t: string) => waLink(ace, t);
   const initialCar = cars.find((c) => c.slug === preselect);
   const [mode, setMode] = useState<Mode>(initialCar ? "partex" : "sell");
   const [f, setF] = useState({

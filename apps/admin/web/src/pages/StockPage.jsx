@@ -25,6 +25,9 @@ export default function StockPage() {
   // Bank matching is for admins (users don't see the bank).
   const rec = useLoad(() => (isAdmin ? api.get("/admin/api/reconciliation", { q: quarter.id }) : Promise.resolve(null)),
     [quarter.id, version, isAdmin]);
+  // Website numbers per live car (views, enquiries, stale). Loaded once per page load; optional.
+  const statsLoad = useLoad(() => api.get("/admin/api/dealer/listings/stats").catch(() => null), []);
+  const stats = statsLoad.data?.cars || {};
 
   const [view, setView] = useState("board");
   // Opens straight away when Cars to Buy has handed over a car ("dk-new-car"); AddCar reads it.
@@ -80,12 +83,12 @@ export default function StockPage() {
           {all.length === 0 ? (
             <Empty icon={Car} title="No cars yet">Use Add a car to put the first one into stock.</Empty>
           ) : (
-            <StockBoard cars={shown} onOpen={openCar} />
+            <StockBoard cars={shown} stats={stats} onOpen={openCar} />
           )}
         </Card>
       ) : (
         <Card title="All cars" icon={Car}>
-          <StockList cars={shown} onOpen={openCar} />
+          <StockList cars={shown} stats={stats} onOpen={openCar} />
         </Card>
       )}
 

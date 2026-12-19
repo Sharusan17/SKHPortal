@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -55,12 +55,19 @@ CREATE TABLE "{s}"."Vehicle" (
   fuel TEXT NOT NULL, gearbox TEXT NOT NULL, year INTEGER NOT NULL, mileage INTEGER NOT NULL,
   price INTEGER NOT NULL, monthly INTEGER NOT NULL, description TEXT,
   status "{s}"."VehicleStatus" NOT NULL DEFAULT 'AVAILABLE', featured BOOLEAN NOT NULL DEFAULT false,
-  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP(3) NOT NULL);
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP(3) NOT NULL,
+  "wasPrice" INTEGER, views INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE "{s}"."VehicleImage" (
   id TEXT PRIMARY KEY, "vehicleId" TEXT NOT NULL REFERENCES "{s}"."Vehicle"(id) ON DELETE CASCADE,
   url TEXT NOT NULL, alt TEXT, position INTEGER NOT NULL DEFAULT 0, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now());
+CREATE TABLE "{s}"."Enquiry" (
+  id TEXT PRIMARY KEY, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '', phone TEXT, division TEXT NOT NULL DEFAULT 'general',
+  message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new',
+  "vehicleId" TEXT REFERENCES "{s}"."Vehicle"(id) ON DELETE SET NULL);
 CREATE TABLE "{s}"."Reservation" (
-  id TEXT PRIMARY KEY, ref TEXT, "vehicleId" TEXT NOT NULL REFERENCES "{s}"."Vehicle"(id) ON DELETE CASCADE);
+  id TEXT PRIMARY KEY, ref TEXT, "vehicleId" TEXT NOT NULL REFERENCES "{s}"."Vehicle"(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending');
 """
 
 
@@ -147,3 +154,71 @@ def test_reserved_car_stays_and_deleted_car_comes_off(conn):
     core.save_cars(conn, [], shown_ids={b})  # deleted from the stock book
     ls.sweep(conn)
     assert [r["name"] for r in _site(conn, "Vehicle")] == ["BMW M3"]
+
+
+def test_was_price_rules():
+    assert ls._was_price(100, 90, None) == 100  # came down: the old price is crossed out
+    assert ls._was_price(90, 85, 100) == 100  # down again: keep the highest price seen
+    assert ls._was_price(90, 80, None) == 90
+    assert ls._was_price(90, 90, 100) == 100  # unchanged: keeps it
+    assert ls._was_price(90, 95, 100) is None  # raised: cleared
+    assert ls._was_price(90, 100, 100) is None  # back up to the old price: cleared
+    assert ls._was_price(None, 90, None) is None  # new car
+
+
+def test_price_drop_sets_was_price(conn):
+    car = core.add_car(conn, "DD44 DDD", "Ford Focus", purchase_date=date(2026, 11, 1), purchase_price="10000")
+    ls.publish(conn, car, {**FULL, "title": "Ford Focus", "brand": "Ford", "price": 20000})
+
+    def was():
+        return _site(conn, "Vehicle")[0]["wasPrice"]
+
+    assert was() is None
+    ls.save(conn, car, {"price": 18000})
+    assert was() == 20000
+    ls.save(conn, car, {"price": 17000})
+    assert was() == 20000
+    ls.save(conn, car, {"price": 19000})  # raised above the current price: cleared
+    assert was() is None
+
+
+def test_publish_works_without_was_price_column(conn):
+    conn.execute(f'ALTER TABLE "{ls.website_schema()}"."Vehicle" DROP COLUMN "wasPrice"')
+    car = core.add_car(conn, "EF55 EEE", "Kia Ceed", purchase_date=date(2026, 11, 1), purchase_price="9000")
+    ls.publish(conn, car, {**FULL, "title": "Kia Ceed", "brand": "Kia", "price": 12000})
+    ls.save(conn, car, {"price": 11000})
+    assert _site(conn, "Vehicle")[0]["price"] == 11000
+
+
+def test_stats_and_by_vehicle(conn):
+    car = core.add_car(conn, "EE55 EEE", "Kia Sportage", purchase_date=date.today() - timedelta(days=75),
+                       purchase_price="15000")
+    ls.publish(conn, car, {**FULL, "title": "Kia Sportage", "brand": "Kia", "price": 18000})
+    vid = conn.execute("SELECT vehicle_id FROM car_listings WHERE car_id = ?", (car,)).fetchone()["vehicle_id"]
+    site = ls.website_schema()
+    conn.execute(f'UPDATE "{site}"."Vehicle" SET views = 42 WHERE id = ?', (vid,))
+    conn.execute(f'INSERT INTO "{site}"."Enquiry" (id, "vehicleId") VALUES (?, ?)', ("e1", vid))
+    conn.execute(f'INSERT INTO "{site}"."Reservation" (id, ref, "vehicleId") VALUES (?, ?, ?)', ("r1", "SKH-9", vid))
+
+    out = ls.stats(conn)
+    assert out["ready"] is True
+    s = out["cars"][car]
+    assert s == {"views": 42, "enquiries": 1, "reservations": 1, "status": "AVAILABLE",
+                 "url": s["url"], "days_in_stock": 75, "stale": True}
+    assert s["url"].startswith("/prestige/stock/")
+
+    assert ls.by_vehicle(conn, vid)["car_id"] == car
+    with pytest.raises(LookupError):
+        ls.by_vehicle(conn, "no-such-vehicle")
+
+
+def test_stats_route_is_not_read_as_a_car_id():
+    app = FastAPI()
+
+    def fake_db():
+        yield None
+
+    ls.register(app, fake_db)
+    paths = [r.path for r in app.routes]
+    assert paths.index("/api/dealer/listings/stats") < paths.index("/api/dealer/listings/{car_id}")
+    assert "/api/dealer/listings/by-vehicle/{vehicle_id}" in paths

@@ -289,3 +289,9 @@ a.cv-btn { display:flex; align-items:center; justify-content:center; text-decora
 }
 @media (max-width:380px){ .cv-mbar-btn { padding:0 12px; font-size:14px; } .cv-mbar-btn.call svg { display:none; } }
 @media (prefers-reduced-motion: reduce){ .cv-mbar { transition:none; } }
+
+/* Price reduced / Just arrived (set from the dealer kit) */
+.sc-status.cut { background:#E5484D; color:#fff; }
+.sc-status.new { background:#2CD4E6; color:#06171a; }
+.sc-box.price span s { text-decoration-thickness:1.5px; color:#cfdadd; }
+.cv-split-cash span s { text-decoration-thickness:1.5px; }

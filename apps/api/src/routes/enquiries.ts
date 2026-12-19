@@ -31,7 +31,7 @@ export function parsePhotos(raw: unknown): { mime: string; data: Buffer }[] | st
   return out;
 }
 
-// POST /api/enquiries — general or per-vehicle enquiry, with optional photos.
+// POST /api/enquiries: general or per-vehicle enquiry, with optional photos.
 router.post("/", async (req, res) => {
   const { name, email, phone, division, message, vehicleId, photos } = req.body ?? {};
   if (!name || !email || !message) {

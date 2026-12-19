@@ -31,6 +31,7 @@ import investments
 import business_profiles
 import car_photos
 import listings
+import site_settings
 import web_inbox
 import service_invoices
 
@@ -1320,6 +1321,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     car_photos.register(app, db)
     listings.register(app, db)
     web_inbox.register(app, db)
+    site_settings.register(app, db)
 
     @app.middleware("http")
     async def keep_website_in_step(request: Request, call_next):

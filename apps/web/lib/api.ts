@@ -83,3 +83,15 @@ export async function createReservation(input: ReservationInput): Promise<{ ref:
   if (!res.ok) throw new Error("Could not create reservation");
   return res.json();
 }
+
+/** Counts one view of a car page (once per browser tab session), for the dealer kit's stats. */
+export function recordView(slug: string): void {
+  try {
+    const key = `ace-viewed:${slug}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    fetch(`${API_URL}/api/vehicles/${encodeURIComponent(slug)}/view`, { method: "POST", keepalive: true }).catch(() => {});
+  } catch {
+    // private mode or blocked storage: skip
+  }
+}

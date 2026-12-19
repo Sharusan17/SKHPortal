@@ -2,6 +2,7 @@ import { Badge, Empty, Panel } from "../../components/ui.jsx";
 import { money, ukDate } from "../../format.js";
 import { BOARD_COLUMNS, columnOf } from "./stockShared.js";
 import { photoUrl } from "./CarPhotos.jsx";
+import { ListingChips } from "./ListingChips.jsx";
 
 const cardStyle = {
   display: "flex", flexDirection: "column", gap: 6, width: "100%", textAlign: "left", font: "inherit",
@@ -18,7 +19,7 @@ function SoldBadge({ car }) {
   return <Badge tone="gray">Unpaid</Badge>;
 }
 
-function MiniCard({ car, onOpen }) {
+function MiniCard({ car, stat, onOpen }) {
   const sold = !!car.sale_date;
   const noPurchaseInvoice = car.scheme === "Margin" && car.documents === 0;
   return (
@@ -47,12 +48,13 @@ function MiniCard({ car, onOpen }) {
         {noPurchaseInvoice && <Badge tone="red">No purchase invoice</Badge>}
         {car.on_website && <Badge tone="green">On website</Badge>}
       </div>
+      {stat && <ListingChips stat={stat} />}
     </button>
   );
 }
 
 // Kanban-style view. Columns scroll sideways inside this box only, never the page.
-export default function StockBoard({ cars, onOpen }) {
+export default function StockBoard({ cars, stats = {}, onOpen }) {
   return (
     <div style={{ overflowX: "auto", paddingBottom: 6 }}>
       <div style={{ display: "grid", gap: 14, alignItems: "stretch",
@@ -68,7 +70,7 @@ export default function StockBoard({ cars, onOpen }) {
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
                   {items.length === 0 && <p className="small muted">Nothing here.</p>}
-                  {items.map((c) => <MiniCard key={c.id} car={c} onOpen={onOpen} />)}
+                  {items.map((c) => <MiniCard key={c.id} car={c} stat={stats[c.id]} onOpen={onOpen} />)}
                 </div>
               </Panel>
             </div>

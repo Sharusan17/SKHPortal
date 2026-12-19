@@ -7,7 +7,7 @@ function makeRef(): string {
   return "SKH-" + Math.floor(10000 + Math.random() * 89999);
 }
 
-// POST /api/reservations — £99 hold on a vehicle.
+// POST /api/reservations: £99 hold on a vehicle. The car shows as reserved straight away.
 router.post("/", async (req, res) => {
   const { name, email, phone, vehicleId } = req.body ?? {};
   if (!name || !email || !phone || !vehicleId) {
@@ -23,9 +23,15 @@ router.post("/", async (req, res) => {
       return res.status(409).json({ error: "Sorry, this car is no longer available to reserve" });
     }
 
-    const reservation = await prisma.reservation.create({
-      data: { ref: makeRef(), name, email, phone, vehicleId },
+    // Only one reservation can win: the car moves to RESERVED only if it is still available.
+    const reservation = await prisma.$transaction(async (tx) => {
+      const held = await tx.vehicle.updateMany({ where: { id: vehicleId, status: "AVAILABLE" }, data: { status: "RESERVED" } });
+      if (held.count === 0) return null;
+      return tx.reservation.create({ data: { ref: makeRef(), name, email, phone, vehicleId } });
     });
+    if (!reservation) {
+      return res.status(409).json({ error: "Sorry, this car is no longer available to reserve" });
+    }
     res.status(201).json({ ref: reservation.ref, createdAt: reservation.createdAt });
   } catch (err) {
     console.error("POST /api/reservations failed:", err);

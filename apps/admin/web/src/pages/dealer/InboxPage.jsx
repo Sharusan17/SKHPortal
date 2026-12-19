@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Car, Check, ExternalLink, Inbox, Mail, MessageCircle, Phone, RotateCcw, X } from "lucide-react";
-import { Alert, Button, Empty, Segmented, useLoad, useToast } from "../../components/ui.jsx";
+import { Alert, Button, Empty, Segmented, Select, useLoad, useToast } from "../../components/ui.jsx";
 import { api } from "../../api.js";
 
 // Website inbox: valuations, after-sale requests, car enquiries and £99 reservations sent from the
 // ACE Prestige Motors website. Read from the website's own tables; only their status changes here.
+// An enquiry goes new, replied, viewing, then sold or lost. Replying on WhatsApp or by email marks a new one replied.
 
 const KINDS = [
   { value: "all", label: "All" },
@@ -15,9 +16,16 @@ const KINDS = [
   { value: "general", label: "General" },
 ];
 const SHOW = [
-  { value: "open", label: "New" },
-  { value: "done", label: "Handled" },
+  { value: "open", label: "Open" },
+  { value: "done", label: "Closed" },
   { value: "all", label: "Everything" },
+];
+const ENQUIRY_STATUS = [
+  { value: "new", label: "New" },
+  { value: "replied", label: "Replied" },
+  { value: "viewing", label: "Viewing" },
+  { value: "sold", label: "Sold" },
+  { value: "lost", label: "Lost" },
 ];
 const TONE = { valuation: "#0E7490", aftersale: "#7C3AED", car: "#B45309", reservation: "#15803D", general: "#475569" };
 
@@ -43,6 +51,7 @@ const CSS = `
   .ib-name { font-weight: 600; font-size: 15px; color: var(--ink); }
   .ib-when { font-size: 12.5px; color: var(--muted); }
   .ib-state { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); color: var(--muted); }
+  .ib-state.is-new { background: var(--blue-bg); color: var(--blue); }
   .ib-msg { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: var(--ink); line-height: 1.5; }
   .ib-pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .ib-pics a { display: block; width: 88px; height: 66px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); transition: transform .15s; }
@@ -54,6 +63,7 @@ const CSS = `
   .ib-contact span { user-select: text; color: var(--muted); }
   .ib-side { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 170px; }
   .ib-side a.btn { text-decoration: none; }
+  .ib-side .ib-status { width: 100%; }
 `;
 
 const when = (iso) => {
@@ -62,19 +72,50 @@ const when = (iso) => {
   return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
 
-// UK mobile numbers as wa.me wants them: 07… becomes 447…
+// UK mobile numbers as wa.me wants them: 07... becomes 447... Empty when it isn't a usable UK number.
 const waNumber = (phone) => {
-  const digits = (phone || "").replace(/\D/g, "");
-  if (digits.startsWith("44")) return digits;
-  if (digits.startsWith("0")) return "44" + digits.slice(1);
-  return digits;
+  let digits = (phone || "").replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = "44" + digits.slice(1);
+  return /^44\d{9,10}$/.test(digits) ? digits : "";
 };
 
-function Message({ m, onState, busy }) {
+const firstName = (name) => (name || "").trim().split(" ")[0];
+
+// The pre-written reply, the same words on WhatsApp and in email (email adds the subject line).
+export function replyText(m) {
+  const hi = `Hi ${firstName(m.name) || "there"},`;
+  const car = m.vehicle?.name || "car";
+  const sign = "\n\nACE Prestige Motors";
+  if (m.type === "reservation") {
+    return `${hi} thanks for reserving the ${car} at ACE Prestige Motors (ref ${m.ref}). We'll be in touch shortly to confirm the next steps.${sign}`;
+  }
+  if (m.kind === "car") {
+    return `${hi} thanks for your enquiry about the ${car} at ACE Prestige Motors. Happy to answer any questions, or arrange a time for you to come and see it.${sign}`;
+  }
+  if (m.kind === "valuation") {
+    return `${hi} thanks for asking us to value your car at ACE Prestige Motors. Could you let us know the mileage, the service history and any work that's been done? We'll come back to you with a figure.${sign}`;
+  }
+  if (m.kind === "aftersale") {
+    return `${hi} thanks for getting in touch about your car with ACE Prestige Motors. Tell us what you need and we'll sort it out for you.${sign}`;
+  }
+  return `${hi} thanks for getting in touch with ACE Prestige Motors. How can we help?${sign}`;
+}
+
+export function replySubject(m) {
+  if (m.type === "reservation") return "Your reservation with ACE Prestige Motors";
+  if (m.kind === "car") return `Your enquiry about the ${m.vehicle?.name || "car"}`;
+  if (m.kind === "valuation") return "Your car valuation with ACE Prestige Motors";
+  return "Your enquiry with ACE Prestige Motors";
+}
+
+function Message({ m, onState, onReply, busy }) {
   const done = !m.open;
   const tone = TONE[m.kind] || TONE.general;
-  const first = (m.name || "").split(" ")[0];
-  const wa = m.phone ? `https://wa.me/${waNumber(m.phone)}?text=${encodeURIComponent(`Hi ${first}, it's ACE Prestige Motors about your ${m.label.toLowerCase()}.`)}` : null;
+  const text = replyText(m);
+  const phone = waNumber(m.phone);
+  const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : null;
+  const mail = `mailto:${m.email}?subject=${encodeURIComponent(replySubject(m))}&body=${encodeURIComponent(text)}`;
+  const statusValue = m.status === "done" ? "replied" : m.status; // legacy "done" reads as replied
   return (
     <article className={`ib-item ${done ? "is-done" : ""}`} style={{ "--tone": tone }}>
       <div>
@@ -82,8 +123,7 @@ function Message({ m, onState, busy }) {
           <span className="ib-tag">{m.label}</span>
           <span className="ib-name">{m.name}</span>
           <span className="ib-when">{when(m.created_at)}</span>
-          {m.type === "reservation" && m.status !== "pending" && <span className="ib-state">{m.status === "confirmed" ? "Confirmed" : "Cancelled"}</span>}
-          {m.type === "enquiry" && done && <span className="ib-state">Handled</span>}
+          {m.status_label && <span className={`ib-state ${m.status === "new" || m.status === "pending" ? "is-new" : ""}`}>{m.status_label}</span>}
         </div>
         <p className="ib-msg">{m.message}</p>
         {m.photos?.length > 0 && (
@@ -107,11 +147,18 @@ function Message({ m, onState, busy }) {
       </div>
       <div className="ib-side">
         {m.phone && <a className="btn btn-secondary btn-sm" href={`tel:${m.phone.replace(/\s/g, "")}`}><Phone size={16} /><span>Call</span></a>}
-        {wa && <a className="btn btn-secondary btn-sm" href={wa} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} /><span>WhatsApp</span></a>}
-        <a className="btn btn-secondary btn-sm" href={`mailto:${m.email}`}><Mail size={16} /><span>Email</span></a>
-        {m.type === "enquiry" && (done
-          ? <Button size="sm" icon={RotateCcw} busy={busy} onClick={() => onState(m, "new")}>Move back to new</Button>
-          : <Button size="sm" variant="primary" icon={Check} busy={busy} onClick={() => onState(m, "done")}>Mark handled</Button>)}
+        {wa && (
+          <a className="btn btn-secondary btn-sm" href={wa} target="_blank" rel="noopener noreferrer" onClick={() => onReply(m)}>
+            <MessageCircle size={16} /><span>Reply on WhatsApp</span>
+          </a>
+        )}
+        <a className="btn btn-secondary btn-sm" href={mail} onClick={() => onReply(m)}>
+          <Mail size={16} /><span>Reply by email</span>
+        </a>
+        {m.type === "enquiry" && (
+          <Select className="input ib-status" aria-label={`Status of ${m.name}'s message`} value={statusValue}
+            disabled={busy} options={ENQUIRY_STATUS} onChange={(v) => onState(m, v)} />
+        )}
         {m.type === "reservation" && m.status === "pending" && (
           <>
             <Button size="sm" variant="primary" icon={Check} busy={busy} onClick={() => onState(m, "confirmed")}>Confirm</Button>
@@ -147,6 +194,18 @@ export default function InboxPage() {
     }
   }
 
+  // Replying (the WhatsApp or email link) marks a new enquiry replied. Quiet: the reply itself is the feedback.
+  async function onReply(m) {
+    if (m.type !== "enquiry" || m.status !== "new") return;
+    try {
+      await api.post(`/admin/api/dealer/inbox/enquiry/${m.id}/state`, { status: "replied" });
+      data.reload();
+      window.dispatchEvent(new Event("inbox-changed"));
+    } catch (e) {
+      toast("error", e.message);
+    }
+  }
+
   const d = data.data;
   const byKind = d?.counts?.by_kind || {};
   return (
@@ -167,7 +226,7 @@ export default function InboxPage() {
             return (
               <button key={k.value} role="tab" aria-selected={kind === k.value} className={`ib-kind ${kind === k.value ? "on" : ""}`}
                 onClick={() => setKind(k.value)}>
-                {k.label}{n > 0 && <b>{n}</b>}
+                {k.label}{n > 0 && <b title="New or waiting">{n}</b>}
               </button>
             );
           })}
@@ -180,13 +239,15 @@ export default function InboxPage() {
         <Alert tone="info" title="Website not connected">The website's messages aren't in this database, so there's nothing to show here.</Alert>
       )}
       {d && d.ready && d.items.length === 0 && (
-        <Empty icon={Inbox} title={show === "open" ? "No new messages" : "Nothing here"}>
+        <Empty icon={Inbox} title={show === "open" ? "No open messages" : "Nothing here"}>
           {show === "open" ? "You're all caught up. New website messages appear here." : "Try another filter."}
         </Empty>
       )}
       {d && d.items.length > 0 && (
         <div className="ib-list">
-          {d.items.map((m) => <Message key={`${m.type}-${m.id}`} m={m} onState={setState} busy={busyId === m.id} />)}
+          {d.items.map((m) => (
+            <Message key={`${m.type}-${m.id}`} m={m} onState={setState} onReply={onReply} busy={busyId === m.id} />
+          ))}
         </div>
       )}
     </div>
