@@ -69,6 +69,7 @@ export default function AceFooter() {
             <Link href="/prestige#finance">Finance</Link>
             <Link href="/prestige/valuation">Valuation</Link>
             <Link href="/prestige/after-sale">Aftersale</Link>
+            <Link href="/prestige/contact">Contact</Link>
           </nav>
 
           <div>
@@ -79,7 +80,7 @@ export default function AceFooter() {
               ))}
             </p>
             <p className="af-muted">Unit E1 11, 17 Fowler Rd, Ilford, IG6 3UJ · Nationwide delivery</p>
-            <Link className="af-strong af-find" href="/prestige#visit">Find the showroom →</Link>
+            <Link className="af-strong af-find" href="/prestige/contact">Find the showroom →</Link>
           </div>
 
           <div>
