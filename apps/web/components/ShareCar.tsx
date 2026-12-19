@@ -17,7 +17,7 @@ const LinkIcon = () => (
 );
 
 /** Floating Share button on a car page. Phones get their own share sheet; computers get a menu. */
-export default function ShareCar({ title, text }: { title: string; text: string }) {
+export default function ShareCar({ title, text, inline = false }: { title: string; text: string; inline?: boolean }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -64,9 +64,16 @@ export default function ShareCar({ title, text }: { title: string; text: string 
     setOpen(false);
   };
   const enc = encodeURIComponent;
+  const button = (
+    <button className="shc-btn" onClick={onShare} aria-haspopup="menu" aria-expanded={open} aria-label="Share this car">
+      <ShareIcon size={inline ? 16 : 18} />
+      <span>Share</span>
+    </button>
+  );
 
   return (
-    <div className={"shc" + (open ? " open" : "")} ref={box}>
+    <div className={"shc" + (inline ? " shc-inline" : " shc-float") + (open ? " open" : "")} ref={box}>
+      {inline && button}
       {open && (
         <div className="shc-menu" role="menu" aria-label="Share this car">
           <span className="shc-h">Share this car</span>
@@ -77,10 +84,7 @@ export default function ShareCar({ title, text }: { title: string; text: string 
           <button role="menuitem" className="cp" onClick={copy}><i><LinkIcon /></i>{copied ? "Link copied" : "Copy link"}</button>
         </div>
       )}
-      <button className="shc-btn" onClick={onShare} aria-haspopup="menu" aria-expanded={open} aria-label="Share this car">
-        <ShareIcon />
-        <span>Share</span>
-      </button>
+      {!inline && button}
       <span className="shc-live" aria-live="polite">{copied ? "Link copied" : ""}</span>
     </div>
   );
