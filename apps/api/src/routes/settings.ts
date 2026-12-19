@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db";
+import { PRIVATE_SETTINGS } from "../alerts";
 
 const router = Router();
 
@@ -9,7 +10,8 @@ router.get("/", async (_req, res) => {
   try {
     const rows = await prisma.siteSetting.findMany();
     res.set("Cache-Control", "no-store");
-    res.json(Object.fromEntries(rows.map((r) => [r.key, r.value])));
+    // email settings (where alerts go, which are on) stay private to the dealer kit
+    res.json(Object.fromEntries(rows.filter((r) => !PRIVATE_SETTINGS.includes(r.key)).map((r) => [r.key, r.value])));
   } catch (err) {
     console.error("GET /api/settings failed:", err);
     res.json({}); // the website falls back to its defaults

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db";
-import { sendAlert } from "../alerts";
+import { notify } from "../alerts";
 
 const router = Router();
 
@@ -38,18 +38,21 @@ router.post("/", async (req, res) => {
       return res.status(409).json({ error: "Sorry, this car is no longer available to reserve" });
     }
     res.status(201).json({ ref: reservation.ref, createdAt: reservation.createdAt });
-    void sendAlert(
-      `£99 reservation: ${vehicle.name}`,
-      [
+    const carLine = `${vehicle.name} (£${vehicle.price.toLocaleString("en-GB")})`;
+    void notify({
+      type: "reservation",
+      subject: `£99 reservation: ${vehicle.name}`,
+      rows: [
         ["Reference", reservation.ref],
-        ["Car", `${vehicle.name} (£${vehicle.price.toLocaleString("en-GB")})`],
+        ["Car", carLine],
         ["Name", name],
         ["Phone", phone],
         ["Email", email],
       ],
-      "The car is now marked Reserved on the website. Call them to confirm and take the deposit.",
-      email,
-    );
+      message: "The car is now marked Reserved on the website. Call them to confirm and take the deposit.",
+      customer: { name, email },
+      customerRows: [["Reference", reservation.ref], ["Car", carLine]],
+    });
   } catch (err) {
     console.error("POST /api/reservations failed:", err);
     res.status(500).json({ error: "Could not create reservation" });
