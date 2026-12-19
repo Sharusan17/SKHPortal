@@ -14,6 +14,7 @@ import { WaIcon } from "@/components/AceFooter";
 import { createReservation, createEnquiry, recordView } from "@/lib/api";
 import ShareCar from "@/components/ShareCar";
 import { featureGroups } from "@/lib/features";
+import RegPlate from "@/components/RegPlate";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -193,7 +194,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
             <aside className="cv-box" id="cv-box">
               <div className="cv-titlerow">
                 <h1 className="cv-title">{car.name}</h1>
-                {car.reg && <span className="cv-plate" aria-label={`Registration ${car.reg}`}>{car.reg}</span>}
+                {car.reg && <RegPlate reg={car.reg} />}
               </div>
               <p className="sc-sub">{car.brand} · {car.year} {car.body}</p>
               <div className="sc-chips">
@@ -364,7 +365,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   <h2 className="cv-h2">Features &amp; comfort</h2>
                   <div className="cv-feat">
                     {features.map((g) => (
-                      <section key={g.group} className="cv-feat-g" aria-label={g.group}>
+                      <section key={g.group} className={"cv-feat-g " + g.tone} aria-label={g.group}>
                         <h3>{g.group}<span>{g.items.length}</span></h3>
                         <ul>
                           {g.items.map((f) => (

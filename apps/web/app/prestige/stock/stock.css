@@ -309,26 +309,30 @@ a.cv-btn { display:flex; align-items:center; justify-content:center; text-decora
 /* a second badge on a stock card photo sits under the first */
 .sc-photo .sc-status ~ .sc-status { top:44px; }
 
-/* ---- number plate beside the car name (only when the dealer shows the reg) ---- */
+/* ---- number plate beside the car name (components/RegPlate.tsx) ---- */
 .cv-titlerow { display:flex; align-items:center; justify-content:space-between; gap:10px 14px; flex-wrap:wrap; }
 .cv-titlerow .cv-title { margin:0; }
-.cv-plate { position:relative; display:inline-flex; align-items:center; flex:none; height:36px; padding:0 14px; border-radius:7px;
-  background: linear-gradient(180deg, #FFE45C 0%, #FFD21F 55%, #F5C400 100%); color:#141414;
-  box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.78), inset 0 0 0 3px #FFE45C, 0 6px 14px -8px rgba(120,90,0,.6);
-  font: 700 1.2rem/1 "Arial Narrow", "Roboto Condensed", Arial, sans-serif; letter-spacing:.08em; white-space:nowrap; overflow:hidden; }
-.cv-plate::after { content:""; position:absolute; inset:0 0 55% 0; background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,0)); pointer-events:none; }
+.cv-plate { display:block; flex:none; width:196px; height:auto; filter: drop-shadow(0 6px 10px rgba(110,80,0,.28)); }
+@media (max-width:560px){ .cv-plate { width:164px; } }
 
 /* ---- Features & comfort: grouped, compact icon rows ---- */
 .cv-feat { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:22px 28px; }
 @media (max-width:560px){ .cv-feat { grid-template-columns: minmax(0,1fr); gap:18px; } }
-.cv-feat-g h3 { display:flex; align-items:center; gap:8px; margin:0 0 8px; padding-bottom:8px; border-bottom:1px solid var(--sr-line);
-  font: 700 .74rem var(--font-body); letter-spacing:.12em; text-transform:uppercase; color: var(--sr-accent); }
-.cv-feat-g h3 span { margin-left:auto; min-width:22px; height:20px; padding:0 6px; border-radius:999px; background:#E0F7FA; color:#0b3b46;
+.cv-feat-g { --fc:#0E7490; --fb:#E0F7FA; }
+.cv-feat-g.comfort { --fc:#C2410C; --fb:#FFEDD5; }
+.cv-feat-g.tech { --fc:#4F46E5; --fb:#E0E7FF; }
+.cv-feat-g.safety { --fc:#047857; --fb:#D1FAE5; }
+.cv-feat-g.exterior { --fc:#0E7490; --fb:#CFFAFE; }
+.cv-feat-g h3 { display:flex; align-items:center; gap:8px; margin:0 0 8px; padding-bottom:8px; border-bottom:2px solid var(--fb);
+  font: 700 .74rem var(--font-body); letter-spacing:.12em; text-transform:uppercase; color: var(--fc); }
+.cv-feat-g h3 span { margin-left:auto; min-width:22px; height:20px; padding:0 6px; border-radius:999px; background:var(--fb); color:var(--fc);
   display:grid; place-items:center; font-size:.7rem; letter-spacing:0; }
 .cv-feat-g ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
 .cv-feat-g li { display:flex; align-items:center; gap:11px; padding:6px 4px; border-radius:8px; font-size:.93rem; font-weight:500; color:#1f2a2d; line-height:1.3; }
-.cv-feat-g li:hover { background:#F2F8F9; }
-.cv-feat-ic { flex:none; width:30px; height:30px; border-radius:8px; display:grid; place-items:center; background:#0d1012; color:#2CD4E6; }
+.cv-feat-g li:hover { background:#F5F8F9; }
+.cv-feat-g li:hover .cv-feat-ic { background:var(--fc); color:#fff; }
+.cv-feat-ic { transition: background .15s ease, color .15s ease; }
+.cv-feat-ic { flex:none; width:32px; height:32px; border-radius:9px; display:grid; place-items:center; background:var(--fb); color:var(--fc); }
 @media (max-width:560px){
   .cv-feat-g ul { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:4px 8px; }
   .cv-feat-g li { gap:8px; padding:5px 2px; font-size:.84rem; }
