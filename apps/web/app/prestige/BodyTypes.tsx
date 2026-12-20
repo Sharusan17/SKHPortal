@@ -3,8 +3,8 @@ import { stockQuery, type Vehicle } from "@/lib/cars";
 
 // "Shop by body type": one tile per body style with a cartoon drawing of that shape, the number
 // for sale, and a link to the stock page filtered by body type. Drawings are our own (no licences).
-const TYPES = ["SUV", "Hatchback", "Saloon", "Convertible", "Coupe", "Estate"] as const;
-type BodyType = (typeof TYPES)[number];
+export const TYPES = ["SUV", "Hatchback", "Saloon", "Convertible", "Coupe", "Estate"] as const;
+export type BodyType = (typeof TYPES)[number];
 
 // Side-on cartoon cars facing right, viewBox 0 0 160 76: paint colour, body shape, windows, extras.
 const CARS: Record<BodyType, { paint: string; body: string; windows: string[]; tail?: number; under?: JSX.Element; over?: JSX.Element }> = {
@@ -54,7 +54,7 @@ function Wheel({ x }: { x: number }) {
   );
 }
 
-function CartoonCar({ type }: { type: BodyType }) {
+export function CartoonCar({ type }: { type: BodyType }) {
   const c = CARS[type];
   return (
     <svg className="ph-bt-car" viewBox="0 0 160 76" aria-hidden="true">

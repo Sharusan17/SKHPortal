@@ -29,12 +29,14 @@ export default async function StockPage({
   searchParams: { [key: string]: string | string[] | undefined };
 }) {
   const priceMax = Number(first(searchParams.priceMax));
+  const monthlyMax = Number(first(searchParams.monthlyMax));
   const initial: Filters = {
     ...EMPTY_FILTERS,
     make: first(searchParams.make),
     model: first(searchParams.model),
     body: first(searchParams.body),
     priceMax: priceMax > 0 ? priceMax : EMPTY_FILTERS.priceMax,
+    monthlyMax: monthlyMax > 0 ? monthlyMax : 0,
   };
 
   const vehicles = await getVehicles({ sold: true });
@@ -43,7 +45,8 @@ export default async function StockPage({
   return (
     <>
       <PrestigeNav />
-      <Inventory vehicles={vehicles} initial={initial} initialShowSold={showSold} />
+      {/* keyed on the search, so a menu link to another search starts fresh */}
+      <Inventory key={JSON.stringify(initial) + showSold} vehicles={vehicles} initial={initial} initialShowSold={showSold} />
       <AceFooter />
     </>
   );

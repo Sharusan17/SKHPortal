@@ -129,3 +129,60 @@ body.pn-menu-open .af-float { display:none; }
 .pn-open { font-weight:700; color:#ff8a8d; }
 .pn-open.on { color:#2CD4E6; }
 @media (max-width:1100px){ .pn-hours-full { display:none; } }
+
+/* ---- Find a car: wide hover panel (components/FindCarMenu.tsx) ---- */
+.pn-mega-dd { position: static; }
+.pn-mega { position: absolute; top: 100%; left: 50%; width: min(1180px, calc(100vw - 40px)); z-index: 5;
+  display: grid; grid-template-columns: 1fr 1.25fr 1fr 1.05fr; gap: 0; padding: 0;
+  background: #0d1012; border: 1px solid rgba(255,255,255,0.08); border-top: 2px solid var(--pn-cyan); border-radius: 0 0 16px 16px;
+  box-shadow: 0 28px 60px rgba(0,0,0,0.45);
+  opacity: 0; visibility: hidden; transform: translate(-50%, 6px); transition: opacity .18s ease, transform .18s ease, visibility 0s .18s; }
+.pn-mega::before { content: ""; position: absolute; left: 0; right: 0; top: -44px; height: 44px; } /* bridge from the link down to the panel */
+.pn-mega-dd:hover .pn-mega, .pn-mega-dd:focus-within .pn-mega { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .18s ease, transform .18s ease, visibility 0s; }
+.pn-mega-dd.shut .pn-mega, .pn-mega-dd.shut:hover .pn-mega, .pn-mega-dd.shut:focus-within .pn-mega { opacity: 0; visibility: hidden; transition: none; }
+.pn-mega-col { padding: 24px 22px; border-right: 1px solid rgba(255,255,255,0.07); min-width: 0; }
+.pn-mega-k { margin: 0 0 12px; font: 700 .7rem var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--pn-cyan); }
+.pn-mega-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.pn-mega-row .pn-mega-k { margin: 0; white-space: nowrap; }
+.pn-mega a { padding: 0; border-radius: 0; background: none; white-space: normal; }
+.pn-mega a::after { display: none; }
+
+.pn-mega-makes, .pn-mega-budget { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.pn-links .pn-mega-makes a, .pn-links .pn-mega-budget a { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 10px; border-radius: 8px; color: rgba(240,244,246,0.86); font-size: .93rem; transition: background .15s, color .15s, transform .15s; }
+.pn-links .pn-mega-makes a:hover, .pn-links .pn-mega-budget a:hover { background: rgba(44,212,230,0.1); color: #fff; transform: translateX(2px); }
+.pn-mega-makes a span { color: rgba(240,244,246,0.45); font-size: .84rem; }
+.pn-mega-budget a span { min-width: 26px; text-align: center; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,0.07); color: rgba(240,244,246,0.6); font-size: .76rem; }
+.pn-mega-skel { height: 34px; margin: 2px 0; border-radius: 8px; background: linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.08), rgba(255,255,255,0.04)); background-size: 200% 100%; animation: pn-skel 1.2s linear infinite; }
+@keyframes pn-skel { to { background-position: -200% 0; } }
+.pn-links .pn-mega-more { display: inline-flex; gap: 6px; margin: 12px 10px 0; color: var(--pn-cyan); font-size: .86rem; font-weight: 600; }
+.pn-links .pn-mega-more:hover { color: #fff; background: none; }
+
+.pn-mega-shapes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pn-links .pn-mega-shapes a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 8px; border-radius: 12px;
+  background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06); color: rgba(240,244,246,0.86); font-size: .84rem; font-weight: 600;
+  transition: background .15s, border-color .15s, transform .15s; }
+.pn-links .pn-mega-shapes a:hover { background: rgba(44,212,230,0.08); border-color: rgba(44,212,230,0.4); color: #fff; transform: translateY(-2px); }
+.pn-mega-shapes svg { width: 84px; height: auto; transition: transform .2s ease; }
+.pn-mega-shapes a:hover svg { transform: translateX(3px); }
+
+.pn-mega-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255,255,255,0.06); }
+.pn-mega-switch button { border: 0; background: none; color: rgba(240,244,246,0.7); font: 600 .76rem var(--font-body); padding: 5px 9px; border-radius: 999px; cursor: pointer; }
+.pn-mega-switch button.on { background: var(--pn-cyan); color: #06171a; }
+.pn-mega-switch button:focus-visible { outline: 2px solid var(--pn-cyan); outline-offset: 1px; }
+.pn-mega-note { margin: 10px 10px 0; font-size: .74rem; color: rgba(240,244,246,0.45); line-height: 1.4; }
+
+.pn-mega-side { padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.pn-links .pn-mega-card { display: flex; flex-direction: column; justify-content: center; padding: 13px 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); color: #fff;
+  transition: border-color .15s, background .15s, transform .15s; }
+.pn-links .pn-mega-card:hover { border-color: var(--pn-cyan); background: rgba(44,212,230,0.06); transform: translateY(-2px); }
+.pn-mega-card small { display: block; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: rgba(240,244,246,0.55); }
+.pn-mega-card strong { display: block; margin-top: 3px; font-size: 1rem; }
+.pn-links .pn-mega-card.main { padding: 18px; border: 0; background: radial-gradient(130% 120% at 100% 0%, rgba(255,255,255,0.25), transparent 55%), var(--pn-cyan); color: #06171a; }
+.pn-links .pn-mega-card.main:hover { background: radial-gradient(130% 120% at 100% 0%, rgba(255,255,255,0.35), transparent 55%), #5fe3f0; }
+.pn-mega-card.main small { color: rgba(6,23,26,0.7); }
+.pn-mega-card.main strong { font-size: 1.3rem; line-height: 1.15; }
+.pn-mega-card.main span { display: block; margin-top: 6px; font-size: .82rem; color: rgba(6,23,26,0.75); line-height: 1.4; }
+.pn-mega-card.main i { align-self: flex-start; display: inline-flex; gap: 6px; margin-top: 12px; padding: 7px 12px; border-radius: 8px; background: #06171a; color: #fff; font-style: normal; font-size: .82rem; font-weight: 700; }
+@media (max-width: 1180px) { .pn-mega { grid-template-columns: 1fr 1.2fr 1fr; } .pn-mega-side { grid-column: 1 / -1; flex-direction: row; border-top: 1px solid rgba(255,255,255,0.07); } .pn-mega-side > a { flex: 1; } }
+@media (prefers-reduced-motion: reduce) { .pn-mega, .pn-mega a, .pn-mega svg { transition: none; } }

@@ -252,6 +252,7 @@ export default function Inventory({
                 {filters.fuel && <span className="fpill">{filters.fuel}<button onClick={() => set({ fuel: "" })} aria-label="Remove fuel">×</button></span>}
                 {filters.gearbox && <span className="fpill">{filters.gearbox}<button onClick={() => set({ gearbox: "" })} aria-label="Remove gearbox">×</button></span>}
                 {filters.priceMax < 999999 && <span className="fpill">{"Up to " + fmt(filters.priceMax)}<button onClick={() => set({ priceMax: 999999 })} aria-label="Remove price">×</button></span>}
+                {filters.monthlyMax > 0 && <span className="fpill">{"Up to " + fmt(filters.monthlyMax) + "/mo"}<button onClick={() => set({ monthlyMax: 0 })} aria-label="Remove monthly budget">×</button></span>}
                 {filters.yearMin > 0 && <span className="fpill">{filters.yearMin}+<button onClick={() => set({ yearMin: 0 })} aria-label="Remove year">×</button></span>}
                 {filters.mileageMax > 0 && <span className="fpill">{"Up to " + filters.mileageMax.toLocaleString("en-GB") + " mi"}<button onClick={() => set({ mileageMax: 0 })} aria-label="Remove mileage">×</button></span>}
               </div>
