@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AceLogo from "@/components/AceLogo";
+import FindCarMenu from "@/components/FindCarMenu";
 import { FacebookIcon, InstagramIcon, TikTokIcon } from "@/components/SocialIcons";
 import "./prestige-nav.css";
 
@@ -121,6 +122,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
                 {l.label}
               </Link>
             );
+            if (l.label === "Find a car") return <FindCarMenu key={l.href} active={isActive(l.match)} />;
             if (l.label !== "Contact") return link;
             // Contact: hover or focus shows the details; a click goes to the Contact page
             return (

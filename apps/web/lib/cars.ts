@@ -112,6 +112,8 @@ export type Filters = {
   gearbox: string;
   yearMin: number;
   mileageMax: number;
+  /** Most a month, against the example monthly figure (0 = any). */
+  monthlyMax: number;
 };
 
 export const EMPTY_FILTERS: Filters = {
@@ -123,6 +125,7 @@ export const EMPTY_FILTERS: Filters = {
   gearbox: "",
   yearMin: 0,
   mileageMax: 0,
+  monthlyMax: 0,
 };
 
 export function filterVehicles(vehicles: Vehicle[], f: Filters): Vehicle[] {
@@ -138,6 +141,7 @@ export function filterVehicles(vehicles: Vehicle[], f: Filters): Vehicle[] {
     if (f.priceMax && v.price > f.priceMax) return false;
     if (f.yearMin && v.year < f.yearMin) return false;
     if (f.mileageMax && v.mileage > f.mileageMax) return false;
+    if (f.monthlyMax && !(v.monthly > 0 && v.monthly <= f.monthlyMax)) return false;
     if (f.model) {
       const q = f.model.toLowerCase();
       if (!v.name.toLowerCase().includes(q) && !v.brand.toLowerCase().includes(q)) return false;
@@ -181,6 +185,7 @@ export function countActiveFilters(f: Filters): number {
   if (f.priceMax < 999999) n++;
   if (f.yearMin) n++;
   if (f.mileageMax) n++;
+  if (f.monthlyMax) n++;
   return n;
 }
 
@@ -191,6 +196,7 @@ export function stockQuery(f: Partial<Filters>): string {
   if (f.model) p.set("model", f.model);
   if (f.body) p.set("body", f.body);
   if (f.priceMax && f.priceMax < 999999) p.set("priceMax", String(f.priceMax));
+  if (f.monthlyMax) p.set("monthlyMax", String(f.monthlyMax));
   const s = p.toString();
   return s ? `?${s}` : "";
 }
