@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, EyeOff, ExternalLink, Globe, Save, Send } from "lucide-react";
+import { Copy, EyeOff, ExternalLink, Globe, Save, Send, Sparkles } from "lucide-react";
 import { api } from "../../api.js";
 import {
   Alert, Badge, Button, Card, Field, Input, MoneyInput, Select, Textarea, Toggle, useAction, useLoad,
@@ -20,7 +20,7 @@ function formFrom(l) {
 
 // Website tab: the car's advert on the Prestige Motors site. Photos come from the Photos tab.
 export default function CarListing({ car, onPhotos }) {
-  const { version, refresh } = useApp();
+  const { version, refresh, meta } = useApp();
   const load = useLoad(() => api.get(`/admin/api/dealer/listings/${car.id}`), [car.id, version]);
   // This car's website numbers (views, enquiries, days in stock). Optional: the car page works without them.
   const stats = useLoad(() => api.get("/admin/api/dealer/listings/stats").catch(() => null), [car.id, version]);
@@ -133,6 +133,10 @@ export default function CarListing({ car, onPhotos }) {
           <p className="small muted" style={{ margin: 0 }}>Shown as a number plate next to the car's name. Off by default.</p>
         </div>
 
+        {meta.lookups?.vdg && (
+          <SpecSuggest reg={l.reg} form={form} setForm={setForm} price={meta.lookups.vdg_prices?.spec} />
+        )}
+
         <Field label="Features & comfort" hint="Tick what the car has. They show as an icon grid on the car page.">
           <div className="lf-groups">
             {(l.options.features || []).map((g) => (
@@ -186,5 +190,111 @@ export default function CarListing({ car, onPhotos }) {
         .lf-item.on { font-weight: 600; }
         .lf-item input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent, #0E7490); }`}</style>
     </Card>
+  );
+}
+
+const FIELD_NAMES = { title: "Title", brand: "Make", year: "Year", body: "Body", fuel: "Fuel", gearbox: "Gearbox" };
+
+// Vehicle Data Global's equipment list for this model (paid, about 20p), turned into suggestions for
+// the feature ticks and the empty listing fields. It lists what the MODEL comes with or offers, not
+// what this car has, so nothing is ticked until the dealer says so.
+function SpecSuggest({ reg, form, setForm, price }) {
+  const [busy, setBusy] = useState(false);
+  const [spec, setSpec] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => { setSpec(null); setError(""); }, [reg]);
+
+  const run = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setSpec(await api.get("/admin/api/vehicle-spec", { reg }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const has = (k) => form.features.includes(k);
+  const toggle = (k) => setForm((f) => ({
+    ...f, features: f.features.includes(k) ? f.features.filter((x) => x !== k) : [...f.features, k],
+  }));
+  const tickStandard = () => setForm((f) => ({
+    ...f, features: [...new Set([...f.features, ...spec.standard.map((x) => x.key)])],
+  }));
+  const details = spec ? [
+    ["title", [spec.make, spec.model, spec.variant].filter(Boolean).join(" ")],
+    ["brand", spec.make], ["year", spec.year ? String(spec.year) : ""],
+    ["body", spec.body], ["fuel", spec.fuel], ["gearbox", spec.gearbox],
+  ].filter(([k, v]) => v && !form[k]) : [];
+  const fillDetails = () => setForm((f) => {
+    const next = { ...f };
+    for (const [k, v] of details) if (!next[k]) next[k] = v;
+    return next;
+  });
+  const chip = (it) => (
+    <button key={it.key} type="button" title={it.source} onClick={() => toggle(it.key)}
+      className={"ss-chip" + (has(it.key) ? " on" : "")}>
+      {has(it.key) ? "✓ " : "+ "}{it.label}
+    </button>
+  );
+
+  return (
+    <div className="ss">
+      <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <Button size="sm" icon={Sparkles} busy={busy} disabled={!reg} onClick={run}>
+          {spec ? "Look up again" : "Suggest features from the reg"}
+        </Button>
+        <span className="small muted">
+          {reg ? `Vehicle Data Global, ${price || "paid"} a lookup` : "Add a reg to the car first"}
+        </span>
+      </div>
+      {error && <p className="small" style={{ color: "var(--red, #b42318)", margin: 0 }}>{error}</p>}
+      {spec && (
+        <div className="ss-body">
+          <p className="small muted" style={{ margin: 0 }}>
+            {[spec.make, spec.model, spec.variant, spec.year].filter(Boolean).join(" ")}.
+            {" "}These are what this model comes with or offers, not a record of this exact car: check the car,
+            then tick what it has.
+          </p>
+          {details.length > 0 && (
+            <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <span className="small">Empty fields we can fill: {details.map(([k, v]) => `${FIELD_NAMES[k]} (${v})`).join(", ")}</span>
+              <Button size="sm" onClick={fillDetails}>Fill them in</Button>
+            </div>
+          )}
+          {spec.standard.length > 0 && (
+            <div className="ss-group">
+              <div className="ss-label">
+                Standard on this model
+                <button type="button" className="link-button" onClick={tickStandard}>Tick all of these</button>
+              </div>
+              <div className="ss-chips">{spec.standard.map(chip)}</div>
+            </div>
+          )}
+          {spec.optional.length > 0 && (
+            <div className="ss-group">
+              <div className="ss-label">Optional extras: tick only if this car has them</div>
+              <div className="ss-chips">{spec.optional.map(chip)}</div>
+            </div>
+          )}
+          {!spec.standard.length && !spec.optional.length && (
+            <p className="small muted" style={{ margin: 0 }}>
+              None of the {spec.equipment_count} items listed match the website's features.
+            </p>
+          )}
+          <p className="small muted" style={{ margin: 0 }}>Ticks are saved with Save draft or Save and update website.</p>
+        </div>
+      )}
+      <style>{`.ss { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--border, #d0d5dd); border-radius: 10px; }
+        .ss-body { display: grid; gap: 10px; }
+        .ss-group { display: grid; gap: 6px; }
+        .ss-label { font-size: 13px; font-weight: 600; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+        .ss-label .link-button { font-weight: 400; font-size: 13px; }
+        .ss-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .ss-chip { border: 1px solid var(--border, #d0d5dd); background: transparent; border-radius: 999px;
+          padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; color: inherit; }
+        .ss-chip.on { background: var(--accent-soft, #e6f6f8); border-color: var(--accent, #0ea5b7); }`}</style>
+    </div>
   );
 }

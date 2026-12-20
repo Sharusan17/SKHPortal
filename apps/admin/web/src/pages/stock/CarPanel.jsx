@@ -9,6 +9,7 @@ import { useApp } from "../../context.js";
 import { money, plural, shortCategory, todayIso, ukDate } from "../../format.js";
 import { dateOnly, numOrNull, STATUS_OPTIONS } from "./stockShared.js";
 import { navigate } from "../../router.js";
+import Valuation from "../../components/Valuation.jsx";
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
 
@@ -204,6 +205,9 @@ export default function CarPanel({ car, onClose, page = false }) {
         )}
 
         {tab === "vehicle" && <VehicleCheck car={car} />}
+        {tab === "vehicle" && meta.lookups?.vdg && (
+          <Card title="Valuation"><Valuation reg={form.reg || car.reg} mileage={form.mileage || car.mileage} /></Card>
+        )}
         {tab === "costs" && <CostsSection car={car} />}
         {tab === "photos" && <CarPhotos car={car} />}
         {tab === "website" && <CarListing car={car} onPhotos={() => setTab("photos")} />}

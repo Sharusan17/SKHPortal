@@ -48,12 +48,21 @@ export default function AddCar({ onClose }) {
   const toast = useToast();
   const [looking, setLooking] = useState(false);
   const [found, setFound] = useState(null);
-  const canLookUp = meta.lookups && (meta.lookups.dvla || meta.lookups.mot);
+  const freeLookUp = meta.lookups && (meta.lookups.dvla || meta.lookups.mot);
+  // Without the free DVLA/DVSA keys, the paid Vehicle Data Global lookup can still name the car.
+  const canLookUp = freeLookUp || meta.lookups?.vdg;
 
   // Fill the form from the DVLA and DVSA; anything already typed is kept.
   const lookUp = async () => {
     setLooking(true);
     try {
+      if (!freeLookUp) {
+        const sp = await api.get("/admin/api/vehicle-spec", { reg: car.reg });
+        const name = [sp.make, sp.model, sp.variant].filter(Boolean).join(" ");
+        setCar((c) => ({ ...c, reg: sp.reg || c.reg, makeModel: c.makeModel || name }));
+        toast("success", `Found ${name || sp.reg}.`);
+        return;
+      }
       const r = await api.get("/admin/api/vehicle-lookup", { reg: car.reg });
       setFound(r);
       setCar((c) => ({
@@ -95,7 +104,8 @@ export default function AddCar({ onClose }) {
       <div className="stack">
         <div className="grid-2">
           <Field variant="line" label="Reg" trailing={canLookUp ? (
-            <Button size="sm" icon={Search} busy={looking} disabled={!car.reg.trim()} onClick={lookUp}>Look up</Button>
+            <Button size="sm" icon={Search} busy={looking} disabled={!car.reg.trim()} onClick={lookUp}
+              title={freeLookUp ? "Free DVLA and MOT lookup" : `Vehicle Data Global, ${meta.lookups?.vdg_prices?.spec || "paid"}`}>Look up</Button>
           ) : null}>
             <Input value={car.reg} onChange={set("reg")} />
           </Field>

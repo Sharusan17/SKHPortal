@@ -537,7 +537,8 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             "paid_by": core.PAID_BY,
             "lookups": {"companies_house": lookups.companies_house_available(),
                         "hmrc": lookups.hmrc_available(), "hmrc_sandbox": lookups.hmrc_sandbox(),
-                        "dvla": lookups.dvla_available(), "mot": lookups.mot_available()},
+                        "dvla": lookups.dvla_available(), "mot": lookups.mot_available(),
+                        "vdg": lookups.vdg_available(), "vdg_prices": lookups.VDG_PRICES},
         }
 
     # ---------------------------------------------------------------- business
@@ -798,6 +799,21 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     def vehicle_lookup(reg: str):
         try:
             return jsonable_encoder(lookups.vehicle_lookup(reg))
+        except lookups.LookupFailed as e:
+            bad(str(e))
+
+    # Vehicle Data Global (paid per lookup): model equipment for the listing's feature ticks, and values.
+    @app.get("/api/vehicle-spec")
+    def vehicle_spec(reg: str):
+        try:
+            return jsonable_encoder(lookups.vdg_spec(reg))
+        except lookups.LookupFailed as e:
+            bad(str(e))
+
+    @app.get("/api/vehicle-valuation")
+    def vehicle_valuation(reg: str, mileage: str = ""):
+        try:
+            return jsonable_encoder(lookups.vdg_valuation(reg, mileage))
         except lookups.LookupFailed as e:
             bad(str(e))
 
