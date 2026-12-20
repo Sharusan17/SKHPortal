@@ -36,7 +36,7 @@ export default function BrandStrip() {
     <section className="ph-brands" aria-label="Shop by make">
       <div className="ph-brands-row">
         {BRANDS.map((b) => (
-          <Link key={b.make} className="ph-brand" href={`/prestige/stock?make=${encodeURIComponent(b.make)}`} aria-label={`${b.make} in stock`} title={b.make}>
+          <Link key={b.make} prefetch={false} className="ph-brand" href={`/prestige/stock?make=${encodeURIComponent(b.make)}`} aria-label={`${b.make} in stock`} title={b.make}>
             <span className={"ph-brand-logo" + (b.make === "Land Rover" ? " wide" : "")}>
               {b.draw ?? (
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={b.path} /></svg>

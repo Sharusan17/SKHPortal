@@ -6,6 +6,9 @@
 /* sticky frame at the header's full height (strip 36, bar 84, border 1); clicks pass through the
    empty band left under the header once it shrinks */
 .pn-wrap { position: sticky; top: 0; z-index: 80; height: 121px; pointer-events: none; }
+/* while the header is full size (and while it grows back when you scroll up) the frame is dark, so the
+   page's light background never flashes through as a white band under it; folded, it's see-through */
+.pn-wrap:not(.pn-wrap-folded) { background: #050506; }
 .pn.pn-scrolled { box-shadow: 0 12px 30px -18px rgba(0,0,0,0.7); }
 
 /* info strip: folds away once you scroll */
