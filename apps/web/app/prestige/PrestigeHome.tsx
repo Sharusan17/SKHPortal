@@ -78,7 +78,7 @@ function SpotlightCard({ car }: { car: Vehicle }) {
       <div className="ph-card-photo">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img {...photoProps(img, "(max-width: 620px) 86vw, (max-width: 1000px) 46vw, (max-width: 1279px) 32vw, 25vw", [480, 800, 1200])} alt={car.images[0]?.alt ?? car.name} loading="lazy" decoding="async" />
+          <img {...photoProps(img, "(max-width: 620px) 78vw, (max-width: 1000px) 46vw, (max-width: 1279px) 32vw, 25vw", [480, 640, 800, 1200])} alt={car.images[0]?.alt ?? car.name} loading="lazy" decoding="async" />
         ) : (
           <div className="ph-card-blank"><Star variant="silver" size={54} /></div>
         )}
@@ -259,7 +259,7 @@ function Stats({ vehicles }: { vehicles: Vehicle[] }) {
           <div className="ph-stat-pic">
             {pics[i + 1] ?? pics[i] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img {...photoProps((pics[i + 1] ?? pics[i])!, "(max-width: 900px) 50vw, 25vw", [400, 800])} alt="" loading="lazy" decoding="async" />
+              <img {...photoProps((pics[i + 1] ?? pics[i])!, "(max-width: 720px) 100vw, 50vw", [400, 800, 1200, 1600])} alt="" loading="lazy" decoding="async" />
             ) : (
               <div className="ph-stat-mark"><Star variant="silver" size={90} /></div>
             )}

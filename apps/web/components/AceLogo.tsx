@@ -5,10 +5,10 @@ export default function AceLogo({ className }: { onDark?: boolean; className?: s
     // eslint-disable-next-line @next/next/no-img-element
     <img
       className={"ace-logo" + (className ? " " + className : "")}
-      src="/logos/ace-logo.png"
+      src="/logos/ace-logo.webp"
       alt="ACE Prestige Motors"
-      width={725}
-      height={300}
+      width={420}
+      height={174}
     />
   );
 }

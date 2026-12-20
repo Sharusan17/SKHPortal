@@ -95,7 +95,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
     {/* sticky frame that keeps the header's full height in the page, so the header shrinking on
         scroll never moves the content; the announcement and owner bars above it scroll away normally */}
     <div ref={markRef} aria-hidden="true" />
-    <div className="pn-wrap">
+    <div className={"pn-wrap" + (scrolled ? " pn-wrap-folded" : "")}>
     <header className={"pn" + (scrolled ? " pn-scrolled" : "") + (open ? " pn-open" : "")}>
       <div className="pn-strip">
         <div className="wrap pn-strip-in">

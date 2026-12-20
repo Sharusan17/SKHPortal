@@ -82,7 +82,7 @@ export default function BodyTypes({ vehicles }: { vehicles: Vehicle[] }) {
           {TYPES.map((t) => {
             const n = forSale.filter((v) => v.body === t).length;
             return (
-              <Link key={t} className="ph-bt-tile" href={"/prestige/stock" + stockQuery({ body: t })}>
+              <Link key={t} prefetch={false} className="ph-bt-tile" href={"/prestige/stock" + stockQuery({ body: t })}>
                 <span className="ph-bt-pic"><CartoonCar type={t} /></span>
                 <span className="ph-bt-name">{t}</span>
                 <span className="ph-bt-link">{n ? `Shop ${n} ${n === 1 ? "car" : "cars"}` : "Ask us for one"}</span>
