@@ -45,6 +45,7 @@ DEFAULTS = {
     "alert_reservation": "on",
     "alert_valuation": "on",
     "alert_aftersale": "on",
+    "alert_sourcing": "on",
     "customer_emails": "on",
 }
 LABELS = {
@@ -54,9 +55,9 @@ LABELS = {
     "announcement_style": "Announcement colour", "announcement_from": "Announcement start",
     "announcement_until": "Announcement end",
     "alert_email": "Send alerts to", "alert_enquiry": "Enquiry alerts", "alert_reservation": "Reservation alerts",
-    "alert_valuation": "Valuation alerts", "alert_aftersale": "Aftersale alerts", "customer_emails": "Customer emails",
+    "alert_valuation": "Valuation alerts", "alert_aftersale": "Aftersale alerts", "alert_sourcing": "Sourcing alerts", "customer_emails": "Customer emails",
 }
-SWITCHES = ("alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "customer_emails")
+SWITCHES = ("alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "alert_sourcing", "customer_emails")
 LINKS = ("instagram", "facebook", "tiktok", "youtube")
 REQUIRED = ("hours", "phone", "email")  # the website can't show these blank
 MAX_LENGTH = 200

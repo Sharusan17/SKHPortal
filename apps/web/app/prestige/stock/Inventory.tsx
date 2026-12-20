@@ -122,6 +122,21 @@ export default function Inventory({
   const any = (label: string, list: string[]) => [{ label, value: "" }, ...list.map((b) => ({ label: b, value: b }))];
   const bands = (b: PriceBand[]) => b.map((x) => ({ label: x.label, value: x.value }));
 
+  // The "find it for me" link carries the current search into the sourcing form.
+  const sourceHref = (() => {
+    const q = new URLSearchParams();
+    if (filters.make) q.set("make", filters.make);
+    if (filters.model) q.set("model", filters.model);
+    if (filters.priceMax < 999999) q.set("budget", String(filters.priceMax));
+    if (filters.fuel) q.set("fuel", filters.fuel);
+    if (filters.gearbox) q.set("gearbox", filters.gearbox);
+    if (filters.body) q.set("body", filters.body);
+    if (filters.yearMin > 0) q.set("year", String(filters.yearMin));
+    if (filters.mileageMax > 0) q.set("mileage", String(filters.mileageMax));
+    const qs = q.toString();
+    return "/prestige/source-a-car" + (qs ? "?" + qs : "");
+  })();
+
   return (
     <>
       <div className="sr-crumbs">
@@ -250,12 +265,25 @@ export default function Inventory({
               <div className="sr-empty">
                 <Star variant="cream" size={44} />
                 <h3>No cars match that search yet</h3>
-                <p>Our stock changes often. Change the filters, or tell us what you’re after and we’ll find it.</p>
+                <p>Can’t find what you’re looking for? Let us know what you want and we’ll do the running around for you.</p>
                 <div className="sr-empty-cta">
+                  <Link className="btn btn-amber" href={sourceHref}>Find it for me</Link>
                   <button className="btn btn-cream" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
-                  <a className="btn btn-amber" href={ace.tel}>Call {ace.phone}</a>
                 </div>
               </div>
+            )}
+
+            {results.length > 0 && (
+              <aside className="sr-source">
+                <span className="sr-source-ic" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /><path d="M8 11h6M11 8v6" /></svg>
+                </span>
+                <div>
+                  <strong>Can’t find what you’re looking for?</strong>
+                  <p>Let us know what you want and we’ll do the running around for you.</p>
+                </div>
+                <Link className="sr-source-btn" href={sourceHref}>Source a car <span aria-hidden="true">→</span></Link>
+              </aside>
             )}
 
             {pages > 1 && (

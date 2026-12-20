@@ -3,7 +3,7 @@ import { Car, Check, ExternalLink, Inbox, Mail, MessageCircle, Phone, RotateCcw,
 import { Alert, Button, Empty, Segmented, Select, useLoad, useToast } from "../../components/ui.jsx";
 import { api } from "../../api.js";
 
-// Website inbox: valuations, aftersale requests, car enquiries and £99 reservations sent from the
+// Website inbox: valuations, aftersale and sourcing requests, car enquiries and £99 reservations sent from the
 // ACE Prestige Motors website. Read from the website's own tables; only their status changes here.
 // An enquiry goes new, replied, viewing, then sold or lost. Replying on WhatsApp or by email marks a new one replied.
 
@@ -11,6 +11,7 @@ const KINDS = [
   { value: "all", label: "All" },
   { value: "valuation", label: "Valuations" },
   { value: "aftersale", label: "Aftersale" },
+  { value: "sourcing", label: "Sourcing" },
   { value: "car", label: "Car enquiries" },
   { value: "reservation", label: "Reservations" },
   { value: "general", label: "General" },
@@ -27,7 +28,7 @@ const ENQUIRY_STATUS = [
   { value: "sold", label: "Sold" },
   { value: "lost", label: "Lost" },
 ];
-const TONE = { valuation: "#0E7490", aftersale: "#7C3AED", car: "#B45309", reservation: "#15803D", general: "#475569" };
+const TONE = { valuation: "#0E7490", aftersale: "#7C3AED", sourcing: "#BE185D", car: "#B45309", reservation: "#15803D", general: "#475569" };
 
 const CSS = `
   .ib { display: flex; flex-direction: column; gap: 18px; }
@@ -95,6 +96,9 @@ export function replyText(m) {
   if (m.kind === "valuation") {
     return `${hi} thanks for asking us to value your car at ACE Prestige Motors. Could you let us know the mileage, the service history and any work that's been done? We'll come back to you with a figure.${sign}`;
   }
+  if (m.kind === "sourcing") {
+    return `${hi} thanks for asking ACE Prestige Motors to find a car for you. We've started searching and will send you what we find. Is there anything else on your wish list we should know?${sign}`;
+  }
   if (m.kind === "aftersale") {
     return `${hi} thanks for getting in touch about your car with ACE Prestige Motors. Tell us what you need and we'll sort it out for you.${sign}`;
   }
@@ -105,6 +109,7 @@ export function replySubject(m) {
   if (m.type === "reservation") return "Your reservation with ACE Prestige Motors";
   if (m.kind === "car") return `Your enquiry about the ${m.vehicle?.name || "car"}`;
   if (m.kind === "valuation") return "Your car valuation with ACE Prestige Motors";
+  if (m.kind === "sourcing") return "Your car sourcing request with ACE Prestige Motors";
   return "Your enquiry with ACE Prestige Motors";
 }
 
@@ -215,7 +220,7 @@ export default function InboxPage() {
         <span className="ib-chip"><Inbox size={22} /></span>
         <div>
           <h1>Website inbox</h1>
-          <p>Valuations, aftersale requests, car enquiries and reservations from the ACE website.</p>
+          <p>Valuations, aftersale and sourcing requests, car enquiries and reservations from the ACE website.</p>
         </div>
       </div>
 

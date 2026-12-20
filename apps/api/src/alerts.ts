@@ -15,14 +15,14 @@ import { prisma } from "./db";
 
 /** Settings the dealer kit saves that are about email. Never sent to the public website. */
 export const PRIVATE_SETTINGS = [
-  "alert_email", "alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "customer_emails",
+  "alert_email", "alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "alert_sourcing", "customer_emails",
 ];
 
 /** The contact email when the dealer kit hasn't set one (the website's own default). */
 const DEFAULT_CONTACT_EMAIL = "aceprestigemotors@outlook.com";
 const DEFAULT_PHONE = "07398 984736";
 
-export type AlertType = "enquiry" | "reservation" | "valuation" | "aftersale";
+export type AlertType = "enquiry" | "reservation" | "valuation" | "aftersale" | "sourcing";
 export type AlertRow = [label: string, value: unknown];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -54,6 +54,7 @@ export function readEmailSettings(stored: Record<string, string>): EmailSettings
       reservation: v("alert_reservation") !== "off",
       valuation: v("alert_valuation") !== "off",
       aftersale: v("alert_aftersale") !== "off",
+      sourcing: v("alert_sourcing") !== "off",
     },
     customerEmails: v("customer_emails") !== "off",
     contactEmail,
@@ -130,6 +131,15 @@ const NEXT: Record<AlertType, { subject: string; title: string; steps: string[] 
     steps: [
       "The team looks at what you need: warranty, servicing, MOT or help with your car.",
       "We'll call or email you to sort it out as soon as we can.",
+    ],
+  },
+  sourcing: {
+    subject: "We've got your car sourcing request",
+    title: "Thanks, we're on the hunt for your car",
+    steps: [
+      "We start searching trusted trade sources and auctions for the car you described.",
+      "We'll call or message you with the cars we find, with photos and history.",
+      "Found the one? A 10% deposit secures it, and you pay the balance on collection.",
     ],
   },
 };

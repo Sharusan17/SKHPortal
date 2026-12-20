@@ -14,6 +14,7 @@ import { WhatsAppIcon } from "@/components/SocialIcons";
 
 const LINKS: { label: string; href: string; match?: string }[] = [
   { label: "Find a car", href: "/prestige/stock", match: "/prestige/stock" },
+  { label: "Source a car", href: "/prestige/source-a-car", match: "/prestige/source-a-car" },
   { label: "Finance", href: "/prestige#finance" },
   { label: "Valuation", href: "/prestige/valuation", match: "/prestige/valuation" },
   { label: "Services", href: "/prestige#services" },
