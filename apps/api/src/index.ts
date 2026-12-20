@@ -6,6 +6,7 @@ import enquiries from "./routes/enquiries";
 import reservations from "./routes/reservations";
 import instagram from "./routes/instagram";
 import settings from "./routes/settings";
+import vehicleLookup from "./routes/vehicleLookup";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -30,6 +31,7 @@ app.use("/api/enquiries", enquiries);
 app.use("/api/reservations", reservations);
 app.use("/api/instagram", instagram);
 app.use("/api/settings", settings);
+app.use("/api/vehicle-lookup", vehicleLookup);
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`SKHPortal backend listening on :${PORT}`);

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ACE_SHARE_IMAGE } from "@/lib/site";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
-import { getVehicles } from "@/lib/api";
+import { getVehicles, vehicleLookupEnabled } from "@/lib/api";
 import { isExample } from "@/lib/cars";
 import ValuationForm from "./ValuationForm";
 import "../ace-pages.css";
@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ValuationPage({ searchParams }: { searchParams: { car?: string } }) {
+  const lookup = await vehicleLookupEnabled();
   let cars: { id: string; slug: string; label: string }[] = [];
   try {
     const vehicles = await getVehicles();
@@ -41,7 +42,7 @@ export default async function ValuationPage({ searchParams }: { searchParams: { 
           </div>
         </section>
         <div className="wrap ap-body">
-          <ValuationForm cars={cars} preselect={searchParams.car ?? ""} />
+          <ValuationForm cars={cars} preselect={searchParams.car ?? ""} lookup={lookup} />
           <aside className="ap-side">
             <div className="ap-card ap-dark">
               <h2>How it works</h2>
