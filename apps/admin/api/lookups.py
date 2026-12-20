@@ -280,7 +280,10 @@ def mileage_warnings(tests: list[dict]) -> list[str]:
 
 
 def vehicle_lookup(reg: str) -> dict:
-    """Everything both services know about a reg. Either may be missing; their errors are listed."""
+    """Everything known about a reg: from Vehicle Data Global when its key is set (one paid lookup),
+    otherwise from the free DVLA and DVSA services. Either may be partly missing; errors are listed."""
+    if vdg_available():
+        return vdg_vehicle_check(reg)
     vrm = normalise_reg(reg)
     if not (dvla_available() or mot_available()):
         raise LookupFailed("Vehicle lookup isn't set up. Add DVLA_API_KEY (and the DVSA MOT_* keys) to .env.")
@@ -328,7 +331,7 @@ def vehicle_lookup(reg: str) -> dict:
 # URL, package names and mileage parameter can be changed from the environment.
 
 VDG_DEFAULT_URL = "https://uk.api.vehicledataglobal.com/r2/lookup"
-VDG_PRICES = {"spec": "about 20p + VAT", "valuation": "about 20p + VAT"}
+VDG_PRICES = {"spec": "about 20p + VAT", "valuation": "about 20p + VAT", "check": "about 21p + VAT"}
 
 _vdg_cache: dict[tuple, tuple[str, dict]] = {}
 
@@ -418,7 +421,7 @@ def _vdg_call(kind: str, vrm: str, extra: dict | None = None) -> dict:
     if not key:
         raise LookupFailed("Vehicle Data Global isn't set up. Add VDG_API_KEY to the dealer kit's settings.")
     package = os.environ.get(f"VDG_{kind.upper()}_PACKAGE", "").strip() or \
-        {"spec": "SpecAndOptionsDetails", "valuation": "ValuationDetails"}[kind]
+        {"spec": "SpecAndOptionsDetails", "valuation": "ValuationDetails", "check": "VehicleDetails"}[kind]
     cache_key = (kind, package, vrm, tuple(sorted((extra or {}).items())))
     today = time.strftime("%Y-%m-%d")
     hit = _vdg_cache.get(cache_key)
@@ -534,3 +537,69 @@ def vdg_valuation(reg: str, mileage) -> dict:
     return {"reg": vrm, "mileage": _first(body, "ValuationMileage") or miles,
             "description": _first(body, "VehicleDescription") or "",
             "valued_at": _first(body, "ValuationTime") or "", "values": values}
+
+
+def _date(v) -> str | None:
+    v = str(v or "")[:10]
+    return v if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) else None
+
+
+def vdg_vehicle_check(reg: str) -> dict:
+    """The DVLA record, road tax and full MOT history from Vehicle Data Global, in one paid lookup
+    (about 15p vehicle data + 6p MOT history). Same shape as the DVLA/DVSA lookup, so the rest of the
+    dealer kit doesn't care which one ran. The package (VDG_CHECK_PACKAGE) should include the DVLA
+    vehicle details, vehicle tax and MOT history data sources."""
+    vrm = _vdg_reg(reg)
+    body = _vdg_call("check", vrm)
+    dv = _find(body, "VehicleDetails")
+    dv = dv if isinstance(dv, dict) else {}
+    tax = _find(body, "VehicleTaxDetails")
+    tax = tax if isinstance(tax, dict) else {}
+    mot = _find(body, "MotHistoryDetails")
+    mot = mot if isinstance(mot, dict) else {}
+    if not (dv or tax or mot):
+        raise LookupFailed(f"Vehicle Data Global has no details for {vrm}{_status_message(body)}.")
+    errors = []
+    if not dv:
+        errors.append("No DVLA details came back.")
+    if not mot:
+        errors.append("No MOT history came back (a car under 3 years old has none).")
+
+    tests, advisories = [], []
+    for t in mot.get("MotTestDetailsList") or []:
+        if not isinstance(t, dict):
+            continue
+        try:
+            miles = int(str(t.get("OdometerReading") or "").replace(",", ""))
+            if str(t.get("OdometerUnit") or "mi").lower().startswith("k"):
+                miles = round(miles * 0.621371)
+        except ValueError:
+            miles = None
+        passed = t.get("TestPassed")
+        tests.append({"date": _date(t.get("TestDate")) or "", "result": "PASSED" if passed else "FAILED",
+                      "miles": miles, "expiry": _date(t.get("ExpiryDate"))})
+    tests.sort(key=lambda t: t["date"])
+    latest = max((t for t in mot.get("MotTestDetailsList") or [] if isinstance(t, dict)),
+                 key=lambda t: str(t.get("TestDate") or ""), default=None)
+    if latest:
+        advisories = [a.get("Text", "") for a in latest.get("AnnotationList") or []
+                      if isinstance(a, dict) and str(a.get("Type", "")).upper() in ("ADVISORY", "MINOR")]
+
+    make = str(_first(dv, "DvlaMake") or mot.get("Make") or tax.get("Make") or "").title()
+    model = str(mot.get("Model") or _first(dv, "DvlaModel") or "").title()
+    colour = _first(dv, "CurrentColour") or mot.get("Colour") or ""
+    fuel = _first(dv, "DvlaFuelType") or mot.get("FuelType") or ""
+    engine = _first(dv, "EngineCapacityCc")
+    first = _date(_first(dv, "DateFirstRegisteredInUk", "DateFirstRegistered")) or _date(mot.get("FirstUsedDate"))
+    return {
+        "reg": vrm, "source": "vdg", "errors": errors,
+        "make": make, "model": model, "make_model": " ".join(x for x in (make, model) if x),
+        "colour": str(colour).title(), "fuel": str(fuel).title(),
+        "engine_cc": int(engine) if str(engine or "").isdigit() else None, "first_reg": first,
+        "tax_status": tax.get("TaxStatus") or "", "tax_due": _date(tax.get("TaxDueDate")),
+        "mot_status": tax.get("MotStatus") or "",
+        "mot_expiry": _date(mot.get("MotDueDate")) or next((t["expiry"] for t in reversed(tests) if t["expiry"]), None),
+        "mileage_history": tests, "mileage_warnings": mileage_warnings(tests),
+        "last_mot_miles": next((t["miles"] for t in reversed(tests) if t.get("miles") is not None), None),
+        "advisories": advisories,
+    }
