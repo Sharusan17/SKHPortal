@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useAce } from "@/components/AceSettingsProvider";
 import { InstagramIcon } from "@/components/SocialIcons";
 
@@ -18,7 +18,7 @@ export type InstaPost = {
 
 const HANDLE = "@4c3prestigemotors";
 const NAME = "ACE Prestige Motors";
-const MAX = 16; // two rows on desktop
+const MAX = 9; // one big post plus up to eight smaller ones
 
 const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -32,11 +32,14 @@ function Avatar({ size }: { size: number }) {
   );
 }
 
-// "Follow us on Instagram": our real posts only, centred, filling outward as we post more (two rows at most).
+// "Follow us on Instagram": our real posts only, as a mosaic: the newest post large (two rows tall) beside
+// two rows of smaller ones. We keep an odd count (1 + 2 per column) so the two rows always end level.
 // Hovering a post shows its caption with our logo; clicking opens it in a pop-up with the full caption.
 export default function InstagramGrid({ posts = [] }: { posts?: InstaPost[] }) {
   const { instagram: ACE_INSTAGRAM } = useAce();
-  const tiles = posts.filter((p) => p.image).slice(0, MAX);
+  const real = posts.filter((p) => p.image).slice(0, MAX);
+  const tiles = real.length >= 3 ? real.slice(0, 1 + 2 * Math.floor((real.length - 1) / 2)) : real;
+  const mosaic = tiles.length >= 3;
   const [open, setOpen] = useState<number | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
 
@@ -58,7 +61,11 @@ export default function InstagramGrid({ posts = [] }: { posts?: InstaPost[] }) {
         </span>
       </a>
       {tiles.length > 0 && (
-        <div className="ph-ig-grid">
+        <div
+          className={`ph-ig-grid${mosaic ? " mosaic" : ""}`}
+          data-count={tiles.length}
+          style={mosaic ? ({ "--ig-cols": 2 + (tiles.length - 1) / 2 } as CSSProperties) : undefined}
+        >
           {tiles.map((t, i) => (
             <button
               key={t.id}
@@ -78,6 +85,11 @@ export default function InstagramGrid({ posts = [] }: { posts?: InstaPost[] }) {
           ))}
         </div>
       )}
+      <div className="ph-ig-cta">
+        <a className="ph-ig-follow" href={ACE_INSTAGRAM} target="_blank" rel="noopener noreferrer">
+          <InstagramIcon size={18} /> Follow on Instagram
+        </a>
+      </div>
       {open !== null && tiles[open] && (
         <PostModal
           posts={tiles}
