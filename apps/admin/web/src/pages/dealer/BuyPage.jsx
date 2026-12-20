@@ -6,6 +6,7 @@ import {
 } from "../../components/ui.jsx";
 import { money, plural } from "../../format.js";
 import { navigate } from "../../router.js";
+import Valuation from "../../components/Valuation.jsx";
 
 const COST_FIELDS = [
   ["fees", "Auction or buyer fee"],
@@ -381,6 +382,10 @@ export default function BuyPage() {
                     <input className="input" inputMode="numeric" value={current.mileage ?? ""}
                       onChange={(e) => edit({ mileage: e.target.value.replace(/[^0-9]/g, "") })} />
                   </Field>
+                  <div className="dk-buy-full">
+                    <Valuation reg={current.reg} mileage={current.mileage}
+                      onUseRetail={(v) => edit({ sale: String(v) })} />
+                  </div>
                   <Field label="Link" className="dk-buy-full">
                     <input className="input" type="url" inputMode="url" value={current.link ?? ""}
                       placeholder="https://"

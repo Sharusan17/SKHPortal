@@ -313,3 +313,224 @@ def vehicle_lookup(reg: str) -> dict:
         "last_mot_miles": next((t["miles"] for t in reversed(tests) if t.get("miles") is not None), None),
     })
     return out
+
+
+# ---------------------------------------------------------------- Vehicle Data Global (paid, pay as you go)
+#
+# Two paid lookups, each set up as a "package" in the Vehicle Data Global portal:
+#   spec      (about 20p + VAT): the model's factory equipment (SpecAndOptionsDetails), plus model
+#             details if the package includes them. It lists what the MODEL comes with or offers,
+#             not what this exact car has, so the dealer kit only suggests feature ticks.
+#   valuation (about 20p + VAT): trade, retail, part-ex and private values at a mileage.
+# Their terms allow keeping lookup data only until midnight the same day (s.7.1), so results are
+# cached in memory for the day and never written to the database; what the dealer accepts into a
+# car or listing is the dealer's own record. The request format lives behind their login, so the
+# URL, package names and mileage parameter can be changed from the environment.
+
+VDG_DEFAULT_URL = "https://uk.api.vehicledataglobal.com/r2/lookup"
+VDG_PRICES = {"spec": "about 20p + VAT", "valuation": "about 20p + VAT"}
+
+_vdg_cache: dict[tuple, tuple[str, dict]] = {}
+
+# listings.FEATURES key -> words in Vehicle Data Global's equipment names that mean it.
+FEATURE_MATCH = {
+    "heated_seats": r"heated (front |rear )?seats?|seat heating",
+    "ventilated_seats": r"ventilated|cooled seats?|climate seats?|seat ventilation",
+    "heated_wheel": r"heated steering",
+    "leather": r"leather|nappa",
+    "electric_seats": r"(electric(ally)?|power) (adjust\w* )?(front |driver'?s? )?seats?|seat memory|memory seats?",
+    "climate": r"climate control|climatronic|automatic air con",
+    "keyless": r"keyless|comfort access|smart key|push.?button start",
+    "cruise": r"cruise control",
+    "adaptive_cruise": r"adaptive cruise|active cruise|distance control|distronic",
+    "sat_nav": r"navigation|sat ?nav",
+    "carplay": r"carplay",
+    "android_auto": r"android auto",
+    "bluetooth": r"bluetooth",
+    "premium_audio": r"harman|bang ?(&|and) ?olufsen|\bb&o\b|bose|burmester|meridian|bowers|naim|premium (sound|audio)",
+    "wireless_charging": r"wireless (phone |smartphone )?charg|inductive charg",
+    "head_up": r"head.?up",
+    "digital_dash": r"virtual cockpit|digital (instrument|dash|cockpit|driver display)|live cockpit",
+    "rear_camera": r"(rear(.?view)?|reversing) camera",
+    "camera_360": r"360|surround view|area view|top view camera|bird'?s.?eye",
+    "parking_sensors": r"park(ing)? (distance control|sensors?|aid)|\bpdc\b",
+    "park_assist": r"park(ing)? assist|self.?park|automatic parking",
+    "lane_assist": r"lane (keep|assist|departure)",
+    "blind_spot": r"blind.?spot|side assist",
+    "isofix": r"isofix",
+    "panoramic_roof": r"panoram",
+    "sunroof": r"sunroof|sliding roof|moonroof",
+    "led_lights": r"led (head|front )?light|matrix (led|beam)|laser light",
+    "alloys": r"alloy",
+    "power_tailgate": r"(electric|power(ed)?|automatic|hands.?free) (tailgate|boot)",
+    "tow_bar": r"tow ?bar|tow hitch|towing (bracket|hitch)",
+    "privacy_glass": r"privacy glass|tinted (rear )?(glass|windows)",
+}
+_FEATURE_RX = {k: re.compile(v, re.I) for k, v in FEATURE_MATCH.items()}
+
+
+def vdg_available() -> bool:
+    return bool(os.environ.get("VDG_API_KEY", "").strip())
+
+
+def _vdg_reg(reg: str) -> str:
+    """Check a reg looks real before paying for it: their failed lookups are charged past 20% a month."""
+    vrm = normalise_reg(reg)
+    if not (2 <= len(vrm) <= 8 and re.search(r"[A-Z]", vrm) and re.search(r"\d", vrm)):
+        raise LookupFailed("Enter a UK registration, e.g. KX19 ABC.")
+    return vrm
+
+
+def _find(obj, key: str):
+    """The first value stored under `key` (any letter case) anywhere in a JSON response."""
+    want = key.lower()
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k.lower() == want and v not in (None, "", [], {}):
+                return v
+        for v in obj.values():
+            hit = _find(v, key)
+            if hit is not None:
+                return hit
+    elif isinstance(obj, list):
+        for v in obj:
+            hit = _find(v, key)
+            if hit is not None:
+                return hit
+    return None
+
+
+def _first(obj, *keys):
+    for k in keys:
+        v = _find(obj, k)
+        if v is not None and not isinstance(v, (dict, list)):
+            return v
+    return None
+
+
+def _status_message(body: dict) -> str:
+    msg = _first(body, "StatusMessage")
+    return f" ({msg})" if msg else ""
+
+
+def _vdg_call(kind: str, vrm: str, extra: dict | None = None) -> dict:
+    key = os.environ.get("VDG_API_KEY", "").strip()
+    if not key:
+        raise LookupFailed("Vehicle Data Global isn't set up. Add VDG_API_KEY to the dealer kit's settings.")
+    package = os.environ.get(f"VDG_{kind.upper()}_PACKAGE", "").strip() or \
+        {"spec": "SpecAndOptionsDetails", "valuation": "ValuationDetails"}[kind]
+    cache_key = (kind, package, vrm, tuple(sorted((extra or {}).items())))
+    today = time.strftime("%Y-%m-%d")
+    hit = _vdg_cache.get(cache_key)
+    if hit and hit[0] == today:
+        return hit[1]
+    url = os.environ.get("VDG_API_URL", "").strip() or VDG_DEFAULT_URL
+    resp = _get(url, "Vehicle Data Global", headers={"Accept": "application/json"},
+                params={"ApiKey": key, "PackageName": package, "Vrm": vrm, **(extra or {})})
+    _raise_for(resp, "Vehicle Data Global", f"Vehicle Data Global has nothing for {vrm}.", "VDG_API_KEY")
+    try:
+        body = resp.json()
+    except ValueError:
+        raise LookupFailed("Vehicle Data Global sent back something that isn't data. Try again later.") from None
+    # drop anything from an earlier day, then keep this one until midnight
+    for k in [k for k, (day, _) in _vdg_cache.items() if day != today]:
+        _vdg_cache.pop(k, None)
+    _vdg_cache[cache_key] = (today, body)
+    return body
+
+
+def _match_features(items: list[dict]) -> list[dict]:
+    """Equipment names -> website feature keys. Standard beats optional when both mention one."""
+    from listings import FEATURES  # listings imports core, which is heavier; only needed here
+    found: dict[str, dict] = {}
+    for it in items or []:
+        if not isinstance(it, dict):
+            continue
+        text = " ".join(str(it.get(k) or "") for k in ("Name", "Description"))
+        standard = str(it.get("Fitment") or "").lower().startswith("standard")
+        for key, rx in _FEATURE_RX.items():
+            if key in FEATURES and rx.search(text):
+                cur = found.get(key)
+                if not cur or (standard and not cur["standard"]):
+                    found[key] = {"key": key, "label": FEATURES[key], "standard": standard,
+                                  "source": (it.get("Name") or it.get("Description") or "").strip()}
+    order = list(FEATURES)
+    return sorted(found.values(), key=lambda f: order.index(f["key"]))
+
+
+def _pick(value, options: list[str], rules: list[tuple[str, str]]) -> str:
+    text = str(value or "").lower()
+    for word, opt in rules:
+        if word in text and opt in options:
+            return opt
+    return ""
+
+
+def vdg_spec(reg: str) -> dict:
+    """Model details and the website features this model has as standard or as an option."""
+    from listings import BODY_TYPES, FUELS
+    vrm = _vdg_reg(reg)
+    body = _vdg_call("spec", vrm)
+    items = _find(body, "FactoryEquipmentList")
+    if not isinstance(items, list):
+        raise LookupFailed(f"Vehicle Data Global has no equipment list for {vrm}{_status_message(body)}.")
+    make = _first(body, "Make", "Manufacturer", "ManufacturerName")
+    model = _first(body, "Model", "ModelName")
+    variant = _first(body, "ModelVariant", "Derivative", "Variant", "Trim")
+    year = _first(body, "YearOfManufacture", "ModelYear")
+    fuel = _first(body, "FuelType", "Fuel")
+    gearbox = _first(body, "TransmissionType", "Transmission", "Gearbox")
+    body_style = _first(body, "BodyStyle", "BodyType", "BodyShape")
+    features = _match_features(items)
+    return {
+        "reg": vrm,
+        "make": str(make or "").title(), "model": str(model or ""), "variant": str(variant or ""),
+        "year": int(year) if str(year or "").isdigit() else None,
+        "fuel": _pick(fuel, FUELS, [("electric", "Electric"), ("hybrid", "Hybrid"), ("diesel", "Diesel"),
+                                    ("petrol", "Petrol")]),
+        "gearbox": _pick(gearbox, ["Manual", "Automatic"], [("manual", "Manual"), ("auto", "Automatic"),
+                                                            ("dsg", "Automatic"), ("cvt", "Automatic")]),
+        "body": _pick(body_style, BODY_TYPES, [("estate", "Estate"), ("tourer", "Estate"), ("avant", "Estate"),
+                                               ("suv", "SUV"), ("4x4", "SUV"), ("crossover", "SUV"),
+                                               ("hatch", "Hatchback"), ("saloon", "Saloon"), ("sedan", "Saloon"),
+                                               ("coupe", "Coupe"), ("convertible", "Convertible"),
+                                               ("cabriolet", "Convertible"), ("roadster", "Convertible"),
+                                               ("mpv", "MPV")]),
+        "standard": [f for f in features if f["standard"]],
+        "optional": [f for f in features if not f["standard"]],
+        "equipment_count": len(items),
+    }
+
+
+VALUATION_LABELS = [  # Vehicle Data Global's figure -> what the dealer kit calls it, most useful first
+    ("DealerForecourt", "Dealer forecourt (retail)"), ("TradeRetail", "Trade retail"),
+    ("PartExchange", "Part exchange"), ("TradeAverage", "Trade average"), ("TradePoor", "Trade poor"),
+    ("Auction", "Auction"), ("PrivateClean", "Private sale, clean"), ("PrivateAverage", "Private sale, average"),
+    ("OnTheRoad", "New price (on the road)"),
+]
+
+
+def vdg_valuation(reg: str, mileage) -> dict:
+    """Today's values for a reg at a mileage. Shown in the dealer kit only, never on the website."""
+    vrm = _vdg_reg(reg)
+    try:
+        miles = int(str(mileage).replace(",", "").strip())
+    except (TypeError, ValueError):
+        raise LookupFailed("Enter the car's mileage first: the valuation depends on it.") from None
+    if not 0 <= miles <= 500_000:
+        raise LookupFailed("That mileage doesn't look right.")
+    param = os.environ.get("VDG_MILEAGE_PARAM", "").strip() or "Mileage"
+    body = _vdg_call("valuation", vrm, {param: miles})
+    figs = _find(body, "ValuationFigures")
+    if not isinstance(figs, dict):
+        raise LookupFailed(f"Vehicle Data Global has no valuation for {vrm}{_status_message(body)}.")
+    values = []
+    for k, label in VALUATION_LABELS:
+        v = figs.get(k)
+        if isinstance(v, (int, float)) and v > 0:
+            values.append({"key": k, "label": label, "value": round(v)})
+    if not values:
+        raise LookupFailed(f"Vehicle Data Global has no valuation for {vrm}{_status_message(body)}.")
+    return {"reg": vrm, "mileage": _first(body, "ValuationMileage") or miles,
+            "description": _first(body, "VehicleDescription") or "",
+            "valued_at": _first(body, "ValuationTime") or "", "values": values}
