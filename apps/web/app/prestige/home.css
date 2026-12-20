@@ -229,14 +229,19 @@
 .ph-ig-head h2 { margin:0; font-size: clamp(1.4rem,3vw,2.1rem); letter-spacing:.04em; text-transform:uppercase; color:#fff; }
 .ph-ig-handle { display:block; margin-top:2px; color:#2CD4E6; font-weight:700; letter-spacing:.06em; font-size:.92rem; }
 .ph-ig-head:hover h2 { color:#2CD4E6; }
-/* real posts only: centred, filling outward, two rows at most (8 / 4 / 3 across) */
-.ph-ig-grid { --ig-n: 8; --ig-gap: 4px; display:flex; flex-wrap:wrap; justify-content:center; gap: var(--ig-gap); }
-.ph-ig-tile { position:relative; display:block; flex: 0 0 calc((100% - (var(--ig-n) - 1) * var(--ig-gap)) / var(--ig-n));
-  aspect-ratio:1; overflow:hidden; background:#16181b; border:0; padding:0; cursor:pointer; text-align:left; color:#fff; font: inherit; }
+/* real posts only. Few posts: centred tiles. Three or more: a mosaic, newest post large over two rows,
+   the rest in two rows beside it (columns set by --ig-cols from the component, 3 to 6). */
+.ph-ig-grid { --ig-gap: 6px; width: min(1240px, calc(100% - 40px)); margin: 0 auto; display:flex; flex-wrap:wrap; justify-content:center; gap: var(--ig-gap); }
+.ph-ig-grid:not(.mosaic) .ph-ig-tile { flex: 0 0 min(320px, calc((100% - var(--ig-gap)) / 2)); }
+.ph-ig-grid.mosaic { display:grid; grid-template-columns: repeat(var(--ig-cols), minmax(0,1fr)); grid-auto-rows: auto; }
+.ph-ig-grid.mosaic .ph-ig-tile:first-child { grid-column: span 2; grid-row: span 2; }
+.ph-ig-grid.mosaic .ph-ig-tile:first-child .ph-ig-cap { font-size:1.05rem; -webkit-line-clamp:4; }
+.ph-ig-grid.mosaic .ph-ig-tile:first-child .ph-ig-hover { padding:22px; }
+.ph-ig-tile { position:relative; display:block; aspect-ratio:1; overflow:hidden; background:#16181b; border:0; border-radius:6px; padding:0;
+  cursor:pointer; text-align:left; color:#fff; font: inherit; }
 .ph-ig-tile img { width:100%; height:100%; object-fit:cover; display:block; transition: transform .45s cubic-bezier(.2,.7,.2,1); }
 .ph-ig-tile:hover img, .ph-ig-tile:focus-visible img { transform: scale(1.04); }
 .ph-ig-tile:focus-visible { outline:2px solid #2CD4E6; outline-offset:-2px; }
-.ph-ig-tile:nth-child(n+17) { display:none; }
 .ph-ig-multi { position:absolute; top:9px; right:9px; width:16px; height:16px; border:2px solid #fff; border-radius:3px;
   box-shadow: 3px -3px 0 -1px rgba(255,255,255,.85); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 /* hover: caption and our logo over a dark fade */
@@ -252,8 +257,22 @@
 .ph-ig-by svg { color:#fff; flex:none; }
 .ig-avatar { flex:none; display:grid; place-items:center; border-radius:50%; background:#0a0b0d; box-shadow: 0 0 0 1.5px #2CD4E6; }
 .ig-avatar img { width:76%; height:auto; }
-@media (max-width: 1100px){ .ph-ig-grid { --ig-n: 4; } .ph-ig-tile:nth-child(n+9) { display:none; } }
-@media (max-width: 560px){ .ph-ig-grid { --ig-n: 3; --ig-gap: 3px; } .ph-ig-tile:nth-child(n+7) { display:none; }
+/* follow button under the posts */
+.ph-ig-cta { display:flex; justify-content:center; padding: clamp(24px,3vw,36px) 20px clamp(44px,6vw,72px); }
+.ph-ig-follow { display:inline-flex; align-items:center; gap:10px; padding:13px 26px; border-radius:999px; background:#2CD4E6; color:#061317;
+  font-weight:800; letter-spacing:.04em; text-transform:uppercase; font-size:.86rem; text-decoration:none; transition: transform .2s ease, background .2s ease; }
+.ph-ig-follow:hover { background:#5fe1ef; transform: translateY(-2px); }
+.ph-ig-follow:active { transform: translateY(0); }
+.ph-ig-follow:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+/* laptops: at most 4 columns (big post + 4 smaller) */
+@media (max-width: 1100px){ .ph-ig-grid.mosaic { --ig-cols: 4 !important; } .ph-ig-grid.mosaic .ph-ig-tile:nth-child(n+6) { display:none; }
+  .ph-ig-grid.mosaic[data-count="3"] { --ig-cols: 3 !important; } }
+/* phones: 3 across, big post + 2 beside it + a row of 3 below */
+@media (max-width: 560px){ .ph-ig-grid { --ig-gap: 4px; width: calc(100% - 24px); }
+  .ph-ig-grid.mosaic { --ig-cols: 3 !important; }
+  .ph-ig-grid.mosaic .ph-ig-tile:nth-child(n+6) { display:block; } .ph-ig-grid.mosaic .ph-ig-tile:nth-child(n+7) { display:none; }
+  .ph-ig-grid.mosaic[data-count="5"] .ph-ig-tile:nth-child(n+4) { display:none; }
+  .ph-ig-tile { border-radius:4px; }
   .ph-ig-avatar { width:52px; height:52px; } .ph-ig-cap { font-size:.76rem; -webkit-line-clamp:2; } .ph-ig-hover { padding:10px; } }
 @media (hover: none){ .ph-ig-hover { display:none; } }
 
