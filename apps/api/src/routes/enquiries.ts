@@ -58,7 +58,7 @@ router.post("/", async (req, res) => {
     // Email the dealer (only if alerts are set up); never holds up the customer.
     const car = vehicleId ? await prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { name: true, price: true } }).catch(() => null) : null;
     const kind = KIND[enquiry.division] ?? (car ? "Car enquiry" : "Website enquiry");
-    const type: AlertType = enquiry.division === "valuation" ? "valuation" : enquiry.division === "aftersale" ? "aftersale" : "enquiry";
+    const type: AlertType = enquiry.division === "valuation" ? "valuation" : enquiry.division === "aftersale" ? "aftersale" : enquiry.division === "sourcing" ? "sourcing" : "enquiry";
     const carLine = car ? `${car.name} (£${car.price.toLocaleString("en-GB")})` : undefined;
     void notify({
       type,

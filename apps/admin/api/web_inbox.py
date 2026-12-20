@@ -30,13 +30,14 @@ ENQUIRY_MESSAGES = {"new": "Moved back to new.", "replied": "Marked as replied."
                     "sold": "Marked as sold.", "lost": "Marked as lost.", "done": "Marked as replied."}
 RESERVATION_STATUSES = ("pending", "confirmed", "cancelled")
 RESERVATION_LABELS = {"pending": "Pending", "confirmed": "Confirmed", "cancelled": "Cancelled"}
-KINDS = ("all", "valuation", "aftersale", "car", "general", "reservation")
+KINDS = ("all", "valuation", "aftersale", "sourcing", "car", "general", "reservation")
 SHOW = ("open", "done", "all")
 
 # How the website's division field reads in the inbox.
 LABELS = {
     "valuation": "Valuation",
     "aftersale": "After sale",
+    "sourcing": "Car sourcing",
     "car": "Car enquiry",
     "general": "General",
     "reservation": "Reservation",
@@ -80,7 +81,7 @@ def photo(conn, photo_id: str) -> tuple[str, bytes]:
 
 def _kind(division: str | None, vehicle_id: str | None) -> str:
     d = (division or "general").lower()
-    if d in ("valuation", "aftersale"):
+    if d in ("valuation", "aftersale", "sourcing"):
         return d
     if vehicle_id:
         return "car"

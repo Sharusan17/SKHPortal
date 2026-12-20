@@ -45,6 +45,7 @@ const ALERT_TYPES = [
   { key: "alert_reservation", label: "£99 reservations", hint: "Someone reserves a car online." },
   { key: "alert_valuation", label: "Valuations", hint: "Sell my car and part exchange requests." },
   { key: "alert_aftersale", label: "Aftersale", hint: "Warranty, servicing and MOT, help with a car." },
+  { key: "alert_sourcing", label: "Car sourcing", hint: "Someone asks you to find a car for them." },
 ];
 
 const CSS = `
@@ -417,7 +418,7 @@ export default function WebsitePage() {
               <div className="web-switch">
                 <div>
                   <strong>Confirmation emails to customers</strong>
-                  <span className="small muted">"Thanks, we've got it" with what happens next, after every enquiry, reservation, valuation and aftersale request. Their replies come to your contact email.</span>
+                  <span className="small muted">"Thanks, we've got it" with what happens next, after every enquiry, reservation, valuation, aftersale and sourcing request. Their replies come to your contact email.</span>
                 </div>
                 <Toggle checked={form.customer_emails !== "off"} label={form.customer_emails !== "off" ? "On" : "Off"}
                   onChange={(on) => set("customer_emails", on ? "on" : "off")} disabled={!d.ready} />

@@ -14,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/prestige`, lastModified: now, changeFrequency: "daily", priority: 1 },
     { url: `${SITE_URL}/prestige/stock`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE_URL}/prestige/valuation`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/prestige/source-a-car`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/prestige/after-sale`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/prestige/contact`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/`, changeFrequency: "monthly", priority: 0.6 },
