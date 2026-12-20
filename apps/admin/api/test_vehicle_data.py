@@ -110,3 +110,79 @@ def test_no_data_and_bad_key(monkeypatch):
     monkeypatch.setattr(lk.requests, "get", lambda *a, **k: Resp({}, 401))
     with pytest.raises(lk.LookupFailed, match="VDG_API_KEY"):
         lk.vdg_spec("AB12CDE")
+
+
+# The vehicle check package: DVLA details, road tax and MOT history (field names from their samples).
+CHECK = {"Results": {
+    "VehicleDetails": {
+        "VehicleIdentification": {"Vrm": "AB12CDE", "DvlaMake": "AUDI", "DvlaModel": "A3 SPORTBACK",
+                                  "DvlaFuelType": "PETROL", "YearOfManufacture": 2020,
+                                  "DateFirstRegistered": "2020-03-01T00:00:00",
+                                  "DateFirstRegisteredInUk": "2020-03-01T00:00:00", "Vin": "LICENSE_RESTRICTED"},
+        "VehicleHistory": {"ColourDetails": {"CurrentColour": "GREY", "OriginalColour": "GREY"}},
+        "DvlaTechnicalDetails": {"EngineCapacityCc": 1498},
+        "StatusCode": 0, "StatusMessage": "Success"},
+    "VehicleTaxDetails": {"Make": "AUDI", "TaxStatus": "Taxed", "TaxDueDate": "2027-03-01T00:00:00",
+                          "MotStatus": "Valid"},
+    "MotHistoryDetails": {
+        "Vrm": "AB12CDE", "MotDueDate": "2027-02-27T00:00:00", "Make": "AUDI", "Model": "A3",
+        "FuelType": "Petrol", "Colour": "Grey", "FirstUsedDate": "2020-03-01T00:00:00",
+        "MotTestDetailsList": [
+            {"TestDate": "2026-02-28T10:00:00", "TestPassed": True, "ExpiryDate": "2027-02-27T00:00:00",
+             "OdometerReading": "41000", "OdometerUnit": "mi",
+             "AnnotationList": [{"Type": "ADVISORY", "Text": "Nearside front tyre worn close to legal limit",
+                                 "IsDangerous": False}]},
+            {"TestDate": "2025-02-27T10:00:00", "TestPassed": False, "ExpiryDate": None,
+             "OdometerReading": "43000", "OdometerUnit": "mi",
+             "AnnotationList": [{"Type": "FAIL", "Text": "Headlamp aim too high", "IsDangerous": False}]},
+            {"TestDate": "2024-02-27T10:00:00", "TestPassed": True, "ExpiryDate": "2025-02-26T00:00:00",
+             "OdometerReading": "30000", "OdometerUnit": "km", "AnnotationList": []},
+        ]}}}
+
+
+def test_vehicle_check_uses_vdg_when_its_key_is_set(monkeypatch):
+    seen = []
+    lk._vdg_cache.clear()
+    monkeypatch.setenv("VDG_API_KEY", "k")
+    monkeypatch.setenv("DVLA_API_KEY", "would-be-free")
+
+    def fake_get(url, timeout=None, params=None, headers=None):
+        seen.append(params)
+        return Resp(CHECK)
+    monkeypatch.setattr(lk.requests, "get", fake_get)
+    monkeypatch.setattr(lk.requests, "post", lambda *a, **k: pytest.fail("DVLA must not be called"))
+    r = lk.vehicle_lookup("ab12 cde")
+    assert seen[0]["PackageName"] == "VehicleDetails" and seen[0]["Vrm"] == "AB12CDE"
+    assert (r["make_model"], r["colour"], r["fuel"], r["engine_cc"]) == ("Audi A3", "Grey", "Petrol", 1498)
+    assert (r["first_reg"], r["tax_status"], r["tax_due"]) == ("2020-03-01", "Taxed", "2027-03-01")
+    assert (r["mot_status"], r["mot_expiry"]) == ("Valid", "2027-02-27")
+    assert [t["miles"] for t in r["mileage_history"]] == [18641, 43000, 41000]  # km converted, oldest first
+    assert [t["result"] for t in r["mileage_history"]] == ["PASSED", "FAILED", "PASSED"]
+    assert r["last_mot_miles"] == 41000
+    assert r["mileage_warnings"] and "43,000" in r["mileage_warnings"][0]
+    assert r["advisories"] == ["Nearside front tyre worn close to legal limit"]
+    assert r["errors"] == [] and r["source"] == "vdg"
+    lk.vehicle_lookup("AB12CDE")
+    assert len(seen) == 1  # same day, same reg: free from the cache
+
+
+def test_vehicle_check_partial_and_empty(monkeypatch):
+    monkeypatch.setenv("VDG_API_KEY", "k")
+    lk._vdg_cache.clear()
+    only_dvla = {"Results": {"VehicleDetails": CHECK["Results"]["VehicleDetails"]}}
+    monkeypatch.setattr(lk.requests, "get", lambda *a, **k: Resp(only_dvla))
+    r = lk.vehicle_lookup("AB12CDE")
+    assert r["make_model"] == "Audi A3 Sportback" and r["mileage_history"] == [] and r["errors"]
+    lk._vdg_cache.clear()
+    monkeypatch.setattr(lk.requests, "get", lambda *a, **k: Resp({"ResponseInformation": {"StatusMessage": "Not found"}}))
+    with pytest.raises(lk.LookupFailed, match="Not found"):
+        lk.vehicle_lookup("AB12CDE")
+
+
+def test_free_lookups_still_used_without_vdg(monkeypatch):
+    monkeypatch.delenv("VDG_API_KEY", raising=False)
+    monkeypatch.delenv("DVLA_API_KEY", raising=False)
+    for k in ("MOT_CLIENT_ID", "MOT_CLIENT_SECRET", "MOT_API_KEY", "MOT_TOKEN_URL"):
+        monkeypatch.delenv(k, raising=False)
+    with pytest.raises(lk.LookupFailed, match="isn't set up"):
+        lk.vehicle_lookup("AB12CDE")

@@ -287,11 +287,14 @@ export default function CarPanel({ car, onClose, page = false }) {
   );
 }
 
-// DVLA and DVSA facts for the car: tax and MOT dates, fuel, engine and the mileage at every MOT.
+// Facts for the car from its reg: tax and MOT dates, fuel, engine and the mileage at every MOT.
+// From Vehicle Data Global (paid) when its key is set, otherwise the free DVLA and DVSA.
 function VehicleCheck({ car }) {
   const { meta, refresh } = useApp();
   const [run, busy] = useAction();
-  const enabled = meta.lookups && (meta.lookups.dvla || meta.lookups.mot);
+  const [advisories, setAdvisories] = useState(null);
+  const paid = !!meta.lookups?.vdg;
+  const enabled = paid || (meta.lookups && (meta.lookups.dvla || meta.lookups.mot));
   const history = car.mileage_history || [];
   const drops = [];
   history.reduce((last, t) => {
@@ -301,7 +304,10 @@ function VehicleCheck({ car }) {
   }, null);
   const check = async () => {
     const res = await run(() => api.post(`/admin/api/cars/${car.id}/check`));
-    if (res) refresh();
+    if (res) {
+      setAdvisories(res.result?.advisories || null);
+      refresh();
+    }
   };
   const facts = [
     ["Road tax due", car.tax_due ? ukDate(car.tax_due) : null],
@@ -310,19 +316,24 @@ function VehicleCheck({ car }) {
     ["Engine", car.engine_cc ? `${car.engine_cc}cc` : null],
   ].filter(([, v]) => v);
   return (
-    <Card title="DVLA and MOT check" actions={enabled ? (
-      <Button size="sm" busy={busy} onClick={check} disabled={!car.reg}>
-        {car.checked_at ? "Check again" : "Check with DVLA and DVSA"}
+    <Card title="Tax, MOT and mileage check" actions={enabled ? (
+      <Button size="sm" busy={busy} onClick={check} disabled={!car.reg}
+        title={paid ? `Vehicle Data Global, ${meta.lookups.vdg_prices?.check || "paid"}` : "Free DVLA and DVSA lookup"}>
+        {car.checked_at ? "Check again" : "Check the reg"}
       </Button>
     ) : null}>
       <div className="stack-sm">
         {!enabled && (
           <p className="small muted">
-            Add your DVLA key (and DVSA MOT history keys) to .env to fill in tax, MOT and mileage history from the reg.
+            Add your Vehicle Data Global key (VDG_API_KEY) to fill in tax, MOT and mileage history from the reg.
           </p>
         )}
         {enabled && !car.checked_at && <p className="small muted">Not checked yet.</p>}
         {car.checked_at && <p className="small muted">Last checked {ukDate(car.checked_at)}.</p>}
+        {enabled && paid && <p className="small muted">Each check is a Vehicle Data Global lookup, {meta.lookups.vdg_prices?.check || "paid"}.</p>}
+        {advisories?.length > 0 && (
+          <Alert tone="info" title="Advisories at the last MOT">{advisories.join(" · ")}</Alert>
+        )}
         {facts.map(([label, v]) => <Line key={label} label={label} value={v} />)}
         {drops.length > 0 && (
           <Alert tone="warning" title="Mileage went down between MOTs">

@@ -826,7 +826,8 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         except (lookups.LookupFailed, ValueError) as e:
             bad(str(e))
         warn = result["mileage_warnings"]
-        msg = f"{car['reg']} checked with the DVLA and DVSA." if not result["errors"] else \
+        who = "Vehicle Data Global" if result.get("source") == "vdg" else "the DVLA and DVSA"
+        msg = f"{car['reg']} checked with {who}." if not result["errors"] else \
             f"{car['reg']} checked. {' '.join(result['errors'])}"
         return jsonable_encoder({"message": msg, "warnings": warn, "result": result})
 

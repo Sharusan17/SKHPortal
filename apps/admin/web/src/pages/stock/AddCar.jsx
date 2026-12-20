@@ -48,21 +48,14 @@ export default function AddCar({ onClose }) {
   const toast = useToast();
   const [looking, setLooking] = useState(false);
   const [found, setFound] = useState(null);
-  const freeLookUp = meta.lookups && (meta.lookups.dvla || meta.lookups.mot);
-  // Without the free DVLA/DVSA keys, the paid Vehicle Data Global lookup can still name the car.
-  const canLookUp = freeLookUp || meta.lookups?.vdg;
+  // Vehicle Data Global (paid, one lookup) when its key is set, otherwise the free DVLA and DVSA.
+  const paidLookUp = !!meta.lookups?.vdg;
+  const canLookUp = paidLookUp || (meta.lookups && (meta.lookups.dvla || meta.lookups.mot));
 
-  // Fill the form from the DVLA and DVSA; anything already typed is kept.
+  // Fill the form from the reg; anything already typed is kept.
   const lookUp = async () => {
     setLooking(true);
     try {
-      if (!freeLookUp) {
-        const sp = await api.get("/admin/api/vehicle-spec", { reg: car.reg });
-        const name = [sp.make, sp.model, sp.variant].filter(Boolean).join(" ");
-        setCar((c) => ({ ...c, reg: sp.reg || c.reg, makeModel: c.makeModel || name }));
-        toast("success", `Found ${name || sp.reg}.`);
-        return;
-      }
       const r = await api.get("/admin/api/vehicle-lookup", { reg: car.reg });
       setFound(r);
       setCar((c) => ({
@@ -105,7 +98,7 @@ export default function AddCar({ onClose }) {
         <div className="grid-2">
           <Field variant="line" label="Reg" trailing={canLookUp ? (
             <Button size="sm" icon={Search} busy={looking} disabled={!car.reg.trim()} onClick={lookUp}
-              title={freeLookUp ? "Free DVLA and MOT lookup" : `Vehicle Data Global, ${meta.lookups?.vdg_prices?.spec || "paid"}`}>Look up</Button>
+              title={paidLookUp ? `Vehicle Data Global, ${meta.lookups?.vdg_prices?.check || "paid"}` : "Free DVLA and MOT lookup"}>Look up</Button>
           ) : null}>
             <Input value={car.reg} onChange={set("reg")} />
           </Field>
@@ -154,6 +147,9 @@ export default function AddCar({ onClose }) {
               <Alert tone="warning" title="Check the mileage before you buy">
                 {found.mileage_warnings.join(" ")}
               </Alert>
+            )}
+            {found.advisories?.length > 0 && (
+              <Alert tone="info" title="Advisories at the last MOT">{found.advisories.join(" · ")}</Alert>
             )}
             {found.errors?.length > 0 && <p className="small muted">{found.errors.join(" ")}</p>}
           </div>
