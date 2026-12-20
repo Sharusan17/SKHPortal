@@ -75,7 +75,9 @@ export default function InstagramGrid({ posts = [] }: { posts?: InstaPost[] }) {
               aria-label={`Open Instagram post: ${t.caption || NAME}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={t.image} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <img className="ph-ig-blur" src={t.image} alt="" loading="lazy" referrerPolicy="no-referrer" aria-hidden="true" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="ph-ig-img" src={t.image} alt="" loading="lazy" referrerPolicy="no-referrer" />
               {t.images.length > 1 && <span className="ph-ig-multi" aria-hidden="true" />}
               <span className="ph-ig-hover" aria-hidden="true">
                 {t.caption && <span className="ph-ig-cap">{t.caption}</span>}
