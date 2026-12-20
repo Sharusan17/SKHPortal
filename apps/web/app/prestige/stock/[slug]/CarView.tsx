@@ -330,6 +330,26 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
             </aside>
           </div>
 
+          {/* ---- features: full width, the groups side by side ---- */}
+          {features.length > 0 && (
+            <div className="cv-card cv-feat-card">
+              <h2 className="cv-h2">Features &amp; comfort</h2>
+              <div className="cv-feat">
+                {features.map((g) => (
+                  <section key={g.group} className={"cv-feat-g " + g.tone} aria-label={g.group}>
+                    <h3>{g.group}<span>{g.items.length}</span></h3>
+                    <ul>
+                      {g.items.map((f) => (
+                        <li key={f.key}><span className="cv-feat-ic">{f.icon}</span>{f.label}</li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </div>
+          )}
+
+
           {/* ---- details ---- */}
           <div className="cv-lower">
             <div className="cv-main">
@@ -359,24 +379,6 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   ))}
                 </div>
               </div>
-
-              {features.length > 0 && (
-                <div className="cv-card">
-                  <h2 className="cv-h2">Features &amp; comfort</h2>
-                  <div className="cv-feat">
-                    {features.map((g) => (
-                      <section key={g.group} className={"cv-feat-g " + g.tone} aria-label={g.group}>
-                        <h3>{g.group}<span>{g.items.length}</span></h3>
-                        <ul>
-                          {g.items.map((f) => (
-                            <li key={f.key}><span className="cv-feat-ic">{f.icon}</span>{f.label}</li>
-                          ))}
-                        </ul>
-                      </section>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               {!sold && (
                 <div className="cv-card" id="budget">

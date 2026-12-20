@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AceLogo from "@/components/AceLogo";
-import { FacebookIcon, InstagramIcon } from "@/components/SocialIcons";
+import { FacebookIcon, InstagramIcon, TikTokIcon } from "@/components/SocialIcons";
 import "./prestige-nav.css";
 
 import { useAce } from "@/components/AceSettingsProvider";
@@ -43,7 +43,7 @@ const Mail = () => (
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export default function PrestigeNav(_props: { dark?: boolean }) {
   const ace = useAce();
-  const { phone: PHONE, tel: TEL, facebook: FACEBOOK, instagram: INSTAGRAM } = ace;
+  const { phone: PHONE, tel: TEL, facebook: FACEBOOK, instagram: INSTAGRAM, tiktok: TIKTOK } = ace;
   const hours = ace.hoursLines.join(" · ");
   // "Open now · closes 20:00": worked out in the browser (UK time), refreshed every minute
   const [state, setState] = useState<{ open: boolean; text: string } | null>(null);
@@ -103,6 +103,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
           <span className="pn-strip-right">
             {FACEBOOK && <a className="pn-social" href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on Facebook"><FacebookIcon /></a>}
             <a className="pn-social" href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on Instagram"><InstagramIcon /></a>
+            {TIKTOK && <a className="pn-social" href={TIKTOK} target="_blank" rel="noopener noreferrer" aria-label="ACE Prestige Motors on TikTok"><TikTokIcon /></a>}
             <a href={TEL}><Phone /> {PHONE}</a>
           </span>
         </div>
@@ -179,6 +180,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
           <div className="pn-menu-social">
             {FACEBOOK && <a href={FACEBOOK} target="_blank" rel="noopener noreferrer"><FacebookIcon size={18} /> Facebook</a>}
             <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer"><InstagramIcon size={18} /> Instagram</a>
+            {TIKTOK && <a href={TIKTOK} target="_blank" rel="noopener noreferrer"><TikTokIcon size={18} /> TikTok</a>}
           </div>
           <p className="pn-menu-note">{hours} · Ilford</p>
         </nav>

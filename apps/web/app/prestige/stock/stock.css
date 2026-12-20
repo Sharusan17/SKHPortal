@@ -316,7 +316,9 @@ a.cv-btn { display:flex; align-items:center; justify-content:center; text-decora
 @media (max-width:560px){ .cv-plate { width:164px; } }
 
 /* ---- Features & comfort: grouped, compact icon rows ---- */
-.cv-feat { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:22px 28px; }
+.cv-feat-card { margin-top:24px; }
+.cv-feat { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:22px 28px; }
+@media (max-width:900px){ .cv-feat { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width:560px){ .cv-feat { grid-template-columns: minmax(0,1fr); gap:18px; } }
 .cv-feat-g { --fc:#0E7490; --fb:#E0F7FA; }
 .cv-feat-g.comfort { --fc:#C2410C; --fb:#FFEDD5; }
