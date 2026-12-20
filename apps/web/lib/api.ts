@@ -84,6 +84,45 @@ export async function createReservation(input: ReservationInput): Promise<{ ref:
   return res.json();
 }
 
+export type VehicleData = {
+  reg: string;
+  make: string | null;
+  colour: string | null;
+  year: number | null;
+  firstRegistered: string | null;
+  fuel: string | null;
+  engineCc: number | null;
+  motStatus: string | null;
+  motExpiry: string | null;
+  taxStatus: string | null;
+  taxDue: string | null;
+};
+
+/** Whether the reg lookup is switched on (a DVLA key is set on the backend). */
+export async function vehicleLookupEnabled(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_URL}/api/vehicle-lookup`, { cache: "no-store" });
+    return res.ok && (await res.json()).enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+/** The DVLA's details for a reg, or the reason there are none ("not_found", "busy", "invalid", "unavailable"). */
+export async function lookupVehicle(reg: string): Promise<VehicleData | { error: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/vehicle-lookup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reg }),
+    });
+    const body = await res.json().catch(() => ({}));
+    return res.ok ? (body as VehicleData) : { error: body.error || "unavailable" };
+  } catch {
+    return { error: "unavailable" };
+  }
+}
+
 /** Counts one view of a car page (once per browser tab session), for the dealer kit's stats. */
 export function recordView(slug: string): void {
   try {

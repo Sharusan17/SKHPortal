@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { createEnquiry } from "@/lib/api";
+import { createEnquiry, lookupVehicle, type VehicleData } from "@/lib/api";
 import { useAce } from "@/components/AceSettingsProvider";
 import { waLink } from "@/lib/ace-settings";
 import SentPanel from "@/components/SentPanel";
@@ -10,6 +10,34 @@ type CarOption = { id: string; slug: string; label: string };
 type Mode = "sell" | "partex";
 
 const MAX_PHOTOS = 6;
+
+const LOOKUP_ERRORS: Record<string, string> = {
+  not_found: "We couldn't find that registration. Check it and try again, or just fill in the details below.",
+  invalid: "That doesn't look like a UK registration. Check it and try again.",
+  busy: "Too many lookups just now. Please fill in the details yourself, or try again later.",
+  unavailable: "The lookup isn't working right now. Please fill in the details yourself.",
+  off: "The lookup isn't available right now. Please fill in the details yourself.",
+};
+
+const ukDate = (iso: string | null) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return isNaN(+d) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+};
+
+/** The lines a DVLA result adds to the request and shows in the card. */
+function dvlaRows(v: VehicleData): [string, string][] {
+  const rows: [string, string | null][] = [
+    ["Make", v.make],
+    ["Colour", v.colour],
+    ["Year", v.year ? String(v.year) : null],
+    ["Fuel", v.fuel],
+    ["Engine", v.engineCc ? `${v.engineCc.toLocaleString("en-GB")} cc` : null],
+    ["MOT", v.motStatus ? v.motStatus + (v.motExpiry ? `, until ${ukDate(v.motExpiry)}` : "") : null],
+    ["Tax", v.taxStatus ? v.taxStatus + (v.taxDue ? `, due ${ukDate(v.taxDue)}` : "") : null],
+  ];
+  return rows.filter((r): r is [string, string] => !!r[1]);
+}
 
 // Shrink a photo on the device (longest side 1600px, JPEG) so uploads stay quick on mobile data.
 function shrink(file: File): Promise<string> {
@@ -30,7 +58,7 @@ function shrink(file: File): Promise<string> {
   });
 }
 
-export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; preselect: string }) {
+export default function ValuationForm({ cars, preselect, lookup = false }: { cars: CarOption[]; preselect: string; lookup?: boolean }) {
   const ace = useAce();
   const ACE_PHONE = ace.phone;
   const waWithText = (t: string) => waLink(ace, t);
@@ -47,6 +75,21 @@ export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; 
   const [photos, setPhotos] = useState<string[]>([]);
   const [photoNote, setPhotoNote] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const [dvla, setDvla] = useState<VehicleData | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [lookNote, setLookNote] = useState("");
+
+  async function getVehicleData() {
+    if (!f.reg.trim()) { setLookNote("Type your registration first."); return; }
+    setLooking(true);
+    setLookNote("");
+    const r = await lookupVehicle(f.reg);
+    setLooking(false);
+    if ("error" in r) { setDvla(null); setLookNote(LOOKUP_ERRORS[r.error] ?? LOOKUP_ERRORS.unavailable); return; }
+    setDvla(r);
+    // start the make and model box with the make, so the customer only adds the model
+    if (r.make) setF((s) => (s.makeModel.trim() ? s : { ...s, makeModel: r.make + " " }));
+  }
 
   async function addPhotos(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []).filter((x) => x.type.startsWith("image/"));
@@ -71,7 +114,8 @@ export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; 
       mode === "sell" ? "Valuation request: Sell My Car" : "Valuation request: Part Exchange",
       `Reg: ${f.reg.toUpperCase()}`,
       `Mileage: ${f.mileage}`,
-      f.makeModel && `Car: ${f.makeModel}`,
+      f.makeModel && `Car: ${f.makeModel.trim()}`,
+      ...(dvla ? ["DVLA check:", ...dvlaRows(dvla).map(([k, v]) => `  ${k}: ${v}`)] : []),
       `Service history: ${f.service}`,
       `Keys: ${f.keys}`,
       `Outstanding finance: ${f.finance}`,
@@ -148,7 +192,29 @@ export default function ValuationForm({ cars, preselect }: { cars: CarOption[]; 
 
       <p className="ap-legend">Your car</p>
       <div className="ap-grid">
-        <label className="ap-field"><span>Registration</span><input className="upper" required placeholder="AB12 CDE" value={f.reg} onChange={set("reg")} autoComplete="off" /></label>
+        <label className="ap-field"><span>Registration</span>
+          <span className={lookup ? "ap-reg" : undefined}>
+            <input className="upper" required placeholder="AB12 CDE" value={f.reg} autoComplete="off"
+              onChange={(e) => { set("reg")(e); setDvla(null); setLookNote(""); }}
+              onKeyDown={(e) => { if (lookup && e.key === "Enter") { e.preventDefault(); getVehicleData(); } }} />
+            {lookup && (
+              <button type="button" className="ap-reg-btn" onClick={getVehicleData} disabled={looking}>
+                {looking ? "Checking…" : "Get vehicle data"}
+              </button>
+            )}
+          </span>
+        </label>
+        {lookNote && <p className="ap-hint ap-reg-note" role="status">{lookNote}</p>}
+        {dvla && (
+          <div className="ap-dvla" role="status">
+            <div className="ap-dvla-top">
+              <strong>{[dvla.year, dvla.colour, dvla.make].filter(Boolean).join(" ") || dvla.reg}</strong>
+              <span>Found on the DVLA</span>
+            </div>
+            <dl>{dvlaRows(dvla).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            <p className="ap-hint">We’ve added these to your request. Just add the model under Make and model, for example “{dvla.make ?? "BMW"} 320d M Sport”.</p>
+          </div>
+        )}
         <label className="ap-field"><span>Mileage</span><input required inputMode="numeric" placeholder="e.g. 42,000" value={f.mileage} onChange={set("mileage")} /></label>
         <label className="ap-field"><span>Make and model (optional)</span><input placeholder="e.g. BMW 320d M Sport" value={f.makeModel} onChange={set("makeModel")} /></label>
         <label className="ap-field"><span>Any finance left on it?</span>
