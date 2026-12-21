@@ -141,6 +141,8 @@ body.pn-menu-open .af-float { display:none; }
   box-shadow: 0 28px 60px rgba(0,0,0,0.45);
   opacity: 0; visibility: hidden; transform: translate(-50%, 6px); transition: opacity .18s ease, transform .18s ease, visibility 0s .18s; }
 .pn-mega::before { content: ""; position: absolute; left: 0; right: 0; top: -44px; height: 44px; } /* bridge from the link down to the panel */
+/* the link sits above that bridge, so clicking "Find a car" still opens the stock page */
+.pn-mega-dd > a { position: relative; z-index: 6; }
 .pn-mega-dd:hover .pn-mega, .pn-mega-dd:focus-within .pn-mega { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .18s ease, transform .18s ease, visibility 0s; }
 .pn-mega-dd.shut .pn-mega, .pn-mega-dd.shut:hover .pn-mega, .pn-mega-dd.shut:focus-within .pn-mega { opacity: 0; visibility: hidden; transition: none; }
 .pn-mega-col { padding: 24px 22px; border-right: 1px solid rgba(255,255,255,0.07); min-width: 0; }
