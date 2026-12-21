@@ -63,7 +63,24 @@ export default async function ContactPage() {
             ))}
           </div>
 
-          <section className="ct-visit ap-section" aria-labelledby="ct-visit-h">
+          <section className="ct-msg" id="message" aria-labelledby="ct-msg-h">
+            <div className="ct-msg-intro">
+              <p className="ct-msg-k">Message us</p>
+              <h2 id="ct-msg-h">Send us a message</h2>
+              <p>Tell us what you’re after and we’ll get back to you, usually within the hour during opening times.</p>
+              <ul className="ct-tips">
+                <li>The car you’re interested in, or the one you’re after</li>
+                <li>Your part exchange: reg and mileage</li>
+                <li>A good time to call you back</li>
+              </ul>
+              <p className="ct-prefer">Rather talk now? <a href={ace.tel}>Call {ace.phone}</a></p>
+            </div>
+            <div className="ct-msg-form">
+              <ContactForm heading={false} />
+            </div>
+          </section>
+
+          <section className="ct-visit" aria-labelledby="ct-visit-h">
             <div className="ct-map">
               <iframe title="Map showing ACE Prestige Motors in Ilford" src={ACE_MAP_EMBED} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
             </div>
@@ -91,9 +108,6 @@ export default async function ContactPage() {
             </div>
           </section>
 
-          <section className="ct-form ap-section" id="message">
-            <ContactForm />
-          </section>
         </div>
       </main>
       <AceFooter />
