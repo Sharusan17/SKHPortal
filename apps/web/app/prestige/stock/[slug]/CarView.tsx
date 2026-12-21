@@ -251,7 +251,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                     )}
                   </div>
                   <a className="cv-call" href={ace.tel}>Or call {ace.phone}</a>
-                  {available && <a className="cv-call" href={`/prestige/valuation?car=${car.slug}`}>Part exchange your car against this one</a>}
+                  {available && <a className="cv-call" href={`/prestige/sell-your-car?car=${car.slug}`}>Part exchange your car against this one</a>}
                   {!sold && car.monthly > 0 && (
                     <p className="cdp-note">*Monthly figures are illustrative examples only and not a financial promotion. SKH is not yet FCA-authorised; no live finance is offered until authorisation is in place.</p>
                   )}

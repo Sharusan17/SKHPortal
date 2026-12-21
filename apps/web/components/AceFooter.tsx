@@ -68,7 +68,7 @@ export default function AceFooter() {
             <Link href="/prestige/stock?sold=1">Recently sold</Link>
             <Link href="/prestige/source-a-car">Source a car</Link>
             <Link href="/prestige#finance">Finance</Link>
-            <Link href="/prestige/valuation">Valuation</Link>
+            <Link href="/prestige/sell-your-car">Sell your car</Link>
             <Link href="/prestige/after-sale">Aftersale</Link>
             <Link href="/prestige/contact">Contact</Link>
           </nav>
