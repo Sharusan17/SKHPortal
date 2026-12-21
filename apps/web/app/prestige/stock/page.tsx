@@ -30,6 +30,7 @@ export default async function StockPage({
 }) {
   const priceMax = Number(first(searchParams.priceMax));
   const monthlyMax = Number(first(searchParams.monthlyMax));
+  const num = (k: string) => { const n = Number(first(searchParams[k])); return n > 0 ? n : 0; };
   const initial: Filters = {
     ...EMPTY_FILTERS,
     make: first(searchParams.make),
@@ -37,6 +38,10 @@ export default async function StockPage({
     body: first(searchParams.body),
     priceMax: priceMax > 0 ? priceMax : EMPTY_FILTERS.priceMax,
     monthlyMax: monthlyMax > 0 ? monthlyMax : 0,
+    yearMin: num("yearMin"),
+    yearMax: num("yearMax"),
+    mileageMin: num("mileageMin"),
+    mileageMax: num("mileageMax"),
   };
 
   const vehicles = await getVehicles({ sold: true });

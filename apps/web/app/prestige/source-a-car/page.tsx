@@ -20,7 +20,7 @@ export default function SourcingPage({ searchParams }: { searchParams: Params })
   const pick = (k: keyof SourcingPrefill) => (typeof searchParams[k] === "string" ? searchParams[k]!.slice(0, 60) : "");
   const prefill: SourcingPrefill = {
     make: pick("make"), model: pick("model"), budget: pick("budget"), fuel: pick("fuel"),
-    gearbox: pick("gearbox"), year: pick("year"), mileage: pick("mileage"), body: pick("body"),
+    gearbox: pick("gearbox"), year: pick("year"), yearTo: pick("yearTo"), mileageFrom: pick("mileageFrom"), mileage: pick("mileage"), body: pick("body"),
   };
 
   return (
