@@ -10,8 +10,10 @@ import {
   FUELS,
   GEARBOXES,
   PRICE_BANDS,
-  YEAR_BANDS,
-  MILEAGE_BANDS,
+  YEAR_OPTIONS,
+  MILEAGE_OPTIONS,
+  yearRange,
+  mileageRange,
   SORT_OPTIONS,
   EMPTY_FILTERS,
   filterVehicles,
@@ -36,6 +38,37 @@ function Group({ title, open = false, children }: { title: string; open?: boolea
       </summary>
       <div className="sf-body">{children}</div>
     </details>
+  );
+}
+
+// Two boxes, From and To, for a range such as year or mileage (0 = any). A To below the From is
+// greyed out, and picking a From above the current To clears the To.
+function FromTo({ label, options, from, to, onChange }: {
+  label: string;
+  options: { value: number; label: string }[];
+  from: number;
+  to: number;
+  onChange: (from: number, to: number) => void;
+}) {
+  return (
+    <div className="sf-range">
+      <label>
+        <span>From</span>
+        <select className="sr-input" value={from} aria-label={`${label} from`}
+          onChange={(e) => { const a = Number(e.target.value); onChange(a, to && a && a > to ? 0 : to); }}>
+          <option value={0}>Any</option>
+          {options.map((o) => <option key={o.value} value={o.value} disabled={!!to && o.value > to}>{o.label}</option>)}
+        </select>
+      </label>
+      <label>
+        <span>To</span>
+        <select className="sr-input" value={to} aria-label={`${label} to`}
+          onChange={(e) => onChange(from, Number(e.target.value))}>
+          <option value={0}>Any</option>
+          {options.map((o) => <option key={o.value} value={o.value} disabled={!!from && o.value < from}>{o.label}</option>)}
+        </select>
+      </label>
+    </div>
   );
 }
 
@@ -132,6 +165,8 @@ export default function Inventory({
     if (filters.gearbox) q.set("gearbox", filters.gearbox);
     if (filters.body) q.set("body", filters.body);
     if (filters.yearMin > 0) q.set("year", String(filters.yearMin));
+    if (filters.yearMax > 0) q.set("yearTo", String(filters.yearMax));
+    if (filters.mileageMin > 0) q.set("mileageFrom", String(filters.mileageMin));
     if (filters.mileageMax > 0) q.set("mileage", String(filters.mileageMax));
     const qs = q.toString();
     return "/prestige/source-a-car" + (qs ? "?" + qs : "");
@@ -212,11 +247,23 @@ export default function Inventory({
               <Group title="Price" open={filters.priceMax < 999999}>
                 <Radios name="price" value={filters.priceMax} options={bands(PRICE_BANDS)} onChange={(v) => set({ priceMax: Number(v) })} />
               </Group>
-              <Group title="Year" open={filters.yearMin > 0}>
-                <Radios name="year" value={filters.yearMin} options={bands(YEAR_BANDS)} onChange={(v) => set({ yearMin: Number(v) })} />
+              <Group title="Year" open={filters.yearMin > 0 || filters.yearMax > 0}>
+                <FromTo
+                  label="Year"
+                  options={YEAR_OPTIONS.map((y) => ({ value: y, label: String(y) }))}
+                  from={filters.yearMin}
+                  to={filters.yearMax}
+                  onChange={(a, b) => set({ yearMin: a, yearMax: b })}
+                />
               </Group>
-              <Group title="Mileage" open={filters.mileageMax > 0}>
-                <Radios name="miles" value={filters.mileageMax} options={bands(MILEAGE_BANDS)} onChange={(v) => set({ mileageMax: Number(v) })} />
+              <Group title="Mileage" open={filters.mileageMin > 0 || filters.mileageMax > 0}>
+                <FromTo
+                  label="Mileage"
+                  options={MILEAGE_OPTIONS.map((m) => ({ value: m, label: m.toLocaleString("en-GB") }))}
+                  from={filters.mileageMin}
+                  to={filters.mileageMax}
+                  onChange={(a, b) => set({ mileageMin: a, mileageMax: b })}
+                />
               </Group>
               <Group title="Gearbox" open={!!filters.gearbox}>
                 <Radios name="gearbox" value={filters.gearbox} options={any("Any gearbox", GEARBOXES)} onChange={(v) => set({ gearbox: v })} />
@@ -253,8 +300,8 @@ export default function Inventory({
                 {filters.gearbox && <span className="fpill">{filters.gearbox}<button onClick={() => set({ gearbox: "" })} aria-label="Remove gearbox">×</button></span>}
                 {filters.priceMax < 999999 && <span className="fpill">{"Up to " + fmt(filters.priceMax)}<button onClick={() => set({ priceMax: 999999 })} aria-label="Remove price">×</button></span>}
                 {filters.monthlyMax > 0 && <span className="fpill">{"Up to " + fmt(filters.monthlyMax) + "/mo"}<button onClick={() => set({ monthlyMax: 0 })} aria-label="Remove monthly budget">×</button></span>}
-                {filters.yearMin > 0 && <span className="fpill">{filters.yearMin}+<button onClick={() => set({ yearMin: 0 })} aria-label="Remove year">×</button></span>}
-                {filters.mileageMax > 0 && <span className="fpill">{"Up to " + filters.mileageMax.toLocaleString("en-GB") + " mi"}<button onClick={() => set({ mileageMax: 0 })} aria-label="Remove mileage">×</button></span>}
+                {(filters.yearMin > 0 || filters.yearMax > 0) && <span className="fpill">{yearRange(filters.yearMin, filters.yearMax)}<button onClick={() => set({ yearMin: 0, yearMax: 0 })} aria-label="Remove year">×</button></span>}
+                {(filters.mileageMin > 0 || filters.mileageMax > 0) && <span className="fpill">{mileageRange(filters.mileageMin, filters.mileageMax)}<button onClick={() => set({ mileageMin: 0, mileageMax: 0 })} aria-label="Remove mileage">×</button></span>}
               </div>
             )}
 

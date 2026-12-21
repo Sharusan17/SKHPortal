@@ -39,6 +39,9 @@
 .sf-group[open] summary i { transform: rotate(-135deg) translateY(-2px); }
 .sf-group summary:hover { color: var(--sr-accent); }
 .sf-body { padding: 0 0 14px; display:flex; flex-direction:column; gap:8px; }
+.sf-range { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+.sf-range label { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.sf-range label > span { font-size:.78rem; font-weight:600; color:#5b6b70; }
 .sr-input { height:42px; width:100%; border:1px solid var(--sr-line); border-radius:10px; background:#fff; color: var(--tx); font: .92rem var(--font-body); padding:0 12px; }
 .sr-input:focus { outline:none; border-color: var(--sr-accent); box-shadow: 0 0 0 3px rgba(6,182,212,0.18); }
 .sr-input:disabled { background:#F1F4F5; color:#8A979A; cursor:not-allowed; }

@@ -53,21 +53,28 @@ export const PRICE_BANDS: PriceBand[] = [
   { label: "Up to £100,000", value: 100000 },
 ];
 
-export const YEAR_BANDS: PriceBand[] = [
-  { label: "Any", value: 0 },
-  { label: "2018 or newer", value: 2018 },
-  { label: "2019 or newer", value: 2019 },
-  { label: "2020 or newer", value: 2020 },
-  { label: "2021 or newer", value: 2021 },
-];
+/** Years for the From / To boxes: this year back to 2005, newest first. */
+export const YEAR_OPTIONS: number[] = Array.from({ length: new Date().getFullYear() - 2004 }, (_, i) => new Date().getFullYear() - i);
 
-export const MILEAGE_BANDS: PriceBand[] = [
-  { label: "Any", value: 0 },
-  { label: "Up to 20,000", value: 20000 },
-  { label: "Up to 30,000", value: 30000 },
-  { label: "Up to 40,000", value: 40000 },
-  { label: "Up to 50,000", value: 50000 },
-];
+/** Mileages for the From / To boxes. */
+export const MILEAGE_OPTIONS: number[] = [5000, 10000, 15000, 20000, 25000, 30000, 40000, 50000, 60000, 75000, 100000];
+
+/** "2019 to 2023", "2019 or newer", "2023 or older", or "" for any. */
+export function yearRange(min: number, max: number): string {
+  if (min && max) return min === max ? String(min) : `${min} to ${max}`;
+  if (min) return `${min} or newer`;
+  if (max) return `${max} or older`;
+  return "";
+}
+
+/** "10,000 to 30,000 miles", "Over 10,000 miles", "Up to 30,000 miles", or "" for any. */
+export function mileageRange(min: number, max: number): string {
+  const n = (x: number) => x.toLocaleString("en-GB");
+  if (min && max) return `${n(min)} to ${n(max)} miles`;
+  if (min) return `Over ${n(min)} miles`;
+  if (max) return `Up to ${n(max)} miles`;
+  return "";
+}
 
 /** Example listings (shown so the site has something in it) are not for sale. */
 export const isExample = (v: { slug: string }) => v.slug.startsWith("example-");
@@ -111,6 +118,8 @@ export type Filters = {
   fuel: string;
   gearbox: string;
   yearMin: number;
+  yearMax: number;
+  mileageMin: number;
   mileageMax: number;
   /** Most a month, against the example monthly figure (0 = any). */
   monthlyMax: number;
@@ -124,6 +133,8 @@ export const EMPTY_FILTERS: Filters = {
   fuel: "",
   gearbox: "",
   yearMin: 0,
+  yearMax: 0,
+  mileageMin: 0,
   mileageMax: 0,
   monthlyMax: 0,
 };
@@ -140,6 +151,8 @@ export function filterVehicles(vehicles: Vehicle[], f: Filters): Vehicle[] {
     if (f.gearbox && v.gearbox !== f.gearbox) return false;
     if (f.priceMax && v.price > f.priceMax) return false;
     if (f.yearMin && v.year < f.yearMin) return false;
+    if (f.yearMax && v.year > f.yearMax) return false;
+    if (f.mileageMin && v.mileage < f.mileageMin) return false;
     if (f.mileageMax && v.mileage > f.mileageMax) return false;
     if (f.monthlyMax && !(v.monthly > 0 && v.monthly <= f.monthlyMax)) return false;
     if (f.model) {
@@ -183,8 +196,8 @@ export function countActiveFilters(f: Filters): number {
   if (f.fuel) n++;
   if (f.gearbox) n++;
   if (f.priceMax < 999999) n++;
-  if (f.yearMin) n++;
-  if (f.mileageMax) n++;
+  if (f.yearMin || f.yearMax) n++;
+  if (f.mileageMin || f.mileageMax) n++;
   if (f.monthlyMax) n++;
   return n;
 }
@@ -197,6 +210,10 @@ export function stockQuery(f: Partial<Filters>): string {
   if (f.body) p.set("body", f.body);
   if (f.priceMax && f.priceMax < 999999) p.set("priceMax", String(f.priceMax));
   if (f.monthlyMax) p.set("monthlyMax", String(f.monthlyMax));
+  if (f.yearMin) p.set("yearMin", String(f.yearMin));
+  if (f.yearMax) p.set("yearMax", String(f.yearMax));
+  if (f.mileageMin) p.set("mileageMin", String(f.mileageMin));
+  if (f.mileageMax) p.set("mileageMax", String(f.mileageMax));
   const s = p.toString();
   return s ? `?${s}` : "";
 }

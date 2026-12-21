@@ -5,14 +5,13 @@ import { createEnquiry } from "@/lib/api";
 import { useAce } from "@/components/AceSettingsProvider";
 import { waLink } from "@/lib/ace-settings";
 import SentPanel from "@/components/SentPanel";
+import { YEAR_OPTIONS, MILEAGE_OPTIONS, yearRange, mileageRange } from "@/lib/cars";
 
 export type SourcingPrefill = {
-  make: string; model: string; budget: string; fuel: string; gearbox: string; year: string; mileage: string; body: string;
+  make: string; model: string; budget: string; fuel: string; gearbox: string; year: string; yearTo: string; mileageFrom: string; mileage: string; body: string;
 };
 
 const BUDGETS = ["Up to £10,000", "Up to £20,000", "Up to £30,000", "Up to £40,000", "Up to £50,000", "Up to £75,000", "Up to £100,000", "£100,000+"];
-const YEARS = ["Any year", "2024 or newer", "2022 or newer", "2020 or newer", "2018 or newer", "2015 or newer"];
-const MILES = ["Any mileage", "Up to 10,000 miles", "Up to 20,000 miles", "Up to 30,000 miles", "Up to 50,000 miles", "Up to 75,000 miles"];
 const FUELS = ["Any fuel", "Petrol", "Diesel", "Hybrid", "Plug-in hybrid", "Electric"];
 const GEARBOXES = ["Any gearbox", "Automatic", "Manual"];
 
@@ -22,13 +21,13 @@ function budgetFrom(v: string) {
   if (!n || n >= 999999) return "";
   return BUDGETS.find((b) => Number(b.replace(/\D/g, "")) >= n) ?? "£100,000+";
 }
-function yearFrom(v: string) {
+// Years and mileages come through as plain numbers; keep only ones the boxes offer.
+const yearOf = (v: string) => (YEAR_OPTIONS.includes(Number(v)) ? v : "");
+function milesOf(v: string, up: boolean) {
   const n = Number(v);
-  return n ? YEARS.find((y) => Number(y.slice(0, 4)) <= n && y !== "Any year") ?? "" : "";
-}
-function milesFrom(v: string) {
-  const n = Number(v);
-  return n ? MILES.find((m) => Number(m.replace(/\D/g, "")) >= n) ?? "" : "";
+  if (!n) return "";
+  const m = up ? MILEAGE_OPTIONS.find((x) => x >= n) : [...MILEAGE_OPTIONS].reverse().find((x) => x <= n);
+  return m ? String(m) : "";
 }
 const oneOf = (list: string[], v: string) => list.find((x) => x.toLowerCase() === v.toLowerCase()) ?? "";
 
@@ -36,7 +35,8 @@ export default function SourcingForm({ prefill }: { prefill: SourcingPrefill }) 
   const ace = useAce();
   const [f, setF] = useState({
     make: prefill.make, model: prefill.model,
-    budget: budgetFrom(prefill.budget), year: yearFrom(prefill.year), mileage: milesFrom(prefill.mileage),
+    budget: budgetFrom(prefill.budget), yearFrom: yearOf(prefill.year), yearTo: yearOf(prefill.yearTo),
+    milesFrom: milesOf(prefill.mileageFrom, false), milesTo: milesOf(prefill.mileage, true),
     fuel: oneOf(FUELS, prefill.fuel), gearbox: oneOf(GEARBOXES, prefill.gearbox), body: prefill.body,
     colour: "", mustHaves: "", partex: "No", when: "",
     name: "", phone: "", email: "",
@@ -49,14 +49,27 @@ export default function SourcingForm({ prefill }: { prefill: SourcingPrefill }) 
     setF((s) => ({ ...s, [k]: e.target.value }));
 
   const car = [f.make, f.model].filter(Boolean).join(" ");
+  const years = yearRange(Number(f.yearFrom), Number(f.yearTo));
+  const miles = mileageRange(Number(f.milesFrom), Number(f.milesTo));
+
+  // A From above the To clears the To.
+  const setRange = (fromKey: "yearFrom" | "milesFrom", toKey: "yearTo" | "milesTo") => ({
+    from: (e: React.ChangeEvent<HTMLSelectElement>) => {
+      const a = e.target.value;
+      setF((s) => ({ ...s, [fromKey]: a, [toKey]: a && s[toKey] && Number(a) > Number(s[toKey]) ? "" : s[toKey] }));
+    },
+    to: set(toKey),
+  });
+  const yr = setRange("yearFrom", "yearTo");
+  const mi = setRange("milesFrom", "milesTo");
 
   function summary() {
     return [
       "Car sourcing request",
       `Car: ${car || "not given"}`,
       `Budget: ${f.budget}`,
-      f.year && f.year !== "Any year" && `Year: ${f.year}`,
-      f.mileage && f.mileage !== "Any mileage" && `Mileage: ${f.mileage}`,
+      years && `Year: ${years}`,
+      miles && `Mileage: ${miles}`,
       f.fuel && f.fuel !== "Any fuel" && `Fuel: ${f.fuel}`,
       f.gearbox && f.gearbox !== "Any gearbox" && `Gearbox: ${f.gearbox}`,
       f.body && `Body: ${f.body}`,
@@ -119,14 +132,32 @@ export default function SourcingForm({ prefill }: { prefill: SourcingPrefill }) 
             {BUDGETS.map((b) => <option key={b}>{b}</option>)}
           </select>
         </label>
-        <label className="ap-field"><span>Year</span>
-          <select value={f.year} onChange={set("year")}>{YEARS.map((y) => <option key={y} value={y === "Any year" ? "" : y}>{y}</option>)}</select>
-        </label>
-        <label className="ap-field"><span>Mileage</span>
-          <select value={f.mileage} onChange={set("mileage")}>{MILES.map((m) => <option key={m} value={m === "Any mileage" ? "" : m}>{m}</option>)}</select>
-        </label>
         <label className="ap-field"><span>Fuel</span>
           <select value={f.fuel} onChange={set("fuel")}>{FUELS.map((x) => <option key={x} value={x === "Any fuel" ? "" : x}>{x}</option>)}</select>
+        </label>
+        <label className="ap-field"><span>Year from</span>
+          <select value={f.yearFrom} onChange={yr.from}>
+            <option value="">Any</option>
+            {YEAR_OPTIONS.map((y) => <option key={y} value={y} disabled={!!f.yearTo && y > Number(f.yearTo)}>{y}</option>)}
+          </select>
+        </label>
+        <label className="ap-field"><span>Year to</span>
+          <select value={f.yearTo} onChange={yr.to}>
+            <option value="">Any</option>
+            {YEAR_OPTIONS.map((y) => <option key={y} value={y} disabled={!!f.yearFrom && y < Number(f.yearFrom)}>{y}</option>)}
+          </select>
+        </label>
+        <label className="ap-field"><span>Mileage from</span>
+          <select value={f.milesFrom} onChange={mi.from}>
+            <option value="">Any</option>
+            {MILEAGE_OPTIONS.map((m) => <option key={m} value={m} disabled={!!f.milesTo && m > Number(f.milesTo)}>{m.toLocaleString("en-GB")} miles</option>)}
+          </select>
+        </label>
+        <label className="ap-field"><span>Mileage to</span>
+          <select value={f.milesTo} onChange={mi.to}>
+            <option value="">Any</option>
+            {MILEAGE_OPTIONS.map((m) => <option key={m} value={m} disabled={!!f.milesFrom && m < Number(f.milesFrom)}>{m.toLocaleString("en-GB")} miles</option>)}
+          </select>
         </label>
         <label className="ap-field"><span>Gearbox</span>
           <select value={f.gearbox} onChange={set("gearbox")}>{GEARBOXES.map((x) => <option key={x} value={x === "Any gearbox" ? "" : x}>{x}</option>)}</select>
