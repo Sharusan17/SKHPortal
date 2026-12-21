@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createEnquiry, lookupVehicle, type VehicleData } from "@/lib/api";
+import { createEnquiry, getInstantValuation, lookupVehicle, type VehicleData } from "@/lib/api";
 import { useAce } from "@/components/AceSettingsProvider";
 import { waLink } from "@/lib/ace-settings";
 import SentPanel from "@/components/SentPanel";
@@ -60,7 +60,9 @@ function shrink(file: File): Promise<string> {
   });
 }
 
-export default function SellCarForm({ cars, preselect, lookup = false }: { cars: CarOption[]; preselect: string; lookup?: boolean }) {
+export default function SellCarForm({ cars, preselect, lookup = false, instant = false }: {
+  cars: CarOption[]; preselect: string; lookup?: boolean; instant?: boolean;
+}) {
   const ace = useAce();
   const ACE_PHONE = ace.phone;
   const waWithText = (t: string) => waLink(ace, t);
@@ -75,6 +77,10 @@ export default function SellCarForm({ cars, preselect, lookup = false }: { cars:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState<string | null>(null);
+  // the instant price, if we could get one; then whether they accepted it
+  const [offer, setOffer] = useState<number | null>(null);
+  const [accepted, setAccepted] = useState(false);
+  const [accepting, setAccepting] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [photoNote, setPhotoNote] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
@@ -91,7 +97,7 @@ export default function SellCarForm({ cars, preselect, lookup = false }: { cars:
     // keep clear of the sticky header (about 90px tall)
     if (el && el.getBoundingClientRect().top < 90) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 100, behavior: "smooth" });
     el?.querySelector<HTMLElement>("input, select, button.ap-btn")?.focus({ preventScroll: true });
-  }, [step, sent]);
+  }, [step, sent, accepted]);
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF((s) => ({ ...s, [k]: e.target.value }));
@@ -158,7 +164,9 @@ export default function SellCarForm({ cars, preselect, lookup = false }: { cars:
     e.preventDefault();
     setBusy(true);
     setError("");
-    const message = summary();
+    // Get the instant price first so the team sees the figure the customer was shown.
+    const price = instant && miles >= 0 && f.mileage.trim() ? await getInstantValuation(plate, miles) : null;
+    const message = summary() + (price ? `\nInstant valuation shown: £${price.toLocaleString("en-GB")} (valid 7 days, subject to inspection)` : "");
     try {
       await createEnquiry({
         name,
@@ -169,6 +177,7 @@ export default function SellCarForm({ cars, preselect, lookup = false }: { cars:
         vehicleId: partex && f.target ? f.target : undefined,
         photos: photos.length ? photos : undefined,
       });
+      setOffer(price);
       setSent(message);
     } catch {
       setError(`Something went wrong. Please try again, send it on WhatsApp, or call us on ${ACE_PHONE}.`);
@@ -177,14 +186,62 @@ export default function SellCarForm({ cars, preselect, lookup = false }: { cars:
     }
   }
 
+  async function acceptOffer() {
+    if (!offer) return;
+    setAccepting(true);
+    setError("");
+    try {
+      await createEnquiry({
+        name, email: f.email, phone: f.phone, division: "valuation",
+        message: `ACCEPTED instant valuation: £${offer.toLocaleString("en-GB")} for ${plate}${miles ? ` at ${miles.toLocaleString("en-GB")} miles` : ""}.\nThe customer wants to go ahead. Call them to book the inspection.\n\n` + sent,
+        vehicleId: partex && f.target ? f.target : undefined,
+      });
+      setAccepted(true);
+    } catch {
+      setError(`Something went wrong. Please try again, or call us on ${ACE_PHONE} to accept.`);
+    } finally {
+      setAccepting(false);
+    }
+  }
+
+  // The instant price: shown once their details are in, with Accept & proceed.
+  if (sent && offer && !accepted) {
+    const until = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+    return (
+      <div className="ap-card sc-card" ref={top}>
+        <div className="sc-offer" role="status" aria-live="polite">
+          <p className="sc-offer-car">{[dvla?.year, f.makeModel.trim() || dvla?.make].filter(Boolean).join(" ")}</p>
+          <div className="sc-tags"><span className="sc-plate">{plate}</span><span>{miles.toLocaleString("en-GB")} miles</span></div>
+          <h2>Great news, {f.first.trim() || "here's your valuation"}</h2>
+          <p>Here’s your free valuation</p>
+          <strong className="sc-price">£{offer.toLocaleString("en-GB")}</strong>
+          <span className="sc-expiry">Valid until {until}</span>
+          <p className="sc-small">
+            Based on the details you gave us and subject to a quick inspection. Accept it and we’ll contact you within 24 hours to arrange
+            {partex ? " your part exchange." : " collection and payment."}
+          </p>
+          {error && <p className="ap-error">{error}</p>}
+          <div className="ap-actions sc-offer-actions">
+            <button type="button" className="ap-btn solid" onClick={acceptOffer} disabled={accepting}>{accepting ? "Sending…" : "Accept & proceed"}</button>
+            <a className="ap-btn outline" href={waWithText(`Hi, I've just valued my ${plate} on your website at £${offer.toLocaleString("en-GB")}. Can we talk about it?`)} target="_blank" rel="noopener noreferrer">Talk to us first</a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (sent) {
     return (
       <div className="ap-card" ref={top}>
         <SentPanel
-          title={`Thanks, ${f.first.trim() || "we've got it"}`}
-          steps={[
+          title={accepted ? "Valuation accepted" : `Thanks, ${f.first.trim() || "we've got it"}`}
+          steps={accepted ? [
+            `We call you on ${f.phone} within 24 hours to book a quick inspection.`,
+            "We check the car matches what you told us.",
+            partex ? "We take it off the price of your next car." : "We collect the car and pay you.",
+          ] : [
             "We look over your car's details" + (photos.length ? " and photos." : "."),
-            `We call you on ${f.phone} with a valuation, usually the same day.`,
+            `We call you on ${f.phone} with ${offer ? "a firm price" : "a valuation"}, usually the same day.`,
             partex ? "Agree a price and put it towards your next car." : "Agree a price and we collect the car and pay you.",
           ]}
           actions={<>
@@ -192,7 +249,9 @@ export default function SellCarForm({ cars, preselect, lookup = false }: { cars:
             <a className="ap-btn outline" href="/prestige/stock">Browse stock</a>
           </>}
         >
-          Your valuation request is in{photos.length > 0 ? `, with ${photos.length} ${photos.length === 1 ? "photo" : "photos"}` : ""}. Want an answer faster? Send it to us on WhatsApp too.
+          {accepted && offer
+            ? `You've accepted £${offer.toLocaleString("en-GB")} for ${plate}. We'll be in touch within 24 hours, or message us on WhatsApp to speed things up.`
+            : `Your valuation request is in${photos.length > 0 ? `, with ${photos.length} ${photos.length === 1 ? "photo" : "photos"}` : ""}. Want an answer faster? Send it to us on WhatsApp too.`}
         </SentPanel>
       </div>
     );

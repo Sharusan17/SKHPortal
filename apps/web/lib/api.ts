@@ -108,6 +108,32 @@ export async function vehicleLookupEnabled(): Promise<boolean> {
   }
 }
 
+/** Whether the instant price on "Sell your car" is switched on (a Vehicle Data Global key is set on the backend). */
+export async function instantValuationEnabled(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_URL}/api/instant-valuation`, { cache: "no-store" });
+    return res.ok && (await res.json()).enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Today's price we'd pay for a car at a mileage, or null if there isn't one (off, no value, busy, down). */
+export async function getInstantValuation(reg: string, mileage: number): Promise<number | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/instant-valuation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reg, mileage }),
+    });
+    if (!res.ok) return null;
+    const offer = Number((await res.json()).offer);
+    return offer > 0 ? offer : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The DVLA's details for a reg, or the reason there are none ("not_found", "busy", "invalid", "unavailable"). */
 export async function lookupVehicle(reg: string): Promise<VehicleData | { error: string }> {
   try {
