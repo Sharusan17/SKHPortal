@@ -26,7 +26,7 @@ export function Welcome({ groupPhoto, vehicles }: { groupPhoto: string | null; v
           </p>
           <div className="ph-welcome-cta">
             <Link className="ph-solid" href="/prestige/stock">View our stock</Link>
-            <Link className="ph-outline" href="/prestige/valuation">Value my car</Link>
+            <Link className="ph-outline" href="/prestige/sell-your-car">Sell your car</Link>
           </div>
         </div>
         <div className={"ph-welcome-pic" + (groupPhoto ? "" : " collage")}>

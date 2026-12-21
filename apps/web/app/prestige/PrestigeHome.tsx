@@ -301,7 +301,7 @@ function FinanceAndPx() {
           <FinanceCalc theme="dark" />
         </div>
         <div className="ph-panel" id="partex">
-          <h2 className="ph-h3">Valuation</h2>
+          <h2 className="ph-h3">Sell your car</h2>
           <p className="ph-muted">
             Sell your car to us, or part exchange it against anything in our showroom. A fair, no-obligation
             valuation; we handle the paperwork and settle any outstanding finance.
@@ -311,7 +311,7 @@ function FinanceAndPx() {
             <div><span>02</span>We give you a valuation</div>
             <div><span>03</span>Drive away in your next car</div>
           </div>
-          <Link className="ph-solid" href="/prestige/valuation">Get a valuation</Link>
+          <Link className="ph-solid" href="/prestige/sell-your-car">Value my car</Link>
         </div>
       </div>
     </section>

@@ -25,7 +25,7 @@ export default async function AceNotFound({ car = false }: { car?: boolean }) {
             <div className="ap-404-links">
               <Link className="ap-404-btn solid" href="/prestige/stock">Browse our stock</Link>
               <Link className="ap-404-btn" href="/prestige">ACE home</Link>
-              <Link className="ap-404-btn" href="/prestige/valuation">Value my car</Link>
+              <Link className="ap-404-btn" href="/prestige/sell-your-car">Sell your car</Link>
             </div>
             <p className="ap-404-contact">
               Need a hand? Call <a href={ACE_TEL}>{ACE_PHONE}</a> or <a href={ACE_WHATSAPP} target="_blank" rel="noopener noreferrer">message us on WhatsApp</a>.

@@ -17,7 +17,7 @@ const LINKS: { label: string; href: string; match?: string }[] = [
   { label: "Find a car", href: "/prestige/stock", match: "/prestige/stock" },
   { label: "Source a car", href: "/prestige/source-a-car", match: "/prestige/source-a-car" },
   { label: "Finance", href: "/prestige#finance" },
-  { label: "Valuation", href: "/prestige/valuation", match: "/prestige/valuation" },
+  { label: "Sell your car", href: "/prestige/sell-your-car", match: "/prestige/sell-your-car" },
   { label: "Services", href: "/prestige#services" },
   { label: "Aftersale", href: "/prestige/after-sale", match: "/prestige/after-sale" },
   { label: "Contact", href: "/prestige/contact", match: "/prestige/contact" },

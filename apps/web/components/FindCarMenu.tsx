@@ -107,9 +107,9 @@ export default function FindCarMenu({ active }: { active: boolean }) {
             <span>Hand-picked, inspected and ready to drive away.</span>
             <i>View stock <b aria-hidden="true">→</b></i>
           </Link>
-          <Link className="pn-mega-card" href="/prestige/valuation" onClick={close}>
+          <Link className="pn-mega-card" href="/prestige/sell-your-car" onClick={close}>
             <small>Have a car to sell?</small>
-            <strong>Value my car</strong>
+            <strong>Sell your car</strong>
           </Link>
           <Link className="pn-mega-card" href="/prestige/source-a-car" onClick={close}>
             <small>Can’t find it?</small>
