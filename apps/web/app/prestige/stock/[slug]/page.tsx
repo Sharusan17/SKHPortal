@@ -76,6 +76,8 @@ function carData(car: Vehicle) {
     fuelType: car.fuel,
     vehicleTransmission: car.gearbox,
     vehicleModelDate: String(car.year),
+    ...(car.colour ? { color: car.colour } : {}),
+    ...(car.seats ? { vehicleSeatingCapacity: car.seats } : {}),
     mileageFromOdometer: { "@type": "QuantitativeValue", value: car.mileage, unitCode: "SMI" },
     itemCondition: "https://schema.org/UsedCondition",
     image: car.images.slice(0, 6).map((i) => absolute(sized(i.url, 1200))),

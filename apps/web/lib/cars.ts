@@ -26,6 +26,11 @@ export type Vehicle = {
   wasPrice?: number | null; // the price before the last cut ("Price reduced"), set by the dealer kit
   reg?: string | null; // number plate, only when the dealer shows it
   features?: string[]; // "Features & comfort" keys (lib/features.tsx)
+  // Extra specification from the dealer kit; blank ones aren't shown.
+  colour?: string | null;
+  engineCc?: number | null;
+  mpg?: number | null;
+  seats?: number | null;
   images: VehicleImage[];
   createdAt: string;
   updatedAt: string;

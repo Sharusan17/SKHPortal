@@ -8,7 +8,8 @@ import { useApp } from "../../context.js";
 import { ukDate } from "../../format.js";
 import { ListingChips } from "./ListingChips.jsx";
 
-const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured", "show_reg"];
+const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured", "show_reg",
+  "colour", "engine_cc", "mpg", "seats"];
 const str = (v) => (v === null || v === undefined ? "" : String(v));
 
 function formFrom(l) {
@@ -114,6 +115,12 @@ export default function CarListing({ car, onPhotos }) {
           <Field label="Gearbox">
             <Select value={form.gearbox} onChange={put("gearbox")} options={opts(l.options.gearbox, "Pick gearbox")} />
           </Field>
+          <Field label="Colour"><Input {...inp("colour")} /></Field>
+          <Field label="Engine size (cc)" hint="e.g. 1984, shown as 2.0L. Leave blank for electric.">
+            <Input inputMode="numeric" {...inp("engine_cc")} />
+          </Field>
+          <Field label="MPG" hint="Leave blank to hide it."><Input inputMode="decimal" {...inp("mpg")} /></Field>
+          <Field label="Seats"><Input inputMode="numeric" {...inp("seats")} /></Field>
           <Field label="Price"><MoneyInput value={form.price} onChange={put("price")} /></Field>
           <Field label="From per month" hint="The finance figure shown on the advert. Leave blank to show none.">
             <MoneyInput value={form.monthly} onChange={put("monthly")} />

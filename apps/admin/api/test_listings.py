@@ -65,7 +65,8 @@ CREATE TABLE "{s}"."Vehicle" (
   price INTEGER NOT NULL, monthly INTEGER NOT NULL, description TEXT,
   status "{s}"."VehicleStatus" NOT NULL DEFAULT 'AVAILABLE', featured BOOLEAN NOT NULL DEFAULT false,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP(3) NOT NULL,
-  "wasPrice" INTEGER, views INTEGER NOT NULL DEFAULT 0, reg TEXT, features TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]);
+  "wasPrice" INTEGER, views INTEGER NOT NULL DEFAULT 0, reg TEXT, features TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  colour TEXT, "engineCc" INTEGER, mpg DOUBLE PRECISION, seats INTEGER);
 CREATE TABLE "{s}"."VehicleImage" (
   id TEXT PRIMARY KEY, "vehicleId" TEXT NOT NULL REFERENCES "{s}"."Vehicle"(id) ON DELETE CASCADE,
   url TEXT NOT NULL, alt TEXT, position INTEGER NOT NULL DEFAULT 0, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now());
@@ -148,6 +149,24 @@ def test_reg_and_features_reach_the_website(conn):
     assert v["reg"] == "AB12 CDE" and v["features"] == []
     ls.save(conn, car, {"show_reg": False})
     assert _site(conn, "Vehicle")[0]["reg"] is None
+
+
+def test_colour_engine_mpg_and_seats(conn):
+    assert ls._clean({"mpg": "39.84", "seats": "5", "engine_cc": "1,984"}) == {"mpg": 39.8, "seats": 5, "engine_cc": 1984}
+    for bad in ({"mpg": "lots"}, {"mpg": "nan"}, {"mpg": 0}, {"seats": 50}, {"engine_cc": "20000"}):
+        with pytest.raises(ValueError):
+            ls._clean(bad)
+    car = core.add_car(conn, "ab12cde", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="50000")
+    conn.execute("UPDATE cars SET colour = 'BLACK', engine_cc = '3996' WHERE id = ?", (car,))
+    draft = ls.get(conn, car)
+    assert (draft["colour"], draft["engine_cc"], draft["mpg"], draft["seats"]) == ("Black", 3996, None, None)
+    ls.publish(conn, car, {**FULL, "mpg": "22.6", "seats": 5})
+    v = _site(conn, "Vehicle")[0]
+    assert (v["colour"], v["engineCc"], v["mpg"], v["seats"]) == ("Black", 3996, 22.6, 5)
+    out = ls.save(conn, car, {"colour": "", "engine_cc": "", "mpg": "", "seats": ""})  # emptied stays empty
+    assert not out["colour"] and out["engine_cc"] is None and out["mpg"] is None and out["seats"] is None
+    v = _site(conn, "Vehicle")[0]
+    assert (v["colour"], v["engineCc"], v["mpg"], v["seats"]) == (None, None, None, None)
 
 
 def test_sold_car_can_be_published_as_sold(conn):

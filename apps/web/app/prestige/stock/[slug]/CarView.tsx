@@ -90,6 +90,10 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
     ["Fuel", car.fuel],
     ["Gearbox", car.gearbox],
     ["Body style", car.body],
+    ...(car.colour ? [["Colour", car.colour] as [string, string]] : []),
+    ...(car.engineCc ? [["Engine size", `${(car.engineCc / 1000).toFixed(1)}L`] as [string, string]] : []),
+    ...(car.mpg ? [["MPG", car.mpg] as [string, number]] : []),
+    ...(car.seats ? [["Seats", car.seats] as [string, number]] : []),
     ["Price", sold ? "Sold" : fmt(car.price)],
   ];
 

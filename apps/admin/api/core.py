@@ -185,6 +185,8 @@ _MIGRATIONS = [
     ("transactions", "flagged", "INTEGER"),  # 1 = flagged to look at again (expenses)
     ("car_listings", "features", "TEXT"),  # JSON list of feature keys (listings.FEATURES)
     ("car_listings", "show_reg", "INTEGER"),  # 1 = show the stock book reg on the website
+    ("car_listings", "colour", "TEXT"), ("car_listings", "engine_cc", "INTEGER"),
+    ("car_listings", "mpg", "DOUBLE PRECISION"), ("car_listings", "seats", "INTEGER"),
 ]
 BANK_ACCOUNTS = ["Tide", "Barclays"]
 
