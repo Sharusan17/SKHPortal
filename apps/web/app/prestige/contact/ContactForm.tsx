@@ -8,7 +8,7 @@ import SentPanel from "@/components/SentPanel";
 
 const TOPICS = ["A car in stock", "Part exchange", "Book a viewing", "Something else"];
 
-export default function ContactForm() {
+export default function ContactForm({ heading = true }: { heading?: boolean } = {}) {
   const ace = useAce();
   const [f, setF] = useState({ topic: TOPICS[0], message: "", name: "", phone: "", email: "" });
   const [busy, setBusy] = useState(false);
@@ -53,8 +53,8 @@ export default function ContactForm() {
 
   return (
     <form className="ap-card" onSubmit={submit}>
-      <h2>Send us a message</h2>
-      <p>Tell us what you’re after and we’ll get back to you.</p>
+      {heading && <h2>Send us a message</h2>}
+      {heading && <p>Tell us what you’re after and we’ll get back to you.</p>}
       <div className="ap-grid">
         <label className="ap-field"><span>What’s it about?</span>
           <select value={f.topic} onChange={set("topic")}>{TOPICS.map((t) => <option key={t}>{t}</option>)}</select>
