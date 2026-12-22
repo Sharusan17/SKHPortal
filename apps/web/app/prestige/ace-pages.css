@@ -157,3 +157,14 @@
   .sc-start { grid-template-columns: 1fr; }
   .sc-steps li { font-size:0; gap:0; }
 }
+/* instant price */
+.sc-offer { text-align:center; padding:6px 4px 2px; animation: ap-dvla-in .3s ease; }
+.sc-offer-car { margin:0; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color: var(--ink); }
+.sc-offer .sc-tags { margin-top:8px; }
+.sc-offer h2 { margin:22px 0 2px; font-size:1.25rem; }
+.sc-offer > p { margin:0; color: var(--tx-soft); }
+.sc-price { display:inline-block; margin:14px 0 8px; padding:10px 28px; border-radius:999px; background:#0E7490; color:#fff; font-size:2.1rem; font-weight:800; letter-spacing:.01em; }
+.sc-expiry { display:block; font-size:.78rem; font-weight:700; color:#B45309; }
+.sc-offer .sc-small { max-width:440px; margin:14px auto 0; font-size:.86rem; line-height:1.5; }
+.sc-offer-actions { justify-content:center; }
+.sc-offer-actions .ap-btn { min-width:200px; }
