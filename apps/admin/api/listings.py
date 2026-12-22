@@ -29,8 +29,10 @@ import core
 BODY_TYPES = ["SUV", "Hatchback", "Saloon", "Estate", "Coupe", "Convertible", "MPV"]
 FUELS = ["Petrol", "Diesel", "Hybrid", "Electric"]
 GEARBOXES = ["Manual", "Automatic"]
-TEXT_FIELDS = ("title", "brand", "body", "fuel", "gearbox", "description")
-INT_FIELDS = ("year", "mileage", "price", "monthly")
+TEXT_FIELDS = ("title", "brand", "body", "fuel", "gearbox", "description", "colour")
+INT_FIELDS = ("year", "mileage", "price", "monthly", "engine_cc", "seats")
+# Optional specification: what an error calls it, and the most it can sensibly be.
+SPEC_LIMITS = {"engine_cc": ("engine size", 10000), "seats": ("number of seats", 20), "mpg": ("MPG", 1000)}
 MAX_DESCRIPTION = 4000
 
 # "Features & comfort" on the car page: key -> label, in groups for the tick-list. The website has
@@ -148,9 +150,12 @@ def defaults(car) -> dict:
             sold_for = int(round(float(str(car["sale_price"]))))
         except ValueError:
             pass
+    cc = re.sub(r"[^\d]", "", str(_val(car, "engine_cc") or ""))
     return {"title": mm, "brand": mm.split(" ")[0] if mm else "", "body": "", "fuel": "", "gearbox": "",
             "year": year, "mileage": int(miles) if miles else None, "price": sold_for, "monthly": None,
-            "description": "", "featured": False, "features": [], "show_reg": False}
+            "description": "", "featured": False, "features": [], "show_reg": False,
+            "colour": str(car["colour"] or "").strip().capitalize(), "engine_cc": int(cc) or None if cc else None,
+            "mpg": None, "seats": None}
 
 
 def get(conn, car_id: int) -> dict:
@@ -158,7 +163,9 @@ def get(conn, car_id: int) -> dict:
     r = _row(conn, car_id)
     base = defaults(car)
     if r:
-        base.update({k: r[k] if r[k] is not None else base.get(k) for k in TEXT_FIELDS + INT_FIELDS})
+        base.update({k: _val(r, k) if _val(r, k) is not None else base.get(k) for k in TEXT_FIELDS + INT_FIELDS})
+        base["engine_cc"] = base["engine_cc"] or None  # 0 = cleared by the dealer (see save)
+        base["mpg"] = _val(r, "mpg")
         base["featured"] = bool(r["featured"])
         base["features"] = _features(_val(r, "features"))
         base["show_reg"] = bool(_val(r, "show_reg"))
@@ -198,10 +205,20 @@ def _clean(data: dict) -> dict:
             try:
                 n = int(round(float(str(v).replace(",", "").replace("£", ""))))
             except ValueError:
-                raise ValueError(f"The {k} must be a number.") from None
+                raise ValueError(f"The {SPEC_LIMITS.get(k, (k,))[0]} must be a number.") from None
+            if k in SPEC_LIMITS and not 0 < n <= SPEC_LIMITS[k][1]:
+                raise ValueError(f"That {SPEC_LIMITS[k][0]} doesn't look right.")
             if n < 0 or (k == "year" and not 1950 <= n <= datetime.now().year + 1):
                 raise ValueError(f"That {k} doesn't look right.")
             out[k] = n
+    if "mpg" in data:
+        v = str(data.get("mpg") if data.get("mpg") is not None else "").strip()
+        try:
+            out["mpg"] = round(float(v), 1) if v else None
+        except ValueError:
+            raise ValueError("The MPG must be a number.") from None
+        if out["mpg"] is not None and not 0 < out["mpg"] <= SPEC_LIMITS["mpg"][1]:
+            raise ValueError("That MPG doesn't look right.")
     if "featured" in data:
         out["featured"] = 1 if data.get("featured") else 0
     if "show_reg" in data:
@@ -218,8 +235,13 @@ def _clean(data: dict) -> dict:
 
 
 def save(conn, car_id: int, data: dict) -> dict:
-    _car(conn, car_id)
+    known = defaults(_car(conn, car_id))
     fields = _clean(data)
+    # Colour and engine size start from the stock book. Emptied by the dealer, they are kept as ""
+    # and 0, so the stock book's value doesn't come back.
+    for k, empty in (("colour", ""), ("engine_cc", 0)):
+        if k in fields and not fields[k] and known[k]:
+            fields[k] = empty
     now = datetime.now().isoformat(timespec="seconds")
     with conn:
         if _row(conn, car_id):
@@ -227,7 +249,7 @@ def save(conn, car_id: int, data: dict) -> dict:
                 conn.execute(f"UPDATE car_listings SET {', '.join(f'{k} = ?' for k in fields)}, updated_at = ? "
                              "WHERE car_id = ?", [*fields.values(), now, car_id])
         else:
-            first = {**{k: v for k, v in defaults(_car(conn, car_id)).items()
+            first = {**{k: v for k, v in known.items()
                         if k not in ("featured", "features", "show_reg")}, **fields}
             first.setdefault("featured", 0)
             first["featured"] = 1 if first["featured"] else 0
@@ -334,6 +356,9 @@ def push(conn, car_id: int) -> None:
         values["reg"] = _plate(car["reg"]) or None if _val(r, "show_reg") else None
     if _has_column(conn, "Vehicle", "features"):
         values["features"] = _features(_val(r, "features"))
+    if _has_column(conn, "Vehicle", "engineCc"):  # colour, mpg and seats came in the same migration
+        values.update({"colour": _val(r, "colour") or None, "engineCc": _val(r, "engine_cc") or None,
+                       "mpg": _val(r, "mpg"), "seats": _val(r, "seats")})
     with conn:
         if current:
             was = _was_price(current["price"], r["price"], current["wasPrice"]) if has_was else None
