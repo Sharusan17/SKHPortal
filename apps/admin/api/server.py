@@ -873,6 +873,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             core.apply_vehicle_check(conn, car_id, result)
         except (lookups.LookupFailed, ValueError) as e:
             bad(str(e))
+        result["listing"] = listings.suggestions(result.get("details"), result.get("fuel"), result.get("engine_cc"))
         warn = result["mileage_warnings"]
         who = "Vehicle Data Global" if result.get("source") == "vdg" else "the DVLA and DVSA"
         msg = f"{car['reg']} checked with {who}." if not result["errors"] else \
