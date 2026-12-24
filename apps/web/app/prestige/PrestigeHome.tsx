@@ -12,6 +12,7 @@ import BodyTypes from "./BodyTypes";
 import { useAce } from "@/components/AceSettingsProvider";
 import { fmt, fmtMiles, isJustArrived, priceCut, stockQuery, type Filters, type Vehicle } from "@/lib/cars";
 import { photoProps } from "@/lib/photo";
+import { aceHref } from "@/lib/site";
 
 
 const photoOf = (v?: Vehicle) => v?.images[0]?.url;
@@ -74,7 +75,7 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
 function SpotlightCard({ car }: { car: Vehicle }) {
   const img = photoOf(car);
   return (
-    <Link className="ph-card" href={`/prestige/stock/${car.slug}`}>
+    <Link className="ph-card" href={aceHref(`/stock/${car.slug}`)}>
       <div className="ph-card-photo">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -212,7 +213,7 @@ function Spotlight({ cars }: { cars: Vehicle[] }) {
       <div className="wrap">
         <div className="ph-head">
           <h2 className="ph-h2">In the spotlight</h2>
-          <Link className="ph-outline" href="/prestige/stock">All stock</Link>
+          <Link className="ph-outline" href={aceHref("/stock")}>All stock</Link>
         </div>
         {!cars.length && (
           <div className="ph-empty">
@@ -282,7 +283,7 @@ function Band() {
           money-back guarantee and straight answers throughout.
         </p>
         <div className="ph-band-actions">
-          <Link className="ph-outline light" href="/prestige/stock">Browse stock</Link>
+          <Link className="ph-outline light" href={aceHref("/stock")}>Browse stock</Link>
           <a className="ph-outline light" href={TEL}>Call us</a>
         </div>
       </div>
@@ -311,7 +312,7 @@ function FinanceAndPx() {
             <div><span>02</span>We give you a valuation</div>
             <div><span>03</span>Drive away in your next car</div>
           </div>
-          <Link className="ph-solid" href="/prestige/sell-your-car">Value my car</Link>
+          <Link className="ph-solid" href={aceHref("/sell-your-car")}>Value my car</Link>
         </div>
       </div>
     </section>
@@ -344,7 +345,7 @@ function Reviews() {
         </div>
         <div className="ph-contact">
           <a className="ph-solid" href={TEL}>Call {PHONE}</a>
-          <Link className="ph-outline" href="/prestige/stock">Browse all stock</Link>
+          <Link className="ph-outline" href={aceHref("/stock")}>Browse all stock</Link>
         </div>
       </div>
     </section>
@@ -359,7 +360,7 @@ export default function PrestigeHome({ vehicles, groupPhoto, instagram = [] }: {
     const rest = vehicles.filter((v) => !v.featured);
     return [...f, ...rest].slice(0, 10);
   }, [vehicles]);
-  const goToStock = (f: Partial<Filters>) => router.push("/prestige/stock" + stockQuery(f));
+  const goToStock = (f: Partial<Filters>) => router.push(aceHref("/stock") + stockQuery(f));
 
   return (
     <div className="phome">

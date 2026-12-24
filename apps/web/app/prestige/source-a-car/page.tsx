@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ACE_SHARE_IMAGE } from "@/lib/site";
+import { aceHref, ACE_SHARE_IMAGE } from "@/lib/site";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
 import SourcingForm, { type SourcingPrefill } from "./SourcingForm";
@@ -7,7 +7,7 @@ import "../ace-pages.css";
 
 export const metadata: Metadata = {
   title: { absolute: "Car sourcing: we find the car you want | ACE Prestige Motors" },
-  alternates: { canonical: "/prestige/source-a-car" },
+  alternates: { canonical: aceHref("/source-a-car") },
   openGraph: { title: "Car sourcing | ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
   twitter: { card: "summary_large_image" },
   description:

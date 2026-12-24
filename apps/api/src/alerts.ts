@@ -11,6 +11,7 @@
 //
 // A failed email is logged and never stops the customer's request.
 
+import { aceMoved } from "./business";
 import { prisma } from "./db";
 
 /** Settings the dealer kit saves that are about email. Never sent to the public website. */
@@ -21,6 +22,11 @@ export const PRIVATE_SETTINGS = [
 /** The contact email when the dealer kit hasn't set one (the website's own default). */
 const DEFAULT_CONTACT_EMAIL = "aceprestigemotors@outlook.com";
 const DEFAULT_PHONE = "07398 984736";
+
+/** Whose name goes on the emails: the ACE website's, or SKH's own once ACE has its own site. */
+const sender = () => (aceMoved()
+  ? { name: "SKH Inc", short: "SKH", foot: "SKH Inc" }
+  : { name: "ACE Prestige Motors", short: "ACE", foot: "ACE Prestige Motors, Ilford" });
 
 export type AlertType = "enquiry" | "reservation" | "valuation" | "aftersale" | "sourcing";
 export type AlertRow = [label: string, value: unknown];
@@ -63,6 +69,8 @@ export function readEmailSettings(stored: Record<string, string>): EmailSettings
 }
 
 async function loadSettings(): Promise<EmailSettings> {
+  // the saved settings are the ACE website's, so SKH's own enquiries must not go to that address
+  if (aceMoved()) return readEmailSettings({ email: process.env.ALERT_TO?.trim() || "info@skhinc.co.uk" });
   let stored: Record<string, string> = {};
   try {
     const rows = await prisma.siteSetting.findMany();
@@ -91,10 +99,10 @@ const shownRows = (rows: AlertRow[]) => rows.filter(([, v]) => v !== undefined &
 export function buildAlert(subject: string, rows: AlertRow[], message?: string) {
   const shown = shownRows(rows);
   const text = [subject, "", ...shown.map(([k, v]) => `${k}: ${v}`), ...(message ? ["", message] : []), "", "Open the dealer kit inbox to reply."].join("\n");
-  const html = frame("ACE Prestige Motors website", subject, `${table(shown)}
+  const html = frame(`${sender().name} website`, subject, `${table(shown)}
 ${message ? `<div style="padding:16px;border:1px solid #DDE6E9;border-top:0;white-space:pre-wrap;line-height:1.5">${esc(message)}</div>` : ""}
 <p style="color:#4a5a5e;font-size:13px">Open the dealer kit inbox to reply.</p>`);
-  return { subject: `ACE website: ${subject}`, text, html };
+  return { subject: `${sender().short} website: ${subject}`, text, html };
 }
 
 const NEXT: Record<AlertType, { subject: string; title: string; steps: string[] }> = {
@@ -154,14 +162,14 @@ export function buildConfirmation(type: AlertType, name: string, rows: AlertRow[
     ...shown.map(([k, v]) => `${k}: ${v}`), ...(shown.length ? [""] : []),
     "What happens next:", ...n.steps.map((t, i) => `${i + 1}. ${t}`), "",
     `Questions? Reply to this email, call ${s.phone} or message us on WhatsApp.`, "",
-    "ACE Prestige Motors, Ilford",
+    sender().foot,
   ].join("\n");
-  const html = frame("ACE Prestige Motors", n.title, `<div style="padding:16px 20px;border:1px solid #DDE6E9;border-top:0;line-height:1.5">
+  const html = frame(sender().name, n.title, `<div style="padding:16px 20px;border:1px solid #DDE6E9;border-top:0;line-height:1.5">
 <p style="margin:0 0 8px">Hi ${esc(first)},</p><p style="margin:0">${esc(n.title)}. Here's what happens next.</p></div>
 ${shown.length ? table(shown) : ""}
 <ol style="margin:0;padding:16px 20px 16px 40px;border:1px solid #DDE6E9;border-top:0;line-height:1.6">${n.steps.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
-<p style="color:#4a5a5e;font-size:13px">Questions? Reply to this email, call ${esc(s.phone)} or message us on WhatsApp.<br>ACE Prestige Motors, Ilford</p>`);
-  return { subject: `ACE Prestige Motors: ${n.subject}`, text, html };
+<p style="color:#4a5a5e;font-size:13px">Questions? Reply to this email, call ${esc(s.phone)} or message us on WhatsApp.<br>${sender().foot}</p>`);
+  return { subject: `${sender().name}: ${n.subject}`, text, html };
 }
 
 async function send(to: string, mail: { subject: string; text: string; html: string }, replyTo: string | undefined, what: string) {
@@ -170,7 +178,7 @@ async function send(to: string, mail: { subject: string; text: string; html: str
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.ALERT_FROM?.trim() || "ACE Prestige Motors <onboarding@resend.dev>",
+        from: process.env.ALERT_FROM?.trim() || `${sender().name} <onboarding@resend.dev>`,
         to: [to],
         reply_to: replyTo && EMAIL.test(replyTo) ? replyTo : undefined,
         subject: mail.subject,

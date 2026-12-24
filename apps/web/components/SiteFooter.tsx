@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "./Logo";
+import { aceHref } from "@/lib/site";
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
@@ -23,7 +24,7 @@ export default function SiteFooter() {
 
           <div>
             <h4>Divisions</h4>
-            <Link href="/prestige">ACE Prestige Motors</Link>
+            <Link href={aceHref()}>ACE Prestige Motors</Link>
             <Link href="/divisions/finance">SKH Finance</Link>
             <Link href="/divisions/detailing">SKH Detailing</Link>
             <Link href="/divisions/mechanic">SKH Mechanic</Link>

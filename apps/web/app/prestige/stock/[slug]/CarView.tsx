@@ -15,6 +15,7 @@ import { createReservation, createEnquiry, recordView } from "@/lib/api";
 import ShareCar from "@/components/ShareCar";
 import { featureGroups } from "@/lib/features";
 import RegPlate from "@/components/RegPlate";
+import { aceHref } from "@/lib/site";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -137,11 +138,11 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
     <>
       <div className="sr-crumbs">
         <div className="wrap">
-          <Link href="/prestige">Home</Link>
+          <Link href={aceHref()}>Home</Link>
           <span>/</span>
-          <Link href="/prestige/stock">Used cars</Link>
+          <Link href={aceHref("/stock")}>Used cars</Link>
           <span>/</span>
-          <Link href={"/prestige/stock" + stockQuery({ make: car.brand })}>Used {car.brand}</Link>
+          <Link href={aceHref("/stock") + stockQuery({ make: car.brand })}>Used {car.brand}</Link>
           <span>/</span>
           <strong>{car.name}</strong>
         </div>
@@ -150,7 +151,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
       <section className="cv">
         <div className="wrap">
           <div className="cv-backrow">
-            <Link className="cv-back" href="/prestige/stock">‹ Back to results</Link>
+            <Link className="cv-back" href={aceHref("/stock")}>‹ Back to results</Link>
             {/* phones: share sits here; computers get the floating button in the corner */}
             <ShareCar inline title={`${car.year} ${car.name} | ACE Prestige Motors`} text={example ? `Take a look at this ${car.name} at ACE Prestige Motors` : `Take a look at this ${car.year} ${car.name}, ${fmt(car.price)} at ACE Prestige Motors`} />
           </div>
@@ -235,7 +236,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                         Reserve for £99 <small>(fully refundable)</small>
                       </button>
                     ) : (
-                      <a className="cv-btn outline" href="/prestige/stock">See all stock</a>
+                      <a className="cv-btn outline" href={aceHref("/stock")}>See all stock</a>
                     )}
                   </div>
                   <a className="cv-call" href={ace.tel}>Or call {ace.phone}</a>
@@ -255,7 +256,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                     )}
                   </div>
                   <a className="cv-call" href={ace.tel}>Or call {ace.phone}</a>
-                  {available && <a className="cv-call" href={`/prestige/sell-your-car?car=${car.slug}`}>Part exchange your car against this one</a>}
+                  {available && <a className="cv-call" href={aceHref(`/sell-your-car?car=${car.slug}`)}>Part exchange your car against this one</a>}
                   {!sold && car.monthly > 0 && (
                     <p className="cdp-note">*Monthly figures are illustrative examples only and not a financial promotion. SKH is not yet FCA-authorised; no live finance is offered until authorisation is in place.</p>
                   )}
@@ -289,7 +290,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                     ]}
                     actions={<>
                       <a className="cv-btn solid" href={ace.tel}>Call us now</a>
-                      <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
+                      <Link className="cv-btn outline" href={aceHref("/stock")}>Keep browsing</Link>
                     </>}
                   >
                     We’ve held the <strong>{car.name}</strong> for you, so nobody else can reserve it.
@@ -324,7 +325,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                     ]}
                     actions={<>
                       <a className="cv-btn solid" href={ace.tel}>Call us now</a>
-                      <Link className="cv-btn outline" href="/prestige/stock">Keep browsing</Link>
+                      <Link className="cv-btn outline" href={aceHref("/stock")}>Keep browsing</Link>
                     </>}
                   >
                     Thanks {form.name.split(" ")[0] || "there"}. We’ve got your enquiry about the <strong>{car.name}</strong>.
@@ -412,7 +413,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
             <div className="cv-similar">
               <div className="cv-similar-head">
                 <h2 className="cv-h2">Similar vehicles</h2>
-                <Link href="/prestige/stock">View all stock ›</Link>
+                <Link href={aceHref("/stock")}>View all stock ›</Link>
               </div>
               <div className="sr-grid">
                 {related.map((v) => <CarCard key={v.id} car={v} />)}

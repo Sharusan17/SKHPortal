@@ -6,6 +6,7 @@ import { useAce } from "@/components/AceSettingsProvider";
 import { waLink } from "@/lib/ace-settings";
 import SentPanel from "@/components/SentPanel";
 import { YEAR_OPTIONS, MILEAGE_OPTIONS, yearRange, mileageRange } from "@/lib/cars";
+import { aceHref } from "@/lib/site";
 
 export type SourcingPrefill = {
   make: string; model: string; budget: string; fuel: string; gearbox: string; year: string; yearTo: string; mileageFrom: string; mileage: string; body: string;
@@ -108,7 +109,7 @@ export default function SourcingForm({ prefill }: { prefill: SourcingPrefill }) 
           ]}
           actions={<>
             <a className="ap-btn wa" href={waLink(ace, summary())} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
-            <a className="ap-btn outline" href="/prestige/stock">Browse stock</a>
+            <a className="ap-btn outline" href={aceHref("/stock")}>Browse stock</a>
           </>}
         >
           Thanks, {f.name.split(" ")[0] || "we've got it"}. Your request is with our team, and there’s nothing to pay until we find the right car.

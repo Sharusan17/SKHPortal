@@ -3,6 +3,7 @@ import {
   CalendarX, Clock, ExternalLink, Mail, Megaphone, Monitor, Phone, Plus, RotateCw, Save, Share2, Smartphone, Trash2, Undo2,
 } from "lucide-react";
 import { api } from "../../api.js";
+import { useApp } from "../../context.js";
 import {
   Alert, Button, Card, Field, Input, PageHeader, Segmented, Select, Textarea, Toggle, useAction, useLoad,
 } from "../../components/ui.jsx";
@@ -158,7 +159,9 @@ function Preview({ version, draft }) {
     return () => window.removeEventListener("message", on);
   });
   const [view, setView] = useState("desktop");
-  const [path, setPath] = useState("/prestige");
+  const home = useApp().site?.website_home || "/prestige"; // "/" on ACE's own site
+  const base = home === "/" ? "" : home;
+  const [path, setPath] = useState(home);
   const boxRef = useRef(null);
   const [scale, setScale] = useState(0.5);
   // desktop view: the site at 1280px wide, scaled down to fit the panel
@@ -185,13 +188,13 @@ function Preview({ version, draft }) {
       }>
       <div className="stack-sm">
         <Select value={path} onChange={setPath} aria-label="Page to preview" options={[
-          { value: "/prestige", label: "Home" },
-          { value: "/prestige/stock", label: "Stock" },
-          { value: "/prestige/valuation", label: "Valuation" },
-          { value: "/prestige/after-sale", label: "After sale" },
+          { value: home, label: "Home" },
+          { value: `${base}/stock`, label: "Stock" },
+          { value: `${base}/valuation`, label: "Valuation" },
+          { value: `${base}/after-sale`, label: "After sale" },
         ]} />
         <div className="web-frame">
-          <div className="web-frame-bar"><i /><i /><i /><span>skhinc.co.uk{path}</span></div>
+          <div className="web-frame-bar"><i /><i /><i /><span>{window.location.host.replace(/^www\./, "")}{path === "/" ? "" : path}</span></div>
           <div ref={boxRef} className={`web-frame-box ${view}`}>
             {view === "desktop" ? (
               <iframe ref={frameRef} key={src} title="Website preview" src={src}
@@ -208,6 +211,7 @@ function Preview({ version, draft }) {
 }
 
 export default function WebsitePage() {
+  const home = useApp().site?.website_home || "/prestige";
   const load = useLoad(() => api.get("/admin/api/dealer/website/settings"), []);
   const [form, setForm] = useState(null);
   const [announcementOn, setAnnouncementOn] = useState(false);
@@ -264,7 +268,7 @@ export default function WebsitePage() {
       <PageHeader title="Website"
         subtitle="What the ACE Prestige Motors website shows. Change it here, save, and it's live."
         actions={
-          <a className="btn btn-primary" href="/prestige" target="_blank" rel="noopener noreferrer">
+          <a className="btn btn-primary" href={home} target="_blank" rel="noopener noreferrer">
             <span>Open website</span><ExternalLink size={14} />
           </a>
         } />
@@ -369,7 +373,7 @@ export default function WebsitePage() {
                     <Input type="date" value={form.announcement_until} min={form.announcement_from || undefined}
                       onChange={(e) => set("announcement_until", e.target.value)} />
                   </Field>
-                  <Field className="web-span" label="Link (optional)" hint="A page on the website, such as /prestige/stock, or a full https:// link.">
+                  <Field className="web-span" label="Link (optional)" hint={`A page on the website, such as ${home === "/" ? "" : home}/stock, or a full https:// link.`}>
                     <Input value={form.announcement_link} onChange={(e) => set("announcement_link", e.target.value)} />
                   </Field>
                   {announcementText && (

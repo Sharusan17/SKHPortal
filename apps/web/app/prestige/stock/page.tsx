@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ACE_SHARE_IMAGE } from "@/lib/site";
+import { aceHref, ACE_SHARE_IMAGE } from "@/lib/site";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
 import Inventory from "./Inventory";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { absolute: "Used cars for sale in Ilford | ACE Prestige Motors" },
-  alternates: { canonical: "/prestige/stock" },
+  alternates: { canonical: aceHref("/stock") },
   openGraph: { title: "Browse our stock | ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
   twitter: { card: "summary_large_image" },
   description:

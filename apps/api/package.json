@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "prisma generate && tsc",
-    "start": "prisma migrate deploy && node dist/index.js",
+    "start": "node dist/claim.js && prisma migrate deploy && node dist/index.js",
     "prisma:generate": "prisma generate",
     "prisma:studio": "prisma studio",
     "migrate:dev": "prisma migrate dev",

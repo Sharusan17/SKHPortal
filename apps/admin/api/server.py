@@ -32,6 +32,7 @@ import investments
 import business_profiles
 import car_photos
 import listings
+import site_info as site
 import site_settings
 import web_inbox
 import service_invoices
@@ -275,6 +276,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             base = {"signed_in": True, "required": False}
         else:
             base = {"signed_in": person is not None, "required": True, "configured": auth.configured}
+        base["site"] = site.info()  # names only: the sign-in page shows them too
         if person is None:
             return base
         with lock:

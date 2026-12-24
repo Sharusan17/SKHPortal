@@ -77,3 +77,9 @@ and the admin (`admin` schema):
 | admin | `apps/admin` | `apps/admin/**` | Dockerfile; `DATABASE_URL` from Postgres, `PORT=8080`, sign-in variables; no volume, no public domain |
 
 Watch paths mean a change only redeploys the app it touches.
+
+### Two businesses, one set of code
+
+SKH and ACE each run their own copy of these services on their own database. `BUSINESS` (`skh` or `ace`) says
+which one a service is, and a service refuses to start on the other business's database. Setting up ACE, and
+moving its pages from `/prestige` to its own domain: [docs/ACE-SETUP.md](docs/ACE-SETUP.md).

@@ -95,7 +95,7 @@ const TOP_PAGES = [
 ];
 
 // The pages this person may open: everything for an admin, the server's list for a user.
-const allowed = (me, id) => !me.pages || me.pages.includes(id) || id === "approvals" || id === "users";
+const allowed = (me, id) => (id !== "website" || me.site?.website !== false) && (!me.pages || me.pages.includes(id) || id === "approvals" || id === "users");
 
 const DEFAULT_PAGE = "home";
 
@@ -337,7 +337,7 @@ function Dashboard() {
   useEffect(() => {
     const d = meLoad.data;
     if (d && d.user) {
-      setMe({ ...d.user, pages: d.pages, pending_requests: d.pending_requests, permissions: d.permissions, flags: d.flags });
+      setMe({ ...d.user, pages: d.pages, pending_requests: d.pending_requests, permissions: d.permissions, flags: d.flags, site: d.site || {} });
     }
   }, [meLoad.data]);
   const biz = useLoad(() => api.get("/admin/api/business"), []);
@@ -401,7 +401,7 @@ function Dashboard() {
   }
 
   const ctx = { meta: meta.data, business, setBusiness, quarter, quarters, period, periods, setPeriodId,
-    version, refresh, search, setSearch, me, isAdmin: me.role === "admin" };
+    version, refresh, search, setSearch, me, site: me.site, isAdmin: me.role === "admin" };
 
   if (!business) {
     return (
@@ -500,19 +500,21 @@ export default function App() {
   const [round, setRound] = useState(0);
   const check = useCallback(() => {
     fetch("/admin/api/auth/me").then((r) => r.json())
-      .then((d) => setState({ signedIn: d.signed_in, notSetUp: d.required && !d.configured }))
-      .catch(() => setState({ signedIn: false, error: true }));
+      .then((d) => setState({ signedIn: d.signed_in, notSetUp: d.required && !d.configured, title: d.site?.title }))
+      .catch(() => setState((s) => ({ ...s, loading: false, signedIn: false, error: true })));
   }, []);
+  useEffect(() => { if (state.title) document.title = state.title; }, [state.title]);
   useEffect(() => {
     check();
-    const out = () => setState({ signedIn: false });
+    const out = () => setState((s) => ({ ...s, signedIn: false }));
     window.addEventListener("auth-required", out);
     return () => window.removeEventListener("auth-required", out);
   }, [check]);
 
   if (state.loading) return <div className="loading-screen"><Loader2 className="spin" /></div>;
   if (!state.signedIn) {
-    return <LoginPage notSetUp={state.notSetUp} onSignedIn={() => { setRound((n) => n + 1); setState({ signedIn: true }); }} />;
+    return <LoginPage title={state.title} notSetUp={state.notSetUp}
+      onSignedIn={() => { setRound((n) => n + 1); setState((s) => ({ ...s, signedIn: true })); }} />;
   }
   return <Dashboard key={round} />;
 }

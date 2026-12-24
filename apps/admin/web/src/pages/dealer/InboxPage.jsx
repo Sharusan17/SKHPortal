@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Car, Check, ExternalLink, Inbox, Mail, MessageCircle, Phone, RotateCcw, X } from "lucide-react";
 import { Alert, Button, Empty, Segmented, Select, useLoad, useToast } from "../../components/ui.jsx";
+import { useApp } from "../../context.js";
 import { api } from "../../api.js";
 
 // Website inbox: valuations, aftersale and sourcing requests, car enquiries and £99 reservations sent from the
@@ -83,43 +84,44 @@ const waNumber = (phone) => {
 const firstName = (name) => (name || "").trim().split(" ")[0];
 
 // The pre-written reply, the same words on WhatsApp and in email (email adds the subject line).
-export function replyText(m) {
+export function replyText(m, us = "ACE Prestige Motors") {
   const hi = `Hi ${firstName(m.name) || "there"},`;
   const car = m.vehicle?.name || "car";
-  const sign = "\n\nACE Prestige Motors";
+  const sign = `\n\n${us}`;
   if (m.type === "reservation") {
-    return `${hi} thanks for reserving the ${car} at ACE Prestige Motors (ref ${m.ref}). We'll be in touch shortly to confirm the next steps.${sign}`;
+    return `${hi} thanks for reserving the ${car} at ${us} (ref ${m.ref}). We'll be in touch shortly to confirm the next steps.${sign}`;
   }
   if (m.kind === "car") {
-    return `${hi} thanks for your enquiry about the ${car} at ACE Prestige Motors. Happy to answer any questions, or arrange a time for you to come and see it.${sign}`;
+    return `${hi} thanks for your enquiry about the ${car} at ${us}. Happy to answer any questions, or arrange a time for you to come and see it.${sign}`;
   }
   if (m.kind === "valuation") {
-    return `${hi} thanks for asking us to value your car at ACE Prestige Motors. Could you let us know the mileage, the service history and any work that's been done? We'll come back to you with a figure.${sign}`;
+    return `${hi} thanks for asking us to value your car at ${us}. Could you let us know the mileage, the service history and any work that's been done? We'll come back to you with a figure.${sign}`;
   }
   if (m.kind === "sourcing") {
-    return `${hi} thanks for asking ACE Prestige Motors to find a car for you. We've started searching and will send you what we find. Is there anything else on your wish list we should know?${sign}`;
+    return `${hi} thanks for asking ${us} to find a car for you. We've started searching and will send you what we find. Is there anything else on your wish list we should know?${sign}`;
   }
   if (m.kind === "aftersale") {
-    return `${hi} thanks for getting in touch about your car with ACE Prestige Motors. Tell us what you need and we'll sort it out for you.${sign}`;
+    return `${hi} thanks for getting in touch about your car with ${us}. Tell us what you need and we'll sort it out for you.${sign}`;
   }
-  return `${hi} thanks for getting in touch with ACE Prestige Motors. How can we help?${sign}`;
+  return `${hi} thanks for getting in touch with ${us}. How can we help?${sign}`;
 }
 
-export function replySubject(m) {
-  if (m.type === "reservation") return "Your reservation with ACE Prestige Motors";
+export function replySubject(m, us = "ACE Prestige Motors") {
+  if (m.type === "reservation") return `Your reservation with ${us}`;
   if (m.kind === "car") return `Your enquiry about the ${m.vehicle?.name || "car"}`;
-  if (m.kind === "valuation") return "Your car valuation with ACE Prestige Motors";
-  if (m.kind === "sourcing") return "Your car sourcing request with ACE Prestige Motors";
-  return "Your enquiry with ACE Prestige Motors";
+  if (m.kind === "valuation") return `Your car valuation with ${us}`;
+  if (m.kind === "sourcing") return `Your car sourcing request with ${us}`;
+  return `Your enquiry with ${us}`;
 }
 
 function Message({ m, onState, onReply, busy }) {
   const done = !m.open;
   const tone = TONE[m.kind] || TONE.general;
-  const text = replyText(m);
+  const us = useApp().site?.reply_name;
+  const text = replyText(m, us);
   const phone = waNumber(m.phone);
   const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : null;
-  const mail = `mailto:${m.email}?subject=${encodeURIComponent(replySubject(m))}&body=${encodeURIComponent(text)}`;
+  const mail = `mailto:${m.email}?subject=${encodeURIComponent(replySubject(m, us))}&body=${encodeURIComponent(text)}`;
   const statusValue = m.status === "done" ? "replied" : m.status; // legacy "done" reads as replied
   return (
     <article className={`ib-item ${done ? "is-done" : ""}`} style={{ "--tone": tone }}>
@@ -220,7 +222,7 @@ export default function InboxPage() {
         <span className="ib-chip"><Inbox size={22} /></span>
         <div>
           <h1>Website inbox</h1>
-          <p>Valuations, aftersale and sourcing requests, car enquiries and reservations from the ACE website.</p>
+          <p>Valuations, aftersale and sourcing requests, car enquiries and reservations from the website.</p>
         </div>
       </div>
 

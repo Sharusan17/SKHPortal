@@ -4,6 +4,7 @@ import { useAce } from "@/components/AceSettingsProvider";
 import { InstagramIcon } from "@/components/SocialIcons";
 import type { Vehicle } from "@/lib/cars";
 import { photoProps } from "@/lib/photo";
+import { aceHref } from "@/lib/site";
 
 /* ---------- welcome ---------- */
 // The group photo comes from public/prestige/showroom.jpg (the editor's picture of the cars
@@ -25,8 +26,8 @@ export function Welcome({ groupPhoto, vehicles }: { groupPhoto: string | null; v
             for £99, fully refundable, and we deliver nationwide.
           </p>
           <div className="ph-welcome-cta">
-            <Link className="ph-solid" href="/prestige/stock">View our stock</Link>
-            <Link className="ph-outline" href="/prestige/sell-your-car">Sell your car</Link>
+            <Link className="ph-solid" href={aceHref("/stock")}>View our stock</Link>
+            <Link className="ph-outline" href={aceHref("/sell-your-car")}>Sell your car</Link>
           </div>
         </div>
         <div className={"ph-welcome-pic" + (groupPhoto ? "" : " collage")}>

@@ -5,6 +5,7 @@ import { createEnquiry, getInstantValuation, lookupVehicle, type VehicleData } f
 import { useAce } from "@/components/AceSettingsProvider";
 import { waLink } from "@/lib/ace-settings";
 import SentPanel from "@/components/SentPanel";
+import { aceHref } from "@/lib/site";
 
 type CarOption = { id: string; slug: string; label: string };
 
@@ -246,7 +247,7 @@ export default function SellCarForm({ cars, preselect, lookup = false, instant =
           ]}
           actions={<>
             <a className="ap-btn wa" href={waWithText(summary(true))} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
-            <a className="ap-btn outline" href="/prestige/stock">Browse stock</a>
+            <a className="ap-btn outline" href={aceHref("/stock")}>Browse stock</a>
           </>}
         >
           {accepted && offer

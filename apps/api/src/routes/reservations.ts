@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { prisma } from "../db";
 import { notify } from "../alerts";
+import { business } from "../business";
 
 const router = Router();
 
 function makeRef(): string {
-  return "SKH-" + Math.floor(10000 + Math.random() * 89999);
+  return `${business().toUpperCase()}-` + Math.floor(10000 + Math.random() * 89999);
 }
 
 // POST /api/reservations: £99 hold on a vehicle. The car shows as reserved straight away.

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { getVehicles } from "@/lib/api";
 import { BRANDS, fmt, stockQuery, type Vehicle } from "@/lib/cars";
 import { CartoonCar, TYPES } from "@/app/prestige/BodyTypes";
+import { aceHref } from "@/lib/site";
 
 const PRICE = [30000, 50000, 75000, 100000, 150000];
 const MONTHLY = [500, 750, 1000, 1500, 2000];
@@ -41,7 +42,7 @@ export default function FindCarMenu({ active }: { active: boolean }) {
 
   return (
     <div className={"pn-dd pn-mega-dd" + (shut ? " shut" : "")} onMouseEnter={load} onFocus={load} onMouseLeave={() => setShut(false)}>
-      <Link href="/prestige/stock" className={active ? "on" : ""} aria-current={active ? "page" : undefined} aria-haspopup="true">
+      <Link href={aceHref("/stock")} className={active ? "on" : ""} aria-current={active ? "page" : undefined} aria-haspopup="true">
         Find a car
       </Link>
       <div className="pn-mega" role="group" aria-label="Find a car">
@@ -53,21 +54,21 @@ export default function FindCarMenu({ active }: { active: boolean }) {
             ) : (
               shownMakes.map(([brand, k]) => (
                 <li key={brand}>
-                  <Link href={"/prestige/stock" + stockQuery({ make: brand })} onClick={close}>
+                  <Link href={aceHref("/stock") + stockQuery({ make: brand })} onClick={close}>
                     {brand} {k !== null && <span>({k})</span>}
                   </Link>
                 </li>
               ))
             )}
           </ul>
-          <Link className="pn-mega-more" href="/prestige/stock" onClick={close}>View all makes <span aria-hidden="true">→</span></Link>
+          <Link className="pn-mega-more" href={aceHref("/stock")} onClick={close}>View all makes <span aria-hidden="true">→</span></Link>
         </div>
 
         <div className="pn-mega-col">
           <p className="pn-mega-k">Shop by shape</p>
           <div className="pn-mega-shapes">
             {TYPES.map((t) => (
-              <Link key={t} href={"/prestige/stock" + stockQuery({ body: t })} onClick={close}>
+              <Link key={t} href={aceHref("/stock") + stockQuery({ body: t })} onClick={close}>
                 <CartoonCar type={t} />
                 <span>{t}</span>
               </Link>
@@ -89,7 +90,7 @@ export default function FindCarMenu({ active }: { active: boolean }) {
               const q = mode === "price" ? stockQuery({ priceMax: v }) : stockQuery({ monthlyMax: v });
               return (
                 <li key={v}>
-                  <Link href={"/prestige/stock" + q} onClick={close}>
+                  <Link href={aceHref("/stock") + q} onClick={close}>
                     Under {fmt(v)}{mode === "monthly" ? "/mo" : ""}
                     {cars && cars.length > 0 && <span>{k}</span>}
                   </Link>
@@ -101,17 +102,17 @@ export default function FindCarMenu({ active }: { active: boolean }) {
         </div>
 
         <div className="pn-mega-side">
-          <Link className="pn-mega-card main" href="/prestige/stock" onClick={close}>
+          <Link className="pn-mega-card main" href={aceHref("/stock")} onClick={close}>
             <small>Find your next car</small>
             <strong>{n > 0 ? `Search all ${n} ${n === 1 ? "car" : "cars"}` : "Search all cars"}</strong>
             <span>Hand-picked, inspected and ready to drive away.</span>
             <i>View stock <b aria-hidden="true">→</b></i>
           </Link>
-          <Link className="pn-mega-card" href="/prestige/sell-your-car" onClick={close}>
+          <Link className="pn-mega-card" href={aceHref("/sell-your-car")} onClick={close}>
             <small>Have a car to sell?</small>
             <strong>Sell your car</strong>
           </Link>
-          <Link className="pn-mega-card" href="/prestige/source-a-car" onClick={close}>
+          <Link className="pn-mega-card" href={aceHref("/source-a-car")} onClick={close}>
             <small>Can’t find it?</small>
             <strong>Source a car</strong>
           </Link>

@@ -15,6 +15,7 @@ import warnings
 import zipfile
 
 import db as pg
+import site_info as site
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
@@ -300,8 +301,10 @@ def connect(url: str | None = None, schema: str | None = None, files_dir: str | 
     url = url or os.environ.get("DATABASE_URL")
     if not url:
         raise RuntimeError("DATABASE_URL isn't set: point it at the PostgreSQL database.")
-    conn = pg.connect(url, schema or os.environ.get("ADMIN_DB_SCHEMA") or "admin")
-    conn.files_dir = Path(files_dir or DATA_DIR)
+    schema = schema or os.environ.get("ADMIN_DB_SCHEMA") or "admin"
+    conn = pg.connect(url, schema, before=lambda c: site.claim(c, schema))
+    # each business keeps its own local copies, even when two run on one computer
+    conn.files_dir = Path(files_dir or (DATA_DIR if site.business() == "skh" else DATA_DIR / site.business()))
     conn.files_dir.mkdir(parents=True, exist_ok=True)
     conn.executescript(SCHEMA)
     for table, column, kind in _MIGRATIONS:
@@ -2532,7 +2535,8 @@ def car_overview(conn, today: date | None = None) -> list[dict]:
     docs = {r["car_id"]: r["n"] for r in conn.execute(
         "SELECT car_id, COUNT(*) AS n FROM car_documents GROUP BY car_id")}
     main_photo = {r["car_id"]: r["id"] for r in conn.execute("SELECT car_id, id FROM car_photos WHERE is_main = 1")}
-    on_website = {r["car_id"] for r in conn.execute("SELECT car_id FROM car_listings WHERE published = 1")}
+    on_website = {r["car_id"] for r in conn.execute("SELECT car_id FROM car_listings WHERE published = 1")
+                  if site.website_here()}
     out = []
     reg = vat_reg_date(conn)
     # Every car's costs, every invoice's payments and credit notes, each in one query rather

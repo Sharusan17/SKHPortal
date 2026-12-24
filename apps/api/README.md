@@ -24,6 +24,6 @@ npm run dev                   # http://localhost:3001
 
 ## Production (Railway)
 - Service root directory `apps/api`; builds the `Dockerfile`.
-- Start runs `prisma migrate deploy` then `node dist/index.js`.
+- Start checks the database belongs to this business (`BUSINESS`), runs `prisma migrate deploy`, then `node dist/index.js`.
 - Variables: `DATABASE_URL` (from the Railway Postgres), `CORS_ORIGIN` (the website's URL).
   `PORT` is provided by Railway.
