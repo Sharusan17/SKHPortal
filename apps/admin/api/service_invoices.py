@@ -429,7 +429,24 @@ def _checked(fn):
     return run
 
 
+def car_for(conn, reg: str) -> dict:
+    """The make and model for a reg we already know, for free: from the stock book, else its last invoice."""
+    want = re.sub(r"[^A-Z0-9]", "", str(reg or "").upper())
+    if not want:
+        return {"make_model": "", "source": ""}
+    for table, source, order in (("cars", "stock", "id"), ("service_invoices", "invoice", "id")):
+        for r in conn.execute(f"SELECT reg, make_model FROM {table} WHERE make_model IS NOT NULL "
+                              f"AND make_model <> '' ORDER BY {order} DESC"):
+            if re.sub(r"[^A-Z0-9]", "", str(r["reg"] or "").upper()) == want:
+                return {"make_model": r["make_model"], "source": source}
+    return {"make_model": "", "source": ""}
+
+
 def register(app, db) -> None:
+    @app.get("/api/dealer/service-invoices/car")
+    def service_invoice_car(reg: str = "", conn=Depends(db)):
+        return car_for(conn, reg)
+
     @app.get("/api/dealer/service-invoices")
     def get_list(conn=Depends(db)):
         return {"invoices": list_all(conn), "next_no": _next_no(conn),

@@ -117,6 +117,12 @@ def details(results: dict) -> dict:
     first = day(ident.get("DateFirstRegisteredInUk")) or day(ident.get("DateFirstRegistered"))
     months = number(node(m, "AdditionalInformation", "VehicleWarrantyInformation", "ManufacturerWarrantyMonths"))
     cc = number(tech.get("EngineCapacityCc")) or number(node(train, "IceDetails", "EngineCapacityCc"))
+    dims, stats = node(m, "Dimensions") or {}, node(perf, "Statistics") or {}
+    ports = [(number(p.get("MaxChargePowerKw")) or 0, p)
+             for p in node(train, "EvDetails", "TechnicalDetails", "ChargePortDetailsList") or [] if isinstance(p, dict)]
+    fastest, port = max(ports, key=lambda x: x[0], default=(0, {}))
+    times = [t for t in node(port, "ChargeTimes", "AverageChargeTimes10To80Percent") or [] if isinstance(t, dict)]
+    quickest = min((number(t.get("TimeInMinutes")) for t in times if number(t.get("TimeInMinutes"))), default=None)
     out = {
         "variant": node(m, "ModelIdentification", "ModelVariant"),
         "gearbox": node(train, "Transmission", "TransmissionType"),
@@ -136,13 +142,22 @@ def details(results: dict) -> dict:
         "ev_range": number(ev.get("RealRangeMiles")) or number(ev.get("ZeroEmissionMiles")) or None,
         "battery_kwh": number(battery.get("UsableCapacityKwh")) or number(battery.get("TotalCapacityKwh")) or None,
         "ncap": number(node(m, "Safety", "EuroNcap", "NcapStarRating")) or None,
+        "keepers": keepers_of(results),
+        "zero_sixty": number(stats.get("ZeroToSixtyMph")) or None, "top_speed": number(stats.get("MaxSpeedMph")) or None,
+        "torque_nm": number(node(perf, "Torque", "Nm")) or None,
+        "length_mm": number(dims.get("LengthMm")) or None, "width_mm": number(dims.get("WidthMm")) or None,
+        "height_mm": number(dims.get("HeightMm")) or None,
+        "weight_kg": number(node(m, "Weights", "KerbWeightKg")) or None,
+        "tow_kg": number(tech.get("MaxPermissibleBrakedTrailerMassKg")) or None,
+        "charge_kw": fastest or None, "charge_minutes": quickest,
     }
     return {k: v for k, v in out.items() if v not in (None, "")}
 
 
 DETAIL_KEYS = ("variant", "gearbox", "gears", "drive", "body", "doors", "seats", "engine_cc", "power_bhp", "mpg",
                "co2", "euro", "ulez", "road_tax", "road_tax_premium", "warranty_months", "warranty_miles",
-               "warranty_until", "ev_range", "battery_kwh", "ncap")
+               "warranty_until", "ev_range", "battery_kwh", "ncap", "keepers", "zero_sixty", "top_speed", "torque_nm",
+               "length_mm", "width_mm", "height_mm", "weight_kg", "tow_kg", "charge_kw", "charge_minutes")
 
 
 def clean_details(raw) -> dict:
