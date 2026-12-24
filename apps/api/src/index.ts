@@ -32,8 +32,10 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
+const SERVICE = `${business()}portal-backend`; // stops here if BUSINESS is set to something unknown
+
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", service: "skhportal-backend", business: business(), time: new Date().toISOString() });
+  res.json({ status: "ok", service: SERVICE, business: business(), time: new Date().toISOString() });
 });
 
 app.use("/api/vehicles", vehicles);
@@ -44,7 +46,6 @@ app.use("/api/settings", settings);
 app.use("/api/vehicle-lookup", vehicleLookup);
 app.use("/api/instant-valuation", instantValuation);
 
-business(); // stop here if BUSINESS is set to something unknown
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`SKHPortal backend listening on :${PORT}`);
+  console.log(`${SERVICE} listening on :${PORT}`);
 });
