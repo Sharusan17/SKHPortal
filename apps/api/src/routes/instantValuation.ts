@@ -70,6 +70,34 @@ export function offerFrom(body: unknown, figure: string, less: number): number |
   return offer > 0 ? offer : null;
 }
 
+const OK_CODES = [0, 1, 21, 24, 25]; // there may be a price, perhaps with a warning
+const NONE_CODES = [2, 14, 26]; // nothing on record for this reg (same lists as the dealer kit)
+export const NO_PAYMENT = 3; // the account is out of credit
+
+/**
+ * What a VDG reply means (exported for tests): a price; "none", a real "no value" worth remembering for
+ * the day; or "failed" (no credit, a key or supplier problem), which must be tried again next time.
+ */
+export function readReply(status: number, body: unknown, figure: string, less: number):
+  { kind: "offer"; offer: number } | { kind: "none" } | { kind: "failed"; code: number | null } {
+  const code = (o: unknown) => {
+    const c = o && typeof o === "object" ? (o as Record<string, unknown>).StatusCode : undefined;
+    return typeof c === "number" ? c : null;
+  };
+  // their own code says more than the HTTP status, so it comes first
+  const main = code(find(body, "ResponseInformation"));
+  if (main !== null && NONE_CODES.includes(main)) return { kind: "none" };
+  if (main !== null && !OK_CODES.includes(main)) return { kind: "failed", code: main };
+  if (status < 200 || status >= 300) return { kind: "failed", code: main };
+  // the reply can be fine while the valuation inside it failed
+  const doc = find(find(body, "Results"), "ValuationDetails");
+  const inner = code(doc);
+  if (inner !== null && NONE_CODES.includes(inner)) return { kind: "none" };
+  if (!doc || (inner !== null && !OK_CODES.includes(inner))) return { kind: "failed", code: inner };
+  const offer = offerFrom(doc, figure, less);
+  return offer ? { kind: "offer", offer } : { kind: "none" };
+}
+
 export function cleanMiles(raw: unknown): number | null {
   const n = Number(String(raw ?? "").replace(/[,\s]/g, ""));
   return Number.isInteger(n) && n >= 0 && n <= 500_000 ? n : null;
@@ -124,17 +152,17 @@ router.post("/", async (req, res) => {
     url.searchParams.set(env("VDG_MILEAGE_PARAM") || "Mileage", String(miles));
     spentToday++;
     const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
-    if (r.status === 404) {
-      cache.set(ck, null);
-      return res.status(404).json({ error: "no_value" });
-    }
-    if (!r.ok) {
-      console.error(`Instant valuation failed: HTTP ${r.status}`);
+    const reply = readReply(r.status, await r.json().catch(() => null), figureKey(), deduct());
+    if (reply.kind === "failed") {
+      // Not remembered: the same car gets its price as soon as the problem is fixed.
+      if (reply.code === NO_PAYMENT) spentToday = Math.max(0, spentToday - 1); // nothing was charged
+      console.error(`Instant valuation failed: HTTP ${r.status}, Vehicle Data Global code ${reply.code ?? "none"}`
+        + (reply.code === NO_PAYMENT ? " (couldn't take payment: top up the account)" : ""));
       return res.status(502).json({ error: "unavailable" });
     }
-    const offer = offerFrom(await r.json(), figureKey(), deduct());
-    cache.set(ck, offer);
+    const offer = reply.kind === "offer" ? reply.offer : null;
     if (cache.size > 2000) cache.clear();
+    cache.set(ck, offer);
     return offer ? res.json({ reg, mileage: miles, offer }) : res.status(404).json({ error: "no_value" });
   } catch (err) {
     console.error("Instant valuation error:", err instanceof Error ? err.message : err);
