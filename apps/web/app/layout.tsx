@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Schibsted_Grotesk, Hanken_Grotesk, Saira_Condensed } from "next/font/google";
 import "./globals.css";
-import { ACE_SHARE_IMAGE, BUSINESS, SITE_URL } from "@/lib/site";
+import { SITE_URL } from "@/shared/lib/site";
 
 const display = Schibsted_Grotesk({
   subsets: ["latin"],
@@ -22,15 +22,8 @@ const logo = Saira_Condensed({
   display: "swap",
 });
 
-const ACE_METADATA: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: { default: "ACE Prestige Motors | Prestige used cars in Ilford, Essex", template: "%s | ACE Prestige Motors" },
-  description: "Hand-picked used cars, fully inspected and detailed before you collect.",
-  openGraph: { title: "ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
-  icons: { icon: "/prestige/icon.png", apple: "/prestige/apple-icon.png" },
-};
-
-const SKH_METADATA: Metadata = {
+// SKH's group pages use this as it is; the car pages set their own (app/site/[site]/layout.tsx).
+export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: "SKH Inc | Your car, sorted. Under one roof.",
@@ -46,9 +39,8 @@ const SKH_METADATA: Metadata = {
     locale: "en_GB",
     siteName: "SKH Inc",
   },
+  icons: { icon: "/skh/icon.svg" },
 };
-
-export const metadata = BUSINESS === "ace" ? ACE_METADATA : SKH_METADATA;
 
 export default function RootLayout({
   children,

@@ -1,0 +1,24 @@
+/* owner toolbar (signed in to the dealer kit) */
+.aot { background:var(--c-accent); color:var(--c-ink); font-size:13px; font-weight:600; position:relative; z-index:90; }
+.aot-in { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:36px; flex-wrap:wrap; padding-top:4px; padding-bottom:4px; }
+.aot-who { display:inline-flex; align-items:center; gap:8px; }
+.aot-who i { width:8px; height:8px; border-radius:50%; background:var(--c-ink); }
+.aot-links { display:flex; flex-wrap:wrap; gap:4px 16px; }
+.aot-links a { color:var(--c-ink); text-decoration:none; border-bottom:1px solid rgba(var(--c-ink-rgb),.35); transition: border-color .15s ease; }
+.aot-links a:hover { border-color:var(--c-ink); }
+.aot-links .aot-main { font-weight:800; border:0; }
+
+/* announcement bar (set in the dealer kit) */
+.aan { background:#121317; color:#fff; border-bottom:1px solid rgba(var(--c-accent-rgb),.35); font-size:14px; font-weight:600; text-align:center; }
+.aan-in { padding-top:9px; padding-bottom:9px; }
+.aan a { color:#fff; text-decoration:none; }
+.aan a span { color:var(--c-accent); }
+.aan a:hover { color:var(--c-accent); }
+@media (max-width:560px){ .aan { font-size:13px; } .aot-in { font-size:12px; } }
+.aan-cyan { background:var(--c-accent); color:var(--c-ink); border-bottom-color:var(--c-accent-hi); }
+.aan-cyan a, .aan-cyan a span { color:var(--c-ink); }
+.aan-cyan a:hover { color:var(--c-ink); text-decoration:underline; }
+.aan-red { background:#E5484D; border-bottom-color:#c23a3f; }
+.aan-red a span { color:#fff; }
+.aan-red a:hover { color:#fff; text-decoration:underline; }
+.aot + .aan-cyan { border-top:1px solid rgba(var(--c-ink-rgb),.28); }

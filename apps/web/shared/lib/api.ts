@@ -1,0 +1,177 @@
+// The website's calls to the backend. Every one says which site is asking, so the right business answers.
+
+import type { Vehicle } from "./cars";
+import type { Site } from "./site";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+
+/** An API address, saying which business (and which of its looks) is asking. */
+export const apiUrl = (site: Site, path: string) => `${API_URL}/api${path}${path.includes("?") ? "&" : "?"}${site.query}`;
+
+export type InstaPost = {
+  id: string;
+  image: string;
+  images: string[];
+  url: string;
+  caption: string;
+  fullCaption: string;
+  takenAt: string | null;
+  likes: number | null;
+  comments: number | null;
+};
+
+// ── Reads (used in server components) ──
+
+export async function getVehicles(site: Site, opts: { sold?: boolean } = {}): Promise<Vehicle[]> {
+  const res = await fetch(apiUrl(site, `/vehicles${opts.sold ? "?sold=1" : ""}`), { cache: "no-store" });
+  if (!res.ok) throw new Error("Failed to load vehicles");
+  return res.json();
+}
+
+export async function getVehicle(site: Site, slug: string): Promise<Vehicle | null> {
+  const res = await fetch(apiUrl(site, `/vehicles/${encodeURIComponent(slug)}`), {
+    cache: "no-store",
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("Failed to load vehicle");
+  return res.json();
+}
+
+/** The business's latest Instagram posts from the backend. Never throws: an empty list means "show stock photos". */
+export async function getInstagramPosts(site: Site): Promise<InstaPost[]> {
+  try {
+    const res = await fetch(apiUrl(site, "/instagram"), { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { posts?: Partial<InstaPost>[] };
+    // older backends send fewer fields: fill the gaps so the grid and pop-up always have what they need
+    return (body.posts ?? []).filter((p) => p.image && p.url).map((p) => ({
+      id: p.id ?? p.url!,
+      image: p.image!,
+      images: p.images?.length ? p.images : [p.image!],
+      url: p.url!,
+      caption: p.caption ?? "",
+      fullCaption: p.fullCaption ?? p.caption ?? "",
+      takenAt: p.takenAt ?? null,
+      likes: p.likes ?? null,
+      comments: p.comments ?? null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+// ── Writes (used in the browser from client components) ──
+
+export type EnquiryInput = {
+  name: string;
+  email: string;
+  phone?: string;
+  division?: string;
+  message: string;
+  vehicleId?: string;
+  /** Optional photos as data URLs (JPEG), already shrunk on the device. */
+  photos?: string[];
+};
+
+export async function createEnquiry(site: Site, input: EnquiryInput): Promise<void> {
+  const res = await fetch(apiUrl(site, "/enquiries"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error("Could not send enquiry");
+}
+
+export type ReservationInput = {
+  name: string;
+  email: string;
+  phone: string;
+  vehicleId: string;
+};
+
+export async function createReservation(site: Site, input: ReservationInput): Promise<{ ref: string }> {
+  const res = await fetch(apiUrl(site, "/reservations"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error("Could not create reservation");
+  return res.json();
+}
+
+export type VehicleData = {
+  reg: string;
+  make: string | null;
+  colour: string | null;
+  year: number | null;
+  firstRegistered: string | null;
+  fuel: string | null;
+  engineCc: number | null;
+  motStatus: string | null;
+  motExpiry: string | null;
+  taxStatus: string | null;
+  taxDue: string | null;
+};
+
+/** Whether the reg lookup is switched on (a DVLA key is set on the backend). */
+export async function vehicleLookupEnabled(site: Site): Promise<boolean> {
+  try {
+    const res = await fetch(apiUrl(site, "/vehicle-lookup"), { cache: "no-store" });
+    return res.ok && (await res.json()).enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the instant price on "Sell your car" is switched on (a Vehicle Data Global key is set on the backend). */
+export async function instantValuationEnabled(site: Site): Promise<boolean> {
+  try {
+    const res = await fetch(apiUrl(site, "/instant-valuation"), { cache: "no-store" });
+    return res.ok && (await res.json()).enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Today's price we'd pay for a car at a mileage, or null if there isn't one (off, no value, busy, down). */
+export async function getInstantValuation(site: Site, reg: string, mileage: number): Promise<number | null> {
+  try {
+    const res = await fetch(apiUrl(site, "/instant-valuation"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reg, mileage }),
+    });
+    if (!res.ok) return null;
+    const offer = Number((await res.json()).offer);
+    return offer > 0 ? offer : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The DVLA's details for a reg, or the reason there are none ("not_found", "busy", "invalid", "unavailable"). */
+export async function lookupVehicle(site: Site, reg: string): Promise<VehicleData | { error: string }> {
+  try {
+    const res = await fetch(apiUrl(site, "/vehicle-lookup"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reg }),
+    });
+    const body = await res.json().catch(() => ({}));
+    return res.ok ? (body as VehicleData) : { error: body.error || "unavailable" };
+  } catch {
+    return { error: "unavailable" };
+  }
+}
+
+/** Counts one view of a car page (once per browser tab session), for the dealer kit's stats. */
+export function recordView(site: Site, slug: string): void {
+  try {
+    const key = `viewed:${site.id}:${slug}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    fetch(apiUrl(site, `/vehicles/${encodeURIComponent(slug)}/view`), { method: "POST", keepalive: true }).catch(() => {});
+  } catch {
+    // private mode or blocked storage: skip
+  }
+}

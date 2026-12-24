@@ -1,0 +1,20 @@
+/* The colours of the car pages. Every business uses the same pages; only these change.
+   accent: marks and buttons on dark · deep: text and buttons on light · tint: pale boxes · ink: text on the accent */
+.car-site { display: contents; }
+.look-ace {
+  --c-accent: #2CD4E6; --c-accent-rgb: 44,212,230; --c-accent-hi: #5FE0EE;
+  --c-deep: #0E7490; --c-deep-rgb: 14,116,144; --c-deep-hover: #155E75; --c-mark: #06B6D4; --c-mark-rgb: 6,182,212;
+  --c-tint: #E0F7FA; --c-tint-2: #CFFAFE; --c-tint-3: #F1FBFC; --c-tint-line: #BFE9EF;
+  --c-ink: #06171A; --c-ink-rgb: 6,23,26; --c-ink-2: #06414A; --c-ink-3: #04252A; --c-ink-4: #0B3B46;
+}
+.look-skh {
+  --c-accent: #E5A823; --c-accent-rgb: 229,168,35; --c-accent-hi: #F2C04D;
+  --c-deep: #B3242A; --c-deep-rgb: 179,36,42; --c-deep-hover: #8F1A20; --c-mark: #C0272D; --c-mark-rgb: 192,39,45;
+  --c-tint: #FBF0E9; --c-tint-2: #F8E4D8; --c-tint-3: #FDF8F4; --c-tint-line: #EBCFC0;
+  --c-ink: #17120A; --c-ink-rgb: 23,18,10; --c-ink-2: #4A3205; --c-ink-3: #2B1D03; --c-ink-4: #4A1B12;
+}
+/* SKH's wordmark is much wider than ACE's badge, so it is shown shorter */
+.look-skh .pn-logo .brand-logo { height: 34px; }
+.look-skh .pn-scrolled .pn-logo .brand-logo { height: 30px; }
+.look-skh .af-logo.brand-logo { height: 42px; }
+@media (max-width: 600px) { .look-skh .pn-logo .brand-logo, .look-skh .pn-scrolled .pn-logo .brand-logo { height: 27px; } }
