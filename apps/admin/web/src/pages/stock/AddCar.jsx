@@ -6,7 +6,7 @@ import {
 } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { confirmPaid, detailRows, Flags, LookupCost, VehicleDetails } from "../../components/VehicleData.jsx";
-import { todayIso } from "../../format.js";
+import { todayIso, ukDate } from "../../format.js";
 
 const SCHEME_HINT = "Margin: no VAT shown on the purchase. Standard: VAT shown.";
 
@@ -152,8 +152,8 @@ export default function AddCar({ onClose }) {
             <p className="small muted">
               {found.plate_retained && `${found.make_model}: `}
               {[found.fuel, found.engine_cc ? `${found.engine_cc}cc` : null,
-                found.tax_due ? `Tax ${found.tax_status || ""} until ${found.tax_due}` : found.tax_status,
-                found.mot_expiry ? `MOT until ${found.mot_expiry}` : null].filter(Boolean).join(" · ")}
+                found.tax_due ? `Tax ${found.tax_status || ""} until ${ukDate(found.tax_due)}` : found.tax_status,
+                found.mot_expiry ? `MOT until ${ukDate(found.mot_expiry)}` : null].filter(Boolean).join(" · ")}
             </p>
             {found.mileage_warnings?.length > 0 && (
               <Alert tone="warning" title="Check the mileage before you buy">

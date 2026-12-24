@@ -47,7 +47,7 @@ export function detailRows(d) {
     ...row("variant", "Version"),
     ...row("gearbox", "Gearbox", (v) => (has("gears") ? `${v}, ${d.gears} gears` : v)),
     ...row("drive", "Driven wheels"), ...row("body", "Body"), ...row("doors", "Doors"), ...row("seats", "Seats"),
-    ...row("engine_cc", "Engine", (v) => `${v}cc`), ...row("power_bhp", "Power", (v) => `${v} bhp`),
+    ...row("power_bhp", "Power", (v) => `${v} bhp`),
     ...row("mpg", "MPG, combined"), ...row("co2", "CO2", (v) => `${v} g/km`), ...row("euro", "Euro standard"),
     ...row("ev_range", "Electric range", (v) => `${v} miles`),
     ...row("battery_kwh", "Battery", (v) => `${v} kWh`),

@@ -279,8 +279,8 @@ def mileage_warnings(tests: list[dict]) -> list[str]:
         if t.get("miles") is None:
             continue
         if last and t["miles"] < last["miles"]:
-            out.append(f"Mileage went down from {last['miles']:,} ({last['date']}) to "
-                       f"{t['miles']:,} ({t['date']}).")
+            out.append(f"Mileage went down from {last['miles']:,} ({facts.uk(last['date'])}) to "
+                       f"{t['miles']:,} ({facts.uk(t['date'])}).")
         last = t
     return out
 
@@ -674,7 +674,7 @@ def buying_check(reg: str, mileage) -> dict:
     lose the other; what wasn't checked is named."""
     vrm = _vdg_reg(reg)
     out = {"reg": vrm, "check": None, "valuation": None, "flags": [], "not_checked": []}
-    bills = []
+    bills, reasons = [], []
     try:
         check = vdg_vehicle_check(vrm)
         out["check"] = check
@@ -684,6 +684,7 @@ def buying_check(reg: str, mileage) -> dict:
         out["not_checked"] += check["errors"]
     except LookupFailed as e:
         out["not_checked"].append(f"Car details: {e}")
+        reasons.append(str(e))
     if out["check"] and out["check"]["plate_retained"]:
         out["not_checked"].append("Value: not looked up, as the plate isn't on this car.")
     else:
@@ -692,8 +693,9 @@ def buying_check(reg: str, mileage) -> dict:
             bills.append(out["valuation"]["billing"])
         except LookupFailed as e:
             out["not_checked"].append(f"Value: {e}")
+            reasons.append(str(e))
     if not bills:
-        raise LookupFailed(" ".join(out["not_checked"]))
+        raise LookupFailed(" ".join(dict.fromkeys(reasons)))  # the same reason twice is said once
     out["not_checked"].append("Finance, write-off and stolen: run the full history check before you pay.")
     out["flags"].sort(key=lambda f: f["level"] != "red")
     out["billing"] = _merge_bills(bills)

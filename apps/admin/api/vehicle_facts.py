@@ -168,7 +168,7 @@ def _flag(level: str, text: str) -> dict:
     return {"level": level, "text": text}
 
 
-def _uk(iso_day) -> str:
+def uk(iso_day) -> str:
     d = day(iso_day)
     return f"{d[8:]}/{d[5:7]}/{d[:4]}" if d else ""
 
@@ -182,17 +182,17 @@ def record_flags(results: dict, today: date | None = None) -> list[dict]:
     st, hist = node(v, "VehicleStatus") or {}, node(v, "VehicleHistory") or {}
     out = []
     if st.get("IsScrapped") and not st.get("IsUnscrapped"):
-        out.append(_flag("red", f"Recorded as scrapped {_uk(st.get('DateScrapped'))}".strip() + "."))
+        out.append(_flag("red", f"Recorded as scrapped {uk(st.get('DateScrapped'))}".strip() + "."))
     elif st.get("IsUnscrapped"):
         out.append(_flag("red", "Was recorded as scrapped, then put back on the road."))
     if st.get("CertificateOfDestructionIssued"):
         out.append(_flag("red", "A certificate of destruction was issued."))
     if st.get("IsExported"):
-        out.append(_flag("red", f"Recorded as exported {_uk(st.get('DateExported'))}".strip() + "."))
+        out.append(_flag("red", f"Recorded as exported {uk(st.get('DateExported'))}".strip() + "."))
     if st.get("IsImported") or st.get("IsImportedFromOutsideEu") or st.get("IsImportedFromNi"):
         where = " from outside the EU" if st.get("IsImportedFromOutsideEu") else \
             " from Northern Ireland" if st.get("IsImportedFromNi") else ""
-        out.append(_flag("amber", f"Imported{where} {_uk(st.get('DateImported'))}".strip()
+        out.append(_flag("amber", f"Imported{where} {uk(st.get('DateImported'))}".strip()
                          + ". Check the spec, the speedometer and the insurance price."))
     if node(v, "VehicleIdentification", "VehicleUsedBeforeFirstRegistration"):
         out.append(_flag("amber", "Used before it was first registered."))
@@ -219,7 +219,7 @@ def record_flags(results: dict, today: date | None = None) -> list[dict]:
     if len(recent) >= 2:
         out.append(_flag("amber", f"Changed keeper {len(recent)} times in the last year."))
     elif starts and starts[-1] >= (today - timedelta(days=90)).isoformat():
-        out.append(_flag("amber", f"The current keeper has only had it since {_uk(starts[-1])}."))
+        out.append(_flag("amber", f"The current keeper has only had it since {uk(starts[-1])}."))
     return out
 
 
@@ -239,12 +239,12 @@ def mot_flags(check: dict, mileage=None, today: date | None = None) -> list[dict
     typed = number(mileage)
     if typed is not None and last and typed < last["miles"]:
         out.append(_flag("red", f"The mileage given ({typed:,}) is lower than at the last MOT "
-                         f"({last['miles']:,} on {_uk(last['date'])})."))
+                         f"({last['miles']:,} on {uk(last['date'])})."))
     tests = check.get("mileage_history") or []
     if tests and tests[-1]["result"] != "PASSED":
-        out.append(_flag("red", f"Failed its last MOT on {_uk(tests[-1]['date'])} with no pass since."))
+        out.append(_flag("red", f"Failed its last MOT on {uk(tests[-1]['date'])} with no pass since."))
     elif check.get("mot_expiry") and check["mot_expiry"] < today.isoformat():
-        out.append(_flag("amber", f"MOT ran out on {_uk(check['mot_expiry'])}."))
+        out.append(_flag("amber", f"MOT ran out on {uk(check['mot_expiry'])}."))
     return out
 
 
@@ -271,7 +271,7 @@ def history_parts(results: dict) -> dict:
     if isinstance(rows, list):
         recs = [{"title": r.get("FinanceCompany") or "Finance company not named",
                  "lines": [x for x in (r.get("AgreementType"),
-                                       f"Started {_uk(r.get('AgreementDate'))}" if day(r.get("AgreementDate")) else None,
+                                       f"Started {uk(r.get('AgreementDate'))}" if day(r.get("AgreementDate")) else None,
                                        f"{r['AgreementTerm']} months" if r.get("AgreementTerm") else None,
                                        f"Agreement {r['AgreementNumber']}" if r.get("AgreementNumber") else None,
                                        f"Call {r['ContactNumber']}" if r.get("ContactNumber") else None) if x]}
@@ -286,9 +286,9 @@ def history_parts(results: dict) -> dict:
     if isinstance(rows, list):
         recs = [{"title": f"Category {r['Category']}" if r.get("Category") else "Category not given",
                  "lines": [x for x in (r.get("LossType"),
-                                       f"Loss {_uk(r.get('LossDate'))}" if day(r.get("LossDate")) else None,
+                                       f"Loss {uk(r.get('LossDate'))}" if day(r.get("LossDate")) else None,
                                        r.get("InsurerName"), r.get("Status"),
-                                       f"Removed from the register {_uk(r.get('DateRemoved'))}"
+                                       f"Removed from the register {uk(r.get('DateRemoved'))}"
                                        if day(r.get("DateRemoved")) else None) if x]}
                 for r in rows if isinstance(r, dict)]
         out["writeoff"] = _part("found", "Recorded as an insurance write-off. You must tell a buyer.", recs) \
@@ -300,7 +300,7 @@ def history_parts(results: dict) -> dict:
     if pnc and pnc.get("IsStolen") is True:
         out["stolen"] = _part("found", "Recorded as stolen. Don't buy it.", [{
             "title": pnc.get("CurrentStatusOnRecord") or "Stolen",
-            "lines": [x for x in (f"Reported {_uk(pnc.get('DateReportedStolen'))}"
+            "lines": [x for x in (f"Reported {uk(pnc.get('DateReportedStolen'))}"
                                   if day(pnc.get("DateReportedStolen")) else None, pnc.get("PoliceForceName")) if x]}])
     elif pnc and pnc.get("IsStolen") is False:
         out["stolen"] = _part("clear", "Not recorded as stolen.")
@@ -312,12 +312,12 @@ def history_parts(results: dict) -> dict:
         rows = [r for r in mil.get("MileageResultList") or [] if isinstance(r, dict)]
         rows.sort(key=lambda r: str(r.get("DateRecorded") or ""))
         odd = [{"title": f"{number(r.get('Mileage')) or 0:,} miles",
-                "lines": [x for x in (_uk(r.get("DateRecorded")), r.get("DataSource")) if x]}
+                "lines": [x for x in (uk(r.get("DateRecorded")), r.get("DataSource")) if x]}
                for r in rows if r.get("InSequence") is False]
         if mil["MileageAnomalyDetected"] or odd:
             out["mileage"] = _part("found", "A mileage reading doesn't fit the others.", odd)
         else:
-            out["mileage"] = _part("clear", f"No odd readings in {len(rows)} records." if rows
+            out["mileage"] = _part("clear", f"No odd readings in {len(rows)} record{'s' if len(rows) != 1 else ''}." if rows
                                    else "No odd readings recorded.")
     else:
         out["mileage"] = _missing(results, "MileageCheckDetails")
