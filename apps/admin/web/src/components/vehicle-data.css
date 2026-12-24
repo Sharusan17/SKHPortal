@@ -34,3 +34,8 @@
 .vd-address .vd-head .input { flex: 1 1 110px; min-width: 0; width: auto; }
 .vd-address select { width: 100%; min-width: 0; }
 .dk-sinv-form .vd-head .btn { background: var(--surface); }
+.vd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vd-chips > span { flex-basis: 100%; }
+.vd-chip { border: 1px solid var(--border, #d0d5dd); background: transparent; border-radius: 999px; padding: 4px 10px;
+  font: inherit; font-size: 13px; cursor: pointer; color: inherit; }
+.vd-chip.on { background: var(--accent-soft, #e6f6f8); border-color: var(--accent, #0ea5b7); }

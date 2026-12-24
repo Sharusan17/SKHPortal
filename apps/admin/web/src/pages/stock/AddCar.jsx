@@ -27,6 +27,56 @@ const takeHandoff = () => {
   }
 };
 
+// Today's value: for the dealer only, never saved or sent to the website.
+function FoundValue({ v, atMot }) {
+  return (
+    <div className="stack-sm">
+      <b>Value at {Number(v.mileage).toLocaleString("en-GB")} miles{atMot && ", from the last MOT"}</b>
+      <dl className="vd-details">
+        {v.values.map((x) => <div key={x.key}><dt>{x.label}</dt><dd>£{x.value.toLocaleString("en-GB")}</dd></div>)}
+      </dl>
+      <p className="small muted">
+        A guide for you only. It isn't saved or shown on the website.
+        {atMot && " For a closer value, type today's mileage and press the button again. Only the value is charged again."}
+      </p>
+    </div>
+  );
+}
+
+const DRAFT = [["fuel", "Fuel"], ["gearbox", "Gearbox"], ["body", "Body"], ["engine_cc", "Engine", (x) => `${x}cc`],
+  ["mpg", "MPG"], ["seats", "Seats"]];
+
+// What goes into the car's website draft. It's never published from here.
+function DraftParts({ found, draft, setDraft, ticks, setTicks }) {
+  const l = found.listing || {};
+  const parts = DRAFT.filter(([k]) => l[k]).map(([k, label, show]) => `${label} ${show ? show(l[k]) : l[k]}`);
+  const { standard = [], optional = [] } = found.spec || {};
+  if (!parts.length && !standard.length && !optional.length) return null;
+  const chip = (it) => (
+    <button key={it.key} type="button" title={it.source} aria-pressed={ticks.includes(it.key)}
+      className={"vd-chip" + (ticks.includes(it.key) ? " on" : "")}
+      onClick={() => setTicks((t) => (t.includes(it.key) ? t.filter((k) => k !== it.key) : [...t, it.key]))}>
+      {ticks.includes(it.key) ? "✓ " : "+ "}{it.label}
+    </button>
+  );
+  return (
+    <div className="stack-sm">
+      <Toggle checked={draft} onChange={setDraft} label="Fill in the website draft too" />
+      {draft && (
+        <>
+          {parts.length > 0 && <p className="small">{parts.join(", ")}</p>}
+          {standard.length > 0 && <div className="vd-chips"><span className="small muted">Standard on this model</span>{standard.map(chip)}</div>}
+          {optional.length > 0 && <div className="vd-chips"><span className="small muted">Extras: tick if it has them</span>{optional.map(chip)}</div>}
+          <p className="small muted">
+            {(standard.length > 0 || optional.length > 0) && "Features are for the model, not this exact car: untick any it doesn't have. "}
+            Nothing goes live until you publish it on the Website tab.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 // Add-a-car form, opened from the page header. Line fields give the reference look.
 export default function AddCar({ onClose }) {
   const { meta, refresh, isAdmin } = useApp();
@@ -50,17 +100,26 @@ export default function AddCar({ onClose }) {
   const [looking, setLooking] = useState(false);
   const [found, setFound] = useState(null);
   const [keep, setKeep] = useState(true); // save the found details with the car
+  const [draft, setDraft] = useState(true); // and fill in its website draft
+  const [ticks, setTicks] = useState([]); // website features for the draft
   // Vehicle Data Global (paid, one lookup) when its key is set, otherwise the free DVLA and DVSA.
   const paidLookUp = !!meta.lookups?.vdg;
+  // Admins get it all in one go: details, MOT, features and value.
+  const all = paidLookUp && isAdmin;
+  const price = meta.lookups?.vdg_prices?.[all ? "everything" : "check"];
   const canLookUp = paidLookUp || (meta.lookups && (meta.lookups.dvla || meta.lookups.mot));
 
   // Fill the form from the reg; anything already typed is kept.
   const lookUp = async () => {
-    if (paidLookUp && !confirmPaid(`Look up ${car.reg.trim().toUpperCase()}?`, meta.lookups?.vdg_prices?.check)) return;
+    const reg = car.reg.trim().toUpperCase();
+    const what = all ? `Get everything for ${reg}: details, MOT history, features and value?` : `Look up ${reg}?`;
+    if (paidLookUp && !confirmPaid(what, price)) return;
     setLooking(true);
     try {
-      const r = await api.get("/admin/api/vehicle-lookup", { reg: car.reg });
+      const r = await api.get(`/admin/api/vehicle-${all ? "everything" : "lookup"}`,
+        all ? { reg: car.reg, mileage: car.mileage } : { reg: car.reg });
       setFound(r);
+      setTicks((r.spec?.standard || []).map((x) => x.key));
       if (r.plate_retained) return; // another car's details: show the warning, fill nothing in
       setCar((c) => ({
         ...c, reg: r.reg || c.reg, makeModel: c.makeModel || r.make_model || "",
@@ -94,6 +153,10 @@ export default function AddCar({ onClose }) {
           await api.put(`/admin/api/cars/${res.id}/vehicle-details`, found.details)
             .catch((e) => toast("error", `The car was added, but its details weren't saved: ${e.message}`));
         }
+        if (all && draft && (Object.keys(found.listing || {}).length || ticks.length)) {
+          await api.patch(`/admin/api/dealer/listings/${res.id}`, { ...found.listing, features: ticks })
+            .catch((e) => toast("error", `The car was added, but its website draft wasn't filled in: ${e.message}`));
+        }
       }
       setFound(null);
       setCar(blankCar(today, schemes[0]));
@@ -108,8 +171,10 @@ export default function AddCar({ onClose }) {
         <div className="grid-2">
           <Field variant="line" label="Reg" trailing={canLookUp ? (
             <Button size="sm" icon={Search} busy={looking} disabled={!car.reg.trim()} onClick={lookUp}
-              title={paidLookUp ? `Vehicle Data Global, ${meta.lookups?.vdg_prices?.check || "paid"}` : "Free DVLA and MOT lookup"}>Look up</Button>
-          ) : null}>
+              title={paidLookUp ? `Vehicle Data Global, ${price || "paid"}` : "Free DVLA and MOT lookup"}>
+              {all ? "Get everything" : "Look up"}
+            </Button>
+          ) : null} hint={all ? `Details, MOT, features and value, ${price}` : undefined}>
             <Input value={car.reg} onChange={set("reg")} />
           </Field>
           <Field variant="line" label="Make / model">
@@ -169,6 +234,10 @@ export default function AddCar({ onClose }) {
                 <VehicleDetails details={found.details} />
                 {isAdmin && <Toggle checked={keep} onChange={setKeep} label="Save these details with the car" />}
               </>
+            )}
+            {found.valuation && <FoundValue v={found.valuation} atMot={found.valued_at_mot} />}
+            {all && !found.plate_retained && (
+              <DraftParts found={found} draft={draft} setDraft={setDraft} ticks={ticks} setTicks={setTicks} />
             )}
             {found.errors?.length > 0 && <p className="small muted">{found.errors.join(" ")}</p>}
             <LookupCost billing={found.billing} />

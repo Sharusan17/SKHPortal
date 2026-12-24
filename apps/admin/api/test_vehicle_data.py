@@ -301,6 +301,60 @@ def test_advert_suggestions_from_a_reg_check(vdg):
     assert listings.suggestions(None) == {} and listings.suggestions({"seats": "lots"}) == {}
 
 
+def test_everything_from_one_reg(vdg):
+    r = lk.everything("ab12 cde", "42,000")
+    assert sorted(vdg.packages) == ["MotHistoryDetails", "SpecAndOptionsDetails", "ValuationDetails", "VehicleDetails"]
+    assert r["make_model"] and r["spec"]["standard"] and r["valuation"]["values"] and r["errors"] == []
+    assert r["billing"]["cost"] == pytest.approx(0.61) and not r["valued_at_mot"]
+    paid = len(vdg.seen)
+    assert lk.everything("AB12CDE", "42000")["billing"]["cached"] and len(vdg.seen) == paid
+
+
+def test_everything_uses_the_mot_mileage_when_none_is_typed(vdg):
+    r = lk.everything("AB12CDE")
+    assert r["valued_at_mot"] and [p["Mileage"] for p in vdg.seen if "Mileage" in p] == [41000]
+    vdg.replies["MotHistoryDetails"] = sample.error(2)
+    lk._vdg_cache.clear()
+    r = lk.everything("AB12CDE")
+    assert r["valuation"] is None and any("type the mileage" in e for e in r["errors"])
+
+
+def test_everything_stops_at_a_plate_on_retention(vdg):
+    vdg.replies["VehicleDetails"] = {**sample.CHECK, "ResponseInformation": {"StatusCode": 21}}
+    r = lk.everything("AB12CDE", 42000)
+    assert r["plate_retained"] and vdg.packages == ["VehicleDetails"]
+
+
+def test_everything_keeps_what_worked(vdg):
+    vdg.replies["ValuationDetails"] = sample.error(3)
+    r = lk.everything("AB12CDE", 42000)
+    assert r["spec"] and r["details"] and r["valuation"] is None
+    assert any(e.startswith("Value: ") and "Top up" in e for e in r["errors"])
+
+
+def test_everything_is_for_admins():
+    assert users.decide({"role": "user"}, "GET", "/api/vehicle-everything", {})[0] == "deny"
+    assert users.decide({"role": "user"}, "GET", "/api/dealer/service-invoices/car", {})[0] == "allow"
+
+
+def test_the_extra_details(vdg):
+    body = changed(sample.CHECK, "ModelDetails", "Dimensions", value={"LengthMm": 4343, "WidthMm": 1816, "HeightMm": 1425})
+    model = body["Results"]["ModelDetails"]
+    model["Weights"] = {"KerbWeightKg": 1395}
+    model["Performance"].update({"Torque": {"Nm": 250}, "Statistics": {"ZeroToSixtyMph": 8.2, "MaxSpeedMph": 139}})
+    model["Powertrain"]["EvDetails"] = {"TechnicalDetails": {"ChargePortDetailsList": [
+        {"MaxChargePowerKw": 11, "ChargeTimes": {"AverageChargeTimes10To80Percent": [{"TimeInMinutes": 409}]}},
+        {"MaxChargePowerKw": 250, "ChargeTimes": {"AverageChargeTimes10To80Percent": [
+            {"TimeInMinutes": 140}, {"TimeInMinutes": 28}]}}]}}
+    body["Results"]["VehicleDetails"]["DvlaTechnicalDetails"]["MaxPermissibleBrakedTrailerMassKg"] = 1500
+    d = facts.details(body["Results"])
+    assert {k: d[k] for k in ("keepers", "zero_sixty", "top_speed", "torque_nm", "length_mm", "weight_kg", "tow_kg",
+                              "charge_kw", "charge_minutes")} == {
+        "keepers": 1, "zero_sixty": 8.2, "top_speed": 139, "torque_nm": 250, "length_mm": 4343, "weight_kg": 1395,
+        "tow_kg": 1500, "charge_kw": 250, "charge_minutes": 28}
+    assert set(d) <= set(facts.DETAIL_KEYS) and facts.clean_details(d) == d
+
+
 def test_only_known_details_are_saved():
     assert facts.clean_details({"gearbox": " Manual ", "co2": 0, "vin": "X", "mpg": None, "body": ["x"]}) == \
         {"gearbox": "Manual", "co2": 0}
