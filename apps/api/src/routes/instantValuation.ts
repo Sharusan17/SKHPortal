@@ -72,6 +72,7 @@ export function offerFrom(body: unknown, figure: string, less: number): number |
 
 const OK_CODES = [0, 1, 21, 24, 25]; // there may be a price, perhaps with a warning
 const NONE_CODES = [2, 14, 26]; // nothing on record for this reg (same lists as the dealer kit)
+const RETAINED = 21; // the plate is on retention: the details are for the last car that wore it
 export const NO_PAYMENT = 3; // the account is out of credit
 
 /**
@@ -89,8 +90,13 @@ export function readReply(status: number, body: unknown, figure: string, less: n
   if (main !== null && NONE_CODES.includes(main)) return { kind: "none" };
   if (main !== null && !OK_CODES.includes(main)) return { kind: "failed", code: main };
   if (status < 200 || status >= 300) return { kind: "failed", code: main };
+  const results = find(body, "Results");
+  // Never offer money for what may be another car: the team values this one. The warning may sit on the
+  // reply or on only one of its documents.
+  const docs = results && typeof results === "object" ? Object.values(results) : [];
+  if (main === RETAINED || docs.some((d) => code(d) === RETAINED)) return { kind: "none" };
   // the reply can be fine while the valuation inside it failed
-  const doc = find(find(body, "Results"), "ValuationDetails");
+  const doc = find(results, "ValuationDetails");
   const inner = code(doc);
   if (inner !== null && NONE_CODES.includes(inner)) return { kind: "none" };
   if (!doc || (inner !== null && !OK_CODES.includes(inner))) return { kind: "failed", code: inner };

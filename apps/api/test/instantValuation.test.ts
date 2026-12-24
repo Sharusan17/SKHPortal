@@ -48,6 +48,14 @@ test("a payment failure is tried again, and doesn't use up the day's lookups", a
   assert.equal(calls, 6, "a real price is remembered");
 });
 
+test("a plate on retention gets no price, and is only paid for once", async () => {
+  process.env.INSTANT_VALUE_DAILY_CAP = "4";
+  next = { status: 200, body: { ...GOOD, ResponseInformation: { StatusCode: 21 } } };
+  const start = calls;
+  for (let i = 0; i < 2; i++) assert.deepEqual(await ask("RT11AAA", "r"), [404, { error: "no_value" }]);
+  assert.equal(calls, start + 1);
+});
+
 test("a real 'no value' is remembered, and the daily cap still holds", async () => {
   next = { status: 200, body: reply(2) };
   const start = calls;
@@ -56,7 +64,7 @@ test("a real 'no value' is remembered, and the daily cap still holds", async () 
   assert.equal(calls, start + 1);
   next = { status: 200, body: "not json" };
   assert.equal((await ask("EF12AAA", "d"))[0], 502);
-  assert.equal((await ask("EF12AAA", "d"))[0], 429, "three lookups used: the cap");
+  assert.equal((await ask("EF12AAA", "d"))[0], 429, "four lookups used: the cap");
 });
 
 test("what each reply means", () => {
@@ -68,5 +76,7 @@ test("what each reply means", () => {
   assert.equal(kind(200, reply(0, {})), "failed");
   assert.equal(kind(200, valued(null, 10)), "failed"); // the supplier behind the valuation is down
   assert.equal(kind(200, valued({ PartExchange: 0 })), "none");
+  assert.equal(kind(200, valued({ PartExchange: 9876 }, 21)), "none"); // retention, on the document only
+  assert.equal(kind(200, valued({ PartExchange: 9876 }, 24)), "offer"); // a milder warning still gets a price
   assert.equal(kind(200, GOOD), "offer");
 });
