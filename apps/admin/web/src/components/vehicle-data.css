@@ -30,3 +30,7 @@
 .vd-most > b { font-size: 20px; font-weight: 600; }
 .vd-more summary { cursor: pointer; font-size: 14px; font-weight: 500; padding: 4px 0; }
 .vd-more[open] summary { margin-bottom: 8px; }
+.vd-address { display: grid; gap: 8px; min-width: 0; }
+.vd-address .vd-head .input { flex: 1 1 110px; min-width: 0; width: auto; }
+.vd-address select { width: 100%; min-width: 0; }
+.dk-sinv-form .vd-head .btn { background: var(--surface); }

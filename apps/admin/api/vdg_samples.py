@@ -99,8 +99,39 @@ BAD_HISTORY = reply({
          "AgreementDate": "2024-02-01T00:00:00", "AgreementNumber": "T-1", "ContactNumber": "0000"}]},
     "MileageCheckDetails": {"StatusCode": 2, "StatusMessage": "NoResultsFound"}}, code=1, cost=2, balance=3.1)
 
+def _axle(size, psi):
+    return {"Tyre": {"SizeDescription": size, "LoadIndex": 91, "SpeedIndex": "W", "IsRunFlat": False, "Pressure": {
+                "TyrePressure": {"Bar": round(psi / 14.5, 1), "Psi": psi},
+                "TyrePressureLaden": {"Bar": 2.9, "Psi": 42}}},
+            "Rim": {"SizeDescription": "7.5J x 17", "OffsetMm": 51}}
+
+
+def _fit(size, standard):
+    return {"Vehicle": {"ModelName": "A3", "Year": 2020}, "IsStandardFitmentForVehicle": standard,
+            "Front": _axle(size, 36), "Rear": _axle(size, 33), "Hub": {"CenterBoreMm": 57.1, "Pcd": "5x112"},
+            "Fixing": {"ThreadType": "M14 x 1.5", "HeadSizeMm": 17, "BoltLengthMm": 27, "TorqueNm": 120}}
+
+
+TYRES = reply({"TyreDetails": {**OK, "TyreDetailsList": [_fit("225/40 R18", False), _fit("225/45 R17", True)]}}, cost=0.09)
+BATTERY = reply({"BatteryDetails": {**OK, "StarterBatteryList": [
+    {"BatteryCode": "027 AGM", "StartStopCompatible": True, "Make": "AUDI", "Model": "A3", "StartYear": 2020,
+     "EndYear": None},
+    {"BatteryCode": "096", "StartStopCompatible": False, "Make": "AUDI", "Model": "A3", "StartYear": 2020,
+     "EndYear": 2024}]}}, cost=0.05)
+
+
+def _address(premises, organisation=None):
+    return {"Udprn": 1, "SummaryAddress": f"{premises} Sample Street, Sampletown", "FormattedAddressLines": {
+        "Organisation": organisation, "Premises": premises, "Street": "Sample Street", "Locality": "",
+        "PostTown": "SAMPLETOWN", "County": None, "Postcode": "ZZ1 1ZZ"}}
+
+
+ADDRESSES = reply({"AddressDetails": {**OK, "Postcode": "ZZ1 1ZZ", "AddressList": [
+    _address("1"), _address("2", "Sample Garage Ltd")], "LicenseNotice": "PAF"}}, cost=0.04)
+
 PACKAGES = {"VehicleDetails": CHECK, "MotHistoryDetails": MOT_REPLY, "SpecAndOptionsDetails": SPEC,
-            "ValuationDetails": VALUATION, "VDICheck": HISTORY}
+            "ValuationDetails": VALUATION, "VDICheck": HISTORY, "TyreDetails": TYRES, "BatteryDetails": BATTERY,
+            "AddressDetails": ADDRESSES}
 
 
 def error(code, message="Error"):

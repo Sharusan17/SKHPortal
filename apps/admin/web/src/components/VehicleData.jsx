@@ -235,3 +235,97 @@ export function BuyingCheck({ reg, mileage, target, mostToPay, onUse }) {
     </div>
   );
 }
+
+const pressure = (p) => (p ? [p.psi && `${p.psi} psi`, p.bar && `${p.bar} bar`].filter(Boolean).join(" / ") : "Not given");
+const axleRows = (name, a) => (a ? [
+  [`${name} tyre`, [a.size, a.rating, a.run_flat && "run flat"].filter(Boolean).join(" ")],
+  [`${name} pressure`, pressure(a.pressure)],
+  ...(a.laden ? [[`${name} pressure, fully loaded`, pressure(a.laden)]] : []),
+] : []);
+
+// For the workshop: tyre sizes, pressures and wheel torque, and the starter battery, from the reg.
+export function WorkshopLookup({ reg }) {
+  const { meta, isAdmin } = useApp();
+  const [tyres, getTyres] = usePaidLookup("/admin/api/vehicle-tyres", { reg }, plate(reg));
+  const [battery, getBattery] = usePaidLookup("/admin/api/vehicle-battery", { reg }, plate(reg));
+  if (!meta.lookups?.vdg || !isAdmin) return null;
+  const prices = meta.lookups.vdg_prices || {};
+  return (
+    <div className="stack-sm">
+      <div className="vd-head">
+        <Button size="sm" type="button" busy={tyres.busy} disabled={!plate(reg)}
+          onClick={() => { if (confirmPaid(`Look up tyres and torque for ${plate(reg)}?`, prices.tyres)) getTyres(); }}>
+          Tyres and torque
+        </Button>
+        <Button size="sm" type="button" busy={battery.busy} disabled={!plate(reg)}
+          onClick={() => { if (confirmPaid(`Look up the battery for ${plate(reg)}?`, prices.battery)) getBattery(); }}>
+          Battery
+        </Button>
+        <span className="small muted">{plate(reg) ? "Paid lookups. Not printed on the invoice." : "Add the reg to look these up"}</span>
+      </div>
+      {tyres.error && <Alert tone="error">{tyres.error}</Alert>}
+      {tyres.result && (
+        <>
+          {tyres.result.warning && <Alert tone="warning">{tyres.result.warning}</Alert>}
+          {tyres.result.fits.map((f, i) => (
+            <details key={i} className="vd-more" open={i === 0}>
+              <summary>{(f.front || f.rear).size}{f.standard && " (standard)"}</summary>
+              <dl className="vd-details">
+                {[...axleRows("Front", f.front), ...axleRows("Rear", f.rear),
+                  ["Wheel torque", f.torque_nm ? `${f.torque_nm} Nm` : "Not given"],
+                  ...(f.head_mm ? [["Socket", `${f.head_mm} mm`]] : []), ...(f.thread ? [["Thread", f.thread]] : []),
+                ].map(([label, v]) => <div key={label}><dt>{label}</dt><dd>{v}</dd></div>)}
+              </dl>
+            </details>
+          ))}
+          <p className="small muted">Listed for the model. Check the size on the tyre and the car&apos;s own pressure label.</p>
+          <LookupCost billing={tyres.result.billing} />
+        </>
+      )}
+      {battery.error && <Alert tone="error">{battery.error}</Alert>}
+      {battery.result && (
+        <>
+          {battery.result.warning && <Alert tone="warning">{battery.result.warning}</Alert>}
+          <dl className="vd-details">
+            {battery.result.batteries.map((b, i) => (
+              <div key={i}><dt>{b.fits || "Battery"}</dt>
+                <dd>{b.code}{b.start_stop === true && ", for stop-start"}{b.start_stop === false && ", not for stop-start"}</dd></div>
+            ))}
+          </dl>
+          <LookupCost billing={battery.result.billing} />
+        </>
+      )}
+    </div>
+  );
+}
+
+// Postcode in, pick an address; onPick gets its lines.
+export function AddressFinder({ onPick }) {
+  const { meta, isAdmin } = useApp();
+  const [postcode, setPostcode] = useState("");
+  const pc = plate(postcode);
+  const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/address-lookup", { postcode }, pc);
+  if (!meta.lookups?.vdg || !isAdmin) return null;
+  const run = () => { if (pc && confirmPaid(`Find addresses at ${pc}?`, meta.lookups.vdg_prices?.address)) lookUp(); };
+  return (
+    <div className="vd-address">
+      <div className="vd-head">
+        <input className="input" value={postcode} placeholder="Postcode" aria-label="Postcode to find an address"
+          autoComplete="off" onChange={(e) => setPostcode(e.target.value.toUpperCase())}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); run(); } }} />
+        <Button size="sm" type="button" busy={busy} disabled={!pc} onClick={run}>Find address</Button>
+      </div>
+      {error && <p className="small" role="alert" style={{ color: "var(--red)", margin: 0 }}>{error}</p>}
+      {result && (
+        <>
+          <select className="input" aria-label="Pick the address" defaultValue=""
+            onChange={(e) => { if (e.target.value !== "") onPick(result.addresses[Number(e.target.value)].lines); }}>
+            <option value="" disabled>{`Pick from ${result.addresses.length} address${result.addresses.length === 1 ? "" : "es"}`}</option>
+            {result.addresses.map((a, i) => <option key={i} value={i}>{a.label}</option>)}
+          </select>
+          <LookupCost billing={result.billing} />
+        </>
+      )}
+    </div>
+  );
+}

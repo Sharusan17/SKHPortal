@@ -335,6 +335,8 @@ def vehicle_lookup(reg: str) -> dict:
 #             with or offers, not what this exact car has, so the dealer kit only suggests feature ticks.
 #   valuation ValuationDetails: trade, retail, part-ex and private values at a mileage.
 #   history   VDICheck: finance, write-off, stolen and mileage check.
+#   tyres     TyreDetails, battery BatteryDetails: for the workshop.
+#   address   AddressDetails: searched by postcode, not reg.
 # Their terms allow keeping lookup data only until midnight the same day (s.7.1), so replies are cached in
 # memory for the day and never written to the database; what the dealer accepts into a car or listing is
 # the dealer's own record. VIN and engine numbers are never passed on (s.7.3).
@@ -342,9 +344,11 @@ def vehicle_lookup(reg: str) -> dict:
 
 VDG_DEFAULT_URL = "https://uk.api.vehicledataglobal.com/r2/lookup"
 VDG_PACKAGES = {"check": "VehicleDetails", "mot": "MotHistoryDetails", "spec": "SpecAndOptionsDetails",
-                "valuation": "ValuationDetails", "history": "VDICheck"}
+                "valuation": "ValuationDetails", "history": "VDICheck", "tyres": "TyreDetails",
+                "battery": "BatteryDetails", "address": "AddressDetails"}
 VDG_PRICES = {"check": "about 21p + VAT", "spec": "about 20p + VAT", "valuation": "about 20p + VAT",
-              "buying": "about 41p + VAT", "history": "price not set"}
+              "buying": "about 41p + VAT", "history": "price not set",
+              "tyres": "about 9p + VAT", "battery": "price not set", "address": "price not set"}
 
 VDG_OK = (0, 1, 21, 24, 25)  # there may be data, perhaps with a warning
 VDG_EMPTY = (2, 14, 26)      # looked, nothing on record
@@ -701,3 +705,36 @@ def buying_check(reg: str, mileage) -> dict:
     out["flags"].sort(key=lambda f: f["level"] != "red")
     out["billing"] = _merge_bills(bills)
     return out
+
+
+def vdg_tyres(reg: str) -> dict:
+    """Tyre sizes, pressures and wheel torque listed for the model."""
+    vrm = _vdg_reg(reg)
+    reply = _vdg_call("tyres", vrm)
+    fits = facts.tyre_fits(reply["results"])
+    if not fits:
+        raise LookupFailed(f"Vehicle Data Global has no tyre details for {vrm}.")
+    return {"reg": vrm, "fits": fits, "warning": reply["warning"], "billing": _bill(reply)}
+
+
+def vdg_battery(reg: str) -> dict:
+    """The starter batteries listed for the model."""
+    vrm = _vdg_reg(reg)
+    reply = _vdg_call("battery", vrm)
+    batteries = facts.batteries(reply["results"])
+    if not batteries:
+        raise LookupFailed(f"Vehicle Data Global has no battery details for {vrm}.")
+    return {"reg": vrm, "batteries": batteries, "warning": reply["warning"], "billing": _bill(reply)}
+
+
+def vdg_addresses(postcode: str) -> dict:
+    """The addresses at a postcode, each as lines ready for an invoice."""
+    pc = re.sub(r"[^A-Z0-9]", "", str(postcode or "").upper())
+    if not re.fullmatch(r"[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}", pc):
+        raise LookupFailed("Enter a full UK postcode, e.g. UB3 1AA.")
+    pc = f"{pc[:-3]} {pc[-3:]}"
+    reply = _vdg_call("address", pc, by="Postcode")
+    addresses = facts.addresses(reply["results"])
+    if not addresses:
+        raise LookupFailed(f"No addresses found for {pc}.")
+    return {"postcode": pc, "addresses": addresses, "billing": _bill(reply)}

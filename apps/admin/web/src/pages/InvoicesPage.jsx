@@ -9,6 +9,7 @@ import {
   StatCard, useAction, useLoad,
 } from "../components/ui.jsx";
 import { useApp } from "../context.js";
+import { AddressFinder } from "../components/VehicleData.jsx";
 import { navigate } from "../router.js";
 import { money, plural, todayIso, ukDate } from "../format.js";
 import "./invoices/invoices-form.css";
@@ -595,6 +596,7 @@ export default function InvoicesPage() {
           list={prefix === "buyer" ? "saved-buyers" : undefined} autoComplete="off"
           onChange={(e) => onName(e.target.value)} />
       </Field>
+      <AddressFinder onPick={(lines) => setIn(prefix === "buyer" ? "buyer" : "deliver", "address", padAddress(lines))} />
       {party.address.map((line, i) => (
         <Field key={i} variant="line" label={i === 0 ? "Address" : " "}
           error={i === 0 ? errOf(`${prefix}.address`) : undefined}>
