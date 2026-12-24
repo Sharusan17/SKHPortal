@@ -332,3 +332,65 @@ def history_parts(results: dict, mot_warnings: list[str] | None = None) -> dict:
     else:
         out["mileage"] = _missing(results, "MileageCheckDetails")
     return out
+
+
+# ---------------------------------------------------------------- workshop and address helpers
+
+def _pressure(tyre, key: str) -> dict | None:
+    p = node(tyre, "Pressure", key) or {}
+    psi, bar = number(p.get("Psi")), number(p.get("Bar"))
+    return {"psi": psi, "bar": bar} if psi or bar else None
+
+
+def _axle(end) -> dict | None:
+    tyre = node(end, "Tyre") or {}
+    if not tyre.get("SizeDescription"):
+        return None
+    rating = f"{tyre.get('LoadIndex') or ''}{tyre.get('SpeedIndex') or ''}"
+    return {"size": tyre["SizeDescription"], "rating": rating, "run_flat": tyre.get("IsRunFlat") is True,
+            "rim": node(end, "Rim", "SizeDescription") or "", "pressure": _pressure(tyre, "TyrePressure"),
+            "laden": _pressure(tyre, "TyrePressureLaden")}
+
+
+def tyre_fits(results: dict) -> list[dict]:
+    """Each wheel and tyre size listed for the model, the standard one first."""
+    out = []
+    for t in (doc(results, "TyreDetails") or {}).get("TyreDetailsList") or []:
+        front, rear = _axle(node(t, "Front")), _axle(node(t, "Rear"))
+        if not (front or rear):
+            continue
+        fit = {"standard": t.get("IsStandardFitmentForVehicle") is True, "front": front, "rear": rear,
+               "torque_nm": number(node(t, "Fixing", "TorqueNm")) or None,
+               "head_mm": number(node(t, "Fixing", "HeadSizeMm")) or None,
+               "thread": node(t, "Fixing", "ThreadType") or "", "pcd": node(t, "Hub", "Pcd") or ""}
+        if fit not in out:
+            out.append(fit)
+    return sorted(out, key=lambda f: not f["standard"])
+
+
+def batteries(results: dict) -> list[dict]:
+    out = []
+    for b in (doc(results, "BatteryDetails") or {}).get("StarterBatteryList") or []:
+        if isinstance(b, dict) and b.get("BatteryCode"):
+            ss = b.get("StartStopCompatible")
+            years = "-".join(str(y) for y in (b.get("StartYear"), b.get("EndYear")) if y)
+            row = {"code": str(b["BatteryCode"]), "start_stop": ss if isinstance(ss, bool) else None,
+                   "fits": " ".join(str(x) for x in (b.get("Make"), b.get("Model"), years) if x)}
+            if row not in out:
+                out.append(row)
+    return out
+
+
+def addresses(results: dict) -> list[dict]:
+    """[{label, lines}]: the lines go on an invoice, so blanks and repeats are dropped."""
+    d = doc(results, "AddressDetails") or {}
+    out = []
+    for a in d.get("AddressList") or []:
+        f = node(a, "FormattedAddressLines") or {}
+        first = " ".join(x for x in (str(f.get("Premises") or "").strip(), str(f.get("Street") or "").strip()) if x)
+        lines = [str(x).strip() for x in (f.get("Organisation"), first, f.get("Locality"), f.get("PostTown"),
+                                          f.get("County"), f.get("Postcode") or d.get("Postcode")) if str(x or "").strip()]
+        lines = list(dict.fromkeys(lines))
+        if len(lines) > 1:
+            out.append({"label": node(a, "SummaryAddress") or ", ".join(lines), "lines": lines})
+    return out

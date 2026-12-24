@@ -416,8 +416,37 @@ def test_same_day_retest_counts_as_the_latest():
     assert m["tests"][-1]["result"] == "PASSED" and m["advisories"] == ["new"]
 
 
+# ---------------------------------------------------------------- workshop and addresses
+
+def test_tyres(vdg):
+    r = lk.vdg_tyres("AB12CDE")
+    first = r["fits"][0]
+    assert vdg.packages == ["TyreDetails"] and first["standard"] and len(r["fits"]) == 2
+    assert (first["front"]["size"], first["front"]["rating"], first["torque_nm"]) == ("225/45 R17", "91W", 120)
+    assert first["rear"]["pressure"]["psi"] == 33 and first["front"]["laden"] == {"psi": 42, "bar": 2.9}
+
+
+def test_battery(vdg):
+    r = lk.vdg_battery("AB12CDE")
+    assert [(b["code"], b["start_stop"]) for b in r["batteries"]] == [("027 AGM", True), ("096", False)]
+    vdg.replies["BatteryDetails"] = sample.reply({"BatteryDetails": {**sample.OK, "StarterBatteryList": []}})
+    with pytest.raises(lk.LookupFailed, match="no battery"):
+        lk.vdg_battery("AB12CDF")
+
+
+def test_addresses(vdg):
+    r = lk.vdg_addresses("zz11zz")
+    assert vdg.seen[0]["Postcode"] == "ZZ1 1ZZ" and "Vrm" not in vdg.seen[0]
+    assert r["addresses"][0]["lines"] == ["1 Sample Street", "SAMPLETOWN", "ZZ1 1ZZ"]
+    assert r["addresses"][1]["lines"][0] == "Sample Garage Ltd"
+    for bad in ("", "ZZ1", "HELLO", "12345"):
+        with pytest.raises(lk.LookupFailed, match="full UK postcode"):
+            lk.vdg_addresses(bad)
+    assert len(vdg.seen) == 1
+
+
 def test_paid_checks_are_for_admins():
-    for path in ("/api/vehicle-history", "/api/buying-check", "/api/vehicle-valuation", "/api/vehicle-spec"):
+    for path in ("/api/vehicle-tyres", "/api/vehicle-battery", "/api/address-lookup", "/api/vehicle-history", "/api/buying-check", "/api/vehicle-valuation", "/api/vehicle-spec"):
         assert users.decide({"role": "user"}, "GET", path, {})[0] == "deny"
         assert users.decide({"role": "admin"}, "GET", path, {})[0] == "allow"
     assert users.decide({"role": "user"}, "PUT", "/api/cars/1/vehicle-details", {})[0] == "deny"

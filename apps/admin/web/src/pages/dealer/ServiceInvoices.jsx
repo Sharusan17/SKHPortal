@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Ban, Banknote, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Alert, Badge, Button, Empty, Field, Input, MoneyInput, Segmented, Select, useAction, useLoad } from "../../components/ui.jsx";
 import { api } from "../../api.js";
+import { AddressFinder, WorkshopLookup } from "../../components/VehicleData.jsx";
 import { money, shortDate, todayIso } from "../../format.js";
 
 // Service and MOT invoices: the list, and the form to make or change one.
@@ -114,6 +115,7 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
         <Field label="Phone"><Input type="tel" value={f.customer_phone} onChange={set("customer_phone")} /></Field>
         <Field label="Email"><Input type="email" value={f.customer_email} onChange={set("customer_email")} /></Field>
         <Field label="Address"><textarea className="input" rows={2} value={f.customer_address} onChange={set("customer_address")} /></Field>
+        <AddressFinder onPick={(lines) => setF((x) => ({ ...x, customer_address: lines.join("\n") }))} />
         <Field label="Customer ref" hint="Optional"><Input value={f.customer_ref} onChange={set("customer_ref")} /></Field>
         <Field label="Job sheet no" hint="Optional"><Input value={f.job_no} onChange={set("job_no")} /></Field>
       </div>
@@ -125,6 +127,7 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
         <Field label="Chassis no (VIN)" hint="Optional"><Input value={f.vin} onChange={set("vin")} style={{ textTransform: "uppercase" }} /></Field>
         <Field label="Engine no" hint="Optional"><Input value={f.engine_no} onChange={set("engine_no")} style={{ textTransform: "uppercase" }} /></Field>
       </div>
+      <WorkshopLookup reg={f.reg} />
       <div className="dk-sinv-sub">Work carried out</div>
 
       <div className="dk-sinv-lines">

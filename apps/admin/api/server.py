@@ -833,6 +833,27 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         except lookups.LookupFailed as e:
             bad(str(e))
 
+    @app.get("/api/vehicle-tyres")
+    def vehicle_tyres(reg: str):
+        try:
+            return jsonable_encoder(lookups.vdg_tyres(reg))
+        except lookups.LookupFailed as e:
+            bad(str(e))
+
+    @app.get("/api/vehicle-battery")
+    def vehicle_battery(reg: str):
+        try:
+            return jsonable_encoder(lookups.vdg_battery(reg))
+        except lookups.LookupFailed as e:
+            bad(str(e))
+
+    @app.get("/api/address-lookup")
+    def address_lookup(postcode: str):
+        try:
+            return jsonable_encoder(lookups.vdg_addresses(postcode))
+        except lookups.LookupFailed as e:
+            bad(str(e))
+
     @app.put("/api/cars/{car_id}/vehicle-details")
     def save_vehicle_details(car_id: int, body: dict, conn=Depends(db)):
         try:
