@@ -254,16 +254,21 @@ export function CarFromReg({ reg, makeModel, onFill }) {
   const key = plate(reg);
   const latest = useRef({});
   latest.current = { key, makeModel, onFill };
+  const filled = useRef(""); // what we put in the box, so it goes when the reg changes
+  const fill = (v) => { filled.current = v; latest.current.onFill(v); };
   useEffect(() => {
     setState({});
-    if (key.length < 2 || latest.current.makeModel.trim()) return undefined;
+    const ours = filled.current && latest.current.makeModel === filled.current;
+    if (ours) latest.current.onFill("");
+    filled.current = "";
+    if (key.length < 2 || (latest.current.makeModel.trim() && !ours)) return undefined;
     const t = setTimeout(async () => {
       try {
         const r = await api.get("/admin/api/dealer/service-invoices/car", { reg: key });
         const now = latest.current;
         if (now.key !== key) return;
         if (r.make_model && !now.makeModel.trim()) {
-          now.onFill(r.make_model);
+          fill(r.make_model);
           setState({ note: r.source === "stock" ? "Filled in from your stock book." : "Filled in from its last invoice." });
         } else if (!r.make_model) setState({ unknown: true });
       } catch { /* the box can still be typed in */ }
@@ -282,7 +287,7 @@ export function CarFromReg({ reg, makeModel, onFill }) {
       if (now.key !== key) return;
       if (r.plate_retained) setState({ warning: `${r.warning} Nothing was filled in.`, billing: r.billing });
       else {
-        if (r.make_model && !now.makeModel.trim()) now.onFill(r.make_model);
+        if (r.make_model && !now.makeModel.trim()) fill(r.make_model);
         setState({ note: r.make_model ? `Found ${r.make_model}.` : "No make or model came back.", billing: r.billing });
       }
     } catch (e) {
