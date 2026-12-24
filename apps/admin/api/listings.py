@@ -158,6 +158,39 @@ def defaults(car) -> dict:
             "mpg": None, "seats": None}
 
 
+# Words in a DVLA or Vehicle Data Global record -> our choices. The first rule that fits wins.
+_BODY_WORDS = [(r"convertible|cabrio|roadster|spider|spyder", "Convertible"),
+               (r"suv|4x4|crossover|sports? utility", "SUV"), (r"hatch", "Hatchback"),
+               (r"estate|tourer|touring|avant", "Estate"), (r"saloon|sedan", "Saloon"), (r"coup[eé]", "Coupe"),
+               (r"mpv|people carrier|multi.?purpose", "MPV")]
+_GEARBOX_WORDS = [(r"auto|cvt|dct|dsg|dual.?clutch|single.?speed|direct drive", "Automatic"), (r"manual", "Manual")]
+_FUEL_WORDS = [(r"hybrid|electric.*(petrol|diesel)|(petrol|diesel).*electric", "Hybrid"), (r"electric", "Electric"),
+               (r"diesel|heavy oil", "Diesel"), (r"petrol", "Petrol")]
+
+
+def _choice(text, rules) -> str | None:
+    return next((opt for rx, opt in rules if re.search(rx, str(text or ""), re.I)), None)
+
+
+def suggestions(details: dict | None, fuel=None, engine_cc=None) -> dict:
+    """What the reg check can fill in on the advert, in our own words. Only offered: the dealer checks it,
+    fills it in with a click and saves. Anything we can't match to a choice is left for the dealer."""
+    d = details or {}
+    out = {"fuel": _choice(fuel, _FUEL_WORDS), "gearbox": _choice(d.get("gearbox"), _GEARBOX_WORDS),
+           "body": _choice(d.get("body"), _BODY_WORDS)}
+    for k, v in (("engine_cc", d.get("engine_cc") or engine_cc), ("mpg", d.get("mpg")), ("seats", d.get("seats"))):
+        try:
+            n = float(v)
+        except (TypeError, ValueError):
+            continue
+        if 0 < n <= SPEC_LIMITS[k][1]:
+            out[k] = round(n, 1) if k == "mpg" else int(n)
+    if out["fuel"] == "Electric":
+        out.pop("engine_cc", None)
+        out.pop("mpg", None)
+    return {k: v for k, v in out.items() if v}
+
+
 def get(conn, car_id: int) -> dict:
     car = _car(conn, car_id)
     r = _row(conn, car_id)
@@ -177,6 +210,8 @@ def get(conn, car_id: int) -> dict:
         "photos": len(car_photos.list_photos(conn, car_id)),
         "website_ready": website_ready(conn),
         "reg": _plate(car["reg"]),
+        "suggest": suggestions(json.loads(_val(car, "vehicle_details") or "{}"), _val(car, "fuel_type"),
+                               _val(car, "engine_cc")),
         "options": {"body": BODY_TYPES, "fuel": FUELS, "gearbox": GEARBOXES,
                     "features": [{"group": g, "items": [{"key": k, "label": lab} for k, lab in items]}
                                  for g, items in FEATURE_GROUPS]},

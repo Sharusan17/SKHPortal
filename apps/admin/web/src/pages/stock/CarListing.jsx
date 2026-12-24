@@ -100,6 +100,7 @@ export default function CarListing({ car, onPhotos }) {
           </div>
         )}
 
+        <FillFromCar key={car.id} carId={car.id} reg={l.reg} suggest={l.suggest} form={form} setForm={setForm} />
         <div className="grid-2">
           <Field label="Title" hint="As buyers see it, e.g. Audi RS Q8 4.0 TFSI Vorsprung">
             <Input {...inp("title")} />
@@ -188,7 +189,8 @@ export default function CarListing({ car, onPhotos }) {
           )}
         </div>
       </div>
-      <style>{`.link-button { background: none; border: 0; padding: 0; color: var(--accent, inherit);
+      <style>{`.ss { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--border, #d0d5dd); border-radius: 10px; }
+        .link-button { background: none; border: 0; padding: 0; color: var(--accent, inherit);
         text-decoration: underline; cursor: pointer; font: inherit; }
         .lf-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
         .lf-group { border: 1px solid var(--border, #e3e7ea); border-radius: 10px; padding: 10px 12px 12px; margin: 0; min-width: 0; }
@@ -198,6 +200,76 @@ export default function CarListing({ car, onPhotos }) {
         .lf-item.on { font-weight: 600; }
         .lf-item input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent, #0E7490); }`}</style>
     </Card>
+  );
+}
+
+const FILL = [["fuel", "Fuel"], ["gearbox", "Gearbox"], ["body", "Body"], ["engine_cc", "Engine", (v) => `${v}cc`],
+  ["mpg", "MPG"], ["seats", "Seats"]];
+
+// Fills the empty advert boxes from the reg check: the details saved on the car, or a check run here.
+// Nothing goes on the website until the dealer has looked it over and saved.
+function FillFromCar({ carId, reg, suggest, form, setForm }) {
+  const { meta, isAdmin } = useApp();
+  const [run, busy] = useAction();
+  const [found, setFound] = useState(null); // the reply to a check run from here
+  const paid = !!meta.lookups?.vdg;
+  const canCheck = isAdmin && (paid || meta.lookups?.dvla || meta.lookups?.mot);
+  const known = { ...suggest, ...(found?.plate_retained ? {} : found?.listing) };
+  const electric = (form.fuel || known.fuel) === "Electric"; // no engine size or MPG to find
+  const empty = FILL.filter(([k]) => form[k] === "" && !(electric && (k === "engine_cc" || k === "mpg")));
+  const ready = empty.filter(([k]) => known[k]);
+  const missing = empty.filter(([k]) => !known[k]);
+  if (!empty.length && !found) return null;
+
+  // The app isn't refreshed after the check: that would reload this form and lose anything typed.
+  const check = async () => {
+    if (paid && !confirmPaid(`Check ${reg}?`, meta.lookups.vdg_prices?.check)) return;
+    const res = await run(() => api.post(`/admin/api/cars/${carId}/check`));
+    if (res?.result) setFound(res.result);
+  };
+  const fill = () => {
+    setForm((f) => {
+      const next = { ...f };
+      for (const [k] of ready) if (next[k] === "") next[k] = String(known[k]);
+      return next;
+    });
+    // The dealer has accepted them, so keep them on the car too and the next look is free.
+    if (found?.details && Object.keys(found.details).length) {
+      api.put(`/admin/api/cars/${carId}/vehicle-details`, found.details).catch(() => {});
+    }
+  };
+  const names = (list) => list.map(([k, label]) => (k === "mpg" ? label : label.toLowerCase())).join(", ");
+
+  return (
+    <div className="ss">
+      {found?.warning && <Alert tone="warning">{found.warning}</Alert>}
+      {ready.length > 0 && (
+        <>
+          <span className="small">
+            From the reg check: {ready.map(([k, label, show]) => `${label} ${show ? show(known[k]) : known[k]}`).join(", ")}.
+          </span>
+          <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <Button size="sm" icon={Sparkles} onClick={fill}>Fill from the car's details</Button>
+            <span className="small muted">Fills empty boxes only. Check them against the car or V5C, then save.</span>
+          </div>
+        </>
+      )}
+      {missing.length > 0 && !found && (
+        <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          {canCheck && <Button size="sm" busy={busy} disabled={!reg} onClick={check}>Check the reg</Button>}
+          <span className="small muted">
+            {!reg ? "Add a reg to the car first, then the reg check can fill these in"
+              : `${canCheck ? "To find" : "Not known yet"}: ${names(missing)}`}
+            {canCheck && reg ? `. ${paid ? `Vehicle Data Global, ${meta.lookups.vdg_prices?.check || "paid"}` : "Free DVLA and DVSA lookup"}` : ""}
+          </span>
+        </div>
+      )}
+      {found && !found.plate_retained && missing.length > 0 && (
+        <span className="small muted">The reg check didn't give: {names(missing)}. Fill those in yourself.</span>
+      )}
+      {found && !empty.length && <span className="small muted">Filled in. They're saved with Save draft or Save and update website.</span>}
+      {found && <LookupCost billing={found.billing} />}
+    </div>
   );
 }
 
@@ -296,8 +368,7 @@ function SpecSuggest({ reg, form, setForm, price }) {
           <LookupCost billing={spec.billing} />
         </div>
       )}
-      <style>{`.ss { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--border, #d0d5dd); border-radius: 10px; }
-        .ss-body { display: grid; gap: 10px; }
+      <style>{`.ss-body { display: grid; gap: 10px; }
         .ss-group { display: grid; gap: 6px; }
         .ss-label { font-size: 13px; font-weight: 600; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
         .ss-label .link-button { font-weight: 400; font-size: 13px; }

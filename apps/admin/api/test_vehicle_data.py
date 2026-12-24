@@ -6,6 +6,7 @@ from datetime import date
 import pytest
 
 import core
+import listings
 import lookups as lk
 import users
 import vdg_samples as sample
@@ -277,6 +278,27 @@ def test_a_part_that_failed_never_wipes_saved_data(vdg):
     # the free DVLA lookup lists no failed parts here, and its engine size may still go on the car
     saved = Books().save({"tax_due": "2027-01-01", "mileage_history": [], "engine_cc": 1498})
     assert {"tax_due", "mileage_history", "engine_cc"} <= set(saved)
+
+
+@pytest.mark.parametrize("fuel, gearbox, body, want", [
+    ("Petrol", "Manual", "5 DOOR HATCHBACK", ("Petrol", "Manual", "Hatchback")),
+    ("HEAVY OIL", "Semi-Automatic", "Estate", ("Diesel", "Automatic", "Estate")),
+    ("Hybrid Electric", "CVT", "SUV Coupe", ("Hybrid", "Automatic", "SUV")),
+    ("Electric Diesel", "Automated Manual", "Cabriolet", ("Hybrid", "Automatic", "Convertible")),
+    ("Electricity", "Automatic", "4 Door Saloon", ("Electric", "Automatic", "Saloon")),
+    ("Gas", "", "Panel Van", (None, None, None))])
+def test_advert_suggestions_use_our_choices(fuel, gearbox, body, want):
+    r = listings.suggestions({"gearbox": gearbox, "body": body}, fuel)
+    assert (r.get("fuel"), r.get("gearbox"), r.get("body")) == want
+    assert (want[0] or "Petrol") in listings.FUELS and (want[2] or "SUV") in listings.BODY_TYPES
+
+
+def test_advert_suggestions_from_a_reg_check(vdg):
+    r = lk.vehicle_lookup("AB12CDE")
+    assert listings.suggestions(r["details"], r["fuel"]) == {
+        "fuel": "Petrol", "gearbox": "Automatic", "body": "Hatchback", "engine_cc": 1498, "mpg": 52.3, "seats": 5}
+    assert listings.suggestions({"engine_cc": 1, "mpg": 4000, "seats": 5}, "Electric") == {"fuel": "Electric", "seats": 5}
+    assert listings.suggestions(None) == {} and listings.suggestions({"seats": "lots"}) == {}
 
 
 def test_only_known_details_are_saved():
