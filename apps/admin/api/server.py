@@ -25,6 +25,7 @@ import bank_pdf
 import invoice_pdf
 import lookups
 import users
+import vehicle_facts
 import flags
 import dealer
 import investments
@@ -817,11 +818,37 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         except lookups.LookupFailed as e:
             bad(str(e))
 
+    # Both of these are paid and for admins only: users.py lets users read only the paths it lists.
+    @app.get("/api/vehicle-history")
+    def vehicle_history(reg: str):
+        try:
+            return jsonable_encoder(lookups.vdg_history(reg))
+        except lookups.LookupFailed as e:
+            bad(str(e))
+
+    @app.get("/api/buying-check")
+    def buying_check(reg: str, mileage: str = ""):
+        try:
+            return jsonable_encoder(lookups.buying_check(reg, mileage))
+        except lookups.LookupFailed as e:
+            bad(str(e))
+
+    @app.put("/api/cars/{car_id}/vehicle-details")
+    def save_vehicle_details(car_id: int, body: dict, conn=Depends(db)):
+        try:
+            car = core.save_vehicle_details(conn, car_id, vehicle_facts.clean_details(body))
+        except ValueError as e:
+            bad(str(e))
+        return {"message": f"Details saved on {car['reg'] or 'the car'}."}
+
     @app.post("/api/cars/{car_id}/check")
     def check_car(car_id: int, conn=Depends(db)):
         car = stock_car(conn, car_id)
         try:
             result = lookups.vehicle_lookup(car["reg"] or "")
+            if result.get("plate_retained"):
+                return jsonable_encoder({"message": "Nothing saved: that plate is on retention.",
+                                         "warnings": [], "result": result})
             core.apply_vehicle_check(conn, car_id, result)
         except (lookups.LookupFailed, ValueError) as e:
             bad(str(e))
