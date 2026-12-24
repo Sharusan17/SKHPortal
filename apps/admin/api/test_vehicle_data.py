@@ -218,6 +218,18 @@ def test_plate_on_retention_warns_and_saves_nothing(vdg):
         Books().save(r)
 
 
+@pytest.mark.parametrize("doc_code, retained", [(21, True), (24, False)])
+def test_warning_on_one_document_counts(vdg, doc_code, retained):
+    body = changed(sample.CHECK, "VehicleDetails", "StatusCode", value=doc_code)
+    vdg.replies["VehicleDetails"] = {**body, "ResponseInformation": {"StatusCode": 1}}
+    r = lk.vehicle_lookup("AB12CDE")
+    assert r["plate_retained"] is retained and r["warning"]
+    body = changed(sample.HISTORY, "VehicleDetails", "StatusCode", value=doc_code)
+    vdg.replies["VDICheck"] = {**body, "ResponseInformation": {"StatusCode": 1}}
+    r = lk.vdg_history("AB12CDE")
+    assert r["plate_retained"] is retained and r["warning"]
+
+
 def test_free_lookups_still_used_without_vdg(monkeypatch):
     for k in ("VDG_API_KEY", "DVLA_API_KEY", "MOT_CLIENT_ID", "MOT_CLIENT_SECRET", "MOT_API_KEY", "MOT_TOKEN_URL"):
         monkeypatch.delenv(k, raising=False)
@@ -258,12 +270,13 @@ class Books:
 def test_a_part_that_failed_never_wipes_saved_data(vdg):
     vdg.replies["MotHistoryDetails"] = sample.error(10)
     saved = Books().save(lk.vehicle_lookup("AB12CDE"))
-    assert set(saved) == {"checked_at", "fuel_type", "engine_cc"}
+    assert set(saved) == {"checked_at", "fuel_type"}
     vdg.replies["MotHistoryDetails"] = sample.MOT_REPLY
     saved = Books().save(lk.vehicle_lookup("AB12CDE"))
-    assert set(saved) == {"checked_at", "fuel_type", "engine_cc", "mot_expiry", "mileage_history"}
-    saved = Books().save({"tax_due": "2027-01-01", "mileage_history": []})  # no parts listed: all were checked
-    assert "tax_due" in saved and "mileage_history" in saved
+    assert set(saved) == {"checked_at", "fuel_type", "mot_expiry", "mileage_history"}
+    # the free DVLA lookup lists no failed parts here, and its engine size may still go on the car
+    saved = Books().save({"tax_due": "2027-01-01", "mileage_history": [], "engine_cc": 1498})
+    assert {"tax_due", "mileage_history", "engine_cc"} <= set(saved)
 
 
 def test_only_known_details_are_saved():
@@ -304,6 +317,32 @@ def test_history_never_says_clear_without_an_answer(vdg, name, part, answer):
     r = lk.vdg_history("AB12CDE")
     assert states(r)[part] == ("none" if answer == {"StatusCode": 2} else "not_checked")
     assert list(states(r).values()).count("clear") == 3
+
+
+@pytest.mark.parametrize("name", ["FinanceDetails", "MiaftrDetails", "PncDetails", "MileageCheckDetails"])
+@pytest.mark.parametrize("code", [None, 1, 21, 24, 25, 10])
+def test_clear_needs_plain_success(vdg, name, code):
+    vdg.replies["VDICheck"] = changed(sample.HISTORY, name, "StatusCode", value=code)
+    part = {"FinanceDetails": "finance", "MiaftrDetails": "writeoff", "PncDetails": "stolen"}.get(name, "mileage")
+    assert states(lk.vdg_history("AB12CDE"))[part] == "not_checked"
+
+
+def test_bad_news_shows_whatever_the_status(vdg):
+    body = changed(sample.BAD_HISTORY, "PncDetails", "IsStolen", value=True)
+    for name in ("FinanceDetails", "MiaftrDetails"):
+        body = changed(body, name, "StatusCode", value=10)
+    vdg.replies["VDICheck"] = body
+    r = states(lk.vdg_history("AB12CDE"))
+    assert (r["finance"], r["writeoff"], r["stolen"]) == ("found",) * 3
+
+
+def test_history_mileage_agrees_with_the_mot_history(vdg):
+    vdg.replies["VDICheck"] = changed(sample.HISTORY, "MotHistoryDetails", value=sample.MOT)
+    r = lk.vdg_history("AB12CDE")["parts"]["mileage"]
+    assert r["state"] == "found" and "43,000" in r["records"][0]["title"]
+    vdg.replies["VDICheck"] = changed(sample.HISTORY, "MileageCheckDetails", "MileageResultList", value=[])
+    lk._vdg_cache.clear()
+    assert states(lk.vdg_history("AB12CDE"))["mileage"] == "none"
 
 
 def test_history_for_a_retained_plate_clears_nothing(vdg):
@@ -368,6 +407,13 @@ def test_mot_flags():
     assert "ran out" in facts.mot_flags({**ok, "mot_expiry": "2026-05-01"}, 150, DAY)[0]["text"]
     failed = {"mileage_history": [{"date": "2026-01-01", "result": "FAILED", "miles": 100}]}
     assert "no pass since" in facts.mot_flags(failed, None, DAY)[0]["text"]
+
+
+def test_same_day_retest_counts_as_the_latest():
+    tests = [{"TestDate": "2026-02-28T00:00:00", "TestPassed": ok, "OdometerReading": "100", "OdometerUnit": "mi",
+              "AnnotationList": [{"Type": "Advisory", "Text": text}]} for ok, text in ((True, "new"), (False, "old"))]
+    m = facts.mot_facts({"MotTestDetailsList": tests})
+    assert m["tests"][-1]["result"] == "PASSED" and m["advisories"] == ["new"]
 
 
 def test_paid_checks_are_for_admins():

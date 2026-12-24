@@ -63,7 +63,8 @@ def miles_of(reading, unit) -> int | None:
 
 def mot_facts(mot: dict) -> dict:
     raw = [t for t in mot.get("MotTestDetailsList") or [] if isinstance(t, dict)]
-    raw.sort(key=lambda t: str(t.get("TestDate") or ""))
+    # a retest can carry the same time as the fail it follows: the pass comes after it
+    raw.sort(key=lambda t: (str(t.get("TestDate") or ""), bool(t.get("TestPassed"))))
     tests = [{"date": day(t.get("TestDate")) or "", "result": "PASSED" if t.get("TestPassed") else "FAILED",
               "miles": miles_of(t.get("OdometerReading"), t.get("OdometerUnit")),
               "expiry": day(t.get("ExpiryDate"))} for t in raw]
@@ -263,12 +264,21 @@ def _missing(results: dict, name: str) -> dict:
     return _part("not_checked", "Not checked" + (f" ({why})." if why else ": no answer came back."))
 
 
-def history_parts(results: dict) -> dict:
-    """Finance, write-off, stolen and mileage. Each is clear, found, none (no record) or not_checked."""
+def _records(results: dict, name: str, key: str) -> list | None:
+    """The records to report: any that came back, whatever the status; an empty list only counts as an
+    answer when the document's own status is plain success."""
+    rows = node(results, name, key)
+    if isinstance(rows, list) and (rows or node(results, name, "StatusCode") == 0):
+        return rows
+    return None
+
+
+def history_parts(results: dict, mot_warnings: list[str] | None = None) -> dict:
+    """Finance, write-off, stolen and mileage. Each is clear, found, none (no record) or not_checked.
+    Bad news shows however it arrives; "clear" needs a plain success for that very part."""
     out = {}
-    fin = doc(results, "FinanceDetails")
-    rows = node(fin, "FinanceRecordList")
-    if isinstance(rows, list):
+    rows = _records(results, "FinanceDetails", "FinanceRecordList")
+    if rows is not None:
         recs = [{"title": r.get("FinanceCompany") or "Finance company not named",
                  "lines": [x for x in (r.get("AgreementType"),
                                        f"Started {uk(r.get('AgreementDate'))}" if day(r.get("AgreementDate")) else None,
@@ -281,9 +291,8 @@ def history_parts(results: dict) -> dict:
     else:
         out["finance"] = _missing(results, "FinanceDetails")
 
-    mia = doc(results, "MiaftrDetails")
-    rows = node(mia, "WriteOffRecordList")
-    if isinstance(rows, list):
+    rows = _records(results, "MiaftrDetails", "WriteOffRecordList")
+    if rows is not None:
         recs = [{"title": f"Category {r['Category']}" if r.get("Category") else "Category not given",
                  "lines": [x for x in (r.get("LossType"),
                                        f"Loss {uk(r.get('LossDate'))}" if day(r.get("LossDate")) else None,
@@ -296,29 +305,30 @@ def history_parts(results: dict) -> dict:
     else:
         out["writeoff"] = _missing(results, "MiaftrDetails")
 
-    pnc = doc(results, "PncDetails")
-    if pnc and pnc.get("IsStolen") is True:
+    pnc = node(results, "PncDetails") or {}
+    if pnc.get("IsStolen") is True:
         out["stolen"] = _part("found", "Recorded as stolen. Don't buy it.", [{
             "title": pnc.get("CurrentStatusOnRecord") or "Stolen",
             "lines": [x for x in (f"Reported {uk(pnc.get('DateReportedStolen'))}"
                                   if day(pnc.get("DateReportedStolen")) else None, pnc.get("PoliceForceName")) if x]}])
-    elif pnc and pnc.get("IsStolen") is False:
+    elif pnc.get("IsStolen") is False and pnc.get("StatusCode") == 0:
         out["stolen"] = _part("clear", "Not recorded as stolen.")
     else:
         out["stolen"] = _missing(results, "PncDetails")
 
-    mil = doc(results, "MileageCheckDetails")
-    if mil and isinstance(mil.get("MileageAnomalyDetected"), bool):
-        rows = [r for r in mil.get("MileageResultList") or [] if isinstance(r, dict)]
-        rows.sort(key=lambda r: str(r.get("DateRecorded") or ""))
-        odd = [{"title": f"{number(r.get('Mileage')) or 0:,} miles",
-                "lines": [x for x in (uk(r.get("DateRecorded")), r.get("DataSource")) if x]}
-               for r in rows if r.get("InSequence") is False]
-        if mil["MileageAnomalyDetected"] or odd:
-            out["mileage"] = _part("found", "A mileage reading doesn't fit the others.", odd)
-        else:
-            out["mileage"] = _part("clear", f"No odd readings in {len(rows)} record{'s' if len(rows) != 1 else ''}." if rows
-                                   else "No odd readings recorded.")
+    mil = node(results, "MileageCheckDetails") or {}
+    rows = [r for r in mil.get("MileageResultList") or [] if isinstance(r, dict)]
+    rows.sort(key=lambda r: str(r.get("DateRecorded") or ""))
+    odd = [{"title": f"{number(r.get('Mileage')) or 0:,} miles",
+            "lines": [x for x in (uk(r.get("DateRecorded")), r.get("DataSource")) if x]}
+           for r in rows if r.get("InSequence") is False]
+    # the MOT history in the same reply can show a drop their own check doesn't call out
+    odd += [{"title": w, "lines": []} for w in mot_warnings or []]
+    if mil.get("MileageAnomalyDetected") is True or odd:
+        out["mileage"] = _part("found", "A mileage reading doesn't fit the others.", odd)
+    elif mil.get("MileageAnomalyDetected") is False and mil.get("StatusCode") == 0:
+        out["mileage"] = _part("clear", f"No odd readings in {len(rows)} record{'s' if len(rows) != 1 else ''}.") \
+            if rows else _part("none", "No mileage records came back, so there was nothing to compare.")
     else:
         out["mileage"] = _missing(results, "MileageCheckDetails")
     return out

@@ -2760,7 +2760,9 @@ def apply_vehicle_check(conn, car_id: int, result: dict) -> dict:
         sets["mot_expiry"] = iso(result["mot_expiry"])
     if text(result.get("fuel")):
         sets["fuel_type"] = text(result["fuel"])
-    if result.get("engine_cc"):
+    # listings.defaults() copies this onto the website, so Vehicle Data Global's figure stays out of it
+    # (it's kept in vehicle_details, inside the dealer kit)
+    if result.get("engine_cc") and result.get("source") != "vdg":
         sets["engine_cc"] = str(result["engine_cc"])
     for col, key in (("make_model", "make_model"), ("colour", "colour"), ("first_reg", "first_reg")):
         if not car.get(col) and result.get(key):

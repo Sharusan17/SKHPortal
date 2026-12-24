@@ -22,7 +22,7 @@ export const confirmPaid = (what, price) => window.confirm(
 export function LookupCost({ billing }) {
   if (!billing) return null;
   const cost = billing.cached ? "No charge: already looked up today."
-    : billing.cost != null ? `Cost ${money(billing.cost)} before VAT.` : "Cost not given.";
+    : billing.cost != null ? `Cost ${money(billing.cost)}.` : "Cost not given.";
   return (
     <div className="vd-cost">
       <p className="small muted">{cost}{billing.balance != null && ` Balance left ${money(billing.balance)}.`}</p>
@@ -47,7 +47,7 @@ export function detailRows(d) {
     ...row("variant", "Version"),
     ...row("gearbox", "Gearbox", (v) => (has("gears") ? `${v}, ${d.gears} gears` : v)),
     ...row("drive", "Driven wheels"), ...row("body", "Body"), ...row("doors", "Doors"), ...row("seats", "Seats"),
-    ...row("power_bhp", "Power", (v) => `${v} bhp`),
+    ...row("engine_cc", "Engine", (v) => `${v}cc`), ...row("power_bhp", "Power", (v) => `${v} bhp`),
     ...row("mpg", "MPG, combined"), ...row("co2", "CO2", (v) => `${v} g/km`), ...row("euro", "Euro standard"),
     ...row("ev_range", "Electric range", (v) => `${v} miles`),
     ...row("battery_kwh", "Battery", (v) => `${v} kWh`),
@@ -189,7 +189,8 @@ export function BuyingCheck({ reg, mileage, target, mostToPay, onUse }) {
       {error && <Alert tone="error">{error}</Alert>}
       {result && (
         <>
-          {car?.warning && <Alert tone="warning">{car.warning}</Alert>}
+          {[...new Set([car?.warning, result.valuation?.warning])].filter(Boolean)
+            .map((x) => <Alert key={x} tone="warning">{x}</Alert>)}
           {car && (
             <p className="vd-car"><b>{car.make_model || result.reg}</b>
               <span className="small muted">{[car.colour, car.fuel, dayMonthYear(car.first_reg),

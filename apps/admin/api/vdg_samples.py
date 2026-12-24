@@ -79,8 +79,9 @@ VALUATION = reply({"ValuationDetails": {**OK,
 CHECK = reply({"VehicleCodes": {"Uvc": "x"}, "VehicleDetails": VEHICLE, "ModelDetails": MODEL})
 MOT_REPLY = reply({"MotHistoryDetails": MOT}, cost=0.06, balance=42.44)
 
+GOOD_MOT = {**MOT, "MotTestDetailsList": [MOT["MotTestDetailsList"][0], MOT["MotTestDetailsList"][2]]}
 HISTORY = reply({
-    "VehicleDetails": VEHICLE, "ModelDetails": MODEL, "MotHistoryDetails": MOT,
+    "VehicleDetails": VEHICLE, "ModelDetails": MODEL, "MotHistoryDetails": GOOD_MOT,
     "PncDetails": {**OK, "IsStolen": False, "DateReportedStolen": None},
     "MiaftrDetails": {**OK, "WriteOffRecordList": []},
     "FinanceDetails": {**OK, "FinanceRecordList": []},

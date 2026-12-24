@@ -327,7 +327,7 @@ function VehicleCheck({ car }) {
     ["Road tax due", car.tax_due ? ukDate(car.tax_due) : null],
     ["MOT expires", car.mot_expiry ? ukDate(car.mot_expiry) : null],
     ["Fuel", car.fuel_type],
-    ["Engine", car.engine_cc ? `${car.engine_cc}cc` : null],
+    ["Engine", car.engine_cc && !fresh?.engine_cc && !saved.engine_cc ? `${car.engine_cc}cc` : null],
   ].filter(([, v]) => v);
   return (
     <Card title="Tax, MOT and mileage check" actions={enabled ? (

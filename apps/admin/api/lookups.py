@@ -460,7 +460,7 @@ def _merge_bills(bills: list[dict]) -> dict:
 
 
 def _vdg_call(kind: str, term: str, extra: dict | None = None, by: str = "Vrm") -> dict:
-    """One paid lookup: {"results", "code", "warning", "billing"}. Raises NoRecord when there is nothing on
+    """One paid lookup: {"results", "retained", "warning", "billing"}. Raises NoRecord when there is nothing on
     record, LookupFailed for anything else. Only real answers are cached; a failure can be tried again."""
     key = os.environ.get("VDG_API_KEY", "").strip()
     if not key:
@@ -496,8 +496,10 @@ def _vdg_call(kind: str, term: str, extra: dict | None = None, by: str = "Vrm") 
     if code not in (None, *VDG_OK) or not isinstance(results, dict) or not results:
         why = info.get("StatusMessage")
         raise LookupFailed(f"Vehicle Data Global sent nothing for {term}" + (f" ({why})." if why else "."))
-    reply = {"results": results, "code": code, "billing": _billing(body),
-             "warning": PLATE_WARNING if code == 21 else DATA_WARNING if code == 24 else ""}
+    # a warning may sit on the reply or only on one of its documents (then the reply itself says 1)
+    codes = {code, *(d.get("StatusCode") for d in results.values() if isinstance(d, dict))}
+    reply = {"results": results, "retained": 21 in codes, "billing": _billing(body),
+             "warning": PLATE_WARNING if 21 in codes else DATA_WARNING if 24 in codes else ""}
     _vdg_cache[cache_key] = (today, reply)
     return reply
 
@@ -620,8 +622,7 @@ def vdg_vehicle_check(reg: str) -> dict:
         raise LookupFailed(f"Vehicle Data Global has no details for {vrm}"
                            f"{_sentence(facts.node(results, 'VehicleDetails', 'StatusMessage'))}.")
     parts, errors, mot_reply = {"details": "ok", "mot": "not_checked", "tax": "not_checked"}, [], None
-    retained = reply["code"] == 21
-    if retained:  # someone else's car: don't pay for its MOT history too
+    if reply["retained"]:  # someone else's car: don't pay for its MOT history too
         out = _check_from(vrm, results, None)
         return {**out, "parts": parts, "plate_retained": True, "warning": reply["warning"], "errors": [],
                 "billing": _bill(reply)}
@@ -660,8 +661,8 @@ def vdg_history(reg: str) -> dict:
     reply = _vdg_call("history", vrm)
     results = reply["results"]
     car = _check_from(vrm, results, facts.doc(results, "MotHistoryDetails"))
-    retained = reply["code"] == 21
-    parts = facts.history_parts(results)
+    retained = reply["retained"]
+    parts = facts.history_parts(results, car["mileage_warnings"])
     if retained:  # answers about another car must not read as answers about this one
         parts = {k: {"state": "not_checked", "text": "Not checked: the answer was for another car.", "records": []}
                  for k in parts}
