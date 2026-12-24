@@ -1,18 +1,18 @@
-# SKHPortal
+# DealerPortal
 
-The web platform for **SKH Inc**, a Lancashire automotive group with seven specialist divisions:
-Prestige Motors, Finance, Detailing, Mechanic, Rental, Recovery and Custom.
+The web platform for **SKH Inc** and **ACE Prestige Motors**: two businesses, each with its own website, domain,
+login and data, on one set of services and one database. How it fits together: [docs/DEALERPORTAL.md](docs/DEALERPORTAL.md).
 
 A monorepo of three apps, each deployed as its own Railway service:
 
 | App | What it is | Stack | Local URL |
 |-----|-----------|-------|-----------|
-| [`apps/web`](apps/web) | The public website: group portal, Prestige showroom, stock and car pages | Next.js (App Router, TypeScript) | http://localhost:3000 |
-| [`apps/api`](apps/api) | The website's API: vehicles, enquiries, £99 reservations | Express + TypeScript, Prisma, PostgreSQL | http://localhost:3001 |
-| [`apps/admin`](apps/admin) | The private back office at **`/admin`**: stock book, invoices, credit notes, expenses, bank, MTD VAT return | FastAPI (Python) + the shared PostgreSQL (own `admin` schema), React (Vite), admin sign-in | http://localhost:8501/admin |
+| [`apps/web`](apps/web) | Both public websites: SKH's group and car pages, and ACE's site | Next.js (App Router, TypeScript) | http://localhost:3000 |
+| [`apps/api`](apps/api) | The websites' API: vehicles, enquiries, £99 reservations | Express + TypeScript, Prisma, PostgreSQL | http://localhost:3001 |
+| [`apps/admin`](apps/admin) | The private back office at **`/admin`**: stock book, invoices, credit notes, expenses, bank, MTD VAT return | FastAPI (Python) + the shared PostgreSQL (`admin` and `ace_admin` schemas), React (Vite), admin sign-in | http://localhost:8501/admin |
 
-The website forwards every `/admin/...` request to the admin service (`ADMIN_URL`), so the whole
-platform lives on one domain. **Supabase** will handle customer sign-in in a later phase; see the
+The website forwards every `/admin/...` request to the admin service (`ADMIN_URL`), so the
+admin lives at skhinc.co.uk/admin for both businesses. **Supabase** will handle customer sign-in in a later phase; see the
 [roadmap](docs/ROADMAP.md).
 
 ## Repository layout
@@ -20,17 +20,19 @@ platform lives on one domain. **Supabase** will handle customer sign-in in a lat
 ```
 apps/
   web/        Next.js site
-    app/          routes: /, /prestige, /prestige/stock, /prestige/stock/[slug], /divisions/[slug]
-    components/   shared UI (Star, SiteFooter, PrestigeNav, CarCard, ...)
-    lib/          API client, car and division data/helpers
-    public/       logos and static assets
+    sites/skh/    SKH only: brand details, group page parts
+    sites/ace/    ACE only: brand details, home page
+    shared/       what both use: car pages, forms, menu bar, footer, API client
+    app/          routes: / and /divisions (SKH's group pages), /site/[site]/... (the car pages of every business)
+    public/       logos and pictures
   api/        Express API
-    src/          server (index.ts), routes/, Prisma client (db.ts)
+    src/          start.ts, server (index.ts), who is asking (businesses.ts), routes/
     prisma/       schema.prisma, migrations/, seed.ts
   admin/      Back office (see apps/admin/README.md)
     api/          FastAPI server and accounting logic
     web/          React pages
 docs/
+  DEALERPORTAL.md two businesses: how it works, go live, undo
   ROADMAP.md      product roadmap and phases
   specs/          per-phase design specs
   design/         design handoff note and the original HTML prototypes (source of truth for visuals)
@@ -67,8 +69,8 @@ cd apps/api && npm run build
 
 ## Deployment (Railway)
 
-One Railway project, one service per app, plus one PostgreSQL shared by the API (`public` schema)
-and the admin (`admin` schema):
+One Railway project, one service per app, plus one PostgreSQL shared by the API and the admin
+(a pair of schemas for each business):
 
 | Service | Root directory | Watch paths | Notes |
 |---------|----------------|-------------|-------|
@@ -78,8 +80,4 @@ and the admin (`admin` schema):
 
 Watch paths mean a change only redeploys the app it touches.
 
-### Two businesses, one set of code
-
-SKH and ACE each run their own copy of these services on their own database. `BUSINESS` (`skh` or `ace`) says
-which one a service is, and a service refuses to start on the other business's database. Setting up ACE, and
-moving its pages from `/prestige` to its own domain: [docs/ACE-SETUP.md](docs/ACE-SETUP.md).
+Two businesses, their domains and logins: [docs/DEALERPORTAL.md](docs/DEALERPORTAL.md).

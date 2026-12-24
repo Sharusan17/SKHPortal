@@ -1,10 +1,12 @@
-# SKHPortal — API (`apps/api`)
+# DealerPortal — API (`apps/api`)
 
-Express + TypeScript API that owns the website's database (PostgreSQL on Railway) via
+Express + TypeScript API that owns the websites' tables (PostgreSQL on Railway) via
 **Prisma**. The Next.js site (`apps/web`) calls it. The back office (`apps/admin`) is separate.
 
 ## Endpoints
-- `GET /health` — liveness check
+Every `/api` request names its business: `?business=skh` or `?business=ace`. Any other is refused.
+
+- `GET /health` — liveness check, and the businesses being served
 - `GET /api/vehicles`, `GET /api/vehicles/:slug` — the showroom
 - `POST /api/enquiries` — `{ name, email, phone?, division?, message, vehicleId? }`
 - `POST /api/reservations` — £99 reservation on a vehicle `{ name, email, phone, vehicleId }`
@@ -24,6 +26,6 @@ npm run dev                   # http://localhost:3001
 
 ## Production (Railway)
 - Service root directory `apps/api`; builds the `Dockerfile`.
-- Start checks the database belongs to this business (`BUSINESS`), runs `prisma migrate deploy`, then `node dist/index.js`.
-- Variables: `DATABASE_URL` (from the Railway Postgres), `CORS_ORIGIN` (the website's URL).
+- Start (`node dist/start.js`) checks the database, runs `prisma migrate deploy` for each business's section, then serves.
+- Variables: `DATABASE_URL` (from the Railway Postgres), `CORS_ORIGIN` (SKH's website URL), `ACE_URL` (ACE's, once its domain is connected).
   `PORT` is provided by Railway.

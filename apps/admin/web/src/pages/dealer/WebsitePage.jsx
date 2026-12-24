@@ -159,9 +159,10 @@ function Preview({ version, draft }) {
     return () => window.removeEventListener("message", on);
   });
   const [view, setView] = useState("desktop");
-  const home = useApp().site?.website_home || "/prestige"; // "/" on ACE's own site
-  const base = home === "/" ? "" : home;
-  const [path, setPath] = useState(home);
+  const site = useApp().site || {};
+  const base = site.website_preview || "/prestige"; // the website at an address on this domain, so it can be framed
+  const own = site.look === "skh"; // SKH's home page is the group's, not part of the car site
+  const [path, setPath] = useState(own ? `${base}/stock` : base);
   const boxRef = useRef(null);
   const [scale, setScale] = useState(0.5);
   // desktop view: the site at 1280px wide, scaled down to fit the panel
@@ -188,13 +189,13 @@ function Preview({ version, draft }) {
       }>
       <div className="stack-sm">
         <Select value={path} onChange={setPath} aria-label="Page to preview" options={[
-          { value: home, label: "Home" },
+          ...(own ? [] : [{ value: base, label: "Home" }]),
           { value: `${base}/stock`, label: "Stock" },
           { value: `${base}/valuation`, label: "Valuation" },
           { value: `${base}/after-sale`, label: "After sale" },
         ]} />
         <div className="web-frame">
-          <div className="web-frame-bar"><i /><i /><i /><span>{window.location.host.replace(/^www\./, "")}{path === "/" ? "" : path}</span></div>
+          <div className="web-frame-bar"><i /><i /><i /><span>{window.location.host.replace(/^www\./, "")}{path}</span></div>
           <div ref={boxRef} className={`web-frame-box ${view}`}>
             {view === "desktop" ? (
               <iframe ref={frameRef} key={src} title="Website preview" src={src}
@@ -211,7 +212,7 @@ function Preview({ version, draft }) {
 }
 
 export default function WebsitePage() {
-  const home = useApp().site?.website_home || "/prestige";
+  const { website_home: home = "/prestige", reply_name: name = "ACE Prestige Motors" } = useApp().site || {};
   const load = useLoad(() => api.get("/admin/api/dealer/website/settings"), []);
   const [form, setForm] = useState(null);
   const [announcementOn, setAnnouncementOn] = useState(false);
@@ -266,7 +267,7 @@ export default function WebsitePage() {
     <div className="stack">
       <style>{CSS}</style>
       <PageHeader title="Website"
-        subtitle="What the ACE Prestige Motors website shows. Change it here, save, and it's live."
+        subtitle={`What the ${name} website shows. Change it here, save, and it's live.`}
         actions={
           <a className="btn btn-primary" href={home} target="_blank" rel="noopener noreferrer">
             <span>Open website</span><ExternalLink size={14} />

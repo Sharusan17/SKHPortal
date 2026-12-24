@@ -1,4 +1,4 @@
-# SKHPortal API (apps/api) — Express + Prisma
+# DealerPortal API (apps/api) — Express + Prisma
 FROM node:20-bookworm-slim
 
 # Prisma needs OpenSSL at build and runtime.

@@ -1,4 +1,4 @@
-"""Website inbox: enquiries and £99 reservations sent from the ACE Prestige Motors website.
+"""Website inbox: enquiries and £99 reservations sent from the business's car website.
 
 The website (apps/api, Prisma) stores them in its own "Enquiry" and "Reservation" tables in the
 shared database, the same schema listings.py publishes cars into. This module reads them for the
@@ -45,18 +45,18 @@ LABELS = {
 }
 
 
-def _t(name: str) -> str:
-    return f'"{website_schema()}"."{name}"'
+def _t(conn, name: str) -> str:
+    return f'"{website_schema(conn)}"."{name}"'
 
 
 def ready(conn) -> bool:
     r = conn.execute("SELECT to_regclass(?) AS a, to_regclass(?) AS b",
-                     (_t("Enquiry"), _t("Reservation"))).fetchone()
+                     (_t(conn, "Enquiry"), _t(conn, "Reservation"))).fetchone()
     return bool(r and r["a"] and r["b"])
 
 
 def _photos_ready(conn) -> bool:
-    r = conn.execute("SELECT to_regclass(?) AS a", (_t("EnquiryPhoto"),)).fetchone()
+    r = conn.execute("SELECT to_regclass(?) AS a", (_t(conn, "EnquiryPhoto"),)).fetchone()
     return bool(r and r["a"])
 
 
@@ -65,7 +65,7 @@ def _photo_ids(conn) -> dict[str, list[str]]:
     if not _photos_ready(conn):
         return {}
     out: dict[str, list[str]] = {}
-    for r in conn.execute(f'SELECT id, "enquiryId" AS eid FROM {_t("EnquiryPhoto")} ORDER BY "createdAt", id').fetchall():
+    for r in conn.execute(f'SELECT id, "enquiryId" AS eid FROM {_t(conn, "EnquiryPhoto")} ORDER BY "createdAt", id').fetchall():
         out.setdefault(r["eid"], []).append(r["id"])
     return out
 
@@ -74,7 +74,7 @@ def photo(conn, photo_id: str) -> tuple[str, bytes]:
     """One customer photo (mime type, bytes). Only ever served to the dealer kit."""
     if not _photos_ready(conn):
         raise LookupError("Photo not found.")
-    r = conn.execute(f'SELECT mime, data FROM {_t("EnquiryPhoto")} WHERE id = ?', (photo_id,)).fetchone()
+    r = conn.execute(f'SELECT mime, data FROM {_t(conn, "EnquiryPhoto")} WHERE id = ?', (photo_id,)).fetchone()
     if not r:
         raise LookupError("Photo not found.")
     return r["mime"], bytes(r["data"])
@@ -93,18 +93,18 @@ def _when(v) -> str | None:
     return v.isoformat() if hasattr(v, "isoformat") else (str(v) if v else None)
 
 
-def _vehicle(row) -> dict | None:
+def _vehicle(conn, row) -> dict | None:
     if not row["v_slug"]:
         return None
     return {"name": row["v_name"], "slug": row["v_slug"], "price": row["v_price"],
-            "url": site.website_path(f"/stock/{row['v_slug']}")}
+            "url": site.website_path(conn.biz, f"/stock/{row['v_slug']}")}
 
 
 def _enquiries(conn) -> list[dict]:
     rows = conn.execute(
         f'SELECT e.id, e."createdAt" AS created, e.name, e.email, e.phone, e.division, e.message, '
         f'e.status, e."vehicleId" AS vehicle_id, v.name AS v_name, v.slug AS v_slug, v.price AS v_price '
-        f'FROM {_t("Enquiry")} e LEFT JOIN {_t("Vehicle")} v ON v.id = e."vehicleId"'
+        f'FROM {_t(conn, "Enquiry")} e LEFT JOIN {_t(conn, "Vehicle")} v ON v.id = e."vehicleId"'
     ).fetchall()
     pics = _photo_ids(conn)
     out = []
@@ -115,7 +115,7 @@ def _enquiries(conn) -> list[dict]:
             "type": "enquiry", "id": r["id"], "kind": kind, "label": LABELS.get(kind, kind.title()),
             "created_at": _when(r["created"]), "name": r["name"], "email": r["email"], "phone": r["phone"],
             "message": r["message"], "status": status, "status_label": ENQUIRY_LABELS.get(status, status.title()),
-            "open": status in OPEN_ENQUIRY, "vehicle": _vehicle(r),
+            "open": status in OPEN_ENQUIRY, "vehicle": _vehicle(conn, r),
             "photos": pics.get(r["id"], []),
         })
     return out
@@ -125,7 +125,7 @@ def _reservations(conn) -> list[dict]:
     rows = conn.execute(
         f'SELECT r.id, r."createdAt" AS created, r.ref, r.name, r.email, r.phone, r.amount, r.status, '
         f'v.name AS v_name, v.slug AS v_slug, v.price AS v_price '
-        f'FROM {_t("Reservation")} r LEFT JOIN {_t("Vehicle")} v ON v.id = r."vehicleId"'
+        f'FROM {_t(conn, "Reservation")} r LEFT JOIN {_t(conn, "Vehicle")} v ON v.id = r."vehicleId"'
     ).fetchall()
     out = []
     for r in rows:
@@ -137,7 +137,7 @@ def _reservations(conn) -> list[dict]:
             "message": f"£{r['amount']} reservation on {car} (ref {r['ref']}).",
             "ref": r["ref"], "amount": r["amount"], "status": status,
             "status_label": RESERVATION_LABELS.get(status, status.title()),
-            "open": status == "pending", "vehicle": _vehicle(r),
+            "open": status == "pending", "vehicle": _vehicle(conn, r),
             "photos": [],
         })
     return out
@@ -178,7 +178,7 @@ def set_enquiry(conn, enquiry_id: str, status: str) -> dict:
         raise ValueError("Status must be new, replied, viewing, sold or lost.")
     if not ready(conn):
         raise LookupError("The website's inbox isn't in this database.")
-    r = conn.execute(f'UPDATE {_t("Enquiry")} SET status = ? WHERE id = ? RETURNING id', (status, enquiry_id)).fetchone()
+    r = conn.execute(f'UPDATE {_t(conn, "Enquiry")} SET status = ? WHERE id = ? RETURNING id', (status, enquiry_id)).fetchone()
     if not r:
         raise LookupError("Message not found.")
     return {"id": enquiry_id, "status": status}
@@ -189,7 +189,7 @@ def set_reservation(conn, reservation_id: str, status: str) -> dict:
         raise ValueError("Status must be pending, confirmed or cancelled.")
     if not ready(conn):
         raise LookupError("The website's inbox isn't in this database.")
-    r = conn.execute(f'UPDATE {_t("Reservation")} SET status = ? WHERE id = ? RETURNING id, "vehicleId" AS vid',
+    r = conn.execute(f'UPDATE {_t(conn, "Reservation")} SET status = ? WHERE id = ? RETURNING id, "vehicleId" AS vid',
                      (status, reservation_id)).fetchone()
     if not r:
         raise LookupError("Reservation not found.")
@@ -203,20 +203,20 @@ def _sync_vehicle(conn, vehicle_id: str | None, status: str) -> None:
     A sold car is never changed here."""
     if not vehicle_id:
         return
-    v = conn.execute(f'SELECT status::text AS status FROM {_t("Vehicle")} WHERE id = ?', (vehicle_id,)).fetchone()
+    v = conn.execute(f'SELECT status::text AS status FROM {_t(conn, "Vehicle")} WHERE id = ?', (vehicle_id,)).fetchone()
     if not v or v["status"] == "SOLD":
         return
     if status in ("pending", "confirmed") and v["status"] == "AVAILABLE":
         new = "RESERVED"
     elif status == "cancelled" and v["status"] == "RESERVED":
-        held = conn.execute(f'SELECT 1 FROM {_t("Reservation")} WHERE "vehicleId" = ? '
+        held = conn.execute(f'SELECT 1 FROM {_t(conn, "Reservation")} WHERE "vehicleId" = ? '
                             "AND status IN ('pending', 'confirmed') LIMIT 1", (vehicle_id,)).fetchone()
         if held:
             return
         new = "AVAILABLE"
     else:
         return
-    conn.execute(f'UPDATE {_t("Vehicle")} SET status = ?::"{website_schema()}"."VehicleStatus", '
+    conn.execute(f'UPDATE {_t(conn, "Vehicle")} SET status = ?::"{website_schema(conn)}"."VehicleStatus", '
                  '"updatedAt" = now() WHERE id = ?', (new, vehicle_id))
 
 

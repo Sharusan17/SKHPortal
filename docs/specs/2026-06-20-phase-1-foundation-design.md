@@ -1,6 +1,6 @@
 # Phase 1 — Foundation, Main Portal & SKH Prestige
 
-> Detailed design spec for the first build phase of SKHPortal.
+> Detailed design spec for the first build phase of DealerPortal.
 > **Status:** Draft for review · **Date:** 2026-06-20
 
 ---

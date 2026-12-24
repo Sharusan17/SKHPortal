@@ -3,7 +3,7 @@ import {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, Car, Check, CheckCircle2, ChevronDown, Copy,
   CalendarClock, ChevronRight, Download, FileSpreadsheet, FolderArchive, Globe, Landmark, Undo2, Upload,
 } from "lucide-react";
-import { api, download } from "../api.js";
+import { api, download, send } from "../api.js";
 import { useApp } from "../context.js";
 import {
   Alert, Badge, Button, Card, IconButton, InkCard, Input, PageHeader, Progress,
@@ -290,7 +290,7 @@ export default function ReturnPage() {
   });
 
   const downloadReceipts = () => runExport(async () => {
-    const res = await fetch(`/admin/api/export/receipts.zip?${new URLSearchParams({ q: quarter.id })}`);
+    const res = await send(`/admin/api/export/receipts.zip?${new URLSearchParams({ q: quarter.id })}`);
     if (!res.ok) {
       const body = await res.json().catch(() => null);
       throw new Error(res.status === 404 ? "No receipts attached this quarter."

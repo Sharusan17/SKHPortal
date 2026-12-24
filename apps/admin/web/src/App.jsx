@@ -4,7 +4,7 @@ import {
   BarChart3, Calculator, ClipboardCheck, Flag, Globe, HandCoins, PoundSterling, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
   ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench, Inbox,
 } from "lucide-react";
-import { api } from "./api.js";
+import { api, setBusiness as showBusiness } from "./api.js";
 import aceMark from "./assets/ace-mark.png";
 import { Badge, Select, useLoad } from "./components/ui.jsx";
 import { AppCtx } from "./context.js";
@@ -49,7 +49,7 @@ const ACCOUNTS_PAGES = [
 const DEALER_PAGES = [
   { id: "dealer", label: "Home", icon: LayoutGrid, Component: DealerHomePage },
   { id: "inbox", label: "Website Inbox", icon: Inbox, Component: InboxPage },
-  // Website settings: opened from the ACE logo in the top bar, not listed in the sidebar.
+  // Website settings: opened from the logo (or globe) in the top bar, not listed in the sidebar.
   { id: "website", label: "Website", icon: Globe, Component: WebsitePage, hidden: true },
   { id: "stock", label: "Stock Book", icon: Car, Component: StockPage },
   { id: "invoices", label: "Create Invoice", icon: ReceiptPoundSterling, Component: InvoicesPage },
@@ -95,7 +95,7 @@ const TOP_PAGES = [
 ];
 
 // The pages this person may open: everything for an admin, the server's list for a user.
-const allowed = (me, id) => (id !== "website" || me.site?.website !== false) && (!me.pages || me.pages.includes(id) || id === "approvals" || id === "users");
+const allowed = (me, id) => (!me.pages || me.pages.includes(id) || id === "approvals" || id === "users");
 
 const DEFAULT_PAGE = "home";
 
@@ -474,9 +474,9 @@ function Dashboard() {
               </>
             )}
             {allowed(me, "website") && (
-              <a href="/admin/website" className={`icon-square top-link ace-top ${page === "website" ? "active" : ""}`}
+              <a href="/admin/website" className={`icon-square top-link ${me.site?.look === "skh" ? "" : "ace-top"} ${page === "website" ? "active" : ""}`}
                 aria-label="Website" title="Website: settings and preview" aria-current={page === "website" ? "page" : undefined}>
-                <img src={aceMark} alt="" width={32} height={32} />
+                {me.site?.look === "skh" ? <Globe size={18} /> : <img src={aceMark} alt="" width={32} height={32} />}
               </a>
             )}
           </div>
@@ -500,6 +500,7 @@ export default function App() {
   const [round, setRound] = useState(0);
   const check = useCallback(() => {
     fetch("/admin/api/auth/me").then((r) => r.json())
+      .then((d) => { showBusiness(d.site?.business); return d; })
       .then((d) => setState({ signedIn: d.signed_in, notSetUp: d.required && !d.configured, title: d.site?.title }))
       .catch(() => setState((s) => ({ ...s, loading: false, signedIn: false, error: true })));
   }, []);
@@ -507,14 +508,19 @@ export default function App() {
   useEffect(() => {
     check();
     const out = () => setState((s) => ({ ...s, signedIn: false }));
+    const other = () => window.location.reload(); // signed in to the other business in another tab
     window.addEventListener("auth-required", out);
-    return () => window.removeEventListener("auth-required", out);
+    window.addEventListener("business-changed", other);
+    return () => {
+      window.removeEventListener("auth-required", out);
+      window.removeEventListener("business-changed", other);
+    };
   }, [check]);
 
   if (state.loading) return <div className="loading-screen"><Loader2 className="spin" /></div>;
   if (!state.signedIn) {
-    return <LoginPage title={state.title} notSetUp={state.notSetUp}
-      onSignedIn={() => { setRound((n) => n + 1); setState((s) => ({ ...s, signedIn: true })); }} />;
+    return <LoginPage notSetUp={state.notSetUp}
+      onSignedIn={(key) => { showBusiness(key); check(); setRound((n) => n + 1); setState((s) => ({ ...s, signedIn: true })); }} />;
   }
   return <Dashboard key={round} />;
 }

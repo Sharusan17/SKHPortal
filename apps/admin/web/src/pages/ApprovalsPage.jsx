@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, ClipboardCheck, Eye, Pencil, X } from "lucide-react";
 import { Alert, Badge, Button, Card, PageHeader, Segmented, useAction, useLoad } from "../components/ui.jsx";
-import { api } from "../api.js";
+import { api, send } from "../api.js";
 import { useApp } from "../context.js";
 import { plural } from "../format.js";
 import { navigate } from "../router.js";
@@ -75,7 +75,7 @@ function InvoicePreview({ r, inv }) {
       const d = await api.get(`/admin/api/approvals/${r.id}/data`);
       if (!d.data) throw new Error("This request has no invoice to show.");
       const body = { ...d.data, ...(inv.id ? { invoice_id: inv.id } : {}) };
-      const res = await fetch("/admin/api/invoices/draft.pdf", {
+      const res = await send("/admin/api/invoices/draft.pdf", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       if (!res.ok) {

@@ -1,5 +1,18 @@
 // Thin wrapper over fetch for the Python API. Errors carry the server's "detail" message.
 
+// Which business this tab is showing, sent with every request. If someone signs in as the other
+// business in another tab, the server refuses this tab's requests and it reloads.
+let business = "";
+export const setBusiness = (key) => { business = key || ""; };
+export async function send(url, opts = {}) {
+  const res = await fetch(url, { ...opts, headers: { ...opts.headers, ...(business ? { "X-Business": business } : {}) } });
+  if (res.status === 409) {
+    const now = (await res.clone().json().catch(() => null))?.business;
+    if (now && now !== business) window.dispatchEvent(new Event("business-changed"));
+  }
+  return res;
+}
+
 async function request(method, url, body) {
   const opts = { method, headers: {} };
   if (body instanceof FormData) {
@@ -8,7 +21,7 @@ async function request(method, url, body) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(body);
   }
-  const res = await fetch(url, opts);
+  const res = await send(url, opts);
   const text = await res.text();
   let data = null;
   if (text) {

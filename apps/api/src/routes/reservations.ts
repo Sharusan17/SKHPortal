@@ -1,16 +1,17 @@
 import { Router } from "express";
-import { prisma } from "../db";
 import { notify } from "../alerts";
-import { business } from "../business";
+import { siteOf } from "../businesses";
 
 const router = Router();
 
-function makeRef(): string {
-  return `${business().toUpperCase()}-` + Math.floor(10000 + Math.random() * 89999);
+function makeRef(key: string): string {
+  return `${key.toUpperCase()}-` + Math.floor(10000 + Math.random() * 89999);
 }
 
 // POST /api/reservations: £99 hold on a vehicle. The car shows as reserved straight away.
 router.post("/", async (req, res) => {
+  const site = siteOf(res);
+  const { prisma } = site;
   const { name, email, phone, vehicleId } = req.body ?? {};
   if (!name || !email || !phone || !vehicleId) {
     return res.status(400).json({ error: "name, email, phone and vehicleId are required" });
@@ -25,7 +26,7 @@ router.post("/", async (req, res) => {
     // Example listings can be reserved to try the site out (it lands in the inbox like any other),
     // but the car stays available, so the demo can be repeated and no one sees it stuck on Reserved.
     if (vehicle.slug.startsWith("example-")) {
-      const demo = await prisma.reservation.create({ data: { ref: makeRef(), name, email, phone, vehicleId } });
+      const demo = await prisma.reservation.create({ data: { ref: makeRef(site.business.key), name, email, phone, vehicleId } });
       return res.status(201).json({ ref: demo.ref, createdAt: demo.createdAt });
     }
 
@@ -33,14 +34,14 @@ router.post("/", async (req, res) => {
     const reservation = await prisma.$transaction(async (tx) => {
       const held = await tx.vehicle.updateMany({ where: { id: vehicleId, status: "AVAILABLE" }, data: { status: "RESERVED" } });
       if (held.count === 0) return null;
-      return tx.reservation.create({ data: { ref: makeRef(), name, email, phone, vehicleId } });
+      return tx.reservation.create({ data: { ref: makeRef(site.business.key), name, email, phone, vehicleId } });
     });
     if (!reservation) {
       return res.status(409).json({ error: "Sorry, this car is no longer available to reserve" });
     }
     res.status(201).json({ ref: reservation.ref, createdAt: reservation.createdAt });
     const carLine = `${vehicle.name} (£${vehicle.price.toLocaleString("en-GB")})`;
-    void notify({
+    void notify(site, {
       type: "reservation",
       subject: `£99 reservation: ${vehicle.name}`,
       rows: [

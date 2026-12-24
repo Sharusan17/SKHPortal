@@ -1,4 +1,4 @@
-"""Website listings: a stock car's advert on the Prestige Motors website.
+"""Website listings: a stock car's advert on the business's car website.
 
 Each car can have one listing (title, specs, price, description) kept in car_listings. Publishing
 copies it into the website's own tables (the API's Prisma "Vehicle" and "VehicleImage", in the
@@ -15,7 +15,6 @@ the open photo route under /api/public, which only serves photos of cars that ar
 from __future__ import annotations
 
 import json
-import os
 import re
 import uuid
 from datetime import date, datetime
@@ -76,44 +75,42 @@ def _plate(reg) -> str:
 # The car_listings table is made with the rest of the schema in core.py (the stock board reads it).
 
 
-def website_schema() -> str:
-    s = os.environ.get("WEBSITE_SCHEMA", "public")
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", s):
-        raise RuntimeError("WEBSITE_SCHEMA must be a plain schema name.")
-    return s
+def website_schema(conn) -> str:
+    """The section holding this business's website tables."""
+    return conn.biz.site_schema
 
 
-def _t(name: str) -> str:
-    return f'"{website_schema()}"."{name}"'
+def _t(conn, name: str) -> str:
+    return f'"{website_schema(conn)}"."{name}"'
 
 
 def website_ready(conn) -> bool:
-    """Whether the website's tables are in this database (they aren't in tests or a bare setup),
-    and this admin still runs the website (see site.website_here)."""
-    if not site.website_here():
-        return False
-    r = conn.execute("SELECT to_regclass(?) AS t", (f'"{website_schema()}"."Vehicle"',)).fetchone()
+    """Whether this business's website tables are in the database (they aren't in tests or a bare setup)."""
+    r = conn.execute("SELECT to_regclass(?) AS t", (f'"{website_schema(conn)}"."Vehicle"',)).fetchone()
     return bool(r and r["t"])
 
 
 def _table_exists(conn, table: str) -> bool:
-    r = conn.execute("SELECT to_regclass(?) AS t", (f'"{website_schema()}"."{table}"',)).fetchone()
+    r = conn.execute("SELECT to_regclass(?) AS t", (f'"{website_schema(conn)}"."{table}"',)).fetchone()
     return bool(r and r["t"])
 
 
 def _has_column(conn, table: str, column: str) -> bool:
     """Columns added by a newer website migration (wasPrice, views) may not exist yet."""
     r = conn.execute("SELECT 1 FROM information_schema.columns WHERE table_schema = ? AND table_name = ? "
-                     "AND column_name = ?", (website_schema(), table, column)).fetchone()
+                     "AND column_name = ?", (website_schema(conn), table, column)).fetchone()
     return bool(r)
 
 
-def photo_url(photo_id: int, size: str = "full") -> str:
-    return f"/admin/api/public/photos/{photo_id}/{size}"
+def photo_url(conn, photo_id: int, size: str = "full") -> str:
+    """The photo's public address. No one is signed in on the website, so the address itself names the
+    business (SKH's keep the form they always had)."""
+    who = "" if conn.biz.key == "skh" else f"{conn.biz.key}/"
+    return f"/admin/api/public/{who}photos/{photo_id}/{size}"
 
 
-def page_url(slug: str | None) -> str | None:
-    return site.website_path(f"/stock/{slug}") if slug else None
+def page_url(conn, slug: str | None) -> str | None:
+    return site.website_path(conn.biz, f"/stock/{slug}") if slug else None
 
 
 def _slug(title: str, year, car_id: int) -> str:
@@ -210,7 +207,7 @@ def get(conn, car_id: int) -> dict:
     return {
         "car_id": car_id, **base, "saved": bool(r), "published": live,
         "published_at": r["published_at"] if r else None, "slug": r["slug"] if r else None,
-        "url": page_url(r["slug"]) if live else None, "sold": bool(car["sale_date"]),
+        "url": page_url(conn, r["slug"]) if live else None, "sold": bool(car["sale_date"]),
         "photos": len(car_photos.list_photos(conn, car_id)),
         "website_ready": website_ready(conn),
         "reg": _plate(car["reg"]),
@@ -315,8 +312,7 @@ def publish(conn, car_id: int, data: dict | None = None) -> dict:
     if missing:
         raise ValueError("Before it goes live, add " + ", ".join(missing) + ".")
     if not listing["website_ready"]:
-        raise ValueError("The website's stock tables aren't in this database, so it can't be published here."
-                         if site.website_here() else "The car website is run from the ACE admin now, so publish it there.")
+        raise ValueError("The website's stock tables aren't in this database, so it can't be published here.")
     with conn:
         conn.execute("UPDATE car_listings SET published = 1, published_at = COALESCE(published_at, ?), "
                      "slug = COALESCE(slug, ?) WHERE car_id = ?",
@@ -343,13 +339,13 @@ def _take_down(conn, r) -> None:
     isn't lost; enquiries about it keep their message (the website unlinks them)."""
     if not r["vehicle_id"] or not website_ready(conn):
         return
-    held = conn.execute(f'SELECT 1 FROM {_t("Reservation")} WHERE "vehicleId" = ? LIMIT 1',
+    held = conn.execute(f'SELECT 1 FROM {_t(conn, "Reservation")} WHERE "vehicleId" = ? LIMIT 1',
                         (r["vehicle_id"],)).fetchone()
     if held:
-        conn.execute(f'UPDATE {_t("Vehicle")} SET status = \'SOLD\', "updatedAt" = now() WHERE id = ?',
+        conn.execute(f'UPDATE {_t(conn, "Vehicle")} SET status = \'SOLD\', "updatedAt" = now() WHERE id = ?',
                      (r["vehicle_id"],))
     else:
-        conn.execute(f'DELETE FROM {_t("Vehicle")} WHERE id = ?', (r["vehicle_id"],))
+        conn.execute(f'DELETE FROM {_t(conn, "Vehicle")} WHERE id = ?', (r["vehicle_id"],))
 
 
 def _was_price(current, new, was):
@@ -378,7 +374,7 @@ def push(conn, car_id: int) -> None:
     vid = r["vehicle_id"]
     has_was = _has_column(conn, "Vehicle", "wasPrice")
     cols = "status, price, \"wasPrice\"" if has_was else "status, price"
-    current = conn.execute(f'SELECT {cols} FROM {_t("Vehicle")} WHERE id = ?', (vid,)).fetchone() if vid else None
+    current = conn.execute(f'SELECT {cols} FROM {_t(conn, "Vehicle")} WHERE id = ?', (vid,)).fetchone() if vid else None
     if car["sale_date"]:
         status = "SOLD"
     elif current and current["status"] == "RESERVED":
@@ -403,22 +399,22 @@ def push(conn, car_id: int) -> None:
         if current:
             was = _was_price(current["price"], r["price"], current["wasPrice"]) if has_was else None
             extra = ', "wasPrice" = ?' if has_was else ""
-            conn.execute(f'UPDATE {_t("Vehicle")} SET {", ".join(f"{_q(k)} = ?" for k in values)}, '
-                         f'featured = {featured}, status = ?::"{website_schema()}"."VehicleStatus", '
+            conn.execute(f'UPDATE {_t(conn, "Vehicle")} SET {", ".join(f"{_q(k)} = ?" for k in values)}, '
+                         f'featured = {featured}, status = ?::"{website_schema(conn)}"."VehicleStatus", '
                          f'"updatedAt" = now(){extra} WHERE id = ?',
                          [*values.values(), status, *([was] if has_was else []), vid])
         else:
             vid = str(uuid.uuid4())
-            conn.execute(f'INSERT INTO {_t("Vehicle")} (id, {", ".join(_q(k) for k in values)}, featured, status, '
+            conn.execute(f'INSERT INTO {_t(conn, "Vehicle")} (id, {", ".join(_q(k) for k in values)}, featured, status, '
                          f'"createdAt", "updatedAt") VALUES (?, {", ".join("?" for _ in values)}, {featured}, '
-                         f'?::"{website_schema()}"."VehicleStatus", now(), now())',
+                         f'?::"{website_schema(conn)}"."VehicleStatus", now(), now())',
                          [vid, *values.values(), status])
             conn.execute("UPDATE car_listings SET vehicle_id = ? WHERE car_id = ?", (vid, car_id))
-        conn.execute(f'DELETE FROM {_t("VehicleImage")} WHERE "vehicleId" = ?', (vid,))
+        conn.execute(f'DELETE FROM {_t(conn, "VehicleImage")} WHERE "vehicleId" = ?', (vid,))
         for i, p in enumerate(car_photos.list_photos(conn, car_id)):
-            conn.execute(f'INSERT INTO {_t("VehicleImage")} (id, "vehicleId", url, alt, position, "createdAt") '
+            conn.execute(f'INSERT INTO {_t(conn, "VehicleImage")} (id, "vehicleId", url, alt, position, "createdAt") '
                          f"VALUES (?, ?, ?, ?, ?, now())",
-                         (str(uuid.uuid4()), vid, photo_url(p["id"]), f"{r['title']} - {p['label']}", i))
+                         (str(uuid.uuid4()), vid, photo_url(conn, p["id"]), f"{r['title']} - {p['label']}", i))
 
 
 def _q(col: str) -> str:
@@ -449,7 +445,7 @@ def by_vehicle(conn, vehicle_id: str) -> dict:
                      (vehicle_id,)).fetchone()
     if not r:
         raise LookupError("No live car has that vehicle.")
-    return {"car_id": r["car_id"], "slug": r["slug"], "url": page_url(r["slug"])}
+    return {"car_id": r["car_id"], "slug": r["slug"], "url": page_url(conn, r["slug"])}
 
 
 def _date_or_none(v):
@@ -473,14 +469,14 @@ def stats(conn, today: date | None = None) -> dict:
     if ready_web:
         has_views = _has_column(conn, "Vehicle", "views")
         cols = 'v.id, v.status::text AS status' + (", v.views" if has_views else "")
-        for v in conn.execute(f'SELECT {cols} FROM {_t("Vehicle")} v').fetchall():
+        for v in conn.execute(f'SELECT {cols} FROM {_t(conn, "Vehicle")} v').fetchall():
             vehicles[v["id"]] = v
         if _table_exists(conn, "Enquiry"):
-            for r in conn.execute(f'SELECT "vehicleId" AS vid, COUNT(*) AS n FROM {_t("Enquiry")} '
+            for r in conn.execute(f'SELECT "vehicleId" AS vid, COUNT(*) AS n FROM {_t(conn, "Enquiry")} '
                                   'WHERE "vehicleId" IS NOT NULL GROUP BY "vehicleId"').fetchall():
                 enquiries[r["vid"]] = r["n"]
         if _table_exists(conn, "Reservation"):
-            for r in conn.execute(f'SELECT "vehicleId" AS vid, COUNT(*) AS n FROM {_t("Reservation")} '
+            for r in conn.execute(f'SELECT "vehicleId" AS vid, COUNT(*) AS n FROM {_t(conn, "Reservation")} '
                                   'GROUP BY "vehicleId"').fetchall():
                 reservations[r["vid"]] = r["n"]
     out = {}
@@ -494,7 +490,7 @@ def stats(conn, today: date | None = None) -> dict:
             "enquiries": enquiries.get(r["vehicle_id"], 0) if r["vehicle_id"] else 0,
             "reservations": reservations.get(r["vehicle_id"], 0) if r["vehicle_id"] else 0,
             "status": v["status"] if v else ("SOLD" if sold else "AVAILABLE"),
-            "url": page_url(r["slug"]),
+            "url": page_url(conn, r["slug"]),
             "days_in_stock": days,
             "stale": bool(not sold and days is not None and days > STALE_DAYS),
         }

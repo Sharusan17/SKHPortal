@@ -67,7 +67,7 @@ const STAGE_TONE = { completed: "green", sold: "blue" };
 
 // Side drawer for one car (full width on a phone). Each section saves its own fields.
 export default function CarPanel({ car, onClose, page = false }) {
-  const { meta, refresh, isAdmin, site } = useApp();
+  const { meta, refresh, isAdmin } = useApp();
   const today = meta.today || todayIso();
   const schemes = meta.car_schemes;
   const [tab, setTab] = useState("purchase");
@@ -129,7 +129,7 @@ export default function CarPanel({ car, onClose, page = false }) {
           </div>
         )}
 
-        <Tabs tabs={site?.website === false ? TABS.filter((t) => t.id !== "website") : TABS} value={tab} onChange={setTab} />
+        <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
         {tab === "purchase" && (
           <Card>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Loader2, LogIn, ShieldCheck } from "lucide-react";
 
 // The admin sign-in. The server sets a secure session cookie; nothing is kept in the browser here.
-export default function LoginPage({ onSignedIn, notSetUp, title }) {
+export default function LoginPage({ onSignedIn, notSetUp }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
@@ -20,7 +20,7 @@ export default function LoginPage({ onSignedIn, notSetUp, title }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || "Couldn't sign in.");
       setPassword("");
-      onSignedIn();
+      onSignedIn(data.business);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -34,8 +34,8 @@ export default function LoginPage({ onSignedIn, notSetUp, title }) {
         <div className="login-head">
           <span className="login-mark"><ShieldCheck size={22} /></span>
           <div>
-            <h1>{title || "Admin"}</h1>
-            <p className="muted small">Sign in to the accounts and VAT dashboard.</p>
+            <h1>DealerPortal</h1>
+            <p className="muted small">Your login opens your business's dashboard.</p>
           </div>
         </div>
         {notSetUp && (

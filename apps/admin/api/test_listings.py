@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -87,7 +88,8 @@ def conn(tmp_path, monkeypatch):
     site = f"site_test_{uuid.uuid4().hex[:10]}"
     c = core.connect(_db_url(), schema=schema, files_dir=tmp_path)
     c.executescript(f'CREATE SCHEMA "{site}";' + WEBSITE_SQL.format(s=site))
-    monkeypatch.setenv("WEBSITE_SCHEMA", site)
+    monkeypatch.delenv("ACE_URL", raising=False)
+    c.biz = replace(c.biz, site_schema=site)
     yield c
     c.executescript(f'DROP SCHEMA "{schema}" CASCADE; DROP SCHEMA "{site}" CASCADE')
     c.close()
@@ -98,7 +100,7 @@ FULL = {"title": "Audi RS Q8 Vorsprung", "brand": "Audi", "year": 2021, "mileage
 
 
 def _site(conn, table):
-    return conn.execute(f'SELECT * FROM "{ls.website_schema()}"."{table}"').fetchall()
+    return conn.execute(f'SELECT * FROM "{ls.website_schema(conn)}"."{table}"').fetchall()
 
 
 def test_publish_sell_and_take_down(conn):
@@ -185,7 +187,7 @@ def test_reserved_car_stays_and_deleted_car_comes_off(conn):
     b = core.add_car(conn, "BB22 BBB", "BMW X5", purchase_date=date(2026, 11, 1), purchase_price="30000")
     ls.publish(conn, a, {**FULL, "title": "BMW M3", "brand": "BMW"})
     ls.publish(conn, b, {**FULL, "title": "BMW X5", "brand": "BMW"})
-    site = ls.website_schema()
+    site = ls.website_schema(conn)
     va = conn.execute("SELECT vehicle_id FROM car_listings WHERE car_id = ?", (a,)).fetchone()["vehicle_id"]
     conn.execute(f'UPDATE "{site}"."Vehicle" SET status = \'RESERVED\' WHERE id = ?', (va,))
     conn.execute(f'INSERT INTO "{site}"."Reservation" (id, ref, "vehicleId") VALUES (?, ?, ?)', ("r1", "SKH-1", va))
@@ -227,7 +229,7 @@ def test_price_drop_sets_was_price(conn):
 
 
 def test_publish_works_without_was_price_column(conn):
-    conn.execute(f'ALTER TABLE "{ls.website_schema()}"."Vehicle" DROP COLUMN "wasPrice"')
+    conn.execute(f'ALTER TABLE "{ls.website_schema(conn)}"."Vehicle" DROP COLUMN "wasPrice"')
     car = core.add_car(conn, "EF55 EEE", "Kia Ceed", purchase_date=date(2026, 11, 1), purchase_price="9000")
     ls.publish(conn, car, {**FULL, "title": "Kia Ceed", "brand": "Kia", "price": 12000})
     ls.save(conn, car, {"price": 11000})
@@ -239,7 +241,7 @@ def test_stats_and_by_vehicle(conn):
                        purchase_price="15000")
     ls.publish(conn, car, {**FULL, "title": "Kia Sportage", "brand": "Kia", "price": 18000})
     vid = conn.execute("SELECT vehicle_id FROM car_listings WHERE car_id = ?", (car,)).fetchone()["vehicle_id"]
-    site = ls.website_schema()
+    site = ls.website_schema(conn)
     conn.execute(f'UPDATE "{site}"."Vehicle" SET views = 42 WHERE id = ?', (vid,))
     conn.execute(f'INSERT INTO "{site}"."Enquiry" (id, "vehicleId") VALUES (?, ?)', ("e1", vid))
     conn.execute(f'INSERT INTO "{site}"."Reservation" (id, ref, "vehicleId") VALUES (?, ?, ?)', ("r1", "SKH-9", vid))

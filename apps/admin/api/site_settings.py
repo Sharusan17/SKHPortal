@@ -16,6 +16,7 @@ from datetime import date
 
 from fastapi import Depends, HTTPException
 
+import site_info as site
 from listings import website_schema
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -48,6 +49,23 @@ DEFAULTS = {
     "alert_sourcing": "on",
     "customer_emails": "on",
 }
+# SKH's own car site starts from the details on SKH's home page. Anything it hasn't got yet is blank,
+# and the website leaves blank ones out.
+_SKH_HOURS = {d: ["08:00", "18:00"] for d in DAYS[:6]} | {"sun": ["10:00", "16:00"]}
+SKH_DEFAULTS = {**DEFAULTS, "hours": json.dumps(_SKH_HOURS, separators=(",", ":")), "email": "info@skhinc.co.uk",
+                "whatsapp": "", "instagram": ""}
+
+
+def defaults(conn) -> dict:
+    return SKH_DEFAULTS if site.look(conn.biz) == "skh" else DEFAULTS
+
+
+def _prefix(conn) -> str:
+    """SKH's section already holds the details ACE's pages at /prestige use. SKH's own site keeps its
+    details beside them under "skh." names, so neither shows the other's (the API does the same)."""
+    return "skh." if site.look(conn.biz) == "skh" else ""
+
+
 LABELS = {
     "hours": "Opening hours", "closed_dates": "Closed dates", "phone": "Phone", "email": "Email",
     "whatsapp": "WhatsApp", "instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok",
@@ -131,17 +149,17 @@ def _clean_closed(v: str) -> str:
     return json.dumps(out, separators=(",", ":"))
 
 
-def _table() -> str:
-    return f'"{website_schema()}"."SiteSetting"'
+def _table(conn) -> str:
+    return f'"{website_schema(conn)}"."SiteSetting"'
 
 
 def ready(conn) -> bool:
     """Whether the website's settings table is in this database (it is once its migration has run)."""
-    r = conn.execute("SELECT to_regclass(?) AS t", (f'"{website_schema()}"."SiteSetting"',)).fetchone()
+    r = conn.execute("SELECT to_regclass(?) AS t", (_table(conn),)).fetchone()
     return bool(r and r["t"])
 
 
-def clean(data: dict) -> dict:
+def clean(data: dict, defaults: dict = DEFAULTS) -> dict:
     """Check the settings sent in. Returns only the keys sent, trimmed; raises ValueError with a
     message a person can act on."""
     if not isinstance(data, dict):
@@ -160,7 +178,7 @@ def clean(data: dict) -> dict:
         if len(v) > limit:
             raise ValueError(f"{label} must be {limit} characters or fewer.")
         if not v and key in REQUIRED:
-            raise ValueError(f"{label} can't be blank. Use Reset to default to go back to {DEFAULTS[key]}.")
+            raise ValueError(f"{label} can't be blank. Use Reset to default to go back to {defaults[key]}.")
         if v and key in ("phone", "whatsapp") and not _PHONE.fullmatch(v):
             raise ValueError(f"{label} can use only numbers, spaces and a + sign.")
         if v and key in ("email", "alert_email") and not _EMAIL.fullmatch(v):
@@ -191,29 +209,30 @@ def current(conn) -> dict:
     """Every setting, its stored value if it has one, otherwise its default."""
     stored = {}
     if ready(conn):
-        stored = {r["key"]: r["value"] for r in conn.execute(f"SELECT key, value FROM {_table()}").fetchall()}
-    return {k: stored.get(k, d) for k, d in DEFAULTS.items()}
+        stored = {r["key"]: r["value"] for r in conn.execute(f"SELECT key, value FROM {_table(conn)}").fetchall()}
+    return {k: stored.get(_prefix(conn) + k, d) for k, d in defaults(conn).items()}
 
 
 def save(conn, data: dict) -> dict:
     if not ready(conn):
         raise ValueError("The website's settings table isn't in this database yet, so they can't be saved here.")
-    values = clean(data)
+    standard, prefix = defaults(conn), _prefix(conn)
+    values = clean(data, standard)
     with conn:
         for key, value in values.items():
-            if value == DEFAULTS[key]:
-                conn.execute(f"DELETE FROM {_table()} WHERE key = ?", (key,))
+            if value == standard[key]:
+                conn.execute(f"DELETE FROM {_table(conn)} WHERE key = ?", (prefix + key,))
             else:
-                conn.execute(f'INSERT INTO {_table()} (key, value, "updatedAt") VALUES (?, ?, now()) '
+                conn.execute(f'INSERT INTO {_table(conn)} (key, value, "updatedAt") VALUES (?, ?, now()) '
                              'ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, "updatedAt" = now()',
-                             (key, value))
+                             (prefix + key, value))
     return current(conn)
 
 
 def register(app, db) -> None:
     @app.get("/api/dealer/website/settings")
     def get_settings(conn=Depends(db)):
-        return {"settings": current(conn), "defaults": DEFAULTS, "ready": ready(conn)}
+        return {"settings": current(conn), "defaults": defaults(conn), "ready": ready(conn)}
 
     @app.put("/api/dealer/website/settings")
     def put_settings(body: dict, conn=Depends(db)):
@@ -221,4 +240,4 @@ def register(app, db) -> None:
             out = save(conn, body)
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
-        return {"settings": out, "defaults": DEFAULTS, "ready": True, "message": "Website settings saved."}
+        return {"settings": out, "defaults": defaults(conn), "ready": True, "message": "Website settings saved."}

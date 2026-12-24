@@ -80,8 +80,8 @@ def _resolve(conn, r) -> dict:
 
 def logo_path(conn, p: dict) -> Path:
     if p["is_main"]:
-        import invoice_pdf
-        return Path(invoice_pdf.DEFAULT_LOGO)
+        import core
+        return core.logo_file(conn)
     return conn.files_dir / "profiles" / str(p["id"]) / "logo.png"
 
 

@@ -1,10 +1,12 @@
 import { Router } from "express";
+import { siteOf, type Look } from "../businesses";
 
 const router = Router();
 
-// The ACE Instagram feed for the website's "Follow us on Instagram" grid.
+// The Instagram feed for the website's "Follow us on Instagram" grid.
 //
-// The token lives only in this service's environment (INSTAGRAM_TOKEN). Two kinds work:
+// The tokens live only in this service's environment: INSTAGRAM_TOKEN is ACE's account, SKH_INSTAGRAM_TOKEN
+// would be SKH's. Neither site ever shows the other's. Two kinds work:
 //  - "IG…" tokens from Instagram Login: graph.instagram.com/me/media
 //  - "EAA…" tokens from Facebook Login: graph.facebook.com/{INSTAGRAM_USER_ID}/media
 // Posts are kept in memory for an hour, so Instagram is asked at most once an hour.
@@ -29,9 +31,6 @@ const LIMIT = 16;
 const BASIC = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp";
 // Extra detail for the pop-up; if Instagram refuses any of it we fall back to BASIC.
 const FULL = `${BASIC},like_count,comments_count,children{media_type,media_url,thumbnail_url}`;
-
-let cache: { posts: InstaPost[]; until: number } = { posts: [], until: 0 };
-let inflight: Promise<InstaPost[]> | null = null;
 
 type RawChild = { media_type?: string; media_url?: string; thumbnail_url?: string };
 type RawMedia = RawChild & {
@@ -68,10 +67,10 @@ export function toPosts(data: RawMedia[]): InstaPost[] {
     .filter((p) => p.image.startsWith("https://"));
 }
 
-async function load(): Promise<InstaPost[]> {
-  const token = process.env.INSTAGRAM_TOKEN?.trim();
+async function load(account: string): Promise<InstaPost[]> {
+  const token = process.env[`${account}INSTAGRAM_TOKEN`]?.trim();
   if (!token) return [];
-  const userId = process.env.INSTAGRAM_USER_ID?.trim();
+  const userId = process.env[`${account}INSTAGRAM_USER_ID`]?.trim();
   if (!feedUrl(token, userId)) {
     console.warn("Instagram: an EAA token also needs INSTAGRAM_USER_ID");
     return [];
@@ -90,26 +89,32 @@ async function load(): Promise<InstaPost[]> {
   }
 }
 
-export async function getPosts(): Promise<InstaPost[]> {
-  if (Date.now() < cache.until) return cache.posts;
-  inflight ??= load()
+type Feed = { posts: InstaPost[]; until: number; inflight: Promise<InstaPost[]> | null };
+const feeds = new Map<string, Feed>(); // one per account
+
+export async function getPosts(look: Look): Promise<InstaPost[]> {
+  const account = look === "skh" ? "SKH_" : "";
+  const feed = feeds.get(account) ?? { posts: [], until: 0, inflight: null };
+  feeds.set(account, feed);
+  if (Date.now() < feed.until) return feed.posts;
+  feed.inflight ??= load(account)
     .then((posts) => {
-      cache = { posts, until: Date.now() + TTL_MS };
+      Object.assign(feed, { posts, until: Date.now() + TTL_MS });
       return posts;
     })
     .catch((err) => {
       console.error("Instagram feed failed:", err instanceof Error ? err.message : err);
       // keep showing the last good posts for a while rather than dropping to nothing
-      cache = { posts: cache.posts, until: Date.now() + RETRY_MS };
-      return cache.posts;
+      feed.until = Date.now() + RETRY_MS;
+      return feed.posts;
     })
-    .finally(() => { inflight = null; });
-  return inflight;
+    .finally(() => { feed.inflight = null; });
+  return feed.inflight;
 }
 
 // GET /api/instagram: latest posts for the website grid (public data only, no token).
 router.get("/", async (_req, res) => {
-  const posts = await getPosts();
+  const posts = await getPosts(siteOf(res).look);
   res.set("Cache-Control", "public, max-age=600");
   res.json({ posts });
 });
