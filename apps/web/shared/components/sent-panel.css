@@ -1,0 +1,25 @@
+/* "sent" confirmation: drawn tick, title, what happens next (light cards on the car, valuation and aftersale pages) */
+.sp { display:flex; flex-direction:column; gap:12px; }
+.sp-tick { display:block; }
+.sp-ring { fill:var(--c-tint); stroke:var(--c-deep); stroke-width:2.5; stroke-dasharray:151; stroke-dashoffset:151; animation: sp-draw .55s cubic-bezier(.65,0,.45,1) forwards; }
+.sp-check { fill:none; stroke:var(--c-deep); stroke-width:4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:40; stroke-dashoffset:40; animation: sp-draw .35s cubic-bezier(.65,0,.45,1) .45s forwards; }
+.sp-tick { animation: sp-pop .35s cubic-bezier(.34,1.56,.64,1) .75s both; transform-origin:center; }
+@keyframes sp-draw { to { stroke-dashoffset:0; } }
+@keyframes sp-pop { 0% { transform:scale(1); } 50% { transform:scale(1.08); } 100% { transform:scale(1); } }
+.sp-title { margin:4px 0 0; font-family: var(--font-display, inherit); font-weight:800; font-size: clamp(1.35rem,2.6vw,1.7rem); letter-spacing:-0.02em; line-height:1.15; color:#0b0b0b; }
+.sp-sub { margin:0; color:#3d4a4d; line-height:1.55; }
+.sp-sub strong { color:#0b0b0b; }
+.sp-ref { align-self:flex-start; padding:6px 12px; border-radius:999px; background:var(--c-tint); color:var(--c-ink-4); font-size:.85rem; }
+.sp-ref strong { letter-spacing:.06em; }
+.sp-next { margin-top:4px; border:1px solid #DDE6E9; border-radius:12px; padding:14px 16px; background:#F7FAFB; }
+.sp-next-h { display:block; font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--c-deep); margin-bottom:10px; }
+.sp-next ol { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+.sp-next li { display:flex; gap:12px; align-items:flex-start; color:#1f2a2d; line-height:1.45; font-size:.94rem; animation: sp-in .35s ease both; }
+.sp-next li b { flex:none; width:24px; height:24px; border-radius:50%; background:#0d1012; color:var(--c-accent); display:grid; place-items:center; font-size:.78rem; font-weight:800; margin-top:-1px; }
+@keyframes sp-in { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
+.sp-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:4px; }
+.sp-actions > * { flex:1 1 160px; }
+@media (prefers-reduced-motion: reduce) {
+  .sp-ring, .sp-check { animation:none; stroke-dashoffset:0; }
+  .sp-tick, .sp-next li { animation:none; }
+}

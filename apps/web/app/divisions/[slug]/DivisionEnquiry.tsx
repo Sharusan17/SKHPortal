@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Star from "@/components/Star";
-import { createEnquiry } from "@/lib/api";
-import type { StarVariant } from "@/components/Star";
+import Star from "@/shared/components/Star";
+import { createEnquiry } from "@/shared/lib/api";
+import { GROUP_SITE } from "@/shared/lib/site";
+import type { StarVariant } from "@/shared/components/Star";
 
 export default function DivisionEnquiry({
   division,
@@ -27,7 +28,7 @@ export default function DivisionEnquiry({
     setBusy(true);
     setError("");
     try {
-      await createEnquiry({
+      await createEnquiry(GROUP_SITE, {
         name: form.name,
         email: form.email,
         phone: form.phone,
