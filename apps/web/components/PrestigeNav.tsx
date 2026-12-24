@@ -12,15 +12,16 @@ import { useAce } from "@/components/AceSettingsProvider";
 import { openState } from "@/lib/ace-settings";
 import { ACE_DIRECTIONS } from "@/lib/ace";
 import { WhatsAppIcon } from "@/components/SocialIcons";
+import { aceHref } from "@/lib/site";
 
 const LINKS: { label: string; href: string; match?: string }[] = [
-  { label: "Find a car", href: "/prestige/stock", match: "/prestige/stock" },
-  { label: "Source a car", href: "/prestige/source-a-car", match: "/prestige/source-a-car" },
-  { label: "Finance", href: "/prestige#finance" },
-  { label: "Sell your car", href: "/prestige/sell-your-car", match: "/prestige/sell-your-car" },
-  { label: "Services", href: "/prestige#services" },
-  { label: "Aftersale", href: "/prestige/after-sale", match: "/prestige/after-sale" },
-  { label: "Contact", href: "/prestige/contact", match: "/prestige/contact" },
+  { label: "Find a car", href: aceHref("/stock"), match: "/stock" },
+  { label: "Source a car", href: aceHref("/source-a-car"), match: "/source-a-car" },
+  { label: "Finance", href: aceHref("#finance") },
+  { label: "Sell your car", href: aceHref("/sell-your-car"), match: "/sell-your-car" },
+  { label: "Services", href: aceHref("#services") },
+  { label: "Aftersale", href: aceHref("/after-sale"), match: "/after-sale" },
+  { label: "Contact", href: aceHref("/contact"), match: "/contact" },
 ];
 
 const Phone = () => (
@@ -54,7 +55,8 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
     const t = setInterval(tick, 60000);
     return () => clearInterval(t);
   }, [ace]);
-  const pathname = usePathname() ?? "";
+  // the ACE pages are at /prestige/... on the SKH site and at /... on ACE's own
+  const pathname = (usePathname() ?? "").replace(/^\/prestige(?=\/|$)/, "");
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -111,7 +113,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
       </div>
 
       <div className="wrap pn-bar">
-        <Link className="pn-logo" href="/prestige" aria-label="ACE Prestige Motors home">
+        <Link className="pn-logo" href={aceHref()} aria-label="ACE Prestige Motors home">
           <AceLogo onDark />
         </Link>
 
@@ -143,7 +145,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
                     <a href={`mailto:${ace.email}`}><Mail /> Email</a>
                     <a href={ACE_DIRECTIONS} target="_blank" rel="noopener noreferrer"><Pin /> Directions</a>
                   </div>
-                  <Link className="pn-panel-more" href="/prestige/contact">Contact page and map <span aria-hidden="true">→</span></Link>
+                  <Link className="pn-panel-more" href={aceHref("/contact")}>Contact page and map <span aria-hidden="true">→</span></Link>
                 </div>
               </div>
             );
@@ -155,7 +157,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
             <span className="pn-call-icon"><Phone /></span>
             <span className="pn-call-txt"><small>Call us</small>{PHONE}</span>
           </a>
-          <Link className="pn-cta" href="/prestige/stock">View stock</Link>
+          <Link className="pn-cta" href={aceHref("/stock")}>View stock</Link>
           <button
             className="pn-toggle"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -177,7 +179,7 @@ export default function PrestigeNav(_props: { dark?: boolean }) {
           ))}
           <div className="pn-menu-cta">
             <a className="pn-cta big" href={TEL}><Phone /> Call {PHONE}</a>
-            <Link className="pn-ghost" href="/prestige/stock" onClick={() => setOpen(false)}>View all stock</Link>
+            <Link className="pn-ghost" href={aceHref("/stock")} onClick={() => setOpen(false)}>View all stock</Link>
           </div>
           <div className="pn-menu-social">
             {FACEBOOK && <a href={FACEBOOK} target="_blank" rel="noopener noreferrer"><FacebookIcon size={18} /> Facebook</a>}

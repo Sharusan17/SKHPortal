@@ -76,13 +76,19 @@ class Cursor:
 
 
 class Connection:
-    def __init__(self, url: str, schema: str = "admin"):
+    def __init__(self, url: str, schema: str = "admin", before=None):
         self.schema = schema
         self.url = url
         self._pg = psycopg.connect(url, autocommit=True, row_factory=_row_factory)
+        self._tx = []
+        if before:  # e.g. site.claim: runs before anything here is created
+            try:
+                before(self)
+            except BaseException:
+                self._pg.close()
+                raise
         self._pg.execute(pgsql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(pgsql.Identifier(schema)))
         self._pg.execute(pgsql.SQL("SET search_path TO {}").format(pgsql.Identifier(schema)))
-        self._tx = []
 
     def execute(self, query: str, params=()):
         params = tuple(_param(p) for p in params)
@@ -160,5 +166,5 @@ class Pool:
         self._free.put(conn)
 
 
-def connect(url: str, schema: str = "admin") -> Connection:
-    return Connection(url, schema)
+def connect(url: str, schema: str = "admin", before=None) -> Connection:
+    return Connection(url, schema, before)

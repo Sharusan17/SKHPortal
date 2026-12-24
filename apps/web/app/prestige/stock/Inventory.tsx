@@ -25,6 +25,7 @@ import {
   type Vehicle,
   type PriceBand,
 } from "@/lib/cars";
+import { aceHref } from "@/lib/site";
 
 const PER_PAGE = 12;
 
@@ -169,14 +170,14 @@ export default function Inventory({
     if (filters.mileageMin > 0) q.set("mileageFrom", String(filters.mileageMin));
     if (filters.mileageMax > 0) q.set("mileage", String(filters.mileageMax));
     const qs = q.toString();
-    return "/prestige/source-a-car" + (qs ? "?" + qs : "");
+    return aceHref("/source-a-car") + (qs ? "?" + qs : "");
   })();
 
   return (
     <>
       <div className="sr-crumbs">
         <div className="wrap">
-          <Link href="/prestige">Home</Link>
+          <Link href={aceHref()}>Home</Link>
           <span>/</span>
           <strong>Used cars</strong>
         </div>

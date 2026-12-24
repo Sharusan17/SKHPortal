@@ -5,6 +5,7 @@ import Star, { type StarVariant } from "@/components/Star";
 import Logo from "@/components/Logo";
 import MobileMenu from "@/components/MobileMenu";
 import "./hub.css";
+import { aceHref } from "@/lib/site";
 
 type Division = {
   num: string;
@@ -22,7 +23,7 @@ const DIVISIONS: Division[] = [
     name: "ACE Prestige Motors",
     desc: "Hand-picked quality used cars, prepped, inspected and finance-ready.",
     accent: "#C0272D",
-    href: "/prestige",
+    href: aceHref(),
     live: true,
     star: "prestige",
   },
@@ -77,7 +78,7 @@ const DIVISIONS: Division[] = [
 ];
 
 const HERO_INDEX = [
-  { n: "01", nm: "ACE Prestige Motors", href: "/prestige" },
+  { n: "01", nm: "ACE Prestige Motors", href: aceHref() },
   { n: "02", nm: "Finance", href: "/divisions/finance" },
   { n: "03", nm: "Detailing", href: "/divisions/detailing" },
   { n: "04", nm: "Mechanic", href: "/divisions/mechanic" },
@@ -96,7 +97,7 @@ export default function Home() {
             <Logo />
           </Link>
           <div className="nav-links">
-            <Link href="/prestige">ACE Prestige Motors</Link>
+            <Link href={aceHref()}>ACE Prestige Motors</Link>
             <a href="#divisions">Divisions</a>
             <a href="#about">Group</a>
           </div>
@@ -105,7 +106,7 @@ export default function Home() {
             <a className="btn btn-amber" href="tel:07398984736">Call now</a>
             <MobileMenu
               links={[
-                { label: "ACE Prestige Motors", href: "/prestige" },
+                { label: "ACE Prestige Motors", href: aceHref() },
                 { label: "Divisions", href: "#divisions" },
                 { label: "Group", href: "#about" },
               ]}
@@ -137,7 +138,7 @@ export default function Home() {
               beyond. Whatever your car needs, the same name stands behind it.
             </p>
             <div className="hero-actions reveal">
-              <Link className="btn btn-amber" href="/prestige">Browse the showroom</Link>
+              <Link className="btn btn-amber" href={aceHref()}>Browse the showroom</Link>
               <a className="btn btn-ghost" href="#divisions">Explore the group</a>
             </div>
           </div>
@@ -238,7 +239,7 @@ export default function Home() {
                   knows your car. Start where most people do.
                 </p>
                 <div className="closer-actions">
-                  <Link className="btn btn-amber" href="/prestige">Start with ACE Prestige Motors</Link>
+                  <Link className="btn btn-amber" href={aceHref()}>Start with ACE Prestige Motors</Link>
                   <a className="btn btn-ghost" href="tel:07398984736">Call 07398 984736</a>
                 </div>
               </div>

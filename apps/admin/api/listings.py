@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse
 
 import car_photos
 import core
+import site_info as site
 
 BODY_TYPES = ["SUV", "Hatchback", "Saloon", "Estate", "Coupe", "Convertible", "MPV"]
 FUELS = ["Petrol", "Diesel", "Hybrid", "Electric"]
@@ -87,7 +88,10 @@ def _t(name: str) -> str:
 
 
 def website_ready(conn) -> bool:
-    """Whether the website's tables are in this database (they aren't in tests or a bare setup)."""
+    """Whether the website's tables are in this database (they aren't in tests or a bare setup),
+    and this admin still runs the website (see site.website_here)."""
+    if not site.website_here():
+        return False
     r = conn.execute("SELECT to_regclass(?) AS t", (f'"{website_schema()}"."Vehicle"',)).fetchone()
     return bool(r and r["t"])
 
@@ -109,7 +113,7 @@ def photo_url(photo_id: int, size: str = "full") -> str:
 
 
 def page_url(slug: str | None) -> str | None:
-    return f"/prestige/stock/{slug}" if slug else None
+    return site.website_path(f"/stock/{slug}") if slug else None
 
 
 def _slug(title: str, year, car_id: int) -> str:
@@ -311,7 +315,8 @@ def publish(conn, car_id: int, data: dict | None = None) -> dict:
     if missing:
         raise ValueError("Before it goes live, add " + ", ".join(missing) + ".")
     if not listing["website_ready"]:
-        raise ValueError("The website's stock tables aren't in this database, so it can't be published here.")
+        raise ValueError("The website's stock tables aren't in this database, so it can't be published here."
+                         if site.website_here() else "The car website is run from the ACE admin now, so publish it there.")
     with conn:
         conn.execute("UPDATE car_listings SET published = 1, published_at = COALESCE(published_at, ?), "
                      "slug = COALESCE(slug, ?) WHERE car_id = ?",

@@ -8,6 +8,7 @@ import "./ace-footer.css";
 import { useAce } from "@/components/AceSettingsProvider";
 import { splitHours } from "@/lib/ace-settings";
 import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon, WA_PATH } from "./SocialIcons";
+import { GROUP_HOME, aceHref } from "@/lib/site";
 
 export function WaIcon({ size }: { size: number }) {
   return (
@@ -51,7 +52,7 @@ export default function AceFooter() {
 
         <div className="af-grid">
           <div className="af-brand">
-            <Link href="/prestige" aria-label="ACE Prestige Motors home">
+            <Link href={aceHref()} aria-label="ACE Prestige Motors home">
               <AceLogo onDark className="af-logo" />
             </Link>
             <p>Hand-picked prestige cars, 120-point inspected and prepared at our Ilford showroom.</p>
@@ -64,13 +65,13 @@ export default function AceFooter() {
 
           <nav aria-label="Cars">
             <h3>Cars</h3>
-            <Link href="/prestige/stock">Find a car</Link>
-            <Link href="/prestige/stock?sold=1">Recently sold</Link>
-            <Link href="/prestige/source-a-car">Source a car</Link>
-            <Link href="/prestige#finance">Finance</Link>
-            <Link href="/prestige/sell-your-car">Sell your car</Link>
-            <Link href="/prestige/after-sale">Aftersale</Link>
-            <Link href="/prestige/contact">Contact</Link>
+            <Link href={aceHref("/stock")}>Find a car</Link>
+            <Link href={aceHref("/stock?sold=1")}>Recently sold</Link>
+            <Link href={aceHref("/source-a-car")}>Source a car</Link>
+            <Link href={aceHref("#finance")}>Finance</Link>
+            <Link href={aceHref("/sell-your-car")}>Sell your car</Link>
+            <Link href={aceHref("/after-sale")}>Aftersale</Link>
+            <Link href={aceHref("/contact")}>Contact</Link>
           </nav>
 
           <div>
@@ -81,7 +82,7 @@ export default function AceFooter() {
               ))}
             </p>
             <p className="af-muted">Unit E1 11, 17 Fowler Rd, Ilford, IG6 3UJ · Nationwide delivery</p>
-            <Link className="af-strong af-find" href="/prestige/contact">Find the showroom →</Link>
+            <Link className="af-strong af-find" href={aceHref("/contact")}>Find the showroom →</Link>
           </div>
 
           <div>
@@ -93,7 +94,7 @@ export default function AceFooter() {
         </div>
 
         <div className="af-legal">
-          <span>© {year} ACE Prestige Motors. Part of <Link href="/">SKH Inc</Link>.</span>
+          <span>© {year} ACE Prestige Motors. Part of <Link href={GROUP_HOME}>SKH Inc</Link>.</span>
           <span>Finance figures shown are illustrative only and not a financial promotion.</span>
         </div>
       </div>

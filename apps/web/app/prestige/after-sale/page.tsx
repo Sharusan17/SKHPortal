@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ACE_SHARE_IMAGE } from "@/lib/site";
+import { aceHref, ACE_SHARE_IMAGE } from "@/lib/site";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
 import { getAceSettings } from "@/lib/ace-settings-server";
@@ -8,7 +8,7 @@ import "../ace-pages.css";
 
 export const metadata: Metadata = {
   title: { absolute: "Aftersale: warranty, servicing and MOT | ACE Prestige Motors" },
-  alternates: { canonical: "/prestige/after-sale" },
+  alternates: { canonical: aceHref("/after-sale") },
   openGraph: { title: "Aftersale: warranty, servicing and help | ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
   twitter: { card: "summary_large_image" },
   description:

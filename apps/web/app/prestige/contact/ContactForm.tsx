@@ -5,6 +5,7 @@ import { createEnquiry } from "@/lib/api";
 import { useAce } from "@/components/AceSettingsProvider";
 import { waLink } from "@/lib/ace-settings";
 import SentPanel from "@/components/SentPanel";
+import { aceHref } from "@/lib/site";
 
 const TOPICS = ["A car in stock", "Part exchange", "Book a viewing", "Something else"];
 
@@ -43,7 +44,7 @@ export default function ContactForm({ heading = true }: { heading?: boolean } = 
             "We answer your questions and can send photos or a video.",
             "Book a viewing, or reserve a car online for £99.",
           ]}
-          actions={<a className="ap-btn outline" href="/prestige/stock">Browse stock</a>}
+          actions={<a className="ap-btn outline" href={aceHref("/stock")}>Browse stock</a>}
         >
           Your message is with the team.
         </SentPanel>

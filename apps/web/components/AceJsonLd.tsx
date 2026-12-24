@@ -1,10 +1,10 @@
 import { ACE_ADDRESS } from "@/lib/ace";
 import { DEFAULT_SETTINGS, hoursForGoogle, intlNumber, type AceSettings } from "@/lib/ace-settings";
-import { SITE_URL } from "@/lib/site";
+import { absolute, aceHref, SITE_URL } from "@/lib/site";
 
 // Business details for Google (structured data): name, address, phone, opening hours.
 // Shown on every ACE page through the footer; Google uses it for the business panel and map results.
-export const ACE_BUSINESS_ID = `${SITE_URL}/prestige#dealer`;
+export const ACE_BUSINESS_ID = absolute(aceHref("#dealer"));
 
 export function aceBusiness(s: AceSettings = DEFAULT_SETTINGS) {
   const hours = hoursForGoogle(s);
@@ -12,7 +12,7 @@ export function aceBusiness(s: AceSettings = DEFAULT_SETTINGS) {
     "@type": "AutoDealer",
     "@id": ACE_BUSINESS_ID,
     name: "ACE Prestige Motors",
-    url: `${SITE_URL}/prestige`,
+    url: absolute(aceHref()),
     logo: `${SITE_URL}/logos/ace-dark.svg`,
     image: `${SITE_URL}/prestige/opengraph-image.png`,
     telephone: `+${intlNumber(s.phone)}`,

@@ -8,6 +8,7 @@ import MobileMenu from "@/components/MobileMenu";
 import DivisionEnquiry from "./DivisionEnquiry";
 import { DIVISIONS, getDivision } from "@/lib/divisions";
 import "./division.css";
+import { aceHref, BUSINESS } from "@/lib/site";
 
 export function generateStaticParams() {
   return DIVISIONS.map((d) => ({ slug: d.slug }));
@@ -24,7 +25,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
 
 export default function DivisionPage({ params }: { params: { slug: string } }) {
   const d = getDivision(params.slug);
-  if (!d) notFound();
+  if (!d || BUSINESS === "ace") notFound(); // SKH's divisions aren't part of ACE's own site
 
   const others = DIVISIONS.filter((x) => x.slug !== d.slug).slice(0, 3);
 
@@ -37,7 +38,7 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
             <Logo />
           </Link>
           <div className="nav-links">
-            <Link href="/prestige">ACE Prestige Motors</Link>
+            <Link href={aceHref()}>ACE Prestige Motors</Link>
             <Link href="/#divisions">Divisions</Link>
             <Link href="/#about">Group</Link>
           </div>
@@ -46,7 +47,7 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
             <a className="btn btn-amber" href="tel:07398984736">Call now</a>
             <MobileMenu
               links={[
-                { label: "ACE Prestige Motors", href: "/prestige" },
+                { label: "ACE Prestige Motors", href: aceHref() },
                 { label: "Divisions", href: "/#divisions" },
                 { label: "Group", href: "/#about" },
               ]}
@@ -126,7 +127,7 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
             <Link className="seeall" href="/#divisions">All divisions →</Link>
           </div>
           <div className="dv-grid3">
-            <Link className="panel sheen dv-cross" href="/prestige">
+            <Link className="panel sheen dv-cross" href={aceHref()}>
               <Star variant="cream" size={30} />
               <h3>ACE Prestige Motors</h3>
               <p>Hand-picked quality used cars, prepped, inspected and finance-ready.</p>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ACE_SHARE_IMAGE } from "@/lib/site";
+import { aceHref, ACE_SHARE_IMAGE } from "@/lib/site";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
 import { getAceSettings } from "@/lib/ace-settings-server";
@@ -11,7 +11,7 @@ import "./contact.css";
 
 export const metadata: Metadata = {
   title: { absolute: "Contact us | ACE Prestige Motors, Ilford" },
-  alternates: { canonical: "/prestige/contact" },
+  alternates: { canonical: aceHref("/contact") },
   openGraph: { title: "Contact ACE Prestige Motors | Ilford, Essex", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
   twitter: { card: "summary_large_image" },
   description: "Call, WhatsApp, email or visit ACE Prestige Motors in Ilford, Essex. Opening hours, directions and a quick message form.",

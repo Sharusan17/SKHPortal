@@ -18,6 +18,7 @@ from __future__ import annotations
 from fastapi import Depends, HTTPException
 from fastapi.responses import Response
 
+import site_info as site
 from listings import website_schema
 
 # An enquiry is new, replied, viewing (open) or sold, lost (closed). "done" is the old closed status,
@@ -96,7 +97,7 @@ def _vehicle(row) -> dict | None:
     if not row["v_slug"]:
         return None
     return {"name": row["v_name"], "slug": row["v_slug"], "price": row["v_price"],
-            "url": f"/prestige/stock/{row['v_slug']}"}
+            "url": site.website_path(f"/stock/{row['v_slug']}")}
 
 
 def _enquiries(conn) -> list[dict]:

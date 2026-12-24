@@ -1,20 +1,24 @@
 // SKHPortal frontend: backend API client.
 
 import type { Vehicle } from "./cars";
+import { BUSINESS } from "./site";
 import type { InstaPost } from "@/app/prestige/InstagramGrid";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
+/** An API address, saying which business is asking: the API turns away the other business's website. */
+export const apiUrl = (path: string) => `${API_URL}/api${path}${path.includes("?") ? "&" : "?"}business=${BUSINESS}`;
+
 // ── Reads (used in server components) ──
 
 export async function getVehicles(opts: { sold?: boolean } = {}): Promise<Vehicle[]> {
-  const res = await fetch(`${API_URL}/api/vehicles${opts.sold ? "?sold=1" : ""}`, { cache: "no-store" });
+  const res = await fetch(apiUrl(`/vehicles${opts.sold ? "?sold=1" : ""}`), { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to load vehicles");
   return res.json();
 }
 
 export async function getVehicle(slug: string): Promise<Vehicle | null> {
-  const res = await fetch(`${API_URL}/api/vehicles/${encodeURIComponent(slug)}`, {
+  const res = await fetch(apiUrl(`/vehicles/${encodeURIComponent(slug)}`), {
     cache: "no-store",
   });
   if (res.status === 404) return null;
@@ -25,7 +29,7 @@ export async function getVehicle(slug: string): Promise<Vehicle | null> {
 /** Latest ACE Instagram posts from the backend. Never throws: an empty list means "show stock photos". */
 export async function getInstagramPosts(): Promise<InstaPost[]> {
   try {
-    const res = await fetch(`${API_URL}/api/instagram`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const res = await fetch(apiUrl("/instagram"), { cache: "no-store", signal: AbortSignal.timeout(4000) });
     if (!res.ok) return [];
     const body = (await res.json()) as { posts?: Partial<InstaPost>[] };
     // older backends send fewer fields: fill the gaps so the grid and pop-up always have what they need
@@ -59,7 +63,7 @@ export type EnquiryInput = {
 };
 
 export async function createEnquiry(input: EnquiryInput): Promise<void> {
-  const res = await fetch(`${API_URL}/api/enquiries`, {
+  const res = await fetch(apiUrl("/enquiries"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -75,7 +79,7 @@ export type ReservationInput = {
 };
 
 export async function createReservation(input: ReservationInput): Promise<{ ref: string }> {
-  const res = await fetch(`${API_URL}/api/reservations`, {
+  const res = await fetch(apiUrl("/reservations"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -101,7 +105,7 @@ export type VehicleData = {
 /** Whether the reg lookup is switched on (a DVLA key is set on the backend). */
 export async function vehicleLookupEnabled(): Promise<boolean> {
   try {
-    const res = await fetch(`${API_URL}/api/vehicle-lookup`, { cache: "no-store" });
+    const res = await fetch(apiUrl("/vehicle-lookup"), { cache: "no-store" });
     return res.ok && (await res.json()).enabled === true;
   } catch {
     return false;
@@ -111,7 +115,7 @@ export async function vehicleLookupEnabled(): Promise<boolean> {
 /** Whether the instant price on "Sell your car" is switched on (a Vehicle Data Global key is set on the backend). */
 export async function instantValuationEnabled(): Promise<boolean> {
   try {
-    const res = await fetch(`${API_URL}/api/instant-valuation`, { cache: "no-store" });
+    const res = await fetch(apiUrl("/instant-valuation"), { cache: "no-store" });
     return res.ok && (await res.json()).enabled === true;
   } catch {
     return false;
@@ -121,7 +125,7 @@ export async function instantValuationEnabled(): Promise<boolean> {
 /** Today's price we'd pay for a car at a mileage, or null if there isn't one (off, no value, busy, down). */
 export async function getInstantValuation(reg: string, mileage: number): Promise<number | null> {
   try {
-    const res = await fetch(`${API_URL}/api/instant-valuation`, {
+    const res = await fetch(apiUrl("/instant-valuation"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reg, mileage }),
@@ -137,7 +141,7 @@ export async function getInstantValuation(reg: string, mileage: number): Promise
 /** The DVLA's details for a reg, or the reason there are none ("not_found", "busy", "invalid", "unavailable"). */
 export async function lookupVehicle(reg: string): Promise<VehicleData | { error: string }> {
   try {
-    const res = await fetch(`${API_URL}/api/vehicle-lookup`, {
+    const res = await fetch(apiUrl("/vehicle-lookup"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reg }),
@@ -155,7 +159,7 @@ export function recordView(slug: string): void {
     const key = `ace-viewed:${slug}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
-    fetch(`${API_URL}/api/vehicles/${encodeURIComponent(slug)}/view`, { method: "POST", keepalive: true }).catch(() => {});
+    fetch(apiUrl(`/vehicles/${encodeURIComponent(slug)}/view`), { method: "POST", keepalive: true }).catch(() => {});
   } catch {
     // private mode or blocked storage: skip
   }

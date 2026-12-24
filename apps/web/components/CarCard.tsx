@@ -5,6 +5,7 @@ import Link from "next/link";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import { fmt, fmtMiles, isExample, isJustArrived, priceCut, type Vehicle } from "@/lib/cars";
 import { photoProps } from "@/lib/photo";
+import { aceHref } from "@/lib/site";
 
 const MAX_SLIDES = 6;
 
@@ -17,7 +18,7 @@ export default function CarCard({ car }: { car: Vehicle }) {
   const fresh = isJustArrived(car);
   const slides = car.images.slice(0, MAX_SLIDES);
   const [i, setI] = useState(0);
-  const href = `/prestige/stock/${car.slug}`;
+  const href = aceHref(`/stock/${car.slug}`);
 
   const go = (step: number) => (e: React.MouseEvent) => {
     e.preventDefault();

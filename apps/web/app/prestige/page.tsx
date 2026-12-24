@@ -7,12 +7,13 @@ import PrestigeHome from "./PrestigeHome";
 import { getInstagramPosts, getVehicles } from "@/lib/api";
 import "./prestige.css";
 import "./home.css";
+import { aceHref } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { absolute: "ACE Prestige Motors | Prestige used cars in Ilford, Essex" },
-  alternates: { canonical: "/prestige" },
+  alternates: { canonical: aceHref() },
   openGraph: { title: "ACE Prestige Motors | Quality used cars, finance-ready", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website" },
   twitter: { card: "summary_large_image" },
   description:

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ACE_SHARE_IMAGE } from "@/lib/site";
+import { aceHref, ACE_SHARE_IMAGE } from "@/lib/site";
 import PrestigeNav from "@/components/PrestigeNav";
 import AceFooter from "@/components/AceFooter";
 import { getVehicles, instantValuationEnabled, vehicleLookupEnabled } from "@/lib/api";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { absolute: "Sell your car: free valuation | ACE Prestige Motors" },
-  alternates: { canonical: "/prestige/sell-your-car" },
+  alternates: { canonical: aceHref("/sell-your-car") },
   openGraph: { title: "Sell your car or part exchange it | ACE Prestige Motors", siteName: "ACE Prestige Motors", locale: "en_GB", type: "website", images: [ACE_SHARE_IMAGE] },
   twitter: { card: "summary_large_image" },
   description:

@@ -7,7 +7,7 @@ import { getVehicle, getVehicles } from "@/lib/api";
 import { fmt, fmtMiles, isExample, type Vehicle } from "@/lib/cars";
 import { JsonLd, ACE_BUSINESS_ID } from "@/components/AceJsonLd";
 import { sized } from "@/lib/photo";
-import { absolute, SITE_URL } from "@/lib/site";
+import { absolute, aceHref } from "@/lib/site";
 import "../../prestige.css";
 import "../stock.css";
 
@@ -34,7 +34,7 @@ export async function generateMetadata({
   return {
     title: { absolute: title },
     description,
-    alternates: { canonical: `/prestige/stock/${car.slug}` },
+    alternates: { canonical: aceHref(`/stock/${car.slug}`) },
     openGraph: { title: `${car.name}, ${fmt(car.price)}`, description, siteName: "ACE Prestige Motors", type: "website", locale: "en_GB", images },
     twitter: { card: "summary_large_image", title: `${car.name}, ${fmt(car.price)}`, description, images: images.map((i) => i.url) },
   };
@@ -65,7 +65,7 @@ export default async function CarPage({ params }: { params: { slug: string } }) 
 
 // The car's details for Google (price, mileage, year, photos), linked to the dealer.
 function carData(car: Vehicle) {
-  const url = `${SITE_URL}/prestige/stock/${car.slug}`;
+  const url = absolute(aceHref(`/stock/${car.slug}`));
   return {
     "@context": "https://schema.org",
     "@type": "Car",

@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import { business } from "./business";
 import cors from "cors";
 import vehicles from "./routes/vehicles";
 import enquiries from "./routes/enquiries";
@@ -23,8 +24,16 @@ app.use(cors(origins.length ? { origin: origins } : undefined));
 app.use("/api/enquiries", express.json({ limit: "15mb" }));
 app.use(express.json());
 
+// The website says which business it is (?business=ace). A site pointed at the other business's API gets
+// nothing, so neither can ever show or save the other's data.
+app.use("/api", (req, res, next) => {
+  const site = req.query.business;
+  if (site && site !== business()) return res.status(409).json({ error: "This API belongs to another business." });
+  next();
+});
+
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", service: "skhportal-backend", time: new Date().toISOString() });
+  res.json({ status: "ok", service: "skhportal-backend", business: business(), time: new Date().toISOString() });
 });
 
 app.use("/api/vehicles", vehicles);
@@ -35,6 +44,7 @@ app.use("/api/settings", settings);
 app.use("/api/vehicle-lookup", vehicleLookup);
 app.use("/api/instant-valuation", instantValuation);
 
+business(); // stop here if BUSINESS is set to something unknown
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`SKHPortal backend listening on :${PORT}`);
 });
