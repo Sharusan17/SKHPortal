@@ -10,6 +10,7 @@ import { money, plural, shortCategory, todayIso, ukDate } from "../../format.js"
 import { dateOnly, numOrNull, STATUS_OPTIONS } from "./stockShared.js";
 import { navigate } from "../../router.js";
 import Valuation from "../../components/Valuation.jsx";
+import { confirmPaid, detailRows, Flags, HistoryCheck, LookupCost, VehicleDetails } from "../../components/VehicleData.jsx";
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
 
@@ -66,7 +67,7 @@ const STAGE_TONE = { completed: "green", sold: "blue" };
 
 // Side drawer for one car (full width on a phone). Each section saves its own fields.
 export default function CarPanel({ car, onClose, page = false }) {
-  const { meta, refresh } = useApp();
+  const { meta, refresh, isAdmin } = useApp();
   const today = meta.today || todayIso();
   const schemes = meta.car_schemes;
   const [tab, setTab] = useState("purchase");
@@ -205,7 +206,10 @@ export default function CarPanel({ car, onClose, page = false }) {
         )}
 
         {tab === "vehicle" && <VehicleCheck car={car} />}
-        {tab === "vehicle" && meta.lookups?.vdg && (
+        {tab === "vehicle" && meta.lookups?.vdg && isAdmin && (
+          <Card title="Finance, write-off, stolen and mileage"><HistoryCheck reg={form.reg || car.reg} /></Card>
+        )}
+        {tab === "vehicle" && meta.lookups?.vdg && isAdmin && (
           <Card title="Valuation"><Valuation reg={form.reg || car.reg} mileage={form.mileage || car.mileage} /></Card>
         )}
         {tab === "costs" && <CostsSection car={car} />}
@@ -290,9 +294,10 @@ export default function CarPanel({ car, onClose, page = false }) {
 // Facts for the car from its reg: tax and MOT dates, fuel, engine and the mileage at every MOT.
 // From Vehicle Data Global (paid) when its key is set, otherwise the free DVLA and DVSA.
 function VehicleCheck({ car }) {
-  const { meta, refresh } = useApp();
+  const { meta, refresh, isAdmin } = useApp();
   const [run, busy] = useAction();
-  const [advisories, setAdvisories] = useState(null);
+  const [found, setFound] = useState(null); // the reply to the check just run
+  useEffect(() => { setFound(null); }, [car.id, car.reg]);
   const paid = !!meta.lookups?.vdg;
   const enabled = paid || (meta.lookups && (meta.lookups.dvla || meta.lookups.mot));
   const history = car.mileage_history || [];
@@ -303,12 +308,21 @@ function VehicleCheck({ car }) {
     return t;
   }, null);
   const check = async () => {
+    if (paid && !confirmPaid(`Check ${car.reg}?`, meta.lookups.vdg_prices?.check)) return;
     const res = await run(() => api.post(`/admin/api/cars/${car.id}/check`));
     if (res) {
-      setAdvisories(res.result?.advisories || null);
+      setFound(res.result || null);
       refresh();
     }
   };
+  const saveDetails = async () => {
+    const res = await run(() => api.put(`/admin/api/cars/${car.id}/vehicle-details`, found.details));
+    if (res) refresh();
+  };
+  const saved = car.vehicle_details || {};
+  const fresh = found && !found.plate_retained && detailRows(found.details).length > 0 ? found.details : null;
+  const unsaved = fresh && Object.keys({ ...fresh, ...saved }).some((k) => fresh[k] !== saved[k]);
+  const advisories = found?.plate_retained ? null : found?.advisories;
   const facts = [
     ["Road tax due", car.tax_due ? ukDate(car.tax_due) : null],
     ["MOT expires", car.mot_expiry ? ukDate(car.mot_expiry) : null],
@@ -325,16 +339,30 @@ function VehicleCheck({ car }) {
       <div className="stack-sm">
         {!enabled && (
           <p className="small muted">
-            Add your Vehicle Data Global key (VDG_API_KEY) to fill in tax, MOT and mileage history from the reg.
+            Add your Vehicle Data Global key (VDG_API_KEY) to fill in the car's details, MOT and mileage history from the reg.
           </p>
         )}
         {enabled && !car.checked_at && <p className="small muted">Not checked yet.</p>}
         {car.checked_at && <p className="small muted">Last checked {ukDate(car.checked_at)}.</p>}
         {enabled && paid && <p className="small muted">Each check is a Vehicle Data Global lookup, {meta.lookups.vdg_prices?.check || "paid"}.</p>}
+        {found?.warning && <Alert tone="warning">{found.warning}{found.plate_retained && " Nothing was saved."}</Alert>}
+        {found?.errors?.length > 0 && <p className="small muted">{found.errors.join(" ")}</p>}
+        {found && !found.plate_retained && <Flags flags={found.record_flags} />}
         {advisories?.length > 0 && (
           <Alert tone="info" title="Advisories at the last MOT">{advisories.join(" · ")}</Alert>
         )}
+        {enabled && paid && !meta.lookups.dvla && (
+          <p className="small muted">Road tax isn't checked: it needs the free DVLA key (DVLA_API_KEY).</p>
+        )}
         {facts.map(([label, v]) => <Line key={label} label={label} value={v} />)}
+        {unsaved ? (
+          <div className="stack-sm">
+            <b>Details found, not saved yet</b>
+            <VehicleDetails details={fresh} />
+            {isAdmin && <div className="row"><Button size="sm" icon={Save} busy={busy} onClick={saveDetails}>Save these details</Button></div>}
+          </div>
+        ) : <VehicleDetails details={saved} />}
+        {found && <LookupCost billing={found.billing} />}
         {drops.length > 0 && (
           <Alert tone="warning" title="Mileage went down between MOTs">
             {drops.join("; ")}. The mileage may have been altered or a reading mistyped; check before selling.

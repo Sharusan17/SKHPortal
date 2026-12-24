@@ -177,7 +177,8 @@ _MIGRATIONS = [
     *(("cars", f, "TEXT") for f in ("status", "status_at", "auction_house", "lot_no", "buyer_fee",
                                     "buyer_fee_vat", "purchase_paid_on", "asking_price", "notes")),
     *(("cars", f, "TEXT") for f in ("fuel_type", "engine_cc", "tax_due", "mot_expiry", "mileage_history",
-                                    "checked_at")),
+                                    "checked_at",
+                                    "vehicle_details")),  # JSON the dealer chose to save (vehicle_facts.DETAIL_KEYS)
     ("business", "year_end", "TEXT"), ("business", "owner_name", "TEXT"),
     ("cars", "assured_charge", "TEXT"), ("cars", "assured_charge_vat", "TEXT"),
     ("transactions", "expense_type", "TEXT"), ("transactions", "paid_by", "TEXT"),
@@ -2593,6 +2594,7 @@ def car_overview(conn, today: date | None = None) -> list[dict]:
             "photo_id": main_photo.get(c["id"]), "on_website": c["id"] in on_website,
             "purchase_payments": purchase_lines.get(c["id"], []),  # bank lines that paid for the car
             "mileage_history": json.loads(c.get("mileage_history") or "[]"),
+            "vehicle_details": json.loads(c.get("vehicle_details") or "{}"),
             "invoice": {"id": inv["id"], "invoice_no": inv["invoice_no"], **pay} if inv else None,
             "credit_notes": [{"credit_no": cn["credit_no"], "kind_label": cn["kind_label"], "amount": cn["amount"],
                               "credit_date": cn["credit_date"], "invoice_no": cn["invoice_no"]}
@@ -2739,16 +2741,27 @@ INVOICE_UNPAID_DAYS = 14
 
 
 def apply_vehicle_check(conn, car_id: int, result: dict) -> dict:
-    """Save a DVLA/DVSA lookup on the car: tax and MOT dates, fuel, engine, mileage history, and the
-    make/model, colour and first registration where the stock book doesn't have them yet."""
+    """Save a lookup on the car: tax and MOT dates, fuel, engine, mileage history, and the make/model,
+    colour and first registration where the stock book doesn't have them yet. Only the parts that were
+    really checked are saved, so a failed MOT lookup never wipes the dates and history already there."""
     car = _car(conn, car_id)
     if not car:
         raise ValueError("Car not found.")
-    sets = {"tax_due": iso(result.get("tax_due")), "mot_expiry": iso(result.get("mot_expiry")),
-            "fuel_type": text(result.get("fuel")) or None,
-            "engine_cc": str(result["engine_cc"]) if result.get("engine_cc") else None,
-            "mileage_history": json.dumps(result.get("mileage_history") or []),
-            "checked_at": date.today().isoformat()}
+    if result.get("plate_retained"):
+        raise ValueError("That plate isn't on this car any more, so nothing was saved.")
+    parts = result.get("parts") or {}
+    checked = lambda part: parts.get(part, "ok") == "ok"  # noqa: E731
+    sets = {"checked_at": date.today().isoformat()}
+    if checked("tax"):
+        sets["tax_due"] = iso(result.get("tax_due"))
+    if checked("mot"):
+        sets["mileage_history"] = json.dumps(result.get("mileage_history") or [])
+    if result.get("mot_expiry"):
+        sets["mot_expiry"] = iso(result["mot_expiry"])
+    if text(result.get("fuel")):
+        sets["fuel_type"] = text(result["fuel"])
+    if result.get("engine_cc"):
+        sets["engine_cc"] = str(result["engine_cc"])
     for col, key in (("make_model", "make_model"), ("colour", "colour"), ("first_reg", "first_reg")):
         if not car.get(col) and result.get(key):
             sets[col] = _car_value(col, result[key])
@@ -2757,6 +2770,15 @@ def apply_vehicle_check(conn, car_id: int, result: dict) -> dict:
     with conn:
         conn.execute(f"UPDATE cars SET {', '.join(f'{k} = ?' for k in sets)} WHERE id = ?",
                      [*sets.values(), car_id])
+    return _car(conn, car_id)
+
+
+def save_vehicle_details(conn, car_id: int, details: dict) -> dict:
+    """Keep the gearbox, power, road tax and so on that the dealer looked over and accepted."""
+    if not _car(conn, car_id):
+        raise ValueError("Car not found.")
+    with conn:
+        conn.execute("UPDATE cars SET vehicle_details = ? WHERE id = ?", (json.dumps(details), car_id))
     return _car(conn, car_id)
 
 

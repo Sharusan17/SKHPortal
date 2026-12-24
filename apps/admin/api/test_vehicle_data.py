@@ -1,40 +1,17 @@
-"""Vehicle Data Global lookups, with their published sample responses. No paid calls are made."""
+"""Vehicle Data Global lookups against replies in the shape of their API docs. No paid calls are made."""
+import copy
+import json
+from datetime import date
+
 import pytest
 
+import core
 import lookups as lk
+import users
+import vdg_samples as sample
+import vehicle_facts as facts
 
-SPEC = {"ResponseInformation": {"StatusCode": 0, "StatusMessage": "Success"},
-        "Results": {
-            "VehicleDetails": {"VehicleIdentification": {"Vrm": "AB12CDE", "DvlaMake": "AUDI"}},
-            "ModelDetails": {"ModelIdentification": {"Make": "Audi", "Range": "A4", "Model": "A4 Avant",
-                                                     "ModelVariant": "40 TFSI S Line"},
-                             "BodyDetails": {"BodyStyle": "Estate"},
-                             "Powertrain": {"FuelType": "Petrol", "Transmission": {"TransmissionType": "Automatic"}},
-                             "ModelClassification": {"YearOfManufacture": 2021}},
-            "SpecAndOptionsDetails": {
-                "Make": "AUDI", "Model": "A4 AVANT", "YearOfManufacture": 2021,
-                "FactoryEquipmentList": [
-                    {"Type": "Item", "Fitment": "Standard", "Category": "Audio and Communications",
-                     "Name": "DAB Radio - Digital Audio Broadcasting", "Description": "DAB Radio", "Price": None},
-                    {"Type": "Item", "Fitment": "Standard", "Category": "Audio and Communications",
-                     "Name": "Apple CarPlay and Android Auto", "Description": "", "Price": None},
-                    {"Type": "Item", "Fitment": "Optional", "Category": "Seats",
-                     "Name": "Heated front seats", "Description": "", "Price": 375},
-                    {"Type": "Item", "Fitment": "Standard", "Category": "Wheels",
-                     "Name": "18in alloy wheels", "Description": "", "Price": None},
-                    {"Type": "Item", "Fitment": "Optional", "Category": "Exterior",
-                     "Name": "Panoramic glass sunroof", "Description": "", "Price": 1250},
-                    {"Type": "Item", "Fitment": "Standard", "Category": "Exterior",
-                     "Name": "Alloy wheels 19in", "Description": "", "Price": None},
-                ]}}}
-
-VALUATION = {"Results": {"ValuationDetails": {
-    "ValuationTime": "2025-05-06T10:00:00", "ValuationMileage": 42000, "ValuationBook": "Direct",
-    "VehicleDescription": "Audi A4 Avant 40 TFSI S Line", "DateOfFirstRegistration": "2021-03-01",
-    "ValuationFigures": {"OnTheRoad": 46335, "DealerForecourt": 2712, "TradeRetail": 2423, "PrivateClean": 1676,
-                         "PrivateAverage": 1817, "PartExchange": 1852, "Auction": 1475, "TradeAverage": 1193,
-                         "TradePoor": 1017},
-    "StatusCode": 0, "StatusMessage": "Success"}}}
+DAY = date(2026, 6, 1)
 
 
 class Resp:
@@ -42,20 +19,46 @@ class Resp:
         self.body, self.status_code = body, status
 
     def json(self):
+        if self.body is None:
+            raise ValueError("not json")
         return self.body
 
 
+class Vdg:
+    """A stand-in server: one reply per package, and code 8 for any package it doesn't know."""
+
+    def __init__(self):
+        self.seen, self.replies, self.status = [], dict(sample.PACKAGES), {}
+
+    def __call__(self, url, timeout=None, params=None, headers=None):
+        self.seen.append(params)
+        name = params["PackageName"]
+        return Resp(self.replies.get(name, sample.error(8, "UnknownPackage")), self.status.get(name, 200))
+
+    @property
+    def packages(self):
+        return [p["PackageName"] for p in self.seen]
+
+
 @pytest.fixture
-def calls(monkeypatch):
-    seen = []
+def vdg(monkeypatch):
     lk._vdg_cache.clear()
     monkeypatch.setenv("VDG_API_KEY", "test-key")
+    for k in ("DVLA_API_KEY", "VDG_LOW_BALANCE", "VDG_MOT_PACKAGE", "VDG_CHECK_PACKAGE"):
+        monkeypatch.delenv(k, raising=False)
+    server = Vdg()
+    monkeypatch.setattr(lk.requests, "get", server)
+    monkeypatch.setattr(lk.requests, "post", lambda *a, **k: pytest.fail("DVLA must not be called"))
+    return server
 
-    def fake_get(url, timeout=None, params=None, headers=None):
-        seen.append(params)
-        return Resp(VALUATION if params["PackageName"] == "ValuationDetails" else SPEC)
-    monkeypatch.setattr(lk.requests, "get", fake_get)
-    return seen
+
+def changed(body, *path, value):
+    out = copy.deepcopy(body)
+    at = out["Results"]
+    for k in path[:-1]:
+        at = at[k]
+    at[path[-1]] = value
+    return out
 
 
 def test_off_until_key_set(monkeypatch):
@@ -65,124 +68,310 @@ def test_off_until_key_set(monkeypatch):
         lk.vdg_spec("AB12 CDE")
 
 
-def test_spec_suggests_features_and_details(calls):
+# ---------------------------------------------------------------- equipment and value
+
+def test_spec_suggests_features(vdg):
     r = lk.vdg_spec("ab12 cde")
-    assert calls[0]["Vrm"] == "AB12CDE" and calls[0]["PackageName"] == "SpecAndOptionsDetails"
-    assert (r["make"], r["model"], r["variant"], r["year"]) == ("Audi", "A4 Avant", "40 TFSI S Line", 2021)
-    assert (r["fuel"], r["gearbox"], r["body"]) == ("Petrol", "Automatic", "Estate")
+    assert vdg.seen[0]["Vrm"] == "AB12CDE" and vdg.packages == ["SpecAndOptionsDetails"]
+    assert (r["make"], r["model"], r["year"]) == ("Audi", "A4 Avant", 2021)
     assert [f["key"] for f in r["standard"]] == ["carplay", "android_auto", "alloys"]
-    assert {f["key"] for f in r["optional"]} == {"heated_seats", "panoramic_roof", "sunroof"}
-    assert r["equipment_count"] == 6
+    # "Option" and "Optional" both mean optional; what's inside a pack counts too
+    assert {f["key"] for f in r["optional"]} == {"heated_seats", "panoramic_roof", "sunroof", "rear_camera"}
+    assert r["equipment_count"] == 7 and r["billing"]["cost"] == 0.2
 
 
-def test_same_day_cache_means_one_paid_call(calls):
+def test_same_day_repeat_is_free(vdg):
     lk.vdg_spec("AB12CDE")
-    lk.vdg_spec("AB12 CDE")
-    assert len(calls) == 1
+    again = lk.vdg_spec("AB12 CDE")
+    assert len(vdg.seen) == 1 and again["billing"]["cached"] is True
 
 
-def test_valuation(calls):
+def test_valuation(vdg):
     r = lk.vdg_valuation("AB12CDE", "42,000")
-    assert calls[0]["Mileage"] == 42000 and calls[0]["PackageName"] == "ValuationDetails"
-    assert r["values"][0] == {"key": "DealerForecourt", "label": "Dealer forecourt (retail)", "value": 2712}
-    assert {v["key"] for v in r["values"]} >= {"TradeRetail", "PartExchange", "PrivateClean", "Auction"}
-    # a different mileage is a different (paid) lookup
-    lk.vdg_valuation("AB12CDE", 50000)
-    assert len(calls) == 2
+    assert vdg.seen[0]["Mileage"] == 42000 and vdg.packages == ["ValuationDetails"]
+    assert r["values"][0] == {"key": "DealerForecourt", "label": "Dealer forecourt (retail)", "value": 16250}
+    lk.vdg_valuation("AB12CDE", 50000)  # a different mileage is a different (paid) lookup
+    assert len(vdg.seen) == 2
 
 
-def test_bad_input_is_never_sent(calls):
+def test_bad_input_is_never_sent(vdg):
     for bad in ("", "ABC", "12345", "TOOLONGREG1"):
-        with pytest.raises(lk.LookupFailed):
-            lk.vdg_spec(bad)
+        for lookup in (lk.vdg_spec, lk.vdg_vehicle_check, lk.vdg_history):
+            with pytest.raises(lk.LookupFailed):
+                lookup(bad)
     with pytest.raises(lk.LookupFailed, match="mileage"):
         lk.vdg_valuation("AB12CDE", "")
-    assert calls == []
+    assert vdg.seen == []
 
 
-def test_no_data_and_bad_key(monkeypatch):
-    monkeypatch.setenv("VDG_API_KEY", "k")
-    lk._vdg_cache.clear()
-    monkeypatch.setattr(lk.requests, "get", lambda *a, **k: Resp({"ResponseInformation": {"StatusMessage": "No data"}}))
-    with pytest.raises(lk.LookupFailed, match="No data"):
-        lk.vdg_valuation("AB12CDE", 1000)
-    lk._vdg_cache.clear()
-    monkeypatch.setattr(lk.requests, "get", lambda *a, **k: Resp({}, 401))
+# ---------------------------------------------------------------- errors and cost
+
+@pytest.mark.parametrize("code, words", [(3, "Top up"), (6, "trial key"), (7, "VDG_API_KEY"), (8, "VehicleDetails"),
+                                         (13, "AB12CDE"), (17, "few minutes"), (18, "VehicleDetails"), (23, "active")])
+@pytest.mark.parametrize("status", [200, 401, 429, 500])
+def test_each_error_code_says_what_to_do(vdg, code, words, status):
+    vdg.replies["VehicleDetails"] = sample.error(code)
+    vdg.status["VehicleDetails"] = status
+    with pytest.raises(lk.LookupFailed, match=words):
+        lk.vehicle_lookup("AB12CDE")
+
+
+def test_failure_can_be_tried_again_but_no_record_is_remembered(vdg):
+    vdg.replies["VehicleDetails"] = sample.error(17)
+    with pytest.raises(lk.LookupFailed):
+        lk.vehicle_lookup("AB12CDE")
+    vdg.replies["VehicleDetails"] = sample.CHECK
+    assert lk.vehicle_lookup("AB12CDE")["make_model"] == "Audi A3 Sportback"
+    vdg.replies["VehicleDetails"] = sample.error(2)
+    vdg.seen.clear()
+    for _ in range(2):
+        with pytest.raises(lk.NoRecord):
+            lk.vehicle_lookup("ZZ99ZZZ")
+    assert len(vdg.seen) == 1
+
+
+def test_not_json_and_plain_http_errors(vdg):
+    vdg.replies["VehicleDetails"], vdg.status["VehicleDetails"] = None, 401
     with pytest.raises(lk.LookupFailed, match="VDG_API_KEY"):
-        lk.vdg_spec("AB12CDE")
+        lk.vehicle_lookup("AB12CDE")
+    vdg.status["VehicleDetails"] = 200
+    with pytest.raises(lk.LookupFailed, match="sent nothing"):
+        lk.vehicle_lookup("AB12CDE")
 
 
-# The vehicle check package: DVLA details, road tax and MOT history (field names from their samples).
-CHECK = {"Results": {
-    "VehicleDetails": {
-        "VehicleIdentification": {"Vrm": "AB12CDE", "DvlaMake": "AUDI", "DvlaModel": "A3 SPORTBACK",
-                                  "DvlaFuelType": "PETROL", "YearOfManufacture": 2020,
-                                  "DateFirstRegistered": "2020-03-01T00:00:00",
-                                  "DateFirstRegisteredInUk": "2020-03-01T00:00:00", "Vin": "LICENSE_RESTRICTED"},
-        "VehicleHistory": {"ColourDetails": {"CurrentColour": "GREY", "OriginalColour": "GREY"}},
-        "DvlaTechnicalDetails": {"EngineCapacityCc": 1498},
-        "StatusCode": 0, "StatusMessage": "Success"},
-    "VehicleTaxDetails": {"Make": "AUDI", "TaxStatus": "Taxed", "TaxDueDate": "2027-03-01T00:00:00",
-                          "MotStatus": "Valid"},
-    "MotHistoryDetails": {
-        "Vrm": "AB12CDE", "MotDueDate": "2027-02-27T00:00:00", "Make": "AUDI", "Model": "A3",
-        "FuelType": "Petrol", "Colour": "Grey", "FirstUsedDate": "2020-03-01T00:00:00",
-        "MotTestDetailsList": [
-            {"TestDate": "2026-02-28T10:00:00", "TestPassed": True, "ExpiryDate": "2027-02-27T00:00:00",
-             "OdometerReading": "41000", "OdometerUnit": "mi",
-             "AnnotationList": [{"Type": "ADVISORY", "Text": "Nearside front tyre worn close to legal limit",
-                                 "IsDangerous": False}]},
-            {"TestDate": "2025-02-27T10:00:00", "TestPassed": False, "ExpiryDate": None,
-             "OdometerReading": "43000", "OdometerUnit": "mi",
-             "AnnotationList": [{"Type": "FAIL", "Text": "Headlamp aim too high", "IsDangerous": False}]},
-            {"TestDate": "2024-02-27T10:00:00", "TestPassed": True, "ExpiryDate": "2025-02-26T00:00:00",
-             "OdometerReading": "30000", "OdometerUnit": "km", "AnnotationList": []},
-        ]}}}
-
-
-def test_vehicle_check_uses_vdg_when_its_key_is_set(monkeypatch):
-    seen = []
+def test_cost_adds_up_and_low_balance_warns(vdg, monkeypatch):
+    bill = lk.vehicle_lookup("AB12CDE")["billing"]
+    assert bill == {"cached": False, "cost": 0.21, "balance": 42.44, "low": False}
     lk._vdg_cache.clear()
-    monkeypatch.setenv("VDG_API_KEY", "k")
-    monkeypatch.setenv("DVLA_API_KEY", "would-be-free")
+    monkeypatch.setenv("VDG_LOW_BALANCE", "50")
+    assert lk.vehicle_lookup("AB12CDE")["billing"]["low"] is True
+    part_refund = sample.reply({}, cost=0.2, RefundAmount=0.05)
+    assert lk._billing(part_refund)["cost"] == 0.15
+    assert lk._billing(sample.reply({}, cost=0.2, BillingResult=4))["cost"] == 0
+    assert lk._billing(sample.reply({}, AccountType=2))["balance"] is None
 
-    def fake_get(url, timeout=None, params=None, headers=None):
-        seen.append(params)
-        return Resp(CHECK)
-    monkeypatch.setattr(lk.requests, "get", fake_get)
-    monkeypatch.setattr(lk.requests, "post", lambda *a, **k: pytest.fail("DVLA must not be called"))
+
+# ---------------------------------------------------------------- the reg check
+
+def test_check_uses_both_packages(vdg):
     r = lk.vehicle_lookup("ab12 cde")
-    assert seen[0]["PackageName"] == "VehicleDetails" and seen[0]["Vrm"] == "AB12CDE"
-    assert (r["make_model"], r["colour"], r["fuel"], r["engine_cc"]) == ("Audi A3", "Grey", "Petrol", 1498)
-    assert (r["first_reg"], r["tax_status"], r["tax_due"]) == ("2020-03-01", "Taxed", "2027-03-01")
-    assert (r["mot_status"], r["mot_expiry"]) == ("Valid", "2027-02-27")
+    assert vdg.packages == ["VehicleDetails", "MotHistoryDetails"]
+    assert (r["make_model"], r["colour"], r["fuel"], r["engine_cc"]) == ("Audi A3 Sportback", "Grey", "Petrol", 1498)
+    assert (r["first_reg"], r["mot_expiry"], r["tax_status"]) == ("2020-03-01", "2027-02-27", "")
     assert [t["miles"] for t in r["mileage_history"]] == [18641, 43000, 41000]  # km converted, oldest first
     assert [t["result"] for t in r["mileage_history"]] == ["PASSED", "FAILED", "PASSED"]
-    assert r["last_mot_miles"] == 41000
-    assert r["mileage_warnings"] and "43,000" in r["mileage_warnings"][0]
+    assert r["last_mot_miles"] == 41000 and "43,000" in r["mileage_warnings"][0]
     assert r["advisories"] == ["Nearside front tyre worn close to legal limit"]
-    assert r["errors"] == [] and r["source"] == "vdg"
+    assert r["parts"] == {"details": "ok", "mot": "ok", "tax": "not_checked"} and r["errors"] == []
+    assert "SECRET" not in json.dumps(r)  # VIN and engine number never leave the server
     lk.vehicle_lookup("AB12CDE")
-    assert len(seen) == 1  # same day, same reg: free from the cache
+    assert len(vdg.seen) == 2
 
 
-def test_vehicle_check_partial_and_empty(monkeypatch):
-    monkeypatch.setenv("VDG_API_KEY", "k")
-    lk._vdg_cache.clear()
-    only_dvla = {"Results": {"VehicleDetails": CHECK["Results"]["VehicleDetails"]}}
-    monkeypatch.setattr(lk.requests, "get", lambda *a, **k: Resp(only_dvla))
+def test_details(vdg):
+    d = lk.vehicle_lookup("AB12CDE")["details"]
+    assert (d["gearbox"], d["gears"], d["body"], d["doors"], d["seats"]) == ("Automatic", 7, "Hatchback", 5, 5)
+    assert (d["power_bhp"], d["mpg"], d["co2"], d["road_tax"]) == (148, 52.3, 0, 195)  # a real 0 is kept
+    assert (d["warranty_until"], d["ulez"], d["ncap"]) == ("2023-03-01", "yes", 5)
+    assert "ev_range" not in d and set(d) <= set(facts.DETAIL_KEYS)
+
+
+@pytest.mark.parametrize("fuel, euro, want", [
+    ("PETROL", "4", "yes"), ("PETROL", "Euro 3", "no"), ("DIESEL", "5b", "no"), ("HEAVY OIL DIESEL", "EU6", "yes"),
+    ("ELECTRICITY", None, "yes"), ("HYBRID ELECTRIC", "5", "unknown"), ("ELECTRIC DIESEL", "5", "no"),
+    ("PETROL", None, "unknown"), ("", "", "unknown")])
+def test_ulez(fuel, euro, want):
+    assert facts.ulez(fuel, euro) == want
+
+
+def test_tax_status_comes_from_the_dvla_when_its_key_is_set(vdg, monkeypatch):
+    monkeypatch.setenv("DVLA_API_KEY", "k")
+    monkeypatch.setattr(lk.requests, "post", lambda *a, **k: Resp(
+        {"registrationNumber": "AB12CDE", "taxStatus": "Taxed", "taxDueDate": "2027-03-01", "motStatus": "Valid"}))
     r = lk.vehicle_lookup("AB12CDE")
-    assert r["make_model"] == "Audi A3 Sportback" and r["mileage_history"] == [] and r["errors"]
-    lk._vdg_cache.clear()
-    monkeypatch.setattr(lk.requests, "get", lambda *a, **k: Resp({"ResponseInformation": {"StatusMessage": "Not found"}}))
-    with pytest.raises(lk.LookupFailed, match="Not found"):
-        lk.vehicle_lookup("AB12CDE")
+    assert (r["tax_status"], r["tax_due"], r["parts"]["tax"]) == ("Taxed", "2027-03-01", "ok")
+    monkeypatch.setattr(lk.requests, "post", lambda *a, **k: Resp({}, 500))
+    r = lk.vehicle_lookup("AB12CDE")
+    assert r["parts"]["tax"] == "not_checked" and "Road tax" in r["errors"][0]
+
+
+def test_mot_failure_is_not_the_same_as_no_mot(vdg):
+    vdg.replies["MotHistoryDetails"] = sample.error(10)
+    r = lk.vehicle_lookup("AB12CDE")
+    assert r["parts"]["mot"] == "not_checked" and "wasn't checked" in r["errors"][0]
+    vdg.replies["MotHistoryDetails"] = sample.error(2)
+    r = lk.vehicle_lookup("AB12CDE")
+    assert r["parts"]["mot"] == "none" and "under 3 years" in r["errors"][0]
+
+
+def test_package_that_includes_mot_needs_no_second_lookup(vdg):
+    vdg.replies["VehicleDetails"] = changed(sample.CHECK, "MotHistoryDetails", value=sample.MOT)
+    assert lk.vehicle_lookup("AB12CDE")["parts"]["mot"] == "ok"
+    assert vdg.packages == ["VehicleDetails"]
+
+
+def test_plate_on_retention_warns_and_saves_nothing(vdg):
+    vdg.replies["VehicleDetails"] = {**sample.CHECK, "ResponseInformation": {"StatusCode": 21}}
+    r = lk.vehicle_lookup("AB12CDE")
+    assert r["plate_retained"] and "retention" in r["warning"] and vdg.packages == ["VehicleDetails"]
+    with pytest.raises(ValueError, match="nothing was saved"):
+        Books().save(r)
 
 
 def test_free_lookups_still_used_without_vdg(monkeypatch):
-    monkeypatch.delenv("VDG_API_KEY", raising=False)
-    monkeypatch.delenv("DVLA_API_KEY", raising=False)
-    for k in ("MOT_CLIENT_ID", "MOT_CLIENT_SECRET", "MOT_API_KEY", "MOT_TOKEN_URL"):
+    for k in ("VDG_API_KEY", "DVLA_API_KEY", "MOT_CLIENT_ID", "MOT_CLIENT_SECRET", "MOT_API_KEY", "MOT_TOKEN_URL"):
         monkeypatch.delenv(k, raising=False)
     with pytest.raises(lk.LookupFailed, match="isn't set up"):
         lk.vehicle_lookup("AB12CDE")
+
+
+# ---------------------------------------------------------------- saving on the car
+
+class Books:
+    """Just enough of a database connection to see what a check saves."""
+
+    def __init__(self):
+        self.saved = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def execute(self, sql, params=()):
+        if sql.startswith("UPDATE"):
+            cols = [c.split("=")[0].strip() for c in sql.split("SET")[1].split("WHERE")[0].split(",")]
+            self.saved = dict(zip(cols, params))
+        return self
+
+    def save(self, result):
+        real, core._car = core._car, lambda conn, i: {"id": 1, "reg": "AB12CDE", "make_model": "Audi", "colour": "Red",
+                                                      "first_reg": "2020-01-01", "mileage": "5"}
+        try:
+            core.apply_vehicle_check(self, 1, result)
+        finally:
+            core._car = real
+        return self.saved
+
+
+def test_a_part_that_failed_never_wipes_saved_data(vdg):
+    vdg.replies["MotHistoryDetails"] = sample.error(10)
+    saved = Books().save(lk.vehicle_lookup("AB12CDE"))
+    assert set(saved) == {"checked_at", "fuel_type", "engine_cc"}
+    vdg.replies["MotHistoryDetails"] = sample.MOT_REPLY
+    saved = Books().save(lk.vehicle_lookup("AB12CDE"))
+    assert set(saved) == {"checked_at", "fuel_type", "engine_cc", "mot_expiry", "mileage_history"}
+    saved = Books().save({"tax_due": "2027-01-01", "mileage_history": []})  # no parts listed: all were checked
+    assert "tax_due" in saved and "mileage_history" in saved
+
+
+def test_only_known_details_are_saved():
+    assert facts.clean_details({"gearbox": " Manual ", "co2": 0, "vin": "X", "mpg": None, "body": ["x"]}) == \
+        {"gearbox": "Manual", "co2": 0}
+    with pytest.raises(ValueError):
+        facts.clean_details({"vin": "X"})
+
+
+# ---------------------------------------------------------------- full history check
+
+def states(r):
+    return {k: v["state"] for k, v in r["parts"].items()}
+
+
+def test_history_all_clear(vdg):
+    r = lk.vdg_history("AB12CDE")
+    assert vdg.packages == ["VDICheck"]
+    assert states(r) == {"finance": "clear", "writeoff": "clear", "stolen": "clear", "mileage": "clear"}
+    assert "SECRET" not in json.dumps(r)
+
+
+def test_history_found_and_failed_parts(vdg):
+    vdg.replies["VDICheck"] = sample.BAD_HISTORY
+    r = lk.vdg_history("AB12CDE")
+    # stolen says IsStolen false but its own status failed, so it can't be called clear
+    assert states(r) == {"finance": "found", "writeoff": "found", "stolen": "not_checked", "mileage": "none"}
+    assert r["parts"]["writeoff"]["records"][0]["title"] == "Category S"
+    assert any("Removed from the register" in x for x in r["parts"]["writeoff"]["records"][0]["lines"])
+    assert r["billing"]["low"] is True
+
+
+@pytest.mark.parametrize("name, part", [("FinanceDetails", "finance"), ("MiaftrDetails", "writeoff"),
+                                        ("PncDetails", "stolen"), ("MileageCheckDetails", "mileage")])
+@pytest.mark.parametrize("answer", [None, {}, {"StatusCode": 0}, {"StatusCode": 17}, {"StatusCode": 2}])
+def test_history_never_says_clear_without_an_answer(vdg, name, part, answer):
+    vdg.replies["VDICheck"] = changed(sample.HISTORY, name, value=answer)
+    r = lk.vdg_history("AB12CDE")
+    assert states(r)[part] == ("none" if answer == {"StatusCode": 2} else "not_checked")
+    assert list(states(r).values()).count("clear") == 3
+
+
+def test_history_for_a_retained_plate_clears_nothing(vdg):
+    vdg.replies["VDICheck"] = {**sample.HISTORY, "ResponseInformation": {"StatusCode": 21}}
+    assert set(states(lk.vdg_history("AB12CDE")).values()) == {"not_checked"}
+
+
+# ---------------------------------------------------------------- buying check
+
+def test_buying_check(vdg):
+    r = lk.buying_check("AB12CDE", 40000)
+    assert vdg.packages == ["VehicleDetails", "MotHistoryDetails", "ValuationDetails"]
+    assert r["check"]["make_model"] == "Audi A3 Sportback" and r["valuation"]["values"][0]["value"] == 16250
+    text = " ".join(f["text"] for f in r["flags"])
+    assert "went down" in text and "40,000" in text and "41,000" in text
+    assert r["billing"]["cost"] == 0.41 and any("Finance" in x for x in r["not_checked"])
+
+
+def test_buying_check_keeps_what_worked(vdg):
+    vdg.replies["ValuationDetails"] = sample.error(10)
+    r = lk.buying_check("AB12CDE", 45000)
+    assert r["valuation"] is None and r["check"] and any(x.startswith("Value:") for x in r["not_checked"])
+    vdg.replies["VehicleDetails"], vdg.replies["ValuationDetails"] = sample.error(10), sample.VALUATION
+    lk._vdg_cache.clear()
+    r = lk.buying_check("AB12CDE", 45000)
+    assert r["check"] is None and r["valuation"]
+    assert r["flags"] == [] and any(x.startswith("Car details:") for x in r["not_checked"])
+    vdg.replies["ValuationDetails"] = sample.error(10)
+    lk._vdg_cache.clear()
+    with pytest.raises(lk.LookupFailed):
+        lk.buying_check("AB12CDE", 45000)
+
+
+def test_buying_check_stops_at_a_retained_plate(vdg):
+    vdg.replies["VehicleDetails"] = {**sample.CHECK, "ResponseInformation": {"StatusCode": 21}}
+    r = lk.buying_check("AB12CDE", 45000)
+    assert r["valuation"] is None and r["flags"] == [] and vdg.packages == ["VehicleDetails"]
+
+
+def test_record_flags():
+    assert facts.record_flags(sample.CHECK["Results"], DAY) == []
+    v = copy.deepcopy(sample.VEHICLE)
+    v["VehicleStatus"].update({"IsScrapped": True, "IsImported": True, "IsExported": True,
+                               "CertificateOfDestructionIssued": True, "DateScrapped": "2024-01-02T00:00:00"})
+    v["VehicleHistory"] = {
+        "ColourDetails": {"NumberOfColourChanges": 2, "OriginalColour": "RED"},
+        "PlateChangeList": [{"PreviousVrm": "OLD1", "CurrentVrm": "AB12CDE"}],
+        "KeeperChangeList": [{"NumberOfPreviousKeepers": 6, "KeeperStartDate": "2026-05-01T00:00:00"},
+                             {"NumberOfPreviousKeepers": 5, "KeeperStartDate": "2026-01-01T00:00:00"}]}
+    flags = facts.record_flags({"VehicleDetails": v}, DAY)
+    assert [f["level"] for f in flags].count("red") == 3
+    text = " ".join(f["text"] for f in flags)
+    for words in ("scrapped 02/01/2024", "destruction", "exported", "Imported", "Colour changed 2 times, first red",
+                  "was OLD1", "6 previous keepers", "2 times in the last year"):
+        assert words in text
+
+
+def test_mot_flags():
+    ok = {"mileage_history": [{"date": "2026-01-01", "result": "PASSED", "miles": 100}], "mot_expiry": "2027-01-01"}
+    assert facts.mot_flags(ok, 150, DAY) == []
+    assert facts.mot_flags(ok, "90", DAY)[0]["level"] == "red"
+    assert "ran out" in facts.mot_flags({**ok, "mot_expiry": "2026-05-01"}, 150, DAY)[0]["text"]
+    failed = {"mileage_history": [{"date": "2026-01-01", "result": "FAILED", "miles": 100}]}
+    assert "no pass since" in facts.mot_flags(failed, None, DAY)[0]["text"]
+
+
+def test_paid_checks_are_for_admins():
+    for path in ("/api/vehicle-history", "/api/buying-check", "/api/vehicle-valuation", "/api/vehicle-spec"):
+        assert users.decide({"role": "user"}, "GET", path, {})[0] == "deny"
+        assert users.decide({"role": "admin"}, "GET", path, {})[0] == "allow"
+    assert users.decide({"role": "user"}, "PUT", "/api/cars/1/vehicle-details", {})[0] == "deny"

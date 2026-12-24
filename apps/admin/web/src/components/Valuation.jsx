@@ -3,23 +3,25 @@ import { PoundSterling } from "lucide-react";
 import { api } from "../api.js";
 import { Button } from "./ui.jsx";
 import { useApp } from "../context.js";
+import { confirmPaid, LookupCost } from "./VehicleData.jsx";
 
 // Vehicle Data Global valuation for a reg at a mileage. Each lookup is paid (about 20p), so it only
 // runs on a click; the same reg and mileage again that day comes from the server's cache for free.
 // Values stay in the dealer kit: they're never sent to the website.
 export default function Valuation({ reg, mileage, onUseRetail, compact = false }) {
-  const { meta } = useApp();
+  const { meta, isAdmin } = useApp();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const key = `${(reg || "").replace(/\s/g, "").toUpperCase()}|${mileage || ""}`;
   useEffect(() => { setResult(null); setError(""); }, [key]);
 
-  if (!meta.lookups?.vdg) return null;
+  if (!meta.lookups?.vdg || !isAdmin) return null;
   const price = meta.lookups.vdg_prices?.valuation || "paid";
   const ready = (reg || "").trim() && String(mileage || "").trim();
 
   const run = async () => {
+    if (!confirmPaid(`Get a valuation for ${reg.trim().toUpperCase()}?`, price)) return;
     setBusy(true);
     setError("");
     try {
@@ -44,6 +46,7 @@ export default function Valuation({ reg, mileage, onUseRetail, compact = false }
       {error && <p className="small" style={{ color: "var(--red, #b42318)", margin: 0 }}>{error}</p>}
       {result && (
         <div className="dk-val-body">
+          {result.warning && <p className="small" style={{ margin: 0 }}><b>{result.warning}</b></p>}
           {result.description && <p className="small muted" style={{ margin: 0 }}>
             {result.description} at {Number(result.mileage).toLocaleString("en-GB")} miles
           </p>}
@@ -68,6 +71,7 @@ export default function Valuation({ reg, mileage, onUseRetail, compact = false }
             </tbody>
           </table>
           <p className="small muted" style={{ margin: 0 }}>A guide from market data for your own use. Not shown on the website.</p>
+          <LookupCost billing={result.billing} />
         </div>
       )}
       <style>{`.dk-val { display: grid; gap: 8px; }

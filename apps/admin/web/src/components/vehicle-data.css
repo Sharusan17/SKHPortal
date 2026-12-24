@@ -1,0 +1,31 @@
+.vd-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.vd-buying { display: grid; gap: 12px; min-width: 0; }
+.vd-buying p, .vd-cost p, .vd-parts p { margin: 0; }
+.vd-cost { display: grid; gap: 8px; }
+.vd-car { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.vd-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin: 0; }
+.vd-details dt { font-size: 12px; color: var(--muted); }
+.vd-details dd { margin: 2px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.vd-flags, .vd-parts, .vd-not { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vd-not { list-style: disc; padding-left: 18px; gap: 2px; margin-top: 4px; }
+.vd-flags li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; padding: 8px 10px;
+  border-radius: var(--radius-sm); background: var(--gray-soft); }
+.vd-flags svg { flex: none; margin-top: 2px; }
+.vd-flags .is-red { background: var(--red-bg); }
+.vd-flags .is-red svg { color: var(--red); }
+.vd-flags .is-amber svg { color: #C2410C; }
+.vd-parts { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.vd-parts li { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; display: grid;
+  gap: 6px; align-content: start; min-width: 0; }
+.vd-part-h { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.vd-state { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 600; color: #C2410C; }
+.vd-parts .is-clear .vd-state { color: var(--green); }
+.vd-parts .is-found { border-color: var(--red); background: var(--red-bg); }
+.vd-parts .is-found .vd-state { color: var(--red); }
+.vd-record { overflow-wrap: anywhere; }
+.vd-most { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface-2);
+  border-radius: var(--radius-sm); padding: 12px 14px; }
+.vd-most > div { display: grid; flex: 1 1 170px; }
+.vd-most > b { font-size: 20px; font-weight: 600; }
+.vd-more summary { cursor: pointer; font-size: 14px; font-weight: 500; padding: 4px 0; }
+.vd-more[open] summary { margin-bottom: 8px; }

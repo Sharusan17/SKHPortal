@@ -7,6 +7,8 @@ import time
 
 import requests
 
+import vehicle_facts as facts
+
 CH_BASE = "https://api.company-information.service.gov.uk"
 HMRC_LIVE = "https://api.service.hmrc.gov.uk"
 HMRC_SANDBOX = "https://test-api.service.hmrc.gov.uk"
@@ -17,6 +19,10 @@ _token_cache: dict[str, tuple[str, float]] = {}
 
 class LookupFailed(Exception):
     """A lookup failed; the message is safe to show to the user."""
+
+
+class NoRecord(LookupFailed):
+    """The lookup worked, and there is nothing on record."""
 
 
 def companies_house_available() -> bool:
@@ -280,8 +286,9 @@ def mileage_warnings(tests: list[dict]) -> list[str]:
 
 
 def vehicle_lookup(reg: str) -> dict:
-    """Everything known about a reg: from Vehicle Data Global when its key is set (one paid lookup),
-    otherwise from the free DVLA and DVSA services. Either may be partly missing; errors are listed."""
+    """Everything known about a reg: from Vehicle Data Global when its key is set (paid), otherwise from
+    the free DVLA and DVSA services. Any part may be missing: `parts` says which were really checked
+    (ok, none or not_checked) so nothing saved earlier is wiped by a part that failed."""
     if vdg_available():
         return vdg_vehicle_check(reg)
     vrm = normalise_reg(reg)
@@ -306,6 +313,7 @@ def vehicle_lookup(reg: str) -> dict:
     model = (mo.get("model") or "").title()
     tests = mo.get("tests") or []
     out.update({
+        "parts": {"details": "ok", "tax": "ok" if dv else "not_checked", "mot": "ok" if mo else "not_checked"},
         "make": make, "model": model, "make_model": " ".join(x for x in (make, model) if x),
         "colour": (dv.get("colour") or mo.get("colour") or "").title(), "fuel": (dv.get("fuel") or mo.get("fuel") or "").title(),
         "engine_cc": dv.get("engine_cc"), "first_reg": first,
@@ -320,20 +328,54 @@ def vehicle_lookup(reg: str) -> dict:
 
 # ---------------------------------------------------------------- Vehicle Data Global (paid, pay as you go)
 #
-# Two paid lookups, each set up as a "package" in the Vehicle Data Global portal:
-#   spec      (about 20p + VAT): the model's factory equipment (SpecAndOptionsDetails), plus model
-#             details if the package includes them. It lists what the MODEL comes with or offers,
-#             not what this exact car has, so the dealer kit only suggests feature ticks.
-#   valuation (about 20p + VAT): trade, retail, part-ex and private values at a mileage.
-# Their terms allow keeping lookup data only until midnight the same day (s.7.1), so results are
-# cached in memory for the day and never written to the database; what the dealer accepts into a
-# car or listing is the dealer's own record. The request format lives behind their login, so the
-# URL, package names and mileage parameter can be changed from the environment.
+# Each lookup names a "package", and each package returns only its own documents (their API docs, 2026):
+#   check     VehicleDetails: DVLA record and model details. No MOT history and no tax status.
+#   mot       MotHistoryDetails: every MOT with its mileage.
+#   spec      SpecAndOptionsDetails: the model's factory equipment only. It lists what the MODEL comes
+#             with or offers, not what this exact car has, so the dealer kit only suggests feature ticks.
+#   valuation ValuationDetails: trade, retail, part-ex and private values at a mileage.
+#   history   VDICheck: finance, write-off, stolen and mileage check.
+# Their terms allow keeping lookup data only until midnight the same day (s.7.1), so replies are cached in
+# memory for the day and never written to the database; what the dealer accepts into a car or listing is
+# the dealer's own record. VIN and engine numbers are never passed on (s.7.3).
+# The URL, package names and mileage parameter can be changed from the environment.
 
 VDG_DEFAULT_URL = "https://uk.api.vehicledataglobal.com/r2/lookup"
-VDG_PRICES = {"spec": "about 20p + VAT", "valuation": "about 20p + VAT", "check": "about 21p + VAT"}
+VDG_PACKAGES = {"check": "VehicleDetails", "mot": "MotHistoryDetails", "spec": "SpecAndOptionsDetails",
+                "valuation": "ValuationDetails", "history": "VDICheck"}
+VDG_PRICES = {"check": "about 21p + VAT", "spec": "about 20p + VAT", "valuation": "about 20p + VAT",
+              "buying": "about 41p + VAT", "history": "price not set"}
 
-_vdg_cache: dict[tuple, tuple[str, dict]] = {}
+VDG_OK = (0, 1, 21, 24, 25)  # there may be data, perhaps with a warning
+VDG_EMPTY = (2, 14, 26)      # looked, nothing on record
+VDG_ERRORS = {
+    3: "Vehicle Data Global couldn't take payment. Top up your account, then try again.",
+    4: "Vehicle Data Global refused this server's address. Check the IP filter on your API key.",
+    5: "Vehicle Data Global refused this lookup because of a filter on your API key.",
+    6: "Your Vehicle Data Global key is a trial key: it only works for regs with an A in them.",
+    7: "Vehicle Data Global doesn't know this API key. Check VDG_API_KEY.",
+    8: "Vehicle Data Global doesn't know the {package} package. Check the name in your account.",
+    9: "Vehicle Data Global didn't accept this kind of search.",
+    10: "Vehicle Data Global's supplier isn't answering. Try again later.",
+    11: "Vehicle Data Global can't run this lookup for {what}.",
+    12: "Vehicle Data Global didn't understand the request.",
+    13: "Vehicle Data Global didn't accept {what}. Check it's typed right.",
+    15: "More than one vehicle matches {what}.",
+    17: "That information isn't available right now. Try again in a few minutes.",
+    18: "Your Vehicle Data Global key isn't allowed to use the {package} package. Add it in your account.",
+    19: "Too many lookups at once. Try again in a moment.",
+    20: "Today's lookup limit on your Vehicle Data Global key has been reached.",
+    22: "Your Vehicle Data Global key isn't set up for the {package} package. Add it in your account.",
+    23: "Your Vehicle Data Global account isn't active yet.",
+    27: "Too many lookups at once. Try again in a moment.",
+    28: "Today's limit for the {package} package has been reached.",
+    29: "Vehicle Data Global doesn't know this version of the {package} package.",
+}
+PLATE_WARNING = ("This plate is on retention (not on a car). These details are for the last vehicle that wore it, "
+                 "so they may not be this car.")
+DATA_WARNING = "Vehicle Data Global says some of this data may not match up. Check it against the V5C."
+
+_vdg_cache: dict[tuple, tuple[str, object]] = {}  # key -> (day, reply or NoRecord)
 
 # listings.FEATURES key -> words in Vehicle Data Global's equipment names that mean it.
 FEATURE_MATCH = {
@@ -384,62 +426,80 @@ def _vdg_reg(reg: str) -> str:
     return vrm
 
 
-def _find(obj, key: str):
-    """The first value stored under `key` (any letter case) anywhere in a JSON response."""
-    want = key.lower()
-    if isinstance(obj, dict):
-        for k, v in obj.items():
-            if k.lower() == want and v not in (None, "", [], {}):
-                return v
-        for v in obj.values():
-            hit = _find(v, key)
-            if hit is not None:
-                return hit
-    elif isinstance(obj, list):
-        for v in obj:
-            hit = _find(v, key)
-            if hit is not None:
-                return hit
-    return None
+def _low_balance() -> float:
+    try:
+        return float(os.environ.get("VDG_LOW_BALANCE", "").strip() or 5)
+    except ValueError:
+        return 5.0
 
 
-def _first(obj, *keys):
-    for k in keys:
-        v = _find(obj, k)
-        if v is not None and not isinstance(v, (dict, list)):
-            return v
-    return None
+def _billing(body: dict) -> dict:
+    """What a lookup cost and what's left, in pounds. A refund for missing data comes off the cost."""
+    b = facts.node(body, "BillingInformation") or {}
+    cost, back = facts.number(b.get("TransactionCost")), facts.number(b.get("RefundAmount"))
+    if b.get("BillingResult") not in (None, 0, 50):
+        cost = 0 if cost is not None else None
+    elif cost is not None and back:
+        cost = max(0, round(cost - abs(back), 4))
+    # only a pay as you go account has a balance to run out
+    balance = facts.number(b.get("AccountBalance")) if b.get("AccountType") in (None, 1) else None
+    return {"cost": cost, "balance": balance, "cached": False}
 
 
-def _status_message(body: dict) -> str:
-    msg = _first(body, "StatusMessage")
-    return f" ({msg})" if msg else ""
+def _bill(*replies) -> dict:
+    """One bill for the lookups behind a screen: total cost, latest balance, and whether it's running low."""
+    paid = [r["billing"] for r in replies if r and not r["billing"]["cached"]]
+    costs = [b["cost"] for b in paid]
+    balance = next((b["balance"] for b in reversed(paid) if b["balance"] is not None), None)
+    return {"cached": not paid, "cost": round(sum(costs), 4) if costs and None not in costs else None,
+            "balance": balance, "low": balance is not None and balance < _low_balance()}
 
 
-def _vdg_call(kind: str, vrm: str, extra: dict | None = None) -> dict:
+def _merge_bills(bills: list[dict]) -> dict:
+    return _bill(*({"billing": b} for b in bills))
+
+
+def _vdg_call(kind: str, term: str, extra: dict | None = None, by: str = "Vrm") -> dict:
+    """One paid lookup: {"results", "code", "warning", "billing"}. Raises NoRecord when there is nothing on
+    record, LookupFailed for anything else. Only real answers are cached; a failure can be tried again."""
     key = os.environ.get("VDG_API_KEY", "").strip()
     if not key:
         raise LookupFailed("Vehicle Data Global isn't set up. Add VDG_API_KEY to the dealer kit's settings.")
-    package = os.environ.get(f"VDG_{kind.upper()}_PACKAGE", "").strip() or \
-        {"spec": "SpecAndOptionsDetails", "valuation": "ValuationDetails", "check": "VehicleDetails"}[kind]
-    cache_key = (kind, package, vrm, tuple(sorted((extra or {}).items())))
+    package = os.environ.get(f"VDG_{kind.upper()}_PACKAGE", "").strip() or VDG_PACKAGES[kind]
+    cache_key = (kind, package, term, tuple(sorted((extra or {}).items())))
     today = time.strftime("%Y-%m-%d")
-    hit = _vdg_cache.get(cache_key)
-    if hit and hit[0] == today:
-        return hit[1]
+    for k in [k for k, (d, _) in _vdg_cache.items() if d != today]:
+        _vdg_cache.pop(k, None)
+    if cache_key in _vdg_cache:
+        hit = _vdg_cache[cache_key][1]
+        if isinstance(hit, str):
+            raise NoRecord(hit)
+        return {**hit, "billing": {"cost": 0, "balance": None, "cached": True}}
+
     url = os.environ.get("VDG_API_URL", "").strip() or VDG_DEFAULT_URL
     resp = _get(url, "Vehicle Data Global", headers={"Accept": "application/json"},
-                params={"ApiKey": key, "PackageName": package, "Vrm": vrm, **(extra or {})})
-    _raise_for(resp, "Vehicle Data Global", f"Vehicle Data Global has nothing for {vrm}.", "VDG_API_KEY")
+                params={"ApiKey": key, "PackageName": package, by: term, **(extra or {})})
     try:
         body = resp.json()
     except ValueError:
-        raise LookupFailed("Vehicle Data Global sent back something that isn't data. Try again later.") from None
-    # drop anything from an earlier day, then keep this one until midnight
-    for k in [k for k, (day, _) in _vdg_cache.items() if day != today]:
-        _vdg_cache.pop(k, None)
-    _vdg_cache[cache_key] = (today, body)
-    return body
+        body = None
+    info = facts.node(body, "ResponseInformation") or {}
+    code = info.get("StatusCode")
+    if code in VDG_ERRORS:  # their own code says more than the HTTP status, so it comes first
+        raise LookupFailed(VDG_ERRORS[code].format(package=package, what=term))
+    if code in VDG_EMPTY:
+        msg = f"Vehicle Data Global has nothing for {term}."
+        _vdg_cache[cache_key] = (today, msg)
+        raise NoRecord(msg)
+    _raise_for(resp, "Vehicle Data Global", f"Vehicle Data Global has nothing for {term}.", "VDG_API_KEY")
+    results = facts.node(body, "Results")
+    if code not in (None, *VDG_OK) or not isinstance(results, dict) or not results:
+        why = info.get("StatusMessage")
+        raise LookupFailed(f"Vehicle Data Global sent nothing for {term}" + (f" ({why})." if why else "."))
+    reply = {"results": results, "code": code, "billing": _billing(body),
+             "warning": PLATE_WARNING if code == 21 else DATA_WARNING if code == 24 else ""}
+    _vdg_cache[cache_key] = (today, reply)
+    return reply
 
 
 def _match_features(items: list[dict]) -> list[dict]:
@@ -461,47 +521,34 @@ def _match_features(items: list[dict]) -> list[dict]:
     return sorted(found.values(), key=lambda f: order.index(f["key"]))
 
 
-def _pick(value, options: list[str], rules: list[tuple[str, str]]) -> str:
-    text = str(value or "").lower()
-    for word, opt in rules:
-        if word in text and opt in options:
-            return opt
-    return ""
+def _sentence(reason) -> str:
+    return f" ({reason})" if reason else ""
 
 
 def vdg_spec(reg: str) -> dict:
-    """Model details and the website features this model has as standard or as an option."""
-    from listings import BODY_TYPES, FUELS
+    """The website features this model has as standard or as an option."""
     vrm = _vdg_reg(reg)
-    body = _vdg_call("spec", vrm)
-    items = _find(body, "FactoryEquipmentList")
-    if not isinstance(items, list):
-        raise LookupFailed(f"Vehicle Data Global has no equipment list for {vrm}{_status_message(body)}.")
-    make = _first(body, "Make", "Manufacturer", "ManufacturerName")
-    model = _first(body, "Model", "ModelName")
-    variant = _first(body, "ModelVariant", "Derivative", "Variant", "Trim")
-    year = _first(body, "YearOfManufacture", "ModelYear")
-    fuel = _first(body, "FuelType", "Fuel")
-    gearbox = _first(body, "TransmissionType", "Transmission", "Gearbox")
-    body_style = _first(body, "BodyStyle", "BodyType", "BodyShape")
-    features = _match_features(items)
+    reply = _vdg_call("spec", vrm)
+    spec = facts.doc(reply["results"], "SpecAndOptionsDetails") or {}
+    items = spec.get("FactoryEquipmentList")
+    if not isinstance(items, list) or not items:
+        why = facts.node(reply["results"], "SpecAndOptionsDetails", "StatusMessage") if not spec else ""
+        raise LookupFailed(f"Vehicle Data Global has no equipment list for {vrm}{_sentence(why)}.")
+    # a package's own items are what it adds, so "Winter Pack: heated seats" counts too
+    flat = []
+    for it in items:
+        if isinstance(it, dict):
+            inside = " ".join(str(c.get("Description") or "") for c in it.get("PackageContentList") or []
+                              if isinstance(c, dict))
+            flat.append({**it, "Description": f"{it.get('Description') or ''} {inside}".strip()})
+    features = _match_features(flat)
+    year = str(spec.get("YearOfManufacture") or "")
     return {
-        "reg": vrm,
-        "make": str(make or "").title(), "model": str(model or ""), "variant": str(variant or ""),
-        "year": int(year) if str(year or "").isdigit() else None,
-        "fuel": _pick(fuel, FUELS, [("electric", "Electric"), ("hybrid", "Hybrid"), ("diesel", "Diesel"),
-                                    ("petrol", "Petrol")]),
-        "gearbox": _pick(gearbox, ["Manual", "Automatic"], [("manual", "Manual"), ("auto", "Automatic"),
-                                                            ("dsg", "Automatic"), ("cvt", "Automatic")]),
-        "body": _pick(body_style, BODY_TYPES, [("estate", "Estate"), ("tourer", "Estate"), ("avant", "Estate"),
-                                               ("suv", "SUV"), ("4x4", "SUV"), ("crossover", "SUV"),
-                                               ("hatch", "Hatchback"), ("saloon", "Saloon"), ("sedan", "Saloon"),
-                                               ("coupe", "Coupe"), ("convertible", "Convertible"),
-                                               ("cabriolet", "Convertible"), ("roadster", "Convertible"),
-                                               ("mpv", "MPV")]),
+        "reg": vrm, "make": str(spec.get("Make") or "").title(), "model": str(spec.get("Model") or "").title(),
+        "year": int(year) if year.isdigit() else None,
         "standard": [f for f in features if f["standard"]],
         "optional": [f for f in features if not f["standard"]],
-        "equipment_count": len(items),
+        "equipment_count": len(items), "warning": reply["warning"], "billing": _bill(reply),
     }
 
 
@@ -523,83 +570,131 @@ def vdg_valuation(reg: str, mileage) -> dict:
     if not 0 <= miles <= 500_000:
         raise LookupFailed("That mileage doesn't look right.")
     param = os.environ.get("VDG_MILEAGE_PARAM", "").strip() or "Mileage"
-    body = _vdg_call("valuation", vrm, {param: miles})
-    figs = _find(body, "ValuationFigures")
-    if not isinstance(figs, dict):
-        raise LookupFailed(f"Vehicle Data Global has no valuation for {vrm}{_status_message(body)}.")
+    reply = _vdg_call("valuation", vrm, {param: miles})
+    val = facts.doc(reply["results"], "ValuationDetails") or {}
+    figs = val.get("ValuationFigures")
     values = []
     for k, label in VALUATION_LABELS:
-        v = figs.get(k)
-        if isinstance(v, (int, float)) and v > 0:
+        v = facts.number(facts.node(figs, k))
+        if v and v > 0:
             values.append({"key": k, "label": label, "value": round(v)})
     if not values:
-        raise LookupFailed(f"Vehicle Data Global has no valuation for {vrm}{_status_message(body)}.")
-    return {"reg": vrm, "mileage": _first(body, "ValuationMileage") or miles,
-            "description": _first(body, "VehicleDescription") or "",
-            "valued_at": _first(body, "ValuationTime") or "", "values": values}
+        why = facts.node(reply["results"], "ValuationDetails", "StatusMessage") if not val else ""
+        raise LookupFailed(f"Vehicle Data Global has no valuation for {vrm}{_sentence(why)}.")
+    return {"reg": vrm, "mileage": facts.number(val.get("ValuationMileage")) or miles,
+            "description": val.get("VehicleDescription") or "", "valued_at": val.get("ValuationTime") or "",
+            "values": values, "warning": reply["warning"], "billing": _bill(reply)}
 
 
-def _date(v) -> str | None:
-    v = str(v or "")[:10]
-    return v if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) else None
+def _check_from(vrm: str, results: dict, mot_doc: dict | None, today=None) -> dict:
+    """The DVLA record and MOT history in the shape the rest of the dealer kit already uses."""
+    v = facts.doc(results, "VehicleDetails") or {}
+    ident = v.get("VehicleIdentification") or {}
+    model_id = facts.node(facts.doc(results, "ModelDetails"), "ModelIdentification") or {}
+    mot = facts.mot_facts(mot_doc or {})
+    make = str(ident.get("DvlaMake") or mot["make"] or model_id.get("Make") or "").title()
+    model = str(ident.get("DvlaModel") or mot["model"] or model_id.get("Model") or "").title()
+    colour = facts.node(v, "VehicleHistory", "ColourDetails", "CurrentColour") or mot["colour"]
+    details = facts.details(results)
+    return {
+        "reg": vrm, "source": "vdg", "make": make, "model": model,
+        "make_model": " ".join(x for x in (make, model) if x), "colour": str(colour).title(),
+        "fuel": str(ident.get("DvlaFuelType") or mot["fuel"]).title(), "engine_cc": details.get("engine_cc"),
+        "first_reg": facts.day(ident.get("DateFirstRegisteredInUk")) or facts.day(ident.get("DateFirstRegistered"))
+        or mot["first_used"],
+        "tax_status": "", "tax_due": None, "mot_status": "", "mot_expiry": mot["expiry"],
+        "mileage_history": mot["tests"], "mileage_warnings": mileage_warnings(mot["tests"]),
+        "last_mot_miles": next((t["miles"] for t in reversed(mot["tests"]) if t["miles"] is not None), None),
+        "advisories": mot["advisories"], "details": details, "keepers": facts.keepers_of(results),
+        "record_flags": facts.record_flags(results, today),
+    }
 
 
 def vdg_vehicle_check(reg: str) -> dict:
-    """The DVLA record, road tax and full MOT history from Vehicle Data Global, in one paid lookup
-    (about 15p vehicle data + 6p MOT history). Same shape as the DVLA/DVSA lookup, so the rest of the
-    dealer kit doesn't care which one ran. The package (VDG_CHECK_PACKAGE) should include the DVLA
-    vehicle details, vehicle tax and MOT history data sources."""
+    """The DVLA record and model details, then the MOT history (its own package, about 6p), then the tax
+    status from the DVLA's free service if its key is set. A part that fails is listed, not guessed."""
     vrm = _vdg_reg(reg)
-    body = _vdg_call("check", vrm)
-    dv = _find(body, "VehicleDetails")
-    dv = dv if isinstance(dv, dict) else {}
-    tax = _find(body, "VehicleTaxDetails")
-    tax = tax if isinstance(tax, dict) else {}
-    mot = _find(body, "MotHistoryDetails")
-    mot = mot if isinstance(mot, dict) else {}
-    if not (dv or tax or mot):
-        raise LookupFailed(f"Vehicle Data Global has no details for {vrm}{_status_message(body)}.")
-    errors = []
-    if not dv:
-        errors.append("No DVLA details came back.")
+    reply = _vdg_call("check", vrm)
+    results = reply["results"]
+    if not (facts.doc(results, "VehicleDetails") or facts.doc(results, "ModelDetails")):
+        raise LookupFailed(f"Vehicle Data Global has no details for {vrm}"
+                           f"{_sentence(facts.node(results, 'VehicleDetails', 'StatusMessage'))}.")
+    parts, errors, mot_reply = {"details": "ok", "mot": "not_checked", "tax": "not_checked"}, [], None
+    retained = reply["code"] == 21
+    if retained:  # someone else's car: don't pay for its MOT history too
+        out = _check_from(vrm, results, None)
+        return {**out, "parts": parts, "plate_retained": True, "warning": reply["warning"], "errors": [],
+                "billing": _bill(reply)}
+    mot = facts.doc(results, "MotHistoryDetails")  # a custom package may already include it
     if not mot:
-        errors.append("No MOT history came back (a car under 3 years old has none).")
-
-    tests, advisories = [], []
-    for t in mot.get("MotTestDetailsList") or []:
-        if not isinstance(t, dict):
-            continue
         try:
-            miles = int(str(t.get("OdometerReading") or "").replace(",", ""))
-            if str(t.get("OdometerUnit") or "mi").lower().startswith("k"):
-                miles = round(miles * 0.621371)
-        except ValueError:
-            miles = None
-        passed = t.get("TestPassed")
-        tests.append({"date": _date(t.get("TestDate")) or "", "result": "PASSED" if passed else "FAILED",
-                      "miles": miles, "expiry": _date(t.get("ExpiryDate"))})
-    tests.sort(key=lambda t: t["date"])
-    latest = max((t for t in mot.get("MotTestDetailsList") or [] if isinstance(t, dict)),
-                 key=lambda t: str(t.get("TestDate") or ""), default=None)
-    if latest:
-        advisories = [a.get("Text", "") for a in latest.get("AnnotationList") or []
-                      if isinstance(a, dict) and str(a.get("Type", "")).upper() in ("ADVISORY", "MINOR")]
+            mot_reply = _vdg_call("mot", vrm)
+            mot = facts.doc(mot_reply["results"], "MotHistoryDetails")
+            if not mot and facts.node(mot_reply["results"], "MotHistoryDetails", "StatusCode") in facts.DOC_EMPTY:
+                raise NoRecord("")
+            if not mot:
+                errors.append("MOT history wasn't checked: no answer came back.")
+        except NoRecord:
+            parts["mot"] = "none"
+            errors.append("No MOT history on record (normal for a car under 3 years old).")
+        except LookupFailed as e:
+            errors.append(f"MOT history wasn't checked: {e}")
+    if mot:
+        parts["mot"] = "ok"
+    out = _check_from(vrm, results, mot)
+    if dvla_available():
+        try:
+            dv = dvla_lookup(vrm)
+            parts["tax"] = "ok"
+            out.update({"tax_status": dv["tax_status"], "tax_due": dv["tax_due"], "mot_status": dv["mot_status"],
+                        "mot_expiry": out["mot_expiry"] or dv["mot_expiry"]})
+        except LookupFailed as e:
+            errors.append(f"Road tax wasn't checked: {e}")
+    return {**out, "parts": parts, "plate_retained": False, "warning": reply["warning"], "errors": errors,
+            "billing": _bill(reply, mot_reply)}
 
-    make = str(_first(dv, "DvlaMake") or mot.get("Make") or tax.get("Make") or "").title()
-    model = str(mot.get("Model") or _first(dv, "DvlaModel") or "").title()
-    colour = _first(dv, "CurrentColour") or mot.get("Colour") or ""
-    fuel = _first(dv, "DvlaFuelType") or mot.get("FuelType") or ""
-    engine = _first(dv, "EngineCapacityCc")
-    first = _date(_first(dv, "DateFirstRegisteredInUk", "DateFirstRegistered")) or _date(mot.get("FirstUsedDate"))
-    return {
-        "reg": vrm, "source": "vdg", "errors": errors,
-        "make": make, "model": model, "make_model": " ".join(x for x in (make, model) if x),
-        "colour": str(colour).title(), "fuel": str(fuel).title(),
-        "engine_cc": int(engine) if str(engine or "").isdigit() else None, "first_reg": first,
-        "tax_status": tax.get("TaxStatus") or "", "tax_due": _date(tax.get("TaxDueDate")),
-        "mot_status": tax.get("MotStatus") or "",
-        "mot_expiry": _date(mot.get("MotDueDate")) or next((t["expiry"] for t in reversed(tests) if t["expiry"]), None),
-        "mileage_history": tests, "mileage_warnings": mileage_warnings(tests),
-        "last_mot_miles": next((t["miles"] for t in reversed(tests) if t.get("miles") is not None), None),
-        "advisories": advisories,
-    }
+
+def vdg_history(reg: str) -> dict:
+    """The full history check: finance, write-off, stolen, mileage. Shown, never saved (terms s.7.1)."""
+    vrm = _vdg_reg(reg)
+    reply = _vdg_call("history", vrm)
+    results = reply["results"]
+    car = _check_from(vrm, results, facts.doc(results, "MotHistoryDetails"))
+    retained = reply["code"] == 21
+    parts = facts.history_parts(results)
+    if retained:  # answers about another car must not read as answers about this one
+        parts = {k: {"state": "not_checked", "text": "Not checked: the answer was for another car.", "records": []}
+                 for k in parts}
+    return {"reg": vrm, "make_model": car["make_model"], "parts": parts, "plate_retained": retained,
+            "flags": [] if retained else car["record_flags"], "warning": reply["warning"], "billing": _bill(reply)}
+
+
+def buying_check(reg: str, mileage) -> dict:
+    """Before buying: the car's details, today's value and anything to look into. One failing part doesn't
+    lose the other; what wasn't checked is named."""
+    vrm = _vdg_reg(reg)
+    out = {"reg": vrm, "check": None, "valuation": None, "flags": [], "not_checked": []}
+    bills = []
+    try:
+        check = vdg_vehicle_check(vrm)
+        out["check"] = check
+        bills.append(check["billing"])
+        if not check["plate_retained"]:
+            out["flags"] = check["record_flags"] + facts.mot_flags(check, mileage)
+        out["not_checked"] += check["errors"]
+    except LookupFailed as e:
+        out["not_checked"].append(f"Car details: {e}")
+    if out["check"] and out["check"]["plate_retained"]:
+        out["not_checked"].append("Value: not looked up, as the plate isn't on this car.")
+    else:
+        try:
+            out["valuation"] = vdg_valuation(vrm, mileage)
+            bills.append(out["valuation"]["billing"])
+        except LookupFailed as e:
+            out["not_checked"].append(f"Value: {e}")
+    if not bills:
+        raise LookupFailed(" ".join(out["not_checked"]))
+    out["not_checked"].append("Finance, write-off and stolen: run the full history check before you pay.")
+    out["flags"].sort(key=lambda f: f["level"] != "red")
+    out["billing"] = _merge_bills(bills)
+    return out

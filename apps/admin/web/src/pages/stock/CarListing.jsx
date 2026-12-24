@@ -6,6 +6,7 @@ import {
 } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { ukDate } from "../../format.js";
+import { confirmPaid, LookupCost } from "../../components/VehicleData.jsx";
 import { ListingChips } from "./ListingChips.jsx";
 
 const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured", "show_reg",
@@ -21,7 +22,7 @@ function formFrom(l) {
 
 // Website tab: the car's advert on the Prestige Motors site. Photos come from the Photos tab.
 export default function CarListing({ car, onPhotos }) {
-  const { version, refresh, meta } = useApp();
+  const { version, refresh, meta, isAdmin } = useApp();
   const load = useLoad(() => api.get(`/admin/api/dealer/listings/${car.id}`), [car.id, version]);
   // This car's website numbers (views, enquiries, days in stock). Optional: the car page works without them.
   const stats = useLoad(() => api.get("/admin/api/dealer/listings/stats").catch(() => null), [car.id, version]);
@@ -140,7 +141,7 @@ export default function CarListing({ car, onPhotos }) {
           <p className="small muted" style={{ margin: 0 }}>Shown as a number plate next to the car's name. Off by default.</p>
         </div>
 
-        {meta.lookups?.vdg && (
+        {meta.lookups?.vdg && isAdmin && (
           <SpecSuggest reg={l.reg} form={form} setForm={setForm} price={meta.lookups.vdg_prices?.spec} />
         )}
 
@@ -200,7 +201,7 @@ export default function CarListing({ car, onPhotos }) {
   );
 }
 
-const FIELD_NAMES = { title: "Title", brand: "Make", year: "Year", body: "Body", fuel: "Fuel", gearbox: "Gearbox" };
+const FIELD_NAMES = { title: "Title", brand: "Make", year: "Year" };
 
 // Vehicle Data Global's equipment list for this model (paid, about 20p), turned into suggestions for
 // the feature ticks and the empty listing fields. It lists what the MODEL comes with or offers, not
@@ -212,6 +213,7 @@ function SpecSuggest({ reg, form, setForm, price }) {
   useEffect(() => { setSpec(null); setError(""); }, [reg]);
 
   const run = async () => {
+    if (!confirmPaid(`Look up the equipment for ${reg}?`, price)) return;
     setBusy(true);
     setError("");
     try {
@@ -230,9 +232,8 @@ function SpecSuggest({ reg, form, setForm, price }) {
     ...f, features: [...new Set([...f.features, ...spec.standard.map((x) => x.key)])],
   }));
   const details = spec ? [
-    ["title", [spec.make, spec.model, spec.variant].filter(Boolean).join(" ")],
+    ["title", [spec.make, spec.model].filter(Boolean).join(" ")],
     ["brand", spec.make], ["year", spec.year ? String(spec.year) : ""],
-    ["body", spec.body], ["fuel", spec.fuel], ["gearbox", spec.gearbox],
   ].filter(([k, v]) => v && !form[k]) : [];
   const fillDetails = () => setForm((f) => {
     const next = { ...f };
@@ -260,7 +261,7 @@ function SpecSuggest({ reg, form, setForm, price }) {
       {spec && (
         <div className="ss-body">
           <p className="small muted" style={{ margin: 0 }}>
-            {[spec.make, spec.model, spec.variant, spec.year].filter(Boolean).join(" ")}.
+            {[spec.make, spec.model, spec.year].filter(Boolean).join(" ")}.
             {" "}These are what this model comes with or offers, not a record of this exact car: check the car,
             then tick what it has.
           </p>
@@ -291,6 +292,8 @@ function SpecSuggest({ reg, form, setForm, price }) {
             </p>
           )}
           <p className="small muted" style={{ margin: 0 }}>Ticks are saved with Save draft or Save and update website.</p>
+          {spec.warning && <Alert tone="warning">{spec.warning}</Alert>}
+          <LookupCost billing={spec.billing} />
         </div>
       )}
       <style>{`.ss { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--border, #d0d5dd); border-radius: 10px; }
