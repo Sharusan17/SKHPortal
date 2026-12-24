@@ -15,7 +15,7 @@ import { createReservation, createEnquiry, recordView } from "@/lib/api";
 import ShareCar from "@/components/ShareCar";
 import { featureGroups } from "@/lib/features";
 import RegPlate from "@/components/RegPlate";
-import { aceHref } from "@/lib/site";
+import { aceHref, BUSINESS } from "@/lib/site";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -258,7 +258,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   <a className="cv-call" href={ace.tel}>Or call {ace.phone}</a>
                   {available && <a className="cv-call" href={aceHref(`/sell-your-car?car=${car.slug}`)}>Part exchange your car against this one</a>}
                   {!sold && car.monthly > 0 && (
-                    <p className="cdp-note">*Monthly figures are illustrative examples only and not a financial promotion. SKH is not yet FCA-authorised; no live finance is offered until authorisation is in place.</p>
+                    <p className="cdp-note">*Monthly figures are illustrative examples only and not a financial promotion. {BUSINESS === "ace" ? "ACE" : "SKH"} is not yet FCA-authorised; no live finance is offered until authorisation is in place.</p>
                   )}
                 </>
               )}
