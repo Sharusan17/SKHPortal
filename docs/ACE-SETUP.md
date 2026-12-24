@@ -79,7 +79,11 @@ bought. Until then, Generate Domain gives an address to test with (put it in `NE
 3. Sign in and fill in the Business page: ACE's company and VAT details, and its logo.
 4. Open `skhinc.co.uk/admin`. It should say **SKH Admin**, with everything as it was.
 
-If a service won't start and its log says the database belongs to the other business, its `DATABASE_URL` is wrong.
+If a service won't start and its log says the database belongs to the other business, one of two things happened:
+
+- Its `DATABASE_URL` points at the other business's database. Correct it.
+- An ACE service ran once without `BUSINESS=ace`, so the new database was marked SKH. While `ace-postgres` is still
+  new and empty, delete it, create it again, and set `BUSINESS` before deploying.
 
 A new ACE database starts with the example cars from the website (labelled Example, kept out of Google).
 To remove them, run this on `ace-postgres`: `DELETE FROM "Vehicle" WHERE slug LIKE 'example-%';`

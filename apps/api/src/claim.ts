@@ -32,7 +32,7 @@ export async function claim(tx: Prisma.TransactionClient): Promise<void> {
 
 if (require.main === module) {
   prisma
-    .$transaction(claim)
+    .$transaction(claim, { maxWait: 15000, timeout: 30000 }) // room for a slow first connection, or the admin holding the lock
     .then(() => prisma.$disconnect())
     .catch(async (err) => {
       console.error(err instanceof Error ? err.message : err);
