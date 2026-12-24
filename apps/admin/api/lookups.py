@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -347,8 +348,9 @@ VDG_PACKAGES = {"check": "VehicleDetails", "mot": "MotHistoryDetails", "spec": "
                 "valuation": "ValuationDetails", "history": "VDICheck", "tyres": "TyreDetails",
                 "battery": "BatteryDetails", "address": "AddressDetails"}
 VDG_PRICES = {"check": "about 21p + VAT", "spec": "about 20p + VAT", "valuation": "about 20p + VAT",
-              "buying": "about 41p + VAT", "history": "price not set",
-              "tyres": "about 9p + VAT", "battery": "price not set", "address": "price not set"}
+              "buying": "about 41p + VAT", "history": "about £3 + VAT",
+              "tyres": "about 9p + VAT", "battery": "about 8p + VAT", "address": "about 5p + VAT",
+              "everything": "about 61p + VAT"}
 
 VDG_OK = (0, 1, 21, 24, 25)  # there may be data, perhaps with a warning
 VDG_EMPTY = (2, 14, 26)      # looked, nothing on record
@@ -704,6 +706,32 @@ def buying_check(reg: str, mileage) -> dict:
     out["not_checked"].append("Finance, write-off and stolen: run the full history check before you pay.")
     out["flags"].sort(key=lambda f: f["level"] != "red")
     out["billing"] = _merge_bills(bills)
+    return out
+
+
+def everything(reg: str, mileage="") -> dict:
+    """Type the reg once: the reg check, the model's features and today's value together. The check comes
+    first, so a plate on retention or an unknown reg isn't paid for three times. A part that fails is named
+    in `errors` and doesn't lose the rest. Without a mileage, the value is at the last MOT's mileage."""
+    out = vdg_vehicle_check(reg)
+    out.update({"spec": None, "valuation": None, "valued_at_mot": False, "errors": list(out["errors"])})
+    if out["plate_retained"]:
+        return out
+    miles = str(mileage or "").strip()
+    if not miles and out["last_mot_miles"] is not None:
+        miles, out["valued_at_mot"] = str(out["last_mot_miles"]), True
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [("spec", "Features", pool.submit(vdg_spec, reg))]
+        if miles:
+            jobs.append(("valuation", "Value", pool.submit(vdg_valuation, reg, miles)))
+        else:
+            out["errors"].append("Value: type the mileage, then press the button again.")
+        for key, name, job in jobs:
+            try:
+                out[key] = job.result()
+            except LookupFailed as e:
+                out["errors"].append(f"{name}: {e}")
+    out["billing"] = _merge_bills([out["billing"], *(out[k]["billing"] for k in ("spec", "valuation") if out[k])])
     return out
 
 

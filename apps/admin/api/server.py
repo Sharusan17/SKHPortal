@@ -820,6 +820,16 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         except lookups.LookupFailed as e:
             bad(str(e))
 
+    # Add a car: everything about a reg in one go (paid, admins only).
+    @app.get("/api/vehicle-everything")
+    def vehicle_everything(reg: str, mileage: str = ""):
+        try:
+            found = lookups.everything(reg, mileage)
+        except lookups.LookupFailed as e:
+            bad(str(e))
+        found["listing"] = listings.suggestions(found.get("details"), found.get("fuel"), found.get("engine_cc"))
+        return jsonable_encoder(found)
+
     # Both of these are paid and for admins only: users.py lets users read only the paths it lists.
     @app.get("/api/vehicle-history")
     def vehicle_history(reg: str):

@@ -36,6 +36,8 @@ export function LookupCost({ billing }) {
 }
 
 const ULEZ = { yes: "Should meet it", no: "Doesn't meet it", unknown: "Not known" };
+const metres = (mm) => `${(Number(mm) / 1000).toFixed(2)} m`;
+const kilos = (v) => `${Number(v).toLocaleString("en-GB")} kg`;
 const dayMonthYear = (v) => (v ? ukDate(v) : "");
 
 // [label, value] rows for saved or just-found details. 0 is a real answer (an electric car's CO2).
@@ -57,6 +59,14 @@ export function detailRows(d) {
     ...row("warranty_until", "Maker's warranty until", (v) => (
       `${dayMonthYear(v)}${has("warranty_miles") ? ` or ${Number(d.warranty_miles).toLocaleString("en-GB")} miles` : ""}`)),
     ...row("ncap", "Safety rating", (v) => `${v} stars`),
+    ...row("keepers", "Previous keepers"),
+    ...row("zero_sixty", "0 to 60 mph", (v) => `${v} seconds`), ...row("top_speed", "Top speed", (v) => `${v} mph`),
+    ...row("torque_nm", "Torque", (v) => `${v} Nm`),
+    ...(has("length_mm") && has("width_mm") ? [["Length and width", `${metres(d.length_mm)} x ${metres(d.width_mm)}`]] : []),
+    ...row("height_mm", "Height", metres), ...row("weight_kg", "Weight", kilos),
+    ...row("tow_kg", "Can tow, braked trailer", kilos),
+    ...row("charge_kw", "Fastest charging", (v) => `${v} kW`),
+    ...row("charge_minutes", "10% to 80% charge, at best", (v) => `${v} minutes`),
   ];
 }
 
@@ -232,6 +242,74 @@ export function BuyingCheck({ reg, mileage, target, mostToPay, onUse }) {
         </>
       )}
       <HistoryCheck reg={reg} />
+    </div>
+  );
+}
+
+// Service invoices: the make and model from the reg. Free for a car we already know (stock or an earlier
+// invoice); for any other car an admin can look it up. Only fills an empty box.
+export function CarFromReg({ reg, makeModel, onFill }) {
+  const { meta, isAdmin } = useApp();
+  const [state, setState] = useState({});
+  const key = plate(reg);
+  const latest = useRef({});
+  latest.current = { key, makeModel, onFill };
+  const filled = useRef(""); // what we put in the box, so it goes when the reg changes
+  const fill = (v) => { filled.current = v; latest.current.onFill(v); };
+  useEffect(() => {
+    setState({});
+    const ours = filled.current && latest.current.makeModel === filled.current;
+    if (ours) latest.current.onFill("");
+    filled.current = "";
+    if (key.length < 2 || (latest.current.makeModel.trim() && !ours)) return undefined;
+    const t = setTimeout(async () => {
+      try {
+        const r = await api.get("/admin/api/dealer/service-invoices/car", { reg: key });
+        const now = latest.current;
+        if (now.key !== key) return;
+        if (r.make_model && !now.makeModel.trim()) {
+          fill(r.make_model);
+          setState({ note: r.source === "stock" ? "Filled in from your stock book." : "Filled in from its last invoice." });
+        } else if (!r.make_model) setState({ unknown: true });
+      } catch { /* the box can still be typed in */ }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [key]);
+
+  const paid = !!meta.lookups?.vdg;
+  const canLookUp = isAdmin && (paid || meta.lookups?.dvla || meta.lookups?.mot);
+  const lookUp = async () => {
+    if (paid && !confirmPaid(`Look up ${key}?`, meta.lookups.vdg_prices?.check)) return;
+    setState({ unknown: true, busy: true });
+    try {
+      const r = await api.get("/admin/api/vehicle-lookup", { reg: key });
+      const now = latest.current;
+      if (now.key !== key) return;
+      if (r.plate_retained) setState({ warning: `${r.warning} Nothing was filled in.`, billing: r.billing });
+      else {
+        if (r.make_model && !now.makeModel.trim()) fill(r.make_model);
+        setState({ note: r.make_model ? `Found ${r.make_model}.` : "No make or model came back.", billing: r.billing });
+      }
+    } catch (e) {
+      if (latest.current.key === key) setState({ unknown: true, error: e.message });
+    }
+  };
+  const ask = state.unknown && canLookUp && !makeModel.trim();
+  if (!ask && !state.note && !state.warning && !state.error) return null;
+  return (
+    <div className="stack-sm">
+      {ask && (
+        <div className="vd-head">
+          <Button size="sm" type="button" busy={state.busy} onClick={lookUp}>Look up the reg</Button>
+          <span className="small muted">
+            Fills in the make and model. {paid ? `Vehicle Data Global, ${meta.lookups.vdg_prices?.check || "paid"}` : "Free DVLA and DVSA lookup"}
+          </span>
+        </div>
+      )}
+      {state.note && <p className="small muted" role="status">{state.note}</p>}
+      {state.warning && <Alert tone="warning">{state.warning}</Alert>}
+      {state.error && <Alert tone="error">{state.error}</Alert>}
+      <LookupCost billing={state.billing} />
     </div>
   );
 }

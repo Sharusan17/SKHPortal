@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { after, before, test } from "node:test";
+import express from "express";
+import router, { readReply } from "../src/routes/instantValuation";
+
+// A stand-in for Vehicle Data Global: no real key, no paid lookups.
+const reply = (code: number, results: unknown = null) => ({ ResponseInformation: { StatusCode: code }, Results: results });
+const valued = (figures: unknown, code = 0) =>
+  reply(0, { ValuationDetails: { StatusCode: code, ValuationFigures: figures } });
+const GOOD = valued({ PartExchange: 9876 });
+
+let next: { status: number; body: unknown } = { status: 200, body: GOOD };
+let calls = 0;
+let vdg: Server, api: Server, base = "";
+const listen = (s: Server) => new Promise<number>((ok) => s.listen(0, "127.0.0.1", () => ok((s.address() as AddressInfo).port)));
+
+before(async () => {
+  vdg = createServer((_q, res) => {
+    calls++;
+    res.writeHead(next.status, { "Content-Type": "application/json" });
+    res.end(typeof next.body === "string" ? next.body : JSON.stringify(next.body));
+  });
+  process.env.VDG_API_URL = `http://127.0.0.1:${await listen(vdg)}/`;
+  process.env.VDG_API_KEY = "test";
+  process.env.INSTANT_VALUE_DAILY_CAP = "3";
+  api = createServer(express().use(express.json()).use("/v", router));
+  base = `http://127.0.0.1:${await listen(api)}/v`;
+});
+after(() => { vdg.close(); api.close(); });
+
+const ask = async (reg: string, who: string) => {
+  const r = await fetch(base, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": who },
+    body: JSON.stringify({ reg, mileage: "42,000" }),
+  });
+  return [r.status, await r.json()];
+};
+
+test("a payment failure is tried again, and doesn't use up the day's lookups", async () => {
+  next = { status: 200, body: reply(3) };
+  for (let i = 0; i < 5; i++) assert.deepEqual(await ask("AB12CDE", `a${i}`), [502, { error: "unavailable" }]);
+  assert.equal(calls, 5);
+  next = { status: 200, body: GOOD };
+  assert.deepEqual(await ask("AB12CDE", "b"), [200, { reg: "AB12CDE", mileage: 42000, offer: 9870 }]);
+  await ask("AB12CDE", "b");
+  assert.equal(calls, 6, "a real price is remembered");
+});
+
+test("a plate on retention gets no price, and is only paid for once", async () => {
+  process.env.INSTANT_VALUE_DAILY_CAP = "4";
+  next = { status: 200, body: { ...GOOD, ResponseInformation: { StatusCode: 21 } } };
+  const start = calls;
+  for (let i = 0; i < 2; i++) assert.deepEqual(await ask("RT11AAA", "r"), [404, { error: "no_value" }]);
+  assert.equal(calls, start + 1);
+});
+
+test("a real 'no value' is remembered, and the daily cap still holds", async () => {
+  next = { status: 200, body: reply(2) };
+  const start = calls;
+  assert.equal((await ask("CD12AAA", "c"))[0], 404);
+  assert.equal((await ask("CD12AAA", "c"))[0], 404);
+  assert.equal(calls, start + 1);
+  next = { status: 200, body: "not json" };
+  assert.equal((await ask("EF12AAA", "d"))[0], 502);
+  assert.equal((await ask("EF12AAA", "d"))[0], 429, "four lookups used: the cap");
+});
+
+test("what each reply means", () => {
+  const kind = (status: number, body: unknown) => readReply(status, body, "PartExchange", 0).kind;
+  assert.equal(kind(402, reply(3)), "failed");
+  assert.equal(kind(404, reply(8)), "failed"); // wrong package name, not "no value"
+  assert.equal(kind(404, reply(2)), "none");
+  assert.equal(kind(500, null), "failed");
+  assert.equal(kind(200, reply(0, {})), "failed");
+  assert.equal(kind(200, valued(null, 10)), "failed"); // the supplier behind the valuation is down
+  assert.equal(kind(200, valued({ PartExchange: 0 })), "none");
+  assert.equal(kind(200, valued({ PartExchange: 9876 }, 21)), "none"); // retention, on the document only
+  assert.equal(kind(200, valued({ PartExchange: 9876 }, 24)), "offer"); // a milder warning still gets a price
+  assert.equal(kind(200, GOOD), "offer");
+});

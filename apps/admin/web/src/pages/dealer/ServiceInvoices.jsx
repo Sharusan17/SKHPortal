@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Ban, Banknote, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Alert, Badge, Button, Empty, Field, Input, MoneyInput, Segmented, Select, useAction, useLoad } from "../../components/ui.jsx";
 import { api } from "../../api.js";
-import { AddressFinder, WorkshopLookup } from "../../components/VehicleData.jsx";
+import { AddressFinder, CarFromReg, WorkshopLookup } from "../../components/VehicleData.jsx";
 import { money, shortDate, todayIso } from "../../format.js";
 
 // Service and MOT invoices: the list, and the form to make or change one.
@@ -127,6 +127,7 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
         <Field label="Chassis no (VIN)" hint="Optional"><Input value={f.vin} onChange={set("vin")} style={{ textTransform: "uppercase" }} /></Field>
         <Field label="Engine no" hint="Optional"><Input value={f.engine_no} onChange={set("engine_no")} style={{ textTransform: "uppercase" }} /></Field>
       </div>
+      <CarFromReg reg={f.reg} makeModel={f.make_model} onFill={(v) => setF((x) => ({ ...x, make_model: v }))} />
       <WorkshopLookup reg={f.reg} />
       <div className="dk-sinv-sub">Work carried out</div>
 
