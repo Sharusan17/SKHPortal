@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 
 import pytest
 from fastapi import FastAPI
@@ -70,7 +71,8 @@ def conn(tmp_path, monkeypatch):
     site = f"site_test_{uuid.uuid4().hex[:10]}"
     c = core.connect(_db_url(), schema=schema, files_dir=tmp_path)
     c.executescript(f'CREATE SCHEMA "{site}";' + SITE_SQL.format(s=site))
-    monkeypatch.setenv("WEBSITE_SCHEMA", site)
+    monkeypatch.delenv("ACE_URL", raising=False)
+    c.biz = replace(c.biz, site_schema=site)
     yield c
     c.executescript(f'DROP SCHEMA "{schema}" CASCADE; DROP SCHEMA "{site}" CASCADE')
     c.close()
@@ -78,7 +80,7 @@ def conn(tmp_path, monkeypatch):
 
 def _add(conn, table, cols: dict):
     names = ", ".join(f'"{k}"' for k in cols)
-    conn.execute(f'INSERT INTO "{wi.website_schema()}"."{table}" ({names}) VALUES ({", ".join("?" for _ in cols)})',
+    conn.execute(f'INSERT INTO "{wi.website_schema(conn)}"."{table}" ({names}) VALUES ({", ".join("?" for _ in cols)})',
                  tuple(cols.values()))
 
 
@@ -119,7 +121,7 @@ def test_inbox_reads_and_updates(conn):
 
 
 def test_no_website_tables(conn, monkeypatch):
-    monkeypatch.setenv("WEBSITE_SCHEMA", "no_such_schema")
+    conn.biz = replace(conn.biz, site_schema="no_such_schema")
     assert wi.messages(conn) == {"ready": False, "items": [], "counts": {"ready": False, "open": 0, "by_kind": {}}}
     assert wi.counts(conn)["open"] == 0
 
@@ -142,7 +144,7 @@ def test_enquiry_photos(conn):
 
 
 def test_photos_table_missing_is_fine(conn):
-    conn.execute(f'DROP TABLE "{wi.website_schema()}"."EnquiryPhoto"')
+    conn.execute(f'DROP TABLE "{wi.website_schema(conn)}"."EnquiryPhoto"')
     _add(conn, "Enquiry", {"id": "e1", "name": "Sam", "email": "s@x.test", "message": "Hi"})
     assert wi.messages(conn)["items"][0]["photos"] == []
     with pytest.raises(LookupError):
@@ -150,7 +152,7 @@ def test_photos_table_missing_is_fine(conn):
 
 
 def _status(conn, vid):
-    return conn.execute(f'SELECT status::text AS s FROM "{wi.website_schema()}"."Vehicle" WHERE id = ?',
+    return conn.execute(f'SELECT status::text AS s FROM "{wi.website_schema(conn)}"."Vehicle" WHERE id = ?',
                         (vid,)).fetchone()["s"]
 
 
@@ -187,7 +189,7 @@ def test_reservation_keeps_car_in_step(conn):
     wi.set_reservation(conn, "r4", "cancelled")
     assert _status(conn, "v2") == "AVAILABLE"
 
-    conn.execute(f'UPDATE "{wi.website_schema()}"."Vehicle" SET status = ?::"{wi.website_schema()}"."VehicleStatus" WHERE id = ?', ("SOLD", "v2"))
+    conn.execute(f'UPDATE "{wi.website_schema(conn)}"."Vehicle" SET status = ?::"{wi.website_schema(conn)}"."VehicleStatus" WHERE id = ?', ("SOLD", "v2"))
     _add(conn, "Reservation", {"id": "r5", "ref": "SKH-r5", "name": "Kim", "email": "k@x.test",
                                "phone": "07000000000", "vehicleId": "v2", "status": "pending"})
     wi.set_reservation(conn, "r5", "confirmed")

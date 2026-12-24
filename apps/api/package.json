@@ -1,18 +1,18 @@
 {
-  "name": "skhportal-backend",
+  "name": "dealerportal-backend",
   "version": "0.1.0",
   "private": true,
   "main": "dist/index.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "dev": "ts-node-dev --respawn --transpile-only src/start.ts",
     "build": "prisma generate && tsc",
-    "start": "node dist/claim.js && prisma migrate deploy && node dist/index.js",
+    "start": "node dist/start.js",
     "prisma:generate": "prisma generate",
     "prisma:studio": "prisma studio",
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "seed": "prisma db seed",
-    "test": "node -r ts-node/register/transpile-only --test test/instantValuation.test.ts"
+    "test": "node -r ts-node/register/transpile-only --test test/*.test.ts"
   },
   "prisma": {
     "seed": "ts-node --transpile-only prisma/seed.ts"

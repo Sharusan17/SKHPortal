@@ -1,4 +1,4 @@
-# SKHPortal admin: the accounts and VAT dashboard, served under /admin.
+# DealerPortal admin: the accounts and VAT dashboard, served under /admin.
 # Stage 1 builds the React page; stage 2 runs the Python API, which also serves that page.
 
 FROM node:20-bookworm-slim AS web

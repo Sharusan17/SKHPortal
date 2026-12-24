@@ -3,6 +3,7 @@ may change them."""
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 
 import json
 
@@ -85,14 +86,15 @@ def conn(tmp_path, monkeypatch):
     site = f"site_test_{uuid.uuid4().hex[:10]}"
     c = core.connect(_db_url(), schema=schema, files_dir=tmp_path)
     c.executescript(f'CREATE SCHEMA "{site}";' + SETTINGS_SQL.format(s=site))
-    monkeypatch.setenv("WEBSITE_SCHEMA", site)
+    monkeypatch.delenv("ACE_URL", raising=False)
+    c.biz = replace(c.biz, site_schema=site)
     yield c
     c.executescript(f'DROP SCHEMA "{schema}" CASCADE; DROP SCHEMA "{site}" CASCADE')
     c.close()
 
 
 def _rows(conn):
-    return {r["key"]: r["value"] for r in conn.execute(f'SELECT key, value FROM "{ss.website_schema()}"."SiteSetting"')}
+    return {r["key"]: r["value"] for r in conn.execute(f'SELECT key, value FROM "{ss.website_schema(conn)}"."SiteSetting"')}
 
 
 def test_defaults_until_changed(conn):
@@ -118,7 +120,7 @@ def test_bad_input_saves_nothing(conn):
 
 
 def test_not_set_up_yet(conn, monkeypatch):
-    monkeypatch.setenv("WEBSITE_SCHEMA", "no_such_schema_for_settings")
+    conn.biz = replace(conn.biz, site_schema="no_such_schema_for_settings")
     assert ss.ready(conn) is False
     assert ss.current(conn) == ss.DEFAULTS
     with pytest.raises(ValueError):

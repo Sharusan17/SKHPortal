@@ -1,4 +1,4 @@
-# SKHPortal — Product Roadmap
+# DealerPortal — Product Roadmap
 
 > Master plan for the SKH multi-division automotive web platform.
 > **Status:** Draft for review · **Last updated:** 2026-06-20
@@ -7,7 +7,7 @@
 
 ## 1. Vision
 
-SKHPortal is the single online home for the **SKH** automotive brand. One polished
+DealerPortal is the single online home for the **SKH** automotive brand. One polished
 **main portal** welcomes visitors and routes them into the brand's divisions. Each
 division is a focused experience with its own content, branding accent, and (over
 time) interactive features such as inventory browsing, bookings, enquiries, and
@@ -116,7 +116,7 @@ Prestige division — ready to share.
 A monorepo with one folder per deployed app (see the root [README](../README.md) for details):
 
 ```
-SKHPortal/
+DealerPortal/
 ├─ apps/
 │  ├─ web/      # Next.js site (portal, Prestige, stock, divisions)
 │  ├─ api/      # Express + Prisma API over the app Postgres

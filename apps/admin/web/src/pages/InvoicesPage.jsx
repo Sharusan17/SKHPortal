@@ -3,7 +3,7 @@ import {
   Ban, Car, Check, CheckCircle2, ChevronDown, Clock, Download, ExternalLink, Eye, FileText, Loader2, Pencil, Plus,
   FileMinus, ReceiptPoundSterling, RefreshCw, Search, Trash2, Wallet, X,
 } from "lucide-react";
-import { api, download } from "../api.js";
+import { api, download, send } from "../api.js";
 import {
   Alert, Badge, Button, Card, Empty, Field, IconButton, Input, Metric, MoneyInput, PageHeader, Panel, Segmented, Select,
   StatCard, useAction, useLoad,
@@ -243,7 +243,7 @@ export default function InvoicesPage() {
     setPreviewBusy(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/admin/api/invoices/draft.${SHOW_PDF ? "pdf" : "png"}`, {
+        const res = await send(`/admin/api/invoices/draft.${SHOW_PDF ? "pdf" : "png"}`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: draftJson, signal: ctrl.signal,
         });
         if (!res.ok) {

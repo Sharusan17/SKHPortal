@@ -296,15 +296,18 @@ def text(v) -> str:
 
 # ---------------------------------------------------------------- database
 
-def connect(url: str | None = None, schema: str | None = None, files_dir: str | Path | None = None):
-    """Open the admin database: DATABASE_URL, tables in the ADMIN_DB_SCHEMA schema."""
+def connect(url: str | None = None, schema: str | None = None, files_dir: str | Path | None = None,
+            biz: site.Business | None = None):
+    """Open one business's books (SKH's unless told otherwise) in the DATABASE_URL database. The
+    connection reaches only that business's section, and `conn.biz` says whose it is."""
     url = url or os.environ.get("DATABASE_URL")
     if not url:
         raise RuntimeError("DATABASE_URL isn't set: point it at the PostgreSQL database.")
-    schema = schema or os.environ.get("ADMIN_DB_SCHEMA") or "admin"
-    conn = pg.connect(url, schema, before=lambda c: site.claim(c, schema))
-    # each business keeps its own local copies, even when two run on one computer
-    conn.files_dir = Path(files_dir or (DATA_DIR if site.business() == "skh" else DATA_DIR / site.business()))
+    biz = biz or site.SKH
+    conn = pg.connect(url, schema or biz.admin_schema)
+    conn.biz = biz
+    # each business's working copies of its files sit in a folder of its own
+    conn.files_dir = Path(files_dir or (DATA_DIR if biz.key == "skh" else DATA_DIR / biz.key))
     conn.files_dir.mkdir(parents=True, exist_ok=True)
     conn.executescript(SCHEMA)
     for table, column, kind in _MIGRATIONS:
@@ -324,6 +327,11 @@ def connect(url: str | None = None, schema: str | None = None, files_dir: str | 
 def receipts_dir(conn) -> Path:
     """The local working copy of receipts (the originals are in the files table)."""
     return conn.files_dir / "receipts"
+
+
+def logo_file(conn) -> Path:
+    """The business's logo, as printed on its invoices."""
+    return conn.files_dir / "logo.png"
 
 
 # ---------------------------------------------------------------- stored files
@@ -1935,7 +1943,7 @@ def _write_pdf(conn, inv: dict) -> str:
     folder = invoices_dir(conn)
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{inv['invoice_no']}_{reg or 'NOREG'}.pdf"
-    invoice_pdf.build_invoice(invoice_document(conn, inv), folder / name)
+    invoice_pdf.build_invoice(invoice_document(conn, inv), folder / name, logo=logo_file(conn))
     store_file(conn, folder / name)
     return f"invoices/{name}"
 
@@ -2086,7 +2094,7 @@ def draft_pdf(conn, data: dict, current: dict | None = None) -> bytes:
     inv = _parse_invoice({**row, "invoice_no": f"{no} DRAFT"})
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "draft.pdf"
-        invoice_pdf.build_invoice(invoice_document(conn, inv), out)
+        invoice_pdf.build_invoice(invoice_document(conn, inv), out, logo=logo_file(conn))
         return out.read_bytes()
 
 
@@ -2242,7 +2250,7 @@ def _write_credit_pdf(conn, cn: dict, inv: dict, car: dict) -> str:
         "kind_label": cn["kind_label"], "reason": cn["reason"], "lines": lines, "total": cn["amount"],
         "vat_text": vat_text, "seller": seller_details(get_business(conn)),
         "buyer": {"name": inv["buyer_name"] or "", "address": inv["buyer_address"]},
-    }, folder / name)
+    }, folder / name, logo=logo_file(conn))
     store_file(conn, folder / name)
     return f"invoices/{name}"
 
@@ -2535,8 +2543,7 @@ def car_overview(conn, today: date | None = None) -> list[dict]:
     docs = {r["car_id"]: r["n"] for r in conn.execute(
         "SELECT car_id, COUNT(*) AS n FROM car_documents GROUP BY car_id")}
     main_photo = {r["car_id"]: r["id"] for r in conn.execute("SELECT car_id, id FROM car_photos WHERE is_main = 1")}
-    on_website = {r["car_id"] for r in conn.execute("SELECT car_id FROM car_listings WHERE published = 1")
-                  if site.website_here()}
+    on_website = {r["car_id"] for r in conn.execute("SELECT car_id FROM car_listings WHERE published = 1")}
     out = []
     reg = vat_reg_date(conn)
     # Every car's costs, every invoice's payments and credit notes, each in one query rather

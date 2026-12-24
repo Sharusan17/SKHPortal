@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { prisma } from "../db";
+import { siteOf } from "../businesses";
 import { notify, type AlertType } from "../alerts";
 
 const KIND: Record<string, string> = { valuation: "Valuation request", aftersale: "Aftersale request", sourcing: "Car sourcing request", car: "Car enquiry" };
@@ -36,6 +36,8 @@ export function parsePhotos(raw: unknown): { mime: string; data: Buffer }[] | st
 
 // POST /api/enquiries: general or per-vehicle enquiry, with optional photos.
 router.post("/", async (req, res) => {
+  const site = siteOf(res);
+  const { prisma } = site;
   const { name, email, phone, division, message, vehicleId, photos } = req.body ?? {};
   if (!name || !email || !message) {
     return res.status(400).json({ error: "name, email and message are required" });
@@ -60,7 +62,7 @@ router.post("/", async (req, res) => {
     const kind = KIND[enquiry.division] ?? (car ? "Car enquiry" : "Website enquiry");
     const type: AlertType = enquiry.division === "valuation" ? "valuation" : enquiry.division === "aftersale" ? "aftersale" : enquiry.division === "sourcing" ? "sourcing" : "enquiry";
     const carLine = car ? `${car.name} (£${car.price.toLocaleString("en-GB")})` : undefined;
-    void notify({
+    void notify(site, {
       type,
       subject: `${kind} from ${name}`,
       rows: [

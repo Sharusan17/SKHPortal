@@ -79,8 +79,7 @@ function DraftParts({ found, draft, setDraft, ticks, setTicks }) {
 
 // Add-a-car form, opened from the page header. Line fields give the reference look.
 export default function AddCar({ onClose }) {
-  const { meta, refresh, isAdmin, site } = useApp();
-  const hasWebsite = site?.website !== false; // SKH stops running the car website once ACE has its own
+  const { meta, refresh, isAdmin } = useApp();
   const today = meta.today || todayIso();
   const schemes = meta.car_schemes;
   const [car, setCar] = useState(() => {
@@ -101,7 +100,7 @@ export default function AddCar({ onClose }) {
   const [looking, setLooking] = useState(false);
   const [found, setFound] = useState(null);
   const [keep, setKeep] = useState(true); // save the found details with the car
-  const [draft, setDraft] = useState(hasWebsite); // and fill in its website draft
+  const [draft, setDraft] = useState(true); // and fill in its website draft
   const [ticks, setTicks] = useState([]); // website features for the draft
   // Vehicle Data Global (paid, one lookup) when its key is set, otherwise the free DVLA and DVSA.
   const paidLookUp = !!meta.lookups?.vdg;
@@ -238,7 +237,7 @@ export default function AddCar({ onClose }) {
             )}
             {found.valuation && <FoundValue v={found.valuation} atMot={found.valued_at_mot} />}
             {all && !found.plate_retained && (
-              <DraftParts found={hasWebsite ? found : {}} draft={draft} setDraft={setDraft} ticks={ticks} setTicks={setTicks} />
+              <DraftParts found={found} draft={draft} setDraft={setDraft} ticks={ticks} setTicks={setTicks} />
             )}
             {found.errors?.length > 0 && <p className="small muted">{found.errors.join(" ")}</p>}
             <LookupCost billing={found.billing} />

@@ -81,7 +81,7 @@ class Connection:
         self.url = url
         self._pg = psycopg.connect(url, autocommit=True, row_factory=_row_factory)
         self._tx = []
-        if before:  # e.g. site.claim: runs before anything here is created
+        if before:  # e.g. site.register: runs before anything here is created
             try:
                 before(self)
             except BaseException:
@@ -122,7 +122,7 @@ class Connection:
     def clone(self) -> "Connection":
         """Another connection to the same database and schema (for the request pool)."""
         other = Connection(self.url, self.schema)
-        for name, value in vars(self).items():  # carry extras set by core.connect, e.g. files_dir
+        for name, value in vars(self).items():  # carry extras set by core.connect: biz, files_dir
             if name not in ("_pg", "_tx", "schema", "url"):
                 setattr(other, name, value)
         return other

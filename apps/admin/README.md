@@ -1,11 +1,13 @@
-# SKHPortal — Admin (`apps/admin`)
+# DealerPortal — Admin (`apps/admin`)
 
-The private back office for SKH Prestige Motors, served by the website at **`/admin`**:
+The private back office for SKH and ACE, served by the website at **`/admin`**. One page for both: the login decides
+whose books open, and neither can see the other's. It holds the
 stock book, invoices and credit notes, expenses and refunds, Tide bank import, and the
 MTD VAT return (margin scheme and VAT-qualifying cars, from the VAT registration date).
 
 It is its own service: **Python (FastAPI)** with a **React (Vite)** page. Its data lives in the
-project's **PostgreSQL**, in its own `admin` schema, so it never mixes with the website's Prisma tables.
+project's **PostgreSQL**, in its own schema for each business (`admin` for SKH,
+`ace_admin` for ACE), so nothing mixes with the other business or the website's Prisma tables.
 Receipts, invoice PDFs, car documents and the logo are stored in Postgres too: no volume needed.
 The website (`apps/web`) forwards every `/admin/...` request to it.
 
@@ -36,7 +38,8 @@ python api/auth.py        # asks for the password twice, prints ADMIN_PASSWORD_H
 Put them, with `ADMIN_EMAIL`, in `apps/admin/.env` locally or in the Railway service variables.
 Five wrong passwords lock that device out for 15 minutes (20 across all devices locks sign-in).
 
-`ADMIN_EMAIL` is the owner: always an admin, and the way back in if every other account is lost.
+`ADMIN_EMAIL` is SKH's owner: always an admin, and the way back in if every other account is lost.
+`ACE_ADMIN_EMAIL` and `ACE_ADMIN_PASSWORD_HASH` are the same for ACE. One email opens one business.
 
 ### Users and roles
 
@@ -69,7 +72,7 @@ Page development with hot reload: `cd apps/admin/web && npm run dev` (http://loc
 
 1. New service from this repo, **root directory `apps/admin`**, watch paths `apps/admin/**` (it builds the `Dockerfile`).
 2. Variables: `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (a reference to the project's Postgres),
-   `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `SESSION_SECRET`, `PORT=8080`, plus any of the lookup keys in
+   `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `SESSION_SECRET`, ACE's two, `PORT=8080`, plus any of the lookup keys in
    `.env.example`. No volume: everything is stored in Postgres. (`COOKIE_SECURE=1` is set by the Dockerfile.)
 3. On the **web** service, set `ADMIN_URL` to the admin service's private address, e.g.
    `http://admin.railway.internal:8080` (use the admin's `PORT`), and redeploy it.

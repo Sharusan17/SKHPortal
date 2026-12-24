@@ -1,4 +1,6 @@
 """JSON API over core.py for the React front end, which it also serves from web/dist."""
+import hashlib
+import hmac
 import io
 import json
 import os
@@ -22,7 +24,6 @@ import auth as admin_auth
 import core
 import db as dbconn
 import bank_pdf
-import invoice_pdf
 import lookups
 import users
 import vehicle_facts
@@ -162,14 +163,13 @@ class PaymentIn(BaseModel):
 
 # ---------------------------------------------------------------- app
 
-def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None) -> FastAPI:
-    """The admin API and page. With `auth`, every /api call except signing in needs the session
+def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None,
+               biz: site.Business | None = None, used_elsewhere=lambda email: "") -> FastAPI:
+    """One business's admin API and page. With `auth`, every /api call except signing in needs the session
     cookie; build_app (what runs online) always passes it."""
     app = FastAPI(title="VAT Return", docs_url=None, redoc_url=None, openapi_url=None)
-    conn = core.connect(db_path)
-    # The uploaded logo is business data, so it sits in the data folder with the database.
-    invoice_pdf.DEFAULT_LOGO = core.receipts_dir(conn).parent / "logo.png"
-    core.tidy_saved_logo(conn, invoice_pdf.DEFAULT_LOGO)  # a logo from before the tidy-up, once
+    conn = core.connect(db_path, biz=biz)
+    core.tidy_saved_logo(conn, core.logo_file(conn))  # a logo from before the tidy-up, once
     lock = threading.Lock()  # guards `conn`, the first connection (sign-in and user admin)
     users.ensure(conn)
     flags.ensure(conn)
@@ -276,9 +276,9 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             base = {"signed_in": True, "required": False}
         else:
             base = {"signed_in": person is not None, "required": True, "configured": auth.configured}
-        base["site"] = site.info()  # names only: the sign-in page shows them too
-        if person is None:
-            return base
+        if person is None:  # the sign-in page is the same for every business
+            return {**base, "site": {"title": site.PORTAL}}
+        base["site"] = site.info(conn.biz)
         with lock:
             pending = users.pending_count(conn, person)
             perms = users.permissions(conn)
@@ -286,30 +286,21 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         return {**base, "user": person, "pending_requests": pending, "permissions": perms, "flags": flag_counts,
                 "pages": None if person["role"] == "admin" else users.USER_PAGES}
 
-    @app.post("/api/auth/login")
-    def auth_login(body: LoginIn, request: Request):
+    def password_hash(email: str) -> str | None:
+        """The stored hash this email signs in with here: the owner's, or an active user's."""
         if auth is None:
-            return {"ok": True}
-        if not auth.configured:
-            bad("Sign-in isn't set up yet: add ADMIN_EMAIL, ADMIN_PASSWORD_HASH and SESSION_SECRET.", 503)
-        who = client_id(request)
-        # This device after 5 wrong tries, and every device together after 20 (so changing IP doesn't help).
-        for key, limit in ((who, admin_auth.MAX_FAILS), ("*", admin_auth.MAX_FAILS * 4)):
-            wait = auth.locked_for(key, limit)
-            if wait:
-                bad(f"Too many wrong tries. Try again in {max(1, round(wait / 60))} minutes.", 429)
-        email = (body.email or "").strip().lower()
+            return None
+        if auth.is_owner(email):
+            return auth.password_hash
         with lock:
-            account = None if auth.is_owner(email) else users.get_by_email(conn, email)
-        user_hash = account["password_hash"] if account and account["active"] else None
-        if not auth.login(who, email, body.password, user_hash):
-            auth.record_fail("*")
-            bad("Wrong email or password.", 401)
-        res = JSONResponse({"ok": True})
-        secure = request.headers.get("x-forwarded-proto") == "https" or os.environ.get("COOKIE_SECURE") == "1"
-        res.set_cookie(admin_auth.COOKIE, auth.make_session(email), max_age=admin_auth.SESSION_HOURS * 3600,
-                       httponly=True, secure=secure, samesite="strict", path="/admin")
-        return res
+            account = users.get_by_email(conn, email)
+        return account["password_hash"] if account and account["active"] else None
+
+    def has_account(email: str) -> bool:
+        with lock:
+            return users.get_by_email(conn, email) is not None
+
+    app.state.password_hash, app.state.has_account = password_hash, has_account  # for Portal, which signs people in
 
     @app.post("/api/auth/logout")
     def auth_logout():
@@ -358,6 +349,9 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     @app.post("/api/users")
     def add_person(body: dict):
+        other = used_elsewhere(str(body.get("email") or "").strip().lower())
+        if other:
+            bad(f"That email already signs in to {other}. Use a different one: each email opens one business.")
         try:
             with lock:
                 u = users.create_user(conn, body, auth.email if auth else "")
@@ -555,7 +549,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             b["numbers_locked"] = core.has_invoices(conn)
             b["next_invoice_no"] = core.next_invoice_no(conn)
             b["next_stock_no"] = core.next_stock_no(conn)
-            b["has_logo"] = invoice_pdf.DEFAULT_LOGO.exists()
+            b["has_logo"] = core.logo_file(conn).exists()
         return b
 
     @app.put("/api/business")
@@ -591,10 +585,11 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         return get_business(conn)
 
     @app.get("/api/logo")
-    def get_logo():
-        if not invoice_pdf.DEFAULT_LOGO.exists():
+    def get_logo(conn=Depends(db)):
+        logo = core.logo_file(conn)
+        if not logo.exists():
             bad("No logo uploaded.", 404)
-        return FileResponse(invoice_pdf.DEFAULT_LOGO, headers={"Cache-Control": "no-store"})
+        return FileResponse(logo, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/logo")
     def upload_logo(file: UploadFile = File(...), conn=Depends(db)):
@@ -603,7 +598,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             img.load()
         except Exception:  # anything PIL can't read
             bad("That file isn't an image. Upload a PNG or JPG logo.")
-        logo = invoice_pdf.DEFAULT_LOGO
+        logo = core.logo_file(conn)
         logo.parent.mkdir(parents=True, exist_ok=True)
         core.save_logo(core.tidy_logo(img), logo)
         if logo.resolve().is_relative_to(conn.files_dir.resolve()):  # keep it in the database too
@@ -1436,11 +1431,137 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     return app
 
 
+class Portal:
+    """One admin page for every business. Who signs in decides which business opens: each has its own
+    app, connection, files, people and session secret, and this only picks between them.
+
+    A request goes to the business whose signature is on the session cookie. The page also says which
+    business it is showing (X-Business), so a tab left open from before someone signed in as the other
+    business is refused instead of reading or saving in the wrong books."""
+
+    def __init__(self, apps: dict[str, tuple[site.Business, FastAPI, admin_auth.Auth]]):
+        self.apps = apps
+        self.default = next(iter(apps.values()))
+        self.door = admin_auth.Auth("", "", "")  # counts wrong passwords, whichever business they were for
+
+    def signed_in(self, cookie: str | None):
+        for entry in self.apps.values():
+            if entry[2].session_email(cookie):
+                return entry
+        return None
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.default[1](scope, receive, send)
+        request = Request(scope, receive)
+        root = scope.get("root_path", "")
+        path = scope["path"][len(root):] if root and scope["path"].startswith(root) else scope["path"]
+
+        # Website photos: no one is signed in, the address names the business.
+        m = re.fullmatch(r"/api/public/([a-z][a-z0-9_]*)/(photos/.+)", path)
+        if m:
+            entry = self.apps.get(m[1])
+            if not entry:
+                return await JSONResponse({"detail": "Not found."}, 404)(scope, receive, send)
+            inner = f"{root}/api/public/{m[2]}"
+            return await entry[1]({**scope, "path": inner, "raw_path": inner.encode()}, receive, send)
+        if path.startswith("/api/public/"):
+            return await self.default[1](scope, receive, send)
+
+        if path == "/api/auth/login" and request.method == "POST":
+            return await (await self.login(request))(scope, receive, send)
+
+        entry = self.signed_in(request.cookies.get(admin_auth.COOKIE))
+        if entry and path.startswith("/api/") and not path.startswith("/api/auth/"):
+            key = entry[0].key
+            shown = request.headers.get("x-business", "")
+            # Pages from before there were two businesses don't say; they can only be SKH's.
+            if not shown and request.method not in ("GET", "HEAD"):
+                shown = site.SKH.key
+            if shown and shown != key:
+                return await JSONResponse(
+                    {"detail": f"You're now signed in to {entry[0].name}. Reload this page. Nothing was saved.",
+                     "business": key}, 409)(scope, receive, send)
+        return await (entry or self.default)[1](scope, receive, send)
+
+    async def login(self, request: Request) -> Response:
+        try:
+            body = LoginIn(**json.loads(await request.body() or b"{}"))
+        except (ValueError, TypeError):
+            return JSONResponse({"detail": "Enter your email and password."}, 400)
+        fwd = request.headers.get("x-forwarded-for", "")
+        client = fwd.split(",")[0].strip() or (request.client.host if request.client else "unknown")
+        return await run_in_threadpool(self.sign_in, client, body, request.headers.get("x-forwarded-proto") == "https")
+
+    def sign_in(self, client: str, body: LoginIn, https: bool) -> Response:
+        if not any(auth.configured for _, _, auth in self.apps.values()):
+            return JSONResponse({"detail": "Sign-in isn't set up yet: add ADMIN_EMAIL, ADMIN_PASSWORD_HASH and "
+                                           "SESSION_SECRET."}, 503)
+        # This device after 5 wrong tries, and every device together after 20 (so changing IP doesn't help).
+        for key, limit in ((client, admin_auth.MAX_FAILS), ("*", admin_auth.MAX_FAILS * 4)):
+            wait = self.door.locked_for(key, limit)
+            if wait:
+                return JSONResponse({"detail": f"Too many wrong tries. Try again in {max(1, round(wait / 60))} minutes."}, 429)
+        email = (body.email or "").strip().lower()
+        for biz, app, auth in self.apps.values():
+            if auth.configured and admin_auth.check_password(body.password or "", app.state.password_hash(email) or ""):
+                self.door._fails.pop(client, None)  # signed in: this device starts afresh
+                res = JSONResponse({"ok": True, "business": biz.key})
+                res.set_cookie(admin_auth.COOKIE, auth.make_session(email), max_age=admin_auth.SESSION_HOURS * 3600,
+                               httponly=True, secure=https or os.environ.get("COOKIE_SECURE") == "1",
+                               samesite="strict", path="/admin")
+                return res
+        self.door.record_fail(client)
+        self.door.record_fail("*")
+        return JSONResponse({"detail": "Wrong email or password."}, 401)
+
+
+def sign_in_for(biz: site.Business, taken: set[str]) -> admin_auth.Auth:
+    """The owner's sign-in for one business. SKH's is ADMIN_EMAIL and ADMIN_PASSWORD_HASH as before;
+    the others put their key in front (ACE_ADMIN_EMAIL, ACE_ADMIN_PASSWORD_HASH) and never fall back
+    to SKH's. Sessions are signed with a secret of the business's own, made from SESSION_SECRET."""
+    if biz.key == site.SKH.key:
+        return admin_auth.Auth()
+    env = lambda name: os.environ.get(f"{biz.key.upper()}_{name}", "").strip()
+    base, email = os.environ.get("SESSION_SECRET", ""), env("ADMIN_EMAIL").lower()
+    if email and email in taken:
+        print(f"{biz.name}: {biz.key.upper()}_ADMIN_EMAIL is already another business's sign-in, so it is ignored. "
+              "Use a different email.", flush=True)
+        email = ""
+    secret = hmac.new(base.encode(), f"business:{biz.key}".encode(), hashlib.sha256).hexdigest() if len(base) >= 16 else ""
+    return admin_auth.Auth(email, env("ADMIN_PASSWORD_HASH"), secret)
+
+
 def build_app(db_path: str | None = None) -> FastAPI:
     """The admin site as the website serves it: everything under /admin (pages at /admin/...,
-    the API at /admin/api/...). Run with: uvicorn server:build_app --factory"""
+    the API at /admin/api/...), for every business. Run with: uvicorn server:build_app --factory"""
     root = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    root.mount("/admin", create_app(db_path, admin_auth.Auth()))
+    url = db_path or os.environ.get("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL isn't set: point it at the PostgreSQL database.")
+    found: list[site.Business] = []
+    dbconn.connect(url, "portal", before=lambda c: found.extend(site.register(c))).close()
+    apps, owners = {}, set()
+
+    def used_elsewhere(key: str, email: str) -> str:
+        """The other business this email already signs in to, if any: one email opens one business."""
+        for other, app, auth in apps.values():
+            if other.key != key and (auth.is_owner(email) or app.state.has_account(email)):
+                return other.name
+        return ""
+
+    for biz in found:
+        try:
+            auth = sign_in_for(biz, owners)
+            app = create_app(url, auth, biz, lambda email, key=biz.key: used_elsewhere(key, email))
+        except Exception as e:
+            if biz.key == site.SKH.key:
+                raise
+            print(f"{biz.name} couldn't start, so its sign-in is off. The others are not affected: {e}", flush=True)
+            continue
+        apps[biz.key] = (biz, app, auth)
+        owners.add(auth.email)
+    root.mount("/admin", Portal(apps))
 
     @root.get("/", include_in_schema=False)
     def to_admin():

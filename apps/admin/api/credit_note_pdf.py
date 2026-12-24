@@ -7,10 +7,10 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfgen import canvas
 
 import invoice_pdf
-from invoice_pdf import DEFAULT_LOGO, NAVY, S_BODY, S_PANEL, S_SMALL, money
+from invoice_pdf import NAVY, S_BODY, S_PANEL, S_SMALL, money
 
 
-def build_credit_note(d: dict, out_path, logo=None) -> None:
+def build_credit_note(d: dict, out_path, logo) -> None:
     """d: credit_no, credit_date, invoice_no, invoice_date, reg, make_model, kind_label, reason,
     lines [(desc, amount)], total, vat_text, seller {...}, buyer {name, address}."""
     F, SCALE = invoice_pdf._fonts()
@@ -31,7 +31,7 @@ def build_credit_note(d: dict, out_path, logo=None) -> None:
     def tr(x, y, s, font="R", size=S_BODY):
         t(x - width(s, font, size), y, s, font, size)
 
-    logo = Path(logo) if logo else DEFAULT_LOGO
+    logo = Path(logo)
     if logo.exists():
         c.drawImage(str(logo), 53.0, 757.7, width=96.0, height=52.5, mask="auto")
     tr(572.3, 770.9, d["seller"].get("phone", ""), size=S_PANEL)

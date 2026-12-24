@@ -1,4 +1,4 @@
-// SKHPortal backend — Prisma schema (standalone PostgreSQL on Railway).
+// DealerPortal backend — Prisma schema (standalone PostgreSQL on Railway).
 // Inspect the same database in pgAdmin via DATABASE_URL.
 
 generator client {

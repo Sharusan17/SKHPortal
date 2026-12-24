@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { prisma } from "../db";
+import { siteOf } from "../businesses";
 
 const router = Router();
 
@@ -8,7 +8,7 @@ const router = Router();
 router.get("/", async (req, res) => {
   const withSold = req.query.sold === "1" || req.query.sold === "true";
   try {
-    const vehicles = await prisma.vehicle.findMany({
+    const vehicles = await siteOf(res).prisma.vehicle.findMany({
       where: { status: { in: withSold ? ["AVAILABLE", "RESERVED", "SOLD"] : ["AVAILABLE", "RESERVED"] } },
       orderBy: [{ status: "asc" }, { featured: "desc" }, { createdAt: "desc" }],
       include: { images: { orderBy: { position: "asc" } } },
@@ -23,7 +23,7 @@ router.get("/", async (req, res) => {
 // GET /api/vehicles/:slug: a single vehicle (any status, so its page still loads).
 router.get("/:slug", async (req, res) => {
   try {
-    const vehicle = await prisma.vehicle.findUnique({
+    const vehicle = await siteOf(res).prisma.vehicle.findUnique({
       where: { slug: req.params.slug },
       include: { images: { orderBy: { position: "asc" } } },
     });
@@ -41,7 +41,7 @@ router.post("/:slug/view", async (req, res) => {
   const slug = req.params.slug;
   if (slug.startsWith("example-")) return res.status(204).end();
   try {
-    await prisma.vehicle.updateMany({ where: { slug }, data: { views: { increment: 1 } } });
+    await siteOf(res).prisma.vehicle.updateMany({ where: { slug }, data: { views: { increment: 1 } } });
   } catch (err) {
     console.error("POST /api/vehicles/:slug/view failed:", err);
   }
