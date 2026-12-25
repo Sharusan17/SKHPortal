@@ -39,7 +39,7 @@ export default function LoginPage({ onSignedIn, notSetUp, site = {} }) {
           ? <img className="login-logo" src={brand.logo} alt={brand.name} width={brand.width} height={brand.height} />
           : <span className="login-name">DealerPortal</span>}
         <h1>Sign in</h1>
-        <p className="login-sub">Sign in to the accounts and VAT dashboard.</p>
+        <p className="login-sub">Sign in to the Dealer Portal</p>
         {notSetUp && (
           <div className="login-error">Sign-in isn't set up on the server yet. Add ADMIN_EMAIL, ADMIN_PASSWORD_HASH and SESSION_SECRET.</div>
         )}
