@@ -1,3 +1,4 @@
+@font-face { font-family: "Saira Condensed"; font-weight: 700; font-display: swap; src: url("./assets/saira-condensed-700.woff2") format("woff2"); }
 /* Design tokens. Outfit is self-hosted via @fontsource-variable/outfit (imported in main.jsx). Weights used: 400, 500, 600. */
 :root {
   color-scheme: light;
@@ -19,7 +20,9 @@
   /* summary card pastels */
   /* summary-card palette ("Ace blue", from the logo); tone names kept for the pages */
   --lilac: #111111; --sage: #E3EAFE; --blush: #D3E0FD; --sky: #D3E0FD; --sand: #EEF2FF;
-  --ace-navy: #14244F;
+  --ace-navy: #14244F; /* dark blocks: each business has its own, below */
+  --brand-side: #14244F; --brand-side-2: #22366B; --brand-line: #2F4479; --brand-mark: #9DB7F5;
+  --brand-btn: #111111; --brand-btn-hover: #2A2A2A; --brand-btn-text: #FFFFFF; --brand-focus: #9DB7F5; --dark-2: #1E3470;
   /* shape and elevation */
   --radius: 16px; --radius-sm: 10px; --radius-xs: 8px;
   --shadow: none;
@@ -31,6 +34,17 @@
   font-size: 14px; line-height: 1.5;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+}
+/* Each business's own colours (brand.js puts data-business on the page). */
+:root[data-business="skh"] {
+  --ace-navy: #17171A; --navy: #17171A; --lilac: #17171A; --dark-2: #5A1417; --sage: #FBF0E9; --blush: #F8E4D8; --sky: #F8E4D8; --sand: #FDF8F4;
+  --brand-side: #111113; --brand-side-2: #242428; --brand-line: #2E2E33; --brand-mark: #E5A823;
+  --brand-btn: #B3242A; --brand-btn-hover: #8F1A20; --brand-focus: #E5A823;
+}
+:root[data-business="ace"] {
+  --ace-navy: #06262C; --navy: #06262C; --lilac: #06262C; --dark-2: #0E4954; --sage: #E0F7FA; --blush: #CFF4F9; --sky: #CFF4F9; --sand: #F1FBFC;
+  --brand-side: #06171A; --brand-side-2: #0F2F36; --brand-line: #16414A; --brand-mark: #2CD4E6;
+  --brand-btn: #2CD4E6; --brand-btn-hover: #5FE0EE; --brand-btn-text: #06171A; --brand-focus: #2CD4E6;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
@@ -60,7 +74,11 @@ a { color: var(--ink); }
 .shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; }
 .sidebar {
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
-  background: #FFFFFF; border-right: 1px solid rgba(28, 45, 107, .08);
+  background: var(--brand-side);
+  /* the menu is dark: everything inside takes light text from these */
+  --ink: #FFFFFF; --text-2: #DDE1E6; --muted: #AEB5BD; --panel: var(--brand-side-2); --panel-2: var(--brand-side-2);
+  --border: var(--brand-line); --border-strong: var(--brand-line); --focus-ring: 0 0 0 2px var(--brand-focus);
+  color: var(--ink); scrollbar-color: var(--brand-line) transparent; scrollbar-width: thin;
   padding: 24px 16px 20px; display: flex; flex-direction: column; gap: 20px;
 }
 .wordmark { font-style: italic; font-weight: 600; font-size: 22px; line-height: 1.1; letter-spacing: -.02em; padding: 0 8px; color: var(--ink); }
@@ -75,14 +93,16 @@ a { color: var(--ink); }
   border-radius: var(--radius-sm); color: var(--muted); text-decoration: none;
   font-size: 14px; font-weight: 400; white-space: nowrap; flex: none;
 }
-.nav a:hover { color: var(--ink); background: #FAFAFA; }
-.nav a.active { background: #14244F; color: #fff; font-weight: 500; }
-.nav a.active:hover { background: #1E3470; color: #fff; }
+.nav a:hover { color: var(--ink); background: var(--brand-side-2); }
+.nav a.active { background: var(--brand-side-2); color: #fff; font-weight: 500; }
+.nav a.active svg { color: var(--brand-mark); }
 .nav a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .side-block { margin-top: auto; display: flex; flex-direction: column; gap: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
 .side-section { display: flex; flex-direction: column; gap: 8px; }
 .side-label { font-size: 12px; color: var(--muted); font-weight: 500; }
 .side-select { height: 36px; font-size: 13px; background: var(--panel); border-color: transparent; }
+.side-select { color: var(--ink); }
+.side-select option { background: #fff; color: #111; }
 .side-dates { font-size: 12px; color: var(--muted); }
 .checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
 .checklist li { display: flex; gap: 8px; align-items: flex-start; }
@@ -109,6 +129,7 @@ a { color: var(--ink); }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-head p { margin-top: 4px; }
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.page-actions .btn-secondary { background: var(--surface); border-color: var(--border-strong); }
 .mobile-bar { display: none; }
 /* Phones and small tablets: the sidebar becomes a drawer opened from the top bar's menu button. */
 .menu-btn, .drawer-close { display: none; }
@@ -123,6 +144,7 @@ a { color: var(--ink); }
   .drawer-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(17, 17, 17, .35); }
   .drawer-close { display: grid; position: absolute; top: 14px; right: 14px; }
   .menu-btn { display: grid; margin-right: auto; }
+  .sidebar .icon-square:hover { background: var(--brand-line); }
   .side-logo img { max-height: 64px; width: auto; max-width: calc(100% - 48px); }
   .nav a { height: 44px; }
   .topbar { padding: 12px 16px 0; gap: 8px; }
@@ -157,6 +179,7 @@ button.stat-card { cursor: pointer; }
 button.stat-card:hover { filter: brightness(.98); }
 button.stat-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .stat-lilac { background: var(--lilac); color: #FFFFFF; }
+.stat-plain { background: var(--surface); border: 1px solid rgba(28, 45, 107, .06); box-shadow: var(--card-shadow); }
 .stat-sage { background: var(--sage); color: var(--ace-navy); }
 .stat-blush { background: var(--blush); color: var(--ace-navy); }
 .stat-sky { background: var(--sky); color: var(--ace-navy); }
@@ -191,7 +214,9 @@ button.stat-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .period-kinds button { font: inherit; font-size: 12px; font-weight: 500; padding: 5px 9px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
 .period-kinds button:hover { color: var(--ink); }
-.period-kinds button.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.sidebar .period-kinds button:not(.active) { background: var(--brand-side-2); border-color: var(--brand-line); color: var(--text-2); }
+.sidebar .period-kinds button:hover:not(.active) { color: #fff; }
+.period-kinds button.active { background: #fff; border-color: #fff; color: #111; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
 .panel-head h3 { font-size: 16px; font-weight: 500; }
 .panel-head .link-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; text-decoration: none; }
@@ -301,8 +326,9 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.btn-primary { background: var(--ink); color: #FFFFFF; }
-.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-primary { background: var(--brand-btn); color: var(--brand-btn-text); }
+a.btn { text-decoration: none; }
+.btn-primary:hover:not(:disabled) { background: var(--brand-btn-hover); }
 .btn-secondary { background: var(--panel-2); color: var(--ink); }
 .btn-secondary:hover:not(:disabled) { background: #EBEBEB; }
 .btn-ghost { background: transparent; color: var(--muted); }
@@ -439,14 +465,36 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .stale-banner { margin: 16px 32px 0; padding: 10px 14px; border-radius: var(--radius-sm); background: #FFF8EB;
   border: 1px solid #F5C67A; color: #92400E; font-size: 14px; font-weight: 500; max-width: 1336px; }
 
-/* Admin sign-in */
-.login-screen { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg, #F4F6FB); }
-.login-card { width: min(400px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 28px; background: #fff;
-  border-radius: 16px; box-shadow: 0 10px 40px rgba(20, 36, 79, .10); }
-.login-head { display: flex; gap: 12px; align-items: center; margin-bottom: 4px; }
-.login-head h1 { font-size: 20px; margin: 0; }
-.login-mark { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--ace-navy); color: #fff; }
-.login-error { padding: 10px 12px; border-radius: 10px; background: #FEF2F2; color: #991B1B; font-size: 13px; }
+/* Admin sign-in: a dark card over the business's own photo */
+.login-screen { min-height: 100vh; min-height: 100dvh; display: grid; align-items: center; justify-items: start; padding: 32px 16px; padding-left: max(16px, 9vw);
+  background: linear-gradient(90deg, rgba(6, 8, 10, .62), rgba(6, 8, 10, .12) 62%), var(--photo, none) 60% center / cover no-repeat #0B0D0F; }
+.login-card { width: min(400px, 100%); padding: 30px 28px 28px; display: flex; flex-direction: column; color: #F4F6F8;
+  background: rgba(18, 20, 23, .95); border: 1px solid #2A2E33; border-radius: 12px; }
+.login-logo { width: 150px; height: auto; display: block; }
+.login-name { font-weight: 600; font-size: 20px; }
+.login-card h1 { margin-top: 16px; color: #fff; font: 700 34px/1.1 "Saira Condensed", Outfit, sans-serif; letter-spacing: 0; }
+.login-sub { margin: 14px 0 22px; color: #A9BAC2; font-size: 15px; }
+.login-field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 16px; color: #C3CDD3; }
+.login-field input { width: 100%; height: 44px; padding: 0 14px; border: 1px solid #3A4046; border-radius: 8px; background: #0C0E10; color: #fff;
+  font: inherit; font-size: 16px; color-scheme: dark; }
+.login-field input:focus-visible { outline: 2px solid var(--brand-focus); outline-offset: 1px; }
+.login-field input:-webkit-autofill { -webkit-text-fill-color: #fff; box-shadow: inset 0 0 0 50px #0C0E10; caret-color: #fff; }
+.login-secret { position: relative; }
+.login-secret input { padding-right: 48px; }
+.login-secret button { position: absolute; inset: 0 0 0 auto; width: 44px; display: grid; place-items: center; border: 0; border-radius: 8px;
+  background: none; color: #A9BAC2; cursor: pointer; }
+.login-secret button:hover { color: #fff; }
+.login-secret button:focus-visible { outline: 2px solid var(--brand-focus); outline-offset: -3px; }
+.login-go { width: 100%; height: 44px; margin-top: 10px; border-radius: 8px; font-size: 15px; font-weight: 600; }
+.login-go:focus-visible { box-shadow: none; outline: 2px solid #fff; outline-offset: 2px; }
+.login-screen:not([style]) .login-go { background: #fff; color: #111; }
+.login-error { padding: 10px 12px; margin-bottom: 14px; border-radius: 8px; background: #3A1518; color: #FFD9D6; font-size: 14px; }
+@media (max-width: 700px) {
+  /* the photo sits above the card, so the car can be seen */
+  .login-screen { align-items: end; justify-items: center; padding: 24px 16px max(24px, 5dvh);
+    background-image: linear-gradient(rgba(11, 13, 15, .1), rgba(11, 13, 15, .25) 60%, #0B0D0F), var(--photo, none);
+    background-position: top, 72% top; background-size: 100% 48vh, auto 48vh; }
+}
 .signout { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .signout:hover { color: var(--ink); text-decoration: underline; }
 .click-edit.nowrap { white-space: nowrap; }

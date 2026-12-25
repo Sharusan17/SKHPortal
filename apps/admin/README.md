@@ -80,3 +80,8 @@ Page development with hot reload: `cd apps/admin/web && npm run dev` (http://loc
 
 Back up: Railway's Postgres backups cover it. The Business page's **Download backup** also gives a
 portable copy (all tables as `vat.db` plus every stored file).
+
+## Sign-in photos
+
+`web/src/assets/signin-ace.webp` and `signin-skh.webp` are from Unsplash (free licence, photographer @jackwhite2803:
+`LhI4d9IM6uI`, mirrored with the dealer name taken off the plate, and `NMULoAz4olo`). To use your own, replace the files.

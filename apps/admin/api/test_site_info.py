@@ -119,30 +119,45 @@ def test_one_business_login_is_no_good_for_the_other(both):
     assert TestClient(app).get("/admin/api/stock").status_code == 401
 
 
+def test_each_address_belongs_to_one_business(monkeypatch):
+    assert site.only_business("www.skhinc.example") is None  # before ACE has its domain
+    monkeypatch.setenv("ACE_URL", "https://www.ace.example")
+    assert {site.only_business(h) for h in ("ace.example", "WWW.ACE.example:443")} == {"ace"}
+    assert {site.only_business(h) for h in ("skh.example", "notace.example", "ace.example.evil.test")} == {"skh"}
+    assert site.only_business("") is None  # not through the website, such as a health check
+    assert (site.admin_address(site.ACE), site.admin_address(site.SKH)) == ("ace.example/admin", "skhinc.co.uk/admin")
+
+
 @needs_db
-def test_only_aces_login_works_on_aces_address(both, monkeypatch):
+def test_each_address_takes_only_its_own_login(both, monkeypatch):
     app, skh, ace, _ = both
     monkeypatch.setenv("ACE_URL", "https://www.ace.example")
     at = lambda host, cookies=None: TestClient(app, cookies=cookies, headers={"X-Forwarded-Host": host} if host else {})
     login = lambda c, who: c.post("/admin/api/auth/login", json={"email": who[0], "password": who[1]})
     door = next(r.app for r in app.routes if isinstance(getattr(r, "app", None), server.Portal)).door
-    for host in ("www.ace.example", "ACE.example:443"):
+    A = (ACE, "ace", dict(ace.cookies), "ACE Prestige Motors", "ace.example/admin")
+    S = (SKH, "skh", dict(skh.cookies), "SKH Inc", "skhinc.co.uk/admin")
+    for host, mine, other in (("www.ace.example", A, S), ("ACE.example:443", A, S), ("www.skhinc.example", S, A),
+                              ("ace.example.evil.test", S, A)):
         c = at(host)
-        assert login(c, ACE).json()["business"] == "ace" and c.get("/admin/api/cars").status_code == 200
+        assert c.get("/admin/api/auth/me").json()["site"] == {"title": f"{mine[1].upper()} Admin", "business": mine[1], "name": mine[3]}
+        assert login(c, mine[0]).json()["business"] == mine[1] and c.get("/admin/api/cars").status_code == 200
         c, before = at(host), sum(map(len, door._fails.values()))
-        r = login(c, SKH)
-        assert r.status_code == 403 and "set-cookie" not in r.headers and "SKH Inc" in r.json()["detail"]
+        r = login(c, other[0])
+        assert r.status_code == 403 and "set-cookie" not in r.headers
+        assert r.json()["detail"] == f"This page is only for {mine[3]}. {other[3]} signs in at {other[4]}."
         assert sum(map(len, door._fails.values())) == before  # not counted as a wrong password
-        c = at(host, dict(skh.cookies))  # SKH's session is no good here either
+        c = at(host, other[2])  # the other one's session is no good here either
         me = c.get("/admin/api/auth/me").json()
-        assert not me["signed_in"] and me["site"] == {"title": "DealerPortal"}
+        assert not me["signed_in"] and me["site"]["business"] == mine[1]
         assert c.get("/admin/api/cars").status_code == 401 and c.post("/admin/api/cars", json=CAR).status_code == 401
-        assert login(at(host), (ACE[0], "wrong-password")).status_code == 401
-    for host in ("www.skh.example", "notace.example", "ace.example.evil.test", ""):  # elsewhere the login decides
-        for who, key in ((SKH, "skh"), (ACE, "ace")):
-            assert login(at(host), who).json()["business"] == key
-    monkeypatch.delenv("ACE_URL")
-    assert login(at("www.ace.example"), SKH).json()["business"] == "skh"
+        assert login(at(host), (mine[0][0], "wrong-password")).status_code == 401
+    for who, key in ((SKH, "skh"), (ACE, "ace")):  # straight to the admin, not through the website: the login decides
+        assert login(at(""), who).json()["business"] == key
+    monkeypatch.delenv("ACE_URL")  # no domain of its own: one address for both again
+    assert at("www.ace.example").get("/admin/api/auth/me").json()["site"] == {"title": "DealerPortal"}
+    for who, key in ((SKH, "skh"), (ACE, "ace")):
+        assert login(at("www.ace.example"), who).json()["business"] == key
 
 
 @needs_db

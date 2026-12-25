@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, Banknote, Car, CheckCircle2, Circle, FileText, FileWarning, Gavel,
-  CalendarClock, Flag, Package, Receipt, TrendingUp, Upload, Wrench,
+  Flag, Globe, Package, PoundSterling, Receipt, TrendingUp, Upload, Wrench,
 } from "lucide-react";
 import {
   Alert, Badge, Button, Empty, InkCard, ListRow, PageHeader, Panel, Progress, StatCard, useLoad,
@@ -20,9 +20,9 @@ const STAGES = [
 const ACTION_ICON = { bill: Receipt, prep: Wrench, document: FileWarning, payment: Banknote, bank: ArrowLeftRight };
 
 const QUICK = [
-  { label: "Add a car", icon: Car, tone: "sage", href: "/admin/stock" },
-  { label: "Create Invoice", icon: FileText, tone: "blush", href: "/admin/invoices" },
-  { label: "Import bank statement", icon: Upload, tone: "lilac", href: "/admin/bank" },
+  { label: "Import bank statement", icon: Upload, href: "/admin/bank" },
+  { label: "Create Invoice", icon: FileText, href: "/admin/invoices" },
+  { label: "Add a car", icon: Car, variant: "primary", href: "/admin/stock" },
 ];
 
 const go = (route) => { navigate(route); };
@@ -147,8 +147,13 @@ export default function HomePage() {
             <p className="muted">{todayLong}</p>
           </div>
           <div className="page-actions">
+            {me?.site?.website_home && (
+              <a className="btn btn-secondary" href={me.site.website_home} target="_blank" rel="noopener noreferrer">
+                <Globe size={16} />View website
+              </a>
+            )}
             {QUICK.map((q) => (
-              <Button key={q.label} icon={q.icon} onClick={() => go(q.href)}>{q.label}</Button>
+              <Button key={q.label} icon={q.icon} variant={q.variant} onClick={() => go(q.href)}>{q.label}</Button>
             ))}
           </div>
         </div>
@@ -163,106 +168,106 @@ export default function HomePage() {
           </a>
         )}
 
-        {/* Summary row: the only coloured boxes on the page, all the same height. */}
+        {/* Summary row, all the same height. The dark one is what's owed to HMRC and when. */}
         <div className="hp-top">
-          <StatCard tone="sage" icon={Package} label="In stock · incl. VAT"
+          <a href="/admin/return" className="hp-ink" aria-label="Open the VAT return">
+            <InkCard title={`VAT so far · ${quarter.label || ""}`} chip="HMRC" amount={money(d.vat_so_far)}
+              footLeft={submit.date ? `Next return due ${longDate(submit.date)}` : "Nothing due"}
+              footRight={submit.date ? submitSub : ""} />
+          </a>
+          <StatCard tone="plain" icon={Package} label="In stock · incl. VAT"
             sub={`${plural(stock.count || 0, "car")} · what you paid, VAT included`}
             value={money(stock.paid ?? stock.at_cost)} onClick={() => go("/admin/stock")} />
-          <StatCard tone="blush" icon={TrendingUp} label={`Sold · ${sold.label || "this quarter"} · incl. VAT`}
+          <StatCard tone="plain" icon={TrendingUp} label={`Sold · ${sold.label || "this quarter"} · incl. VAT`}
             sub={`${plural(sold.count || 0, "car")} · profit ${money(sold.profit || 0)} after VAT`}
             value={money(sold.takings || 0)} onClick={() => go("/admin/stock")} />
-          <a href="/admin/return" className="hp-ink" aria-label="Open the VAT return">
-            <InkCard title={quarter.label} chip="HMRC" amount={money(d.vat_so_far)}
-              footLeft="VAT so far" footRight={quarter.deadline ? `Due ${ukDate(quarter.deadline)}` : ""} />
-          </a>
-          <StatCard tone="lilac" icon={CalendarClock} label="Next submission date" sub={submitSub}
-            value={submit.date ? longDate(submit.date) : "Nothing due"} onClick={() => go("/admin/return")} />
+          {d.pnl && (
+            <StatCard tone="plain" icon={PoundSterling} label={Number(d.pnl.net_profit) < 0 ? "Net loss" : "Net profit"}
+              sub={`${d.pnl.label} · before tax and wages`} value={money(d.pnl.net_profit)} onClick={() => go("/admin/reports")} />
+          )}
+        </div>
+
+        <div className="hp-cols hp-first">
+          <Panel title="Needs action">
+            {actions.length ? (
+              actions.map((a, i) => (
+                <ListRow key={`${a.kind}-${a.car_id || a.invoice_id || i}`}
+                  icon={ACTION_ICON[a.kind] || Circle} title={a.text}
+                  onClick={() => go(actionRoute(a))} />
+              ))
+            ) : (
+              <div style={allClear}><CheckCircle2 size={18} /> All caught up</div>
+            )}
+          </Panel>
+          <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
+            {(d.recent_invoices || []).length ? (
+              d.recent_invoices.map((inv) => (
+                <ListRow key={inv.id} icon={FileText}
+                  title={`${inv.invoice_no} · ${inv.reg}`}
+                  sub={`${inv.buyer_name} · ${shortDate(inv.invoice_date)}`}
+                  value={
+                    <span style={{ display: "inline-flex", gap: 8, alignItems: "center", color: inv.void ? "var(--muted)" : undefined, textDecoration: inv.void ? "line-through" : "none" }}>
+                      {inv.void && <Badge tone="red">Void</Badge>}
+                      {money(inv.total)}
+                    </span>
+                  }
+                  onClick={() => go("/admin/invoices")} />
+              ))
+            ) : (
+              <Empty title="No invoices yet" />
+            )}
+          </Panel>
         </div>
 
         {d.pnl && <ProfitAndLoss pnl={d.pnl} />}
 
+        <Panel title="Stock by stage" action="Stock Book" onAction={() => go("/admin/stock")}>
+          <div className="hp-stages">
+            {STAGES.map((s) => (
+              <a key={s.key} href="/admin/stock" style={stageChip}>
+                <span className="small muted">{s.label}</span>
+                <span style={{ fontSize: 22, fontWeight: 600 }}>{s.key === "sold" ? sold.count || 0 : stage[s.key] || 0}</span>
+              </a>
+            ))}
+          </div>
+        </Panel>
+
         <div className="hp-cols">
-          <div className="stack">
-            <Panel title="Needs action">
-              {actions.length ? (
-                actions.map((a, i) => (
-                  <ListRow key={`${a.kind}-${a.car_id || a.invoice_id || i}`}
-                    icon={ACTION_ICON[a.kind] || Circle} title={a.text}
-                    onClick={() => go(actionRoute(a))} />
-                ))
-              ) : (
-                <div style={allClear}><CheckCircle2 size={18} /> All caught up</div>
-              )}
-            </Panel>
-
-            <Panel title="Stock by stage" action="Stock Book" onAction={() => go("/admin/stock")}>
-              <div className="hp-stages">
-                {STAGES.map((s) => (
-                  <a key={s.key} href="/admin/stock" style={stageChip}>
-                    <span className="small muted">{s.label}</span>
-                    <span style={{ fontSize: 22, fontWeight: 600 }}>{s.key === "sold" ? sold.count || 0 : stage[s.key] || 0}</span>
-                  </a>
-                ))}
-              </div>
-            </Panel>
-          </div>
-
-          <div className="stack">
-            <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
-              {(d.recent_invoices || []).length ? (
-                d.recent_invoices.map((inv) => (
-                  <ListRow key={inv.id} icon={FileText}
-                    title={`${inv.invoice_no} · ${inv.reg}`}
-                    sub={`${inv.buyer_name} · ${shortDate(inv.invoice_date)}`}
-                    value={
-                      <span style={{ display: "inline-flex", gap: 8, alignItems: "center", color: inv.void ? "var(--muted)" : undefined, textDecoration: inv.void ? "line-through" : "none" }}>
-                        {inv.void && <Badge tone="red">Void</Badge>}
-                        {money(inv.total)}
-                      </span>
-                    }
-                    onClick={() => go("/admin/invoices")} />
-                ))
-              ) : (
-                <Empty title="No invoices yet" />
-              )}
-            </Panel>
-
-            <Panel title="To categorise" action="View all" onAction={() => go("/admin/bank")}>
-              {(d.to_categorise || []).length ? (
-                d.to_categorise.map((t) => (
-                  <ListRow key={t.id} title={t.description} sub={ukDate(t.date)}
-                    onClick={() => go("/admin/bank")}
-                    value={<span style={{ color: t.amount > 0 ? "var(--green)" : undefined }}>{money(t.amount)}</span>} />
-                ))
-              ) : (
-                <Empty title="Nothing to categorise" />
-              )}
-            </Panel>
-
-            <Panel title="Quarter checklist">
-              <Progress label={`Bank lines categorised ${categorised} of ${total}`}
-                value={total ? categorised / total : 0} />
-              <div className="stack-sm" style={{ marginTop: 8 }}>
-                <ListRow icon={receiptsAttached >= receiptsNeeded ? CheckCircle2 : Circle}
-                  title="Receipts attached" value={`${receiptsAttached}/${receiptsNeeded}`} />
-                <ListRow icon={warnings === 0 ? CheckCircle2 : Circle}
-                  title="Checks open" value={String(warnings)} />
-              </div>
-            </Panel>
-          </div>
+          <Panel title="To categorise" action="View all" onAction={() => go("/admin/bank")}>
+            {(d.to_categorise || []).length ? (
+              d.to_categorise.map((t) => (
+                <ListRow key={t.id} title={t.description} sub={ukDate(t.date)}
+                  onClick={() => go("/admin/bank")}
+                  value={<span style={{ color: t.amount > 0 ? "var(--green)" : undefined }}>{money(t.amount)}</span>} />
+              ))
+            ) : (
+              <Empty title="Nothing to categorise" />
+            )}
+          </Panel>
+          <Panel title="Quarter checklist">
+            <Progress label={`Bank lines categorised ${categorised} of ${total}`}
+              value={total ? categorised / total : 0} />
+            <div className="stack-sm" style={{ marginTop: 8 }}>
+              <ListRow icon={receiptsAttached >= receiptsNeeded ? CheckCircle2 : Circle}
+                title="Receipts attached" value={`${receiptsAttached}/${receiptsNeeded}`} />
+              <ListRow icon={warnings === 0 ? CheckCircle2 : Circle}
+                title="Checks open" value={String(warnings)} />
+            </div>
+          </Panel>
         </div>
       </div>
 
       <style>{`
-        .hp-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+        .hp-top { display: grid; grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
         .hp-top > * { height: 100%; }
         .hp-ink { display: block; text-decoration: none; color: inherit; }
         .hp-ink > * { height: 100%; box-sizing: border-box; }
         .hp-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+        .hp-first { grid-template-columns: 1.25fr minmax(0, 1fr); align-items: stretch; }
         .hp-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
         @media (max-width: 1100px) { .hp-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 800px) {
-          .hp-top, .hp-cols { grid-template-columns: minmax(0, 1fr); }
+          .hp-top, .hp-cols, .hp-first { grid-template-columns: minmax(0, 1fr); }
           .hp-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
       `}</style>

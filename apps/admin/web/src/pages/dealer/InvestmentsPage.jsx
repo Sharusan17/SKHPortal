@@ -15,7 +15,7 @@ const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).jo
 
 // A split is { "<director id>": share }, the shares adding up to 1.
 const shareOf = (row, id) => n(row.shares?.[String(id)]);
-const COLOURS = ["#14244F", "#7FA2F0", "#E8A33D", "#3FA27A", "#C2566B", "#8C6CD6", "#4BB3C4", "#A0785A"];
+const COLOURS = ["var(--ace-navy)", "#7FA2F0", "#E8A33D", "#3FA27A", "#C2566B", "#8C6CD6", "#4BB3C4", "#A0785A"];
 const colour = (i) => COLOURS[i % COLOURS.length];
 const firstName = (name) => String(name || "").split(/\s+/)[0];
 
@@ -116,7 +116,7 @@ function Investments({ data, setData, reload }) {
           <button key={people[i]?.id ?? i} type="button" className={`dk-inv-dir ${i % 2 ? "is-alt" : ""} ${who === i ? "is-on" : ""}`}
             aria-expanded={who === i} aria-controls="dk-inv-who" onClick={() => setWho(who === i ? null : i)}>
             <div className="dk-inv-dir-h">
-              <span className="dk-inv-av" style={{ borderColor: colour(i) === "#14244F" ? undefined : colour(i) }}>{initials(people[i]?.name || "?")}</span>
+              <span className="dk-inv-av" style={{ borderColor: i % COLOURS.length === 0 ? undefined : colour(i) }}>{initials(people[i]?.name || "?")}</span>
               <b>{people[i]?.name}</b>
             </div>
             <span className="dk-inv-k">Left over to give</span>
@@ -717,7 +717,7 @@ function InvStyles() {
   return (
     <style>{`
       .dk-inv-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-      .dk-inv-chip { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: #14244F; color: #fff; flex: none; }
+      .dk-inv-chip { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--ace-navy); color: #fff; flex: none; }
       .dk-inv-dirs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
       .dk-inv-dirs-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: -6px; }
       .dk-inv-many { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
@@ -734,13 +734,13 @@ function InvStyles() {
       .dk-inv-fixed-in { grid-column: span 2; min-width: 0; }
       .dk-inv-mode { display: inline-flex; border: 1px solid var(--line, #E2E2E2); border-radius: 999px; overflow: hidden; }
       .dk-inv-mode button { font: inherit; font-size: 12.5px; padding: 4px 10px; border: 0; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
-      .dk-inv-mode button.is-on { background: #14244F; color: #fff; }
-      .dk-inv-fixed-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: #EEF0F8; color: #14244F; }
+      .dk-inv-mode button.is-on { background: var(--ace-navy); color: #fff; }
+      .dk-inv-fixed-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: #EEF0F8; color: var(--ace-navy); }
       .dk-inv-pct .input { text-align: right; }
-      .dk-inv-rest { font: inherit; font-size: 12.5px; border: 0; background: none; color: #14244F; cursor: pointer; text-decoration: underline; padding: 0; }
+      .dk-inv-rest { font: inherit; font-size: 12.5px; border: 0; background: none; color: var(--ace-navy); cursor: pointer; text-decoration: underline; padding: 0; }
       .dk-inv-rest:disabled { opacity: .5; cursor: default; }
       .dk-inv-edit-f { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--line, #F0F0F0); }
-      .dk-inv-dir { position: relative; overflow: hidden; background: #14244F; color: #fff; border-radius: var(--radius, 16px); padding: 22px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+      .dk-inv-dir { position: relative; overflow: hidden; background: var(--ace-navy); color: #fff; border-radius: var(--radius, 16px); padding: 22px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
         font: inherit; text-align: left; border: 0; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
       .dk-inv-dir:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20, 36, 79, .25); }
       .dk-inv-dir:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -756,7 +756,7 @@ function InvStyles() {
       .dk-inv-sum div { background: var(--panel-2); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
       .dk-inv-sum span { font-size: 12.5px; color: var(--muted); }
       .dk-inv-sum b { font-size: 18px; font-weight: 600; }
-      .dk-inv-sum .is-made { background: #14244F; } .dk-inv-sum .is-made span { color: #C9D2E8; } .dk-inv-sum .is-made b { color: #fff; }
+      .dk-inv-sum .is-made { background: var(--ace-navy); } .dk-inv-sum .is-made span { color: #C9D2E8; } .dk-inv-sum .is-made b { color: #fff; }
       .dk-inv-grp { display: grid; gap: 10px; }
       .dk-inv-grp-h { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1.5px solid var(--ink); }
       .dk-inv-grp-h b { font-weight: 600; }
@@ -777,19 +777,19 @@ function InvStyles() {
       .dk-inv-settle-h h3 { margin: 0; }
       .dk-inv-settle-d { display: flex; flex-direction: column; background: #F6F7FB; border-radius: 12px; padding: 12px 14px; }
       .dk-inv-settle-d > b { margin-bottom: 4px; }
-      .dk-inv-settle-pay { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: #14244F; color: #fff; }
+      .dk-inv-settle-pay { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--ace-navy); color: #fff; }
       .dk-inv-settle-pay span { flex: 1; }
       .dk-inv-settle-pay > b { font-size: 18px; }
       .dk-inv-settle-ok { display: flex; align-items: center; gap: 8px; margin: 0; color: #1F7A4D; font-weight: 500; }
       @media (max-width: 760px) { .dk-inv-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .dk-inv-bank { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--panel); border-radius: var(--radius, 16px); padding: 14px 18px; }
-      .dk-inv-bank-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #EEF0F8; color: #14244F; flex: none; }
+      .dk-inv-bank-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #EEF0F8; color: var(--ace-navy); flex: none; }
       .dk-inv-bank-t { display: flex; flex-direction: column; gap: 2px; }
       .dk-inv-bank-t b { font-size: 22px; font-weight: 600; }
       .dk-inv-bank-n { flex: 1; min-width: 180px; }
       .dk-inv-cap { display: grid; gap: 14px; }
       .dk-inv-cap .field { display: grid; gap: 6px; }
-      .dk-inv-dir.is-alt { background: #1E3470; }
+      .dk-inv-dir.is-alt { background: var(--dark-2); }
       .dk-inv-dir::after { content: ""; position: absolute; right: -60px; top: -80px; width: 220px; height: 220px; border-radius: 50%; background: rgba(255,255,255,.06); pointer-events: none; }
       .dk-inv-dir-h { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
       .dk-inv-dir-h b { font-weight: 500; font-size: 16px; }
@@ -820,8 +820,8 @@ function InvStyles() {
       .dk-inv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .dk-inv-presets { display: flex; gap: 6px; flex-wrap: wrap; }
       .dk-inv-presets button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line, #E2E2E2); background: #fff; color: var(--ink); cursor: pointer; }
-      .dk-inv-presets button:hover { border-color: #14244F; }
-      .dk-inv-presets button.is-on { background: #14244F; border-color: #14244F; color: #fff; }
+      .dk-inv-presets button:hover { border-color: var(--ace-navy); }
+      .dk-inv-presets button.is-on { background: var(--ace-navy); border-color: var(--ace-navy); color: #fff; }
       .dk-inv-presets button:disabled { opacity: .6; cursor: default; }
       .dk-inv-tw { overflow-x: auto; }
       .dk-inv-lines { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; border-radius: 12px; }

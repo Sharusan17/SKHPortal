@@ -12,7 +12,7 @@ A monorepo of three apps, each deployed as its own Railway service:
 | [`apps/admin`](apps/admin) | The private back office at **`/admin`**: stock book, invoices, credit notes, expenses, bank, MTD VAT return | FastAPI (Python) + the shared PostgreSQL (`admin` and `ace_admin` schemas), React (Vite), admin sign-in | http://localhost:8501/admin |
 
 The website forwards every `/admin/...` request to the admin service (`ADMIN_URL`), so the
-admin lives at skhinc.co.uk/admin for both businesses, and at `/admin` on ACE's domain for ACE's login. **Supabase** will handle customer sign-in in a later phase; see the
+admin lives at skhinc.co.uk/admin for SKH's login and at `/admin` on ACE's domain for ACE's. **Supabase** will handle customer sign-in in a later phase; see the
 [roadmap](docs/ROADMAP.md).
 
 ## Repository layout
