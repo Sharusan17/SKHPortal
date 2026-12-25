@@ -36,7 +36,7 @@ export default function LoginPage({ onSignedIn, notSetUp, site = {} }) {
     <main className="login-screen" style={brand ? { "--photo": `url(${brand.photo})` } : undefined}>
       <form className="login-card" onSubmit={submit}>
         {brand
-          ? <img className="login-logo" src={brand.logo} alt={site.name} width={brand.width} height={brand.height} />
+          ? <img className="login-logo" src={brand.logo} alt={brand.name} width={brand.width} height={brand.height} />
           : <span className="login-name">DealerPortal</span>}
         <h1>Sign in</h1>
         <p className="login-sub">Sign in to the accounts and VAT dashboard.</p>

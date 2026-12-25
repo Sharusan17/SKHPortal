@@ -140,7 +140,7 @@ def test_each_address_takes_only_its_own_login(both, monkeypatch):
     for host, mine, other in (("www.ace.example", A, S), ("ACE.example:443", A, S), ("www.skhinc.example", S, A),
                               ("ace.example.evil.test", S, A)):
         c = at(host)
-        assert c.get("/admin/api/auth/me").json()["site"] == {"title": f"{mine[1].upper()} Admin", "business": mine[1], "name": mine[3]}
+        assert c.get("/admin/api/auth/me").json()["site"] == {"title": f"{mine[1].upper()} Admin", "business": mine[1]}
         assert login(c, mine[0]).json()["business"] == mine[1] and c.get("/admin/api/cars").status_code == 200
         c, before = at(host), sum(map(len, door._fails.values()))
         r = login(c, other[0])

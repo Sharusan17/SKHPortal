@@ -5,8 +5,8 @@ import skhPhoto from "./assets/signin-skh.webp";
 import acePhoto from "./assets/signin-ace.webp";
 
 const BRANDS = {
-  skh: { logo: skhLogo, width: 600, height: 133, photo: skhPhoto },
-  ace: { logo: aceLogo, width: 420, height: 174, photo: acePhoto },
+  skh: { name: "SKH Inc", logo: skhLogo, width: 600, height: 133, photo: skhPhoto },
+  ace: { name: "ACE Prestige Motors", logo: aceLogo, width: 420, height: 174, photo: acePhoto },
 };
 export const brandOf = (key) => BRANDS[key] || null;
 

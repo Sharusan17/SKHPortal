@@ -280,7 +280,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             here = site.only_business(request.headers.get("x-forwarded-host") or "")
             if here != conn.biz.key:  # one address for every business
                 return {**base, "site": {"title": site.PORTAL}}
-            return {**base, "site": {"title": conn.biz.title, "business": here, "name": conn.biz.name}}
+            return {**base, "site": {"title": conn.biz.title, "business": here}}
         base["site"] = site.info(conn.biz)
         with lock:
             pending = users.pending_count(conn, person)

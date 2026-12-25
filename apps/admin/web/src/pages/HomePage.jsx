@@ -135,8 +135,11 @@ export default function HomePage() {
     ? { date: next.deadline, label: next.quarter, overdue: next.overdue }
     : { date: quarter.deadline, label: quarter.label, overdue: false };
   const daysLeft = submit.date ? Math.round((new Date(submit.date) - new Date(new Date().toDateString())) / 86400000) : null;
-  const submitSub = submit.overdue ? `${submit.label} · overdue`
-    : `${submit.label} · ${daysLeft === 0 ? "due today" : `${plural(daysLeft, "day")} left`}`;
+  // Named by quarter: the return due next is often not the quarter the amount above is for.
+  const submitText = !submit.date ? "Nothing due"
+    : submit.overdue ? `${submit.label} return overdue · was due ${longDate(submit.date)}`
+    : `${submit.label} return due ${longDate(submit.date)}`;
+  const submitLeft = !submit.date || submit.overdue ? "" : daysLeft === 0 ? "Today" : `${plural(daysLeft, "day")} left`;
 
   return (
     <>
@@ -172,8 +175,8 @@ export default function HomePage() {
         <div className="hp-top">
           <a href="/admin/return" className="hp-ink" aria-label="Open the VAT return">
             <InkCard title={`VAT so far · ${quarter.label || ""}`} chip="HMRC" amount={money(d.vat_so_far)}
-              footLeft={submit.date ? `Next return due ${longDate(submit.date)}` : "Nothing due"}
-              footRight={submit.date ? submitSub : ""} />
+              footLeft={submitText}
+              footRight={submitLeft} />
           </a>
           <StatCard tone="plain" icon={Package} label="In stock · incl. VAT"
             sub={`${plural(stock.count || 0, "car")} · what you paid, VAT included`}
