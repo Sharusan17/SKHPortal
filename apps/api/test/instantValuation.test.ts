@@ -43,7 +43,7 @@ test("a payment failure is tried again, and doesn't use up the day's lookups", a
   for (let i = 0; i < 5; i++) assert.deepEqual(await ask("AB12CDE", `a${i}`), [502, { error: "unavailable" }]);
   assert.equal(calls, 5);
   next = { status: 200, body: GOOD };
-  assert.deepEqual(await ask("AB12CDE", "b"), [200, { reg: "AB12CDE", mileage: 42000, offer: 9870 }]);
+  assert.deepEqual(await ask("AB12CDE", "b"), [200, { reg: "AB12CDE", mileage: 42000, offer: 9870, car: null }]);
   await ask("AB12CDE", "b");
   assert.equal(calls, 6, "a real price is remembered");
 });
@@ -52,7 +52,7 @@ test("a plate on retention gets no price, and is only paid for once", async () =
   process.env.INSTANT_VALUE_DAILY_CAP = "4";
   next = { status: 200, body: { ...GOOD, ResponseInformation: { StatusCode: 21 } } };
   const start = calls;
-  for (let i = 0; i < 2; i++) assert.deepEqual(await ask("RT11AAA", "r"), [404, { error: "no_value" }]);
+  for (let i = 0; i < 2; i++) assert.deepEqual(await ask("RT11AAA", "r"), [404, { error: "no_value", car: null }]);
   assert.equal(calls, start + 1);
 });
 
@@ -65,6 +65,22 @@ test("a real 'no value' is remembered, and the daily cap still holds", async () 
   next = { status: 200, body: "not json" };
   assert.equal((await ask("EF12AAA", "d"))[0], 502);
   assert.equal((await ask("EF12AAA", "d"))[0], 429, "four lookups used: the cap");
+});
+
+test("the car's make and model come with the price, or without one, but never for a plate on retention", async () => {
+  process.env.INSTANT_VALUE_DAILY_CAP = "100";
+  const named = (figures: unknown, code = 0) => reply(0, { ValuationDetails: {
+    StatusCode: code, VehicleDescription: "  Audi A3  Sportback ", ValuationFigures: figures } });
+  next = { status: 200, body: named({ PartExchange: 9876 }) };
+  const start = calls;
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await ask("GH12AAA", "n"), [200, { reg: "GH12AAA", mileage: 42000, offer: 9870, car: "Audi A3 Sportback" }]);
+  }
+  assert.equal(calls, start + 1, "one paid lookup");
+  next = { status: 200, body: named({ PartExchange: 0 }) };
+  assert.deepEqual(await ask("GH13AAA", "n"), [404, { error: "no_value", car: "Audi A3 Sportback" }]);
+  next = { status: 200, body: named({ PartExchange: 9876 }, 21) };
+  assert.deepEqual(await ask("GH14AAA", "n"), [404, { error: "no_value", car: null }]);
 });
 
 test("what each reply means", () => {

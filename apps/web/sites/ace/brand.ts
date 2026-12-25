@@ -15,7 +15,7 @@ export const ACE: Brand = {
   logoFile: "/logos/ace-logo.png",
   icon: "/prestige/icon.png",
   appleIcon: "/prestige/apple-icon.png",
-  shareImage: "/prestige/opengraph-image.png",
+  shareImage: "/prestige/share-ace.png",
   partOf: { name: "SKH Inc", href: "https://www.skhinc.co.uk" },
   defaults: {
     hours: {
