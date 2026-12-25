@@ -78,7 +78,8 @@ class Cursor:
 
 # The database sleeps when nobody is using it and takes a few seconds to wake, just like the admin.
 WAKE_SECONDS = 30
-_WAKING = re.compile(r"starting up|refused|timed? ?out|timeout expired|unreachable", re.I)
+IDLE_SECONDS = 5  # a connection unused for longer than this is checked before it is used again
+_WAKING = re.compile(r"starting up|shutting down|closed the connection|refused|timed? ?out|timeout expired|unreachable", re.I)
 
 
 def _open(url: str):
@@ -87,7 +88,8 @@ def _open(url: str):
     end = time.monotonic() + WAKE_SECONDS
     while True:
         try:
-            return psycopg.connect(url, autocommit=True, row_factory=_row_factory, connect_timeout=10)
+            return psycopg.connect(url, autocommit=True, row_factory=_row_factory, connect_timeout=10,
+                                   tcp_user_timeout=10000)  # notice within 10 seconds if the other end has gone
         except psycopg.OperationalError as e:
             if not _WAKING.search(str(e)) or time.monotonic() >= end:
                 raise
@@ -99,6 +101,7 @@ class Connection:
         self.schema = schema
         self.url = url
         self._pg = _open(url)
+        self._used = time.monotonic()
         self._tx = []
         if before:  # e.g. site.register: runs before anything here is created
             try:
@@ -107,13 +110,38 @@ class Connection:
                 self._pg.close()
                 raise
         self._pg.execute(pgsql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(pgsql.Identifier(schema)))
-        self._pg.execute(pgsql.SQL("SET search_path TO {}").format(pgsql.Identifier(schema)))
+        self._use_schema(self._pg)
+
+    def _use_schema(self, pg) -> None:
+        pg.execute(pgsql.SQL("SET search_path TO {}").format(pgsql.Identifier(self.schema)))
+
+    def _live(self):
+        """The connection to run something on. The database cuts every connection when it sleeps or restarts,
+        so one that has been idle is tried with a harmless query first, and replaced if it's dead. Nothing
+        is ever run twice, and a transaction that loses its connection fails as a whole."""
+        if not self._tx:
+            if self.healthy and time.monotonic() - self._used > IDLE_SECONDS:
+                try:
+                    self._pg.execute("SELECT 1")
+                except psycopg.OperationalError:
+                    self._pg.close()
+            if not self.healthy:
+                self._pg.close()
+                pg = _open(self.url)
+                try:
+                    self._use_schema(pg)
+                except BaseException:
+                    pg.close()
+                    raise
+                self._pg = pg
+        self._used = time.monotonic()
+        return self._pg
 
     def execute(self, query: str, params=()):
         params = tuple(_param(p) for p in params)
         q = _translate(query)
         returning = _INSERT.match(q) and "RETURNING" not in q.upper()
-        cur = self._pg.execute(q + " RETURNING *" if returning else q, params or None)
+        cur = self._live().execute(q + " RETURNING *" if returning else q, params or None)
         lastrowid = None
         if returning and cur.description:
             first = cur.fetchone()
@@ -121,11 +149,11 @@ class Connection:
         return Cursor(cur, lastrowid)
 
     def executemany(self, query: str, seq):
-        with self._pg.cursor() as cur:
+        with self._live().cursor() as cur:
             cur.executemany(_translate(query), [tuple(_param(p) for p in params) for params in seq])
 
     def executescript(self, script: str):
-        self._pg.execute(script)
+        self._live().execute(script)
 
     def commit(self):  # autocommit, or committed when `with conn:` ends
         pass
@@ -142,13 +170,13 @@ class Connection:
         """Another connection to the same database and schema (for the request pool)."""
         other = Connection(self.url, self.schema)
         for name, value in vars(self).items():  # carry extras set by core.connect: biz, files_dir
-            if name not in ("_pg", "_tx", "schema", "url"):
+            if name not in ("_pg", "_tx", "_used", "schema", "url"):
                 setattr(other, name, value)
         return other
 
     # `with conn:` runs the block as one transaction (nested blocks join the outer one).
     def __enter__(self):
-        tx = self._pg.transaction()
+        tx = self._live().transaction()
         tx.__enter__()
         self._tx.append(tx)
         return self
@@ -159,7 +187,7 @@ class Connection:
 
 class Pool:
     """A few connections shared by the web workers, so requests run side by side instead of
-    queueing for one. Connections are opened when first needed and replaced if they drop."""
+    queueing for one. Connections are opened when first needed."""
 
     def __init__(self, first: Connection, size: int = 4):
         import queue
@@ -168,18 +196,24 @@ class Pool:
         self._made_lock = threading.Lock()
 
     def get(self) -> Connection:
+        """One that has dropped replaces itself when it's next used."""
         import queue
-        try:
-            conn = self._free.get_nowait()
-        except queue.Empty:
+        wait = 0
+        while True:
+            try:
+                return self._free.get(timeout=wait) if wait else self._free.get_nowait()
+            except queue.Empty:
+                wait = 1  # look again now and then: a place may have been given back below
             with self._made_lock:
-                can_make = self._made < self._size
-                if can_make:
-                    self._made += 1
-            conn = self._first.clone() if can_make else self._free.get()
-        if not conn.healthy:
-            conn = self._first.clone()
-        return conn
+                if self._made >= self._size:
+                    continue
+                self._made += 1
+            try:
+                return self._first.clone()
+            except BaseException:  # the database is down: give the place back, or the pool would run dry
+                with self._made_lock:
+                    self._made -= 1
+                raise
 
     def put(self, conn: Connection) -> None:
         self._free.put(conn)
