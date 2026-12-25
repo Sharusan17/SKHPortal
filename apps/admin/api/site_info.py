@@ -50,6 +50,17 @@ def ace_url() -> str:
     return os.environ.get("ACE_URL", "").strip().rstrip("/")
 
 
+def _bare(host: str) -> str:
+    return host.strip().lower().split(":")[0].removeprefix("www.")
+
+
+def only_business(host: str) -> str | None:
+    """The one business whose login works at this web address: ACE on ACE's own domain, with or without
+    the www. None anywhere else, where the login decides."""
+    ace = ace_url().split("//")[-1]
+    return ACE.key if ace and _bare(host) == _bare(ace) else None
+
+
 def look(biz: Business) -> str:
     """The website this admin's cars go on: "ace", "skh", or "prestige" (see ACE_URL above)."""
     return PRESTIGE if biz.key == "skh" and not ace_url() else biz.key
@@ -62,7 +73,7 @@ def website_path(biz: Business, path: str = "") -> str:
         return f"/prestige{path}"
     if kind == "ace":
         return f"{ace_url() or '/ace-preview'}{path}" or "/"
-    return path or "/"  # the admin opens on SKH's domain (apps/web/next.config.mjs)
+    return path or "/"  # SKH's admin only opens on its own domain
 
 
 def preview_path(biz: Business) -> str:

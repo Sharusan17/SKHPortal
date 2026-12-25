@@ -21,8 +21,6 @@ export default function TopBars() {
     let dead = false;
     // the dealer kit's preview shows the site as customers see it: no owner toolbar
     if (inPreview()) return;
-    // the admin lives on SKH's domain, and so does its sign-in: from ACE's domain it can't be asked
-    if (site.id === "ace") return;
     (async () => {
       try {
         const me = await fetch("/admin/api/auth/me", { credentials: "same-origin", cache: "no-store" });

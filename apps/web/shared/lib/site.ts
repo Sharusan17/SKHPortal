@@ -3,7 +3,7 @@
 //   skh          SKH's car pages on SKH's own domain, once ACE has its own (ACE_URL is set)
 //   ace          ACE's website on ACE's own domain
 //   prestige     until then: the ACE look at /prestige on SKH's domain, showing SKH's stock, as it always has
-//   *-preview    the same sites on SKH's domain, shown inside the admin's Website page
+//   *-preview    the same sites, shown inside the admin's Website page (ACE's on both domains)
 import { ACE } from "@/sites/ace/brand";
 import { SKH } from "@/sites/skh/brand";
 import type { Brand } from "./brand";

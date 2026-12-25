@@ -5,7 +5,7 @@ One Railway project, one website service, one backend, one admin and one databas
 | | SKH | ACE |
 |---|---|---|
 | Website | skhinc.co.uk (group page, plus its own car pages) | ACE's own domain |
-| Admin | skhinc.co.uk/admin, SKH's login | the same page, ACE's login |
+| Admin | skhinc.co.uk/admin, SKH's login | `/admin` on ACE's domain, ACE's login (which also works at skhinc.co.uk/admin) |
 | In the database | `admin` and `public` sections | `ace_admin` and `ace_site` sections |
 | Business id / key | 1 / `skh` | 2 / `ace` |
 
@@ -14,7 +14,7 @@ One Railway project, one website service, one backend, one admin and one databas
 **What picks the business**
 
 - **Website:** the domain. ACE's domain (`ACE_URL`) shows ACE; every other address shows SKH.
-- **Admin:** the login. One email opens one business.
+- **Admin:** the login. One email opens one business. On ACE's domain only ACE's login works.
 - **Backend:** each request says which business it is for. One that names no known business gets nothing.
 
 **Good to know**
@@ -65,7 +65,7 @@ Then:
 
 From then on:
 
-- ACE's domain shows ACE's website with ACE's cars.
+- ACE's domain shows ACE's website with ACE's cars, and ACE's admin at `/admin`.
 - Old `skhinc.co.uk/prestige` addresses forward to ACE's domain.
 - `skhinc.co.uk/stock` and the other car pages show SKH's cars in SKH's look. The home page stays the group page.
 - Cars already in SKH's admin are SKH's stock. Enquiries and reservations made through `/prestige` stay in SKH's inbox.
@@ -75,7 +75,8 @@ From then on:
 1. `https://<backend address>/health` says `"businesses":["skh","ace"]`.
 2. ACE's domain opens ACE's site, with and without `www`.
 3. `skhinc.co.uk/prestige` forwards to ACE's domain.
-4. Send a test enquiry on each site. Each should appear only in its own admin's inbox.
+4. `/admin` on ACE's domain lets ACE's login in, and turns SKH's away.
+5. Send a test enquiry on each site. Each should appear only in its own admin's inbox.
 
 ## Undo
 
