@@ -196,23 +196,24 @@ class Pool:
         self._made_lock = threading.Lock()
 
     def get(self) -> Connection:
+        """One that has dropped replaces itself when it's next used."""
         import queue
-        try:
-            conn = self._free.get_nowait()
-        except queue.Empty:
-            with self._made_lock:
-                can_make = self._made < self._size
-                if can_make:
-                    self._made += 1
-            if not can_make:
-                return self._free.get()
+        wait = 0
+        while True:
             try:
-                conn = self._first.clone()
+                return self._free.get(timeout=wait) if wait else self._free.get_nowait()
+            except queue.Empty:
+                wait = 1  # look again now and then: a place may have been given back below
+            with self._made_lock:
+                if self._made >= self._size:
+                    continue
+                self._made += 1
+            try:
+                return self._first.clone()
             except BaseException:  # the database is down: give the place back, or the pool would run dry
                 with self._made_lock:
                     self._made -= 1
                 raise
-        return conn  # one that has dropped replaces itself when it's next used
 
     def put(self, conn: Connection) -> None:
         self._free.put(conn)

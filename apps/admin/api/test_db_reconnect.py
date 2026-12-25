@@ -1,6 +1,9 @@
 """The database cuts every connection when it sleeps or restarts: the admin opens new ones by itself.
 
 These need DEALER_TEST_DATABASE_URL (see test_site_info.py); without it they skip."""
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import psycopg
 import pytest
 
@@ -72,6 +75,27 @@ def test_the_pool_keeps_its_places_while_the_database_is_down(conn, monkeypatch)
     again = pool.get()
     assert again.execute("SELECT 1").fetchone()[0] == 1
     again.close()
+
+
+def test_someone_waiting_for_a_place_gets_one_when_another_fails():
+    entered, fail = threading.Event(), threading.Event()
+
+    class First:
+        def clone(self):
+            if not entered.is_set():
+                entered.set()
+                fail.wait(5)
+                raise psycopg.OperationalError("Connection refused")
+            return "connected"
+    pool = db.Pool(First(), size=1)
+    with ThreadPoolExecutor(2) as ex:
+        one = ex.submit(pool.get)
+        entered.wait(5)
+        two = ex.submit(pool.get)  # no place left, so it waits
+        fail.set()
+        with pytest.raises(psycopg.OperationalError):
+            one.result(5)
+        assert two.result(5) == "connected"
 
 
 def test_both_businesses_sign_in_and_work_after_a_cut(new_db, env, monkeypatch):
