@@ -41,7 +41,7 @@ const CSS = `
   .ib-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
   .ib-kind { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px;
     border: 1px solid var(--border); background: var(--surface); font: 500 13px var(--font, inherit); color: var(--ink); cursor: pointer; }
-  .ib-kind.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .ib-kind.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink, #fff); }
   .ib-kind b { font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #0E7490; color: #fff; display: inline-grid; place-items: center; }
   .ib-list { display: flex; flex-direction: column; gap: 10px; }
   .ib-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 16px 18px; border: 1px solid var(--border);

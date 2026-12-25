@@ -9,6 +9,7 @@ import { useApp } from "../context.js";
 import { api } from "../api.js";
 import { longDate, money, plural, shortDate, ukDate } from "../format.js";
 import { navigate } from "../router.js";
+import AceHomePage from "./AceHomePage.jsx";
 
 const STAGES = [
   { key: "bought", label: "Bought" },
@@ -60,7 +61,8 @@ const allClear = {
 };
 
 // The period's result after running costs. Car profit already takes off costs linked to a car.
-function ProfitAndLoss({ pnl }) {
+function ProfitAndLoss({ pnl, href }) {
+  const Net = href ? "a" : "div";
   const net = Number(pnl.net_profit) || 0;
   const rows = [
     ["Sales (before VAT)", pnl.sales_ex_vat, `${plural(pnl.cars_sold, "car")} · ${money(pnl.takings)} taken`],
@@ -74,22 +76,22 @@ function ProfitAndLoss({ pnl }) {
         {rows.map(([label, value, sub]) => (
           <div key={label} className="pnl-cell">
             <span className="small muted">{label}</span>
-            <strong className="num">{money(value)}</strong>
+            <strong className={`num ${label === "Profit on cars" && Number(value) > 0 ? "is-good" : Number(value) < 0 ? "is-bad" : ""}`}>{money(value)}</strong>
             <span className="small muted">{sub}</span>
           </div>
         ))}
-        <div className={`pnl-cell pnl-net ${net < 0 ? "is-loss" : ""}`}>
+        <Net href={href} className={`pnl-cell pnl-net ${net < 0 ? "is-loss" : ""}`}>
           <span className="small">{net < 0 ? "Net loss" : "Net profit"}</span>
           <strong className="num">{money(net)}</strong>
           <span className="small">Before tax and wages</span>
-        </div>
+        </Net>
       </div>
     </Panel>
   );
 }
 
 export default function HomePage() {
-  const { business, version, period, me } = useApp();
+  const { business, version, period, me, site } = useApp();
   const home = useLoad(() => api.get("/admin/api/home", { p: period.id }), [version, period.id]);
   const d = home.data;
 
@@ -141,12 +143,53 @@ export default function HomePage() {
     : `${submit.label} return due ${longDate(submit.date)}`;
   const submitLeft = !submit.date || submit.overdue ? "" : daysLeft === 0 ? "Today" : `${plural(daysLeft, "day")} left`;
 
+  const hello = `${greeting()}${name ? `, ${name}` : ""}`;
+  const flagged = d.flagged_expenses > 0 && (
+    <a href="/admin/expenses?filter=flagged" className="flag-banner">
+      <Flag size={16} />
+      <span>{`${plural(d.flagged_expenses, "expense")} flagged to look at`}</span>
+      <span className="flag-banner-go">Review</span>
+    </a>
+  );
+  const recent = (
+    <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
+      {(d.recent_invoices || []).length ? (
+        d.recent_invoices.map((inv) => (
+          <ListRow key={inv.id} icon={FileText}
+            title={`${inv.invoice_no} · ${inv.reg}`}
+            sub={`${inv.buyer_name} · ${shortDate(inv.invoice_date)}`}
+            value={
+              <span style={{ display: "inline-flex", gap: 8, alignItems: "center", color: inv.void ? "var(--muted)" : undefined, textDecoration: inv.void ? "line-through" : "none" }}>
+                {inv.void && <Badge tone="red">Void</Badge>}
+                {money(inv.total)}
+              </span>
+            }
+            onClick={() => go("/admin/invoices")} />
+        ))
+      ) : (
+        <Empty title="No invoices yet" />
+      )}
+    </Panel>
+  );
+  const stages = STAGES.map((s) => ({ ...s, count: s.key === "sold" ? sold.count || 0 : stage[s.key] || 0 }));
+
+  if (site?.business === "ace") {
+    return (
+      <AceHomePage hello={hello} today={todayLong} quick={QUICK} website={me?.site?.website_home} error={home.error}
+        quarter={quarter} stock={stock} sold={sold} stages={stages} vatSoFar={d.vat_so_far}
+        submit={submit} submitText={submitText} submitLeft={submitLeft}
+        actions={actions} actionIcon={ACTION_ICON} actionRoute={actionRoute}
+        progress={{ categorised, total, receiptsAttached, receiptsNeeded, warnings }}
+        parts={{ flagged, recent, pnl: d.pnl && <ProfitAndLoss pnl={d.pnl} href="/admin/reports" /> }} go={go} />
+    );
+  }
+
   return (
     <>
       <div className="stack">
         <div className="page-head">
           <div>
-            <h1>{`${greeting()}${name ? `, ${name}` : ""}`}</h1>
+            <h1>{hello}</h1>
             <p className="muted">{todayLong}</p>
           </div>
           <div className="page-actions">
@@ -163,13 +206,7 @@ export default function HomePage() {
 
         {home.error && <Alert tone="error" title="Showing the last loaded figures">{home.error.message}</Alert>}
 
-        {d.flagged_expenses > 0 && (
-          <a href="/admin/expenses?filter=flagged" className="flag-banner">
-            <Flag size={16} />
-            <span>{`${plural(d.flagged_expenses, "expense")} flagged to look at`}</span>
-            <span className="flag-banner-go">Review</span>
-          </a>
-        )}
+        {flagged}
 
         {/* Summary row, all the same height. The dark one is what's owed to HMRC and when. */}
         <div className="hp-top">
@@ -202,34 +239,17 @@ export default function HomePage() {
               <div style={allClear}><CheckCircle2 size={18} /> All caught up</div>
             )}
           </Panel>
-          <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
-            {(d.recent_invoices || []).length ? (
-              d.recent_invoices.map((inv) => (
-                <ListRow key={inv.id} icon={FileText}
-                  title={`${inv.invoice_no} · ${inv.reg}`}
-                  sub={`${inv.buyer_name} · ${shortDate(inv.invoice_date)}`}
-                  value={
-                    <span style={{ display: "inline-flex", gap: 8, alignItems: "center", color: inv.void ? "var(--muted)" : undefined, textDecoration: inv.void ? "line-through" : "none" }}>
-                      {inv.void && <Badge tone="red">Void</Badge>}
-                      {money(inv.total)}
-                    </span>
-                  }
-                  onClick={() => go("/admin/invoices")} />
-              ))
-            ) : (
-              <Empty title="No invoices yet" />
-            )}
-          </Panel>
+          {recent}
         </div>
 
         {d.pnl && <ProfitAndLoss pnl={d.pnl} />}
 
         <Panel title="Stock by stage" action="Stock Book" onAction={() => go("/admin/stock")}>
           <div className="hp-stages">
-            {STAGES.map((s) => (
+            {stages.map((s) => (
               <a key={s.key} href="/admin/stock" style={stageChip}>
                 <span className="small muted">{s.label}</span>
-                <span style={{ fontSize: 22, fontWeight: 600 }}>{s.key === "sold" ? sold.count || 0 : stage[s.key] || 0}</span>
+                <span style={{ fontSize: 22, fontWeight: 600 }}>{s.count}</span>
               </a>
             ))}
           </div>

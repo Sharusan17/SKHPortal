@@ -10,8 +10,28 @@ const BRANDS = {
 };
 export const brandOf = (key) => BRANDS[key] || null;
 
+// ACE's admin is dark or light, picked with the button in the top bar and kept per browser. The
+// other business has one look, so data-theme (which ace.css hangs off) is only ever set for ACE.
+const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage unavailable */ } };
+export const currentTheme = () => (read("admin-theme") === "light" ? "light" : "dark");
+export function setTheme(theme) {
+  save("admin-theme", theme);
+  document.documentElement.dataset.theme = theme;
+}
+
 // Put the whole page in one business's colours; none goes back to the neutral ones.
 export function wearBrand(key) {
-  if (BRANDS[key]) document.documentElement.dataset.business = key;
-  else delete document.documentElement.dataset.business;
+  const root = document.documentElement;
+  if (BRANDS[key]) root.dataset.business = key;
+  else delete root.dataset.business;
+  if (key === "ace") root.dataset.theme = currentTheme();
+  else delete root.dataset.theme;
+  save("admin-brand", BRANDS[key] ? key : "");
+}
+
+// Before the server has said whose admin this is: the last one this browser had, so a dark page
+// doesn't flash white while it loads.
+export function wearLastBrand() {
+  if (read("admin-brand") === "ace") wearBrand("ace");
 }

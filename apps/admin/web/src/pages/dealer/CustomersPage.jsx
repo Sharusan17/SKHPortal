@@ -64,7 +64,7 @@ const CSS = `
   .dk-cust-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .dk-cust-item { width: 100%; display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 0;
     border-radius: var(--radius-sm); background: transparent; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
-  .dk-cust-item:hover { background: #FAFAFA; }
+  .dk-cust-item:hover { background: var(--w-soft, #FAFAFA); }
   .dk-cust-item.on { background: var(--panel-2); }
   .dk-cust-item:focus-visible, .dk-cust-row:focus-visible { outline: 2px solid #15803D; outline-offset: 2px; }
   .dk-cust-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
@@ -80,7 +80,7 @@ const CSS = `
   .dk-cust-none { margin: 8px 12px; }
   .dk-cust-main { display: grid; gap: 16px; min-width: 0; }
   .dk-cust-detail { padding: 0; overflow: hidden; min-width: 0; }
-  .dk-cust-banner { height: 72px; background: #EDF7F0; position: relative; overflow: hidden; }
+  .dk-cust-banner { height: 72px; background: var(--good-bg, #EDF7F0); position: relative; overflow: hidden; }
   .dk-cust-banner::after { content: ""; position: absolute; right: -40px; top: -60px; width: 180px; height: 180px;
     border-radius: 50%; background: rgba(21, 128, 61, .08); }
   .dk-cust-id { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; padding: 0 20px 20px; margin-top: -32px;
@@ -98,10 +98,10 @@ const CSS = `
   .dk-cust-fig.orange b { color: var(--orange); }
   .dk-cust-block h3 { font-size: 16px; margin-bottom: 8px; }
   .dk-cust-rows { list-style: none; margin: 0; padding: 0; }
-  .dk-cust-rows li + li { border-top: 1px solid rgba(28, 45, 107, .08); }
+  .dk-cust-rows li + li { border-top: 1px solid var(--w-line, rgba(28, 45, 107, .08)); }
   .dk-cust-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; color: var(--ink);
     text-decoration: none; min-width: 0; border-radius: 8px; }
-  .dk-cust-row:hover { background: #FAFAFA; }
+  .dk-cust-row:hover { background: var(--w-soft, #FAFAFA); }
   .dk-cust-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .dk-cust-row-text b { font-weight: 500; overflow-wrap: anywhere; }
   .dk-cust-money { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Truck } from "lucide-react";
-import { Alert, Badge, Empty, useLoad, useToast } from "../../components/ui.jsx";
+import { Alert, Badge, Empty, StatCard, useLoad, useToast } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
-import { money, todayIso } from "../../format.js";
+import { money, shortDate, todayIso } from "../../format.js";
 
 const GREEN = "#15803D";
 const DELIVERIES_URL = "/admin/api/dealer/deliveries";
@@ -19,7 +19,7 @@ const byHandover = (a, b) =>
   (a.handover_date || "").localeCompare(b.handover_date || "") || (a.reg || "").localeCompare(b.reg || "");
 
 export default function DeliveriesPage() {
-  const { version } = useApp();
+  const { version, site } = useApp();
   const toast = useToast();
   const { data, error, loading } = useLoad(() => api.get(DELIVERIES_URL), [version]);
   const [cars, setCars] = useState([]);
@@ -80,6 +80,7 @@ export default function DeliveriesPage() {
       <Header lateCount={lateCount} loaded={ready} />
 
       {!ready && loading && <p className="muted">Loading deliveries...</p>}
+      {site?.business === "ace" && cars.length > 0 && <Figures open={cars.filter((c) => c.step < steps.length - 1)} late={lateCount} />}
 
       {ready && cars.length === 0 && (
         <div className="card dk-del-empty">
@@ -120,6 +121,18 @@ export default function DeliveriesPage() {
 
       <Style />
     </>
+  );
+}
+
+// How many are waiting, how many are on time and the next handover (ACE's look).
+function Figures({ open, late }) {
+  const next = open.filter((c) => c.handover_date && !isLate(c)).sort(byHandover)[0];
+  return (
+    <div className="grid-3 figs" style={{ marginBottom: 18 }}>
+      <StatCard mood="count" label="To hand over" sub={open.length === 1 ? "car" : "cars"} value={open.length} />
+      <StatCard mood={late ? "bad" : "good"} label="On time" sub={late ? `${late} past the date` : "None late"} value={`${open.length - late} of ${open.length}`} />
+      <StatCard label="Next handover" sub={next ? next.reg : "No date set"} value={next ? shortDate(next.handover_date.slice(0, 10)) : "None"} />
+    </div>
   );
 }
 
@@ -221,10 +234,10 @@ function Style() {
       .dk-del-col { background: var(--panel-2); border-radius: var(--radius); padding: 12px; min-height: 260px; min-width: 0; }
       .dk-del-col h3 { font-size: 13px; font-weight: 500; color: var(--ink); display: flex; justify-content: space-between;
         align-items: center; gap: 8px; padding: 2px 4px 12px; }
-      .dk-del-count { background: #fff; border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--muted); }
+      .dk-del-count { background: var(--w-card, #fff); border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--muted); }
       .dk-del-none { font-size: 13px; color: var(--muted); padding: 4px; }
       .dk-del-card { background: var(--surface); border-radius: 12px; padding: 12px; margin-bottom: 10px;
-        box-shadow: var(--card-shadow); border: 1px solid rgba(28, 45, 107, .06); border-left: 4px solid transparent; }
+        box-shadow: var(--card-shadow); border: 1px solid var(--w-line, rgba(28, 45, 107, .06)); border-left: 4px solid transparent; }
       .dk-del-card.is-late { border-left-color: var(--red); }
       .dk-del-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
       .dk-del-plate { display: inline-block; background: #FACC15; color: #111; font-weight: 600; letter-spacing: .03em;
@@ -232,9 +245,9 @@ function Style() {
         box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
       .dk-del-plate:hover { text-decoration: underline; }
       .dk-del-ring { --p: 0; --dk-ring: ${GREEN}; width: 44px; height: 44px; border-radius: 50%; flex: none;
-        background: conic-gradient(var(--dk-ring) calc(var(--p) * 1%), rgba(17, 17, 17, .08) 0);
+        background: conic-gradient(var(--dk-ring) calc(var(--p) * 1%), var(--w-line, rgba(17, 17, 17, .08)) 0);
         display: grid; place-items: center; }
-      .dk-del-ring::before { content: ""; grid-area: 1 / 1; width: 34px; height: 34px; border-radius: 50%; background: #fff; }
+      .dk-del-ring::before { content: ""; grid-area: 1 / 1; width: 34px; height: 34px; border-radius: 50%; background: var(--w-card, #fff); }
       .dk-del-ring b { grid-area: 1 / 1; font-size: 11px; font-weight: 600; z-index: 1; color: var(--ink); }
       .dk-del-car { font-size: 14px; font-weight: 500; color: var(--ink); margin-top: 10px; overflow-wrap: anywhere; }
       .dk-del-who { font-size: 12.5px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
@@ -242,7 +255,7 @@ function Style() {
       .dk-del-date-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px;
         font-size: 12.5px; color: var(--muted); }
       .dk-del-date { height: 30px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); padding: 0 6px;
-        font: inherit; font-size: 12.5px; color: var(--ink); background: #fff; min-width: 0; }
+        font: inherit; font-size: 12.5px; color: var(--ink); background: var(--w-card, #fff); min-width: 0; }
       .dk-del-date:focus-visible { outline: none; box-shadow: var(--focus-ring); }
       .dk-del-money { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
       .dk-del-owed { color: var(--muted); text-decoration: none; font-weight: 500; }
@@ -251,8 +264,8 @@ function Style() {
       .dk-del-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
       .dk-del-back { width: 32px; height: 32px; border: 0; border-radius: var(--radius-xs); background: var(--panel-2);
         color: var(--ink); display: grid; place-items: center; cursor: pointer; flex: none; }
-      .dk-del-back:hover { background: #EBEBEB; }
-      .dk-del-next { height: 32px; border: 0; border-radius: var(--radius-xs); background: var(--ink); color: #fff;
+      .dk-del-back:hover { background: var(--w-soft, #EBEBEB); }
+      .dk-del-next { height: 32px; border: 0; border-radius: var(--radius-xs); background: var(--ink); color: var(--on-ink, #fff);
         padding: 0 12px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; text-align: center;
         min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dk-del-next:hover { background: var(--primary-hover); }

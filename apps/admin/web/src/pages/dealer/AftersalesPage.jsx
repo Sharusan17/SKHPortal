@@ -153,7 +153,7 @@ function Ring({ days }) {
   const deg = expired ? 360 : Math.min(1, days / 30) * 360;
   return (
     <div className={`dk-aft-ring ${expired ? "is-expired" : ""}`}
-      style={{ background: `conic-gradient(${color} ${deg}deg, #ECEBE6 0deg)` }}
+      style={{ background: `conic-gradient(${color} ${deg}deg, var(--w-soft, #ECEBE6) 0deg)` }}
       aria-label={expired ? "MOT expired" : `${days} days left`}>
       <span>{expired ? "expired" : `${days}d`}</span>
     </div>
