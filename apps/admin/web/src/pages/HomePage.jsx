@@ -61,7 +61,8 @@ const allClear = {
 };
 
 // The period's result after running costs. Car profit already takes off costs linked to a car.
-function ProfitAndLoss({ pnl }) {
+function ProfitAndLoss({ pnl, href }) {
+  const Net = href ? "a" : "div";
   const net = Number(pnl.net_profit) || 0;
   const rows = [
     ["Sales (before VAT)", pnl.sales_ex_vat, `${plural(pnl.cars_sold, "car")} · ${money(pnl.takings)} taken`],
@@ -79,11 +80,11 @@ function ProfitAndLoss({ pnl }) {
             <span className="small muted">{sub}</span>
           </div>
         ))}
-        <div className={`pnl-cell pnl-net ${net < 0 ? "is-loss" : ""}`}>
+        <Net href={href} className={`pnl-cell pnl-net ${net < 0 ? "is-loss" : ""}`}>
           <span className="small">{net < 0 ? "Net loss" : "Net profit"}</span>
           <strong className="num">{money(net)}</strong>
           <span className="small">Before tax and wages</span>
-        </div>
+        </Net>
       </div>
     </Panel>
   );
@@ -179,7 +180,7 @@ export default function HomePage() {
         submit={submit} submitText={submitText} submitLeft={submitLeft}
         actions={actions} actionIcon={ACTION_ICON} actionRoute={actionRoute}
         progress={{ categorised, total, receiptsAttached, receiptsNeeded, warnings }}
-        parts={{ flagged, recent, pnl: d.pnl && <ProfitAndLoss pnl={d.pnl} /> }} go={go} />
+        parts={{ flagged, recent, pnl: d.pnl && <ProfitAndLoss pnl={d.pnl} href="/admin/reports" /> }} go={go} />
     );
   }
 
