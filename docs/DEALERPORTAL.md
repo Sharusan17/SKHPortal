@@ -5,7 +5,7 @@ One Railway project, one website service, one backend, one admin and one databas
 | | SKH | ACE |
 |---|---|---|
 | Website | skhinc.co.uk (group page, plus its own car pages) | ACE's own domain |
-| Admin | skhinc.co.uk/admin, SKH's login | `/admin` on ACE's domain, ACE's login (which also works at skhinc.co.uk/admin) |
+| Admin | skhinc.co.uk/admin, SKH's login | `/admin` on ACE's domain, ACE's login |
 | In the database | `admin` and `public` sections | `ace_admin` and `ace_site` sections |
 | Business id / key | 1 / `skh` | 2 / `ace` |
 
@@ -14,7 +14,8 @@ One Railway project, one website service, one backend, one admin and one databas
 **What picks the business**
 
 - **Website:** the domain. ACE's domain (`ACE_URL`) shows ACE; every other address shows SKH.
-- **Admin:** the login. One email opens one business. On ACE's domain only ACE's login works.
+- **Admin:** the login. One email opens one business. Once ACE has its domain, each address takes only its own
+  business's login, and shows that business's logo, colours and sign-in photo.
 - **Backend:** each request says which business it is for. One that names no known business gets nothing.
 
 **Good to know**
@@ -75,7 +76,7 @@ From then on:
 1. `https://<backend address>/health` says `"businesses":["skh","ace"]`.
 2. ACE's domain opens ACE's site, with and without `www`.
 3. `skhinc.co.uk/prestige` forwards to ACE's domain.
-4. `/admin` on ACE's domain lets ACE's login in, and turns SKH's away.
+4. `/admin` on ACE's domain lets ACE's login in and turns SKH's away. SKH's `/admin` does the opposite.
 5. Send a test enquiry on each site. Each should appear only in its own admin's inbox.
 
 ## Undo
@@ -95,6 +96,7 @@ Set per service on Railway. Everything not listed is in each app's `.env.example
 | `ACE_URL` | all three | ACE's address, once its domain is connected |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `SESSION_SECRET` | admin | SKH's login, and the secret both logins are signed with |
 | `ACE_ADMIN_EMAIL`, `ACE_ADMIN_PASSWORD_HASH` | admin | ACE's login |
+| `SKH_URL` | admin | optional: SKH's address in the "signs in at" message (skhinc.co.uk if not set) |
 | `INSTAGRAM_TOKEN`, `SKH_INSTAGRAM_TOKEN` | backend | ACE's and SKH's Instagram posts |
 | `ALERT_FROM`, `SKH_ALERT_FROM` | backend | who ACE's and SKH's emails come from. Without the second, SKH's use ACE's sender address under SKH's name |
 

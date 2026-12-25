@@ -5,6 +5,7 @@ import {
   ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench, Inbox,
 } from "lucide-react";
 import { api, setBusiness as showBusiness } from "./api.js";
+import { brandOf, wearBrand } from "./brand.js";
 import aceMark from "./assets/ace-mark.png";
 import { Badge, Select, useLoad } from "./components/ui.jsx";
 import { AppCtx } from "./context.js";
@@ -151,9 +152,17 @@ function Checklist({ quarter, version }) {
   );
 }
 
-// The company logo from the Business page; the business name when no logo is uploaded.
-function SidebarLogo({ name, hasLogo }) {
+// The business's own logo. One without a built-in look shows the logo uploaded on the Business page,
+// or its name. (The uploaded one goes on invoices, and is usually drawn for white paper.)
+function SidebarLogo({ name, hasLogo, brand }) {
   const [failed, setFailed] = useState(false);
+  if (brand) {
+    return (
+      <a href="/admin/home" className="side-logo" aria-label={`${name}, home`}>
+        <img src={brand.logo} alt={name} width={brand.width} height={brand.height} />
+      </a>
+    );
+  }
   if (!hasLogo || failed) return <div className="wordmark">{name}</div>;
   return (
     <a href="/admin/home" className="side-logo" aria-label={`${name}, home`}>
@@ -200,7 +209,7 @@ function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, 
       <button type="button" className="icon-square drawer-close" aria-label="Close menu" onClick={onClose}>
         <X size={18} />
       </button>
-      <SidebarLogo name={name} hasLogo={business.has_logo} />
+      <SidebarLogo name={name} hasLogo={business.has_logo} brand={brandOf(me.site?.business)} />
 
       <div className="biz-card">
         <div className="biz-text">
@@ -259,7 +268,7 @@ function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, 
 }
 
 // The two sides of the app as one slim toggle, in the sidebar's own style: the side you're on
-// is dark blue. `compact` is the top-bar copy shown on phones, where the sidebar is tucked away.
+// stands out. `compact` is the top-bar copy shown on phones, where the sidebar is tucked away.
 function SideSwitch({ side, compact = false }) {
   return (
     <div className={`side-switch ${compact ? "is-compact" : ""}`} role="group" aria-label="Choose side">
@@ -273,14 +282,15 @@ function SideSwitch({ side, compact = false }) {
       <style>{`
         .side-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 12px; background: var(--panel-2); }
         .side-switch button {
-          display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; min-width: 0; padding: 0 10px;
+          display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; min-width: 0; padding: 0 6px;
           font: inherit; font-size: 14px; font-weight: 400; color: var(--muted); background: transparent; border: 0;
           border-radius: 9px; cursor: pointer; white-space: nowrap; transition: background .18s ease, color .18s ease, box-shadow .18s ease;
         }
         .side-switch button:hover:not(.active) { color: var(--ink); }
         .side-switch button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-        .side-switch button.active { background: #14244F; color: #fff; font-weight: 500; box-shadow: 0 2px 8px rgba(20, 36, 79, .22); }
-        .side-switch button.active svg { color: #fff; }
+        .side-switch button.active { background: var(--ace-navy); color: #fff; font-weight: 500; }
+        .sidebar .side-switch button.active { background: #fff; color: #111; }
+        .side-switch button svg { flex: none; }
         .side-switch.is-compact { display: none; }
         @media (max-width: 900px) {
           .topbar { flex-wrap: wrap; }
@@ -501,10 +511,11 @@ export default function App() {
   const check = useCallback(() => {
     fetch("/admin/api/auth/me").then((r) => r.json())
       .then((d) => { showBusiness(d.site?.business); return d; })
-      .then((d) => setState({ signedIn: d.signed_in, notSetUp: d.required && !d.configured, title: d.site?.title }))
+      .then((d) => setState({ signedIn: d.signed_in, notSetUp: d.required && !d.configured, title: d.site?.title, site: d.site }))
       .catch(() => setState((s) => ({ ...s, loading: false, signedIn: false, error: true })));
   }, []);
   useEffect(() => { if (state.title) document.title = state.title; }, [state.title]);
+  useEffect(() => { if (!state.loading) wearBrand(state.site?.business); }, [state.loading, state.site?.business]);
   useEffect(() => {
     check();
     const out = () => setState((s) => ({ ...s, signedIn: false }));
@@ -519,7 +530,7 @@ export default function App() {
 
   if (state.loading) return <div className="loading-screen"><Loader2 className="spin" /></div>;
   if (!state.signedIn) {
-    return <LoginPage notSetUp={state.notSetUp}
+    return <LoginPage notSetUp={state.notSetUp} site={state.site}
       onSignedIn={(key) => { showBusiness(key); check(); setRound((n) => n + 1); setState((s) => ({ ...s, signedIn: true })); }} />;
   }
   return <Dashboard key={round} />;

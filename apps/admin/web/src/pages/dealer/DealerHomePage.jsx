@@ -218,17 +218,17 @@ export default function DealerHomePage() {
           border-radius: 10px; padding: 9px 14px; cursor: pointer; border: 1px solid rgba(17, 17, 17, .14);
           background: var(--panel); color: var(--ink);
         }
-        .dk-home-btn.is-dark { background: #111; color: #fff; border-color: #111; }
+        .dk-home-btn.is-dark { background: var(--brand-btn); color: var(--brand-btn-text); border-color: var(--brand-btn); }
         .dk-home-btn:hover { box-shadow: 0 0 0 1px rgba(17, 17, 17, .12); }
         .dk-home-chip {
           width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
-          background: #14244F; color: #fff; flex: none;
+          background: var(--ace-navy); color: #fff; flex: none;
         }
         .dk-home-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
         .dk-home-grid > .dk-home-chart, .dk-home-skel { grid-row: span 2; }
         .dk-home-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
         .dk-home-cta {
-          position: relative; overflow: hidden; background: #14244F; color: #fff; border-radius: var(--radius, 16px);
+          position: relative; overflow: hidden; background: var(--ace-navy); color: #fff; border-radius: var(--radius, 16px);
           padding: 20px; display: flex; flex-direction: column; min-width: 0;
         }
         .dk-home-cta::after {
@@ -339,7 +339,7 @@ export default function DealerHomePage() {
           width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: #fff; flex: none;
         }
         .is-blue .dk-home-kit-icon { background: #2F6FD0; }
-        .is-navy .dk-home-kit-icon { background: #14244F; }
+        .is-navy .dk-home-kit-icon { background: var(--ace-navy); }
         .is-green .dk-home-kit-icon { background: #15803D; }
         .is-amber .dk-home-kit-icon { background: #B45309; }
         .dk-home-kit-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

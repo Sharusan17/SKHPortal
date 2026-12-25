@@ -276,8 +276,11 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             base = {"signed_in": True, "required": False}
         else:
             base = {"signed_in": person is not None, "required": True, "configured": auth.configured}
-        if person is None:  # the sign-in page is the same for every business
-            return {**base, "site": {"title": site.PORTAL}}
+        if person is None:  # the sign-in page wears the look of the business this address belongs to
+            here = site.only_business(request.headers.get("x-forwarded-host") or "")
+            if here != conn.biz.key:  # one address for every business
+                return {**base, "site": {"title": site.PORTAL}}
+            return {**base, "site": {"title": conn.biz.title, "business": here}}
         base["site"] = site.info(conn.biz)
         with lock:
             pending = users.pending_count(conn, person)
@@ -1439,7 +1442,7 @@ class Portal:
     business it is showing (X-Business), so a tab left open from before someone signed in as the other
     business is refused instead of reading or saving in the wrong books.
 
-    On ACE's own domain only ACE's login works (site.only_business)."""
+    Once ACE has its own domain, each address takes only its own business's login (site.only_business)."""
 
     def __init__(self, apps: dict[str, tuple[site.Business, FastAPI, admin_auth.Auth]]):
         self.apps = apps
@@ -1492,8 +1495,8 @@ class Portal:
                 return await JSONResponse(
                     {"detail": f"You're now signed in to {entry[0].name}. Reload this page. Nothing was saved.",
                      "business": key}, 409)(scope, receive, send)
-        # Nobody signed in: any business can say so, but on ACE's domain it must be ACE, as SKH's would
-        # accept an SKH session.
+        # Nobody signed in: any business can say so, but at a business's own address it must be that one,
+        # as another would accept its own session.
         return await (entry or (self.apps[only] if only else self.default))[1](scope, receive, send)
 
     async def login(self, request: Request) -> Response:
@@ -1520,7 +1523,7 @@ class Portal:
             if auth.configured and admin_auth.check_password(body.password or "", app.state.password_hash(email) or ""):
                 if only not in (None, biz.key):  # the right password at the wrong address: not a wrong try
                     return JSONResponse({"detail": f"This page is only for {self.apps[only][0].name if only in self.apps else only.upper()}. "
-                                                   f"Sign in to {biz.name} at its own website's /admin page."}, 403)
+                                                   f"{biz.name} signs in at {site.admin_address(biz)}."}, 403)
                 self.door._fails.pop(client, None)  # signed in: this device starts afresh
                 res = JSONResponse({"ok": True, "business": biz.key})
                 res.set_cookie(admin_auth.COOKIE, auth.make_session(email), max_age=admin_auth.SESSION_HOURS * 3600,

@@ -14,6 +14,7 @@ business's data.
 
   ACE_URL   ACE's own website address, once its domain is connected. Until then ACE's pages are shown
             at /prestige on the SKH site, run from the SKH admin, as before.
+  SKH_URL   optional: SKH's address, for the "sign in at" message (skhinc.co.uk when it isn't set).
 """
 from __future__ import annotations
 
@@ -56,9 +57,18 @@ def _bare(host: str) -> str:
 
 def only_business(host: str) -> str | None:
     """The one business whose login works at this web address: ACE on ACE's own domain, with or without
-    the www. None anywhere else, where the login decides."""
+    the www, and SKH everywhere else, the same split as the website's. None when ACE has no domain yet,
+    or the request didn't come through the website: then the login decides."""
     ace = ace_url().split("//")[-1]
-    return ACE.key if ace and _bare(host) == _bare(ace) else None
+    if not ace or not host.strip():
+        return None
+    return ACE.key if _bare(host) == _bare(ace) else SKH.key
+
+
+def admin_address(biz: Business) -> str:
+    """Where this business signs in, as shown to people."""
+    url = ace_url() if biz.key == ACE.key else os.environ.get("SKH_URL", "").strip() or "https://www.skhinc.co.uk"
+    return f"{_bare(url.split('//')[-1].split('/')[0])}/admin"
 
 
 def look(biz: Business) -> str:
