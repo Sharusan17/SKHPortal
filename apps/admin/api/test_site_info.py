@@ -120,6 +120,32 @@ def test_one_business_login_is_no_good_for_the_other(both):
 
 
 @needs_db
+def test_only_aces_login_works_on_aces_address(both, monkeypatch):
+    app, skh, ace, _ = both
+    monkeypatch.setenv("ACE_URL", "https://www.ace.example")
+    at = lambda host, cookies=None: TestClient(app, cookies=cookies, headers={"X-Forwarded-Host": host} if host else {})
+    login = lambda c, who: c.post("/admin/api/auth/login", json={"email": who[0], "password": who[1]})
+    door = next(r.app for r in app.routes if isinstance(getattr(r, "app", None), server.Portal)).door
+    for host in ("www.ace.example", "ACE.example:443"):
+        c = at(host)
+        assert login(c, ACE).json()["business"] == "ace" and c.get("/admin/api/cars").status_code == 200
+        c, before = at(host), sum(map(len, door._fails.values()))
+        r = login(c, SKH)
+        assert r.status_code == 403 and "set-cookie" not in r.headers and "SKH Inc" in r.json()["detail"]
+        assert sum(map(len, door._fails.values())) == before  # not counted as a wrong password
+        c = at(host, dict(skh.cookies))  # SKH's session is no good here either
+        me = c.get("/admin/api/auth/me").json()
+        assert not me["signed_in"] and me["site"] == {"title": "DealerPortal"}
+        assert c.get("/admin/api/cars").status_code == 401 and c.post("/admin/api/cars", json=CAR).status_code == 401
+        assert login(at(host), (ACE[0], "wrong-password")).status_code == 401
+    for host in ("www.skh.example", "notace.example", "ace.example.evil.test", ""):  # elsewhere the login decides
+        for who, key in ((SKH, "skh"), (ACE, "ace")):
+            assert login(at(host), who).json()["business"] == key
+    monkeypatch.delenv("ACE_URL")
+    assert login(at("www.ace.example"), SKH).json()["business"] == "skh"
+
+
+@needs_db
 def test_a_tab_left_open_as_the_other_business_cannot_save(both):
     _, skh, ace, _ = both
     ace.headers["X-Business"] = "skh"  # the tab still shows SKH, the browser is now signed in as ACE

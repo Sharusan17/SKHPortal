@@ -1437,16 +1437,23 @@ class Portal:
 
     A request goes to the business whose signature is on the session cookie. The page also says which
     business it is showing (X-Business), so a tab left open from before someone signed in as the other
-    business is refused instead of reading or saving in the wrong books."""
+    business is refused instead of reading or saving in the wrong books.
+
+    On ACE's own domain only ACE's login works (site.only_business)."""
 
     def __init__(self, apps: dict[str, tuple[site.Business, FastAPI, admin_auth.Auth]]):
         self.apps = apps
         self.default = next(iter(apps.values()))
         self.door = admin_auth.Auth("", "", "")  # counts wrong passwords, whichever business they were for
 
-    def signed_in(self, cookie: str | None):
-        for entry in self.apps.values():
-            if entry[2].session_email(cookie):
+    @staticmethod
+    def only(request: Request) -> str | None:
+        """The one business allowed at the address the visitor used, which the website passes on."""
+        return site.only_business(request.headers.get("x-forwarded-host") or "")
+
+    def signed_in(self, cookie: str | None, only: str | None = None):
+        for key, entry in self.apps.items():
+            if only in (None, key) and entry[2].session_email(cookie):
                 return entry
         return None
 
@@ -1471,7 +1478,10 @@ class Portal:
         if path == "/api/auth/login" and request.method == "POST":
             return await (await self.login(request))(scope, receive, send)
 
-        entry = self.signed_in(request.cookies.get(admin_auth.COOKIE))
+        only = self.only(request)
+        if only and only not in self.apps:
+            return await JSONResponse({"detail": "This admin isn't available right now."}, 503)(scope, receive, send)
+        entry = self.signed_in(request.cookies.get(admin_auth.COOKIE), only)
         if entry and path.startswith("/api/") and not path.startswith("/api/auth/"):
             key = entry[0].key
             shown = request.headers.get("x-business", "")
@@ -1482,7 +1492,9 @@ class Portal:
                 return await JSONResponse(
                     {"detail": f"You're now signed in to {entry[0].name}. Reload this page. Nothing was saved.",
                      "business": key}, 409)(scope, receive, send)
-        return await (entry or self.default)[1](scope, receive, send)
+        # Nobody signed in: any business can say so, but on ACE's domain it must be ACE, as SKH's would
+        # accept an SKH session.
+        return await (entry or (self.apps[only] if only else self.default))[1](scope, receive, send)
 
     async def login(self, request: Request) -> Response:
         try:
@@ -1491,9 +1503,10 @@ class Portal:
             return JSONResponse({"detail": "Enter your email and password."}, 400)
         fwd = request.headers.get("x-forwarded-for", "")
         client = fwd.split(",")[0].strip() or (request.client.host if request.client else "unknown")
-        return await run_in_threadpool(self.sign_in, client, body, request.headers.get("x-forwarded-proto") == "https")
+        return await run_in_threadpool(self.sign_in, client, body, request.headers.get("x-forwarded-proto") == "https",
+                                       self.only(request))
 
-    def sign_in(self, client: str, body: LoginIn, https: bool) -> Response:
+    def sign_in(self, client: str, body: LoginIn, https: bool, only: str | None = None) -> Response:
         if not any(auth.configured for _, _, auth in self.apps.values()):
             return JSONResponse({"detail": "Sign-in isn't set up yet: add ADMIN_EMAIL, ADMIN_PASSWORD_HASH and "
                                            "SESSION_SECRET."}, 503)
@@ -1505,6 +1518,9 @@ class Portal:
         email = (body.email or "").strip().lower()
         for biz, app, auth in self.apps.values():
             if auth.configured and admin_auth.check_password(body.password or "", app.state.password_hash(email) or ""):
+                if only not in (None, biz.key):  # the right password at the wrong address: not a wrong try
+                    return JSONResponse({"detail": f"This page is only for {self.apps[only][0].name if only in self.apps else only.upper()}. "
+                                                   f"Sign in to {biz.name} at its own website's /admin page."}, 403)
                 self.door._fails.pop(client, None)  # signed in: this device starts afresh
                 res = JSONResponse({"ok": True, "business": biz.key})
                 res.set_cookie(admin_auth.COOKIE, auth.make_session(email), max_age=admin_auth.SESSION_HOURS * 3600,

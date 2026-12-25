@@ -14,7 +14,7 @@ if ((process.env.BUSINESS || "").trim().toLowerCase() === "ace") {
 }
 
 // The admin (accounts, VAT, invoices) is its own service in apps/admin. The website forwards everything
-// under /admin to it, so it lives at skhinc.co.uk/admin.
+// under /admin to it on both domains: either login works on SKH's, only ACE's on ACE's (Portal in server.py).
 // ADMIN_URL: the admin service's address (Railway private URL in production).
 const ADMIN_URL = (process.env.ADMIN_URL || "http://127.0.0.1:8501").replace(/\/+$/, "");
 
@@ -39,9 +39,6 @@ const nextConfig = {
       { source: "/site/:path*", destination: "/", permanent: false },
       ...(ACE_URL ? [
         ...[HOME, ...PAGES].map((p) => ({ source: `/prestige${p}`, destination: `${ACE_URL}${p}`, permanent: false })),
-        // one admin page, on SKH's domain; only the car photos are served on ACE's domain too
-        { source: "/admin/:path((?!api/public/).*)", has: onAce, destination: `${SITE_URL.replace(/\/+$/, "")}/admin/:path`, permanent: false },
-        { source: "/admin", has: onAce, destination: `${SITE_URL.replace(/\/+$/, "")}/admin`, permanent: false },
       ] : []),
     ];
   },
@@ -50,8 +47,8 @@ const nextConfig = {
       beforeFiles: [
         ...(ACE_URL ? [
           ...[HOME, ...PAGES].map((p) => ({ source: p || "/", has: onAce, destination: `/site/ace${p}` })),
-          // SKH's group pages and the previews aren't part of ACE's site: "page not found" there
-          ...["divisions", "skh-preview", "ace-preview"].map((p) => ({ source: `/${p}/:path*`, has: onAce, destination: "/none" })),
+          // SKH's group pages and its preview aren't part of ACE's site: "page not found" there
+          ...["divisions", "skh-preview"].map((p) => ({ source: `/${p}/:path*`, has: onAce, destination: "/none" })),
           // SKH's home page stays the group page, so only the car pages are added
           ...PAGES.map((p) => ({ source: p, missing: onAce, destination: `/site/skh${p}` })),
         ] : []),
