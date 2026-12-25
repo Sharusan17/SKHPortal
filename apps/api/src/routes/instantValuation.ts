@@ -27,7 +27,8 @@ const HOUR = 60 * 60 * 1000;
 const hits = new Map<string, number[]>();
 let day = "";
 let spentToday = 0;
-const cache = new Map<string, number | null>(); // reg|miles -> figure (null = no value), today only
+type Answer = { offer: number | null; car: string | null }; // null offer = no value; car = its make and model
+const cache = new Map<string, Answer>(); // by reg|miles, today only
 
 const today = () => new Date().toISOString().slice(0, 10);
 function newDay() {
@@ -70,6 +71,12 @@ export function offerFrom(body: unknown, figure: string, less: number): number |
   return offer > 0 ? offer : null;
 }
 
+/** The car's make and model as VDG describes it ("Audi A3 Sportback 35 TFSI S Line"), or null. */
+export function carFrom(doc: unknown): string | null {
+  const name = find(doc, "VehicleDescription");
+  return typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, 120) || null : null;
+}
+
 const OK_CODES = [0, 1, 21, 24, 25]; // there may be a price, perhaps with a warning
 const NONE_CODES = [2, 14, 26]; // nothing on record for this reg (same lists as the dealer kit)
 const RETAINED = 21; // the plate is on retention: the details are for the last car that wore it
@@ -80,28 +87,29 @@ export const NO_PAYMENT = 3; // the account is out of credit
  * the day; or "failed" (no credit, a key or supplier problem), which must be tried again next time.
  */
 export function readReply(status: number, body: unknown, figure: string, less: number):
-  { kind: "offer"; offer: number } | { kind: "none" } | { kind: "failed"; code: number | null } {
+  { kind: "offer"; offer: number; car: string | null } | { kind: "none"; car: string | null } | { kind: "failed"; code: number | null } {
   const code = (o: unknown) => {
     const c = o && typeof o === "object" ? (o as Record<string, unknown>).StatusCode : undefined;
     return typeof c === "number" ? c : null;
   };
   // their own code says more than the HTTP status, so it comes first
   const main = code(find(body, "ResponseInformation"));
-  if (main !== null && NONE_CODES.includes(main)) return { kind: "none" };
+  if (main !== null && NONE_CODES.includes(main)) return { kind: "none", car: null };
   if (main !== null && !OK_CODES.includes(main)) return { kind: "failed", code: main };
   if (status < 200 || status >= 300) return { kind: "failed", code: main };
   const results = find(body, "Results");
   // Never offer money for what may be another car: the team values this one. The warning may sit on the
   // reply or on only one of its documents.
   const docs = results && typeof results === "object" ? Object.values(results) : [];
-  if (main === RETAINED || docs.some((d) => code(d) === RETAINED)) return { kind: "none" };
+  if (main === RETAINED || docs.some((d) => code(d) === RETAINED)) return { kind: "none", car: null };
   // the reply can be fine while the valuation inside it failed
   const doc = find(results, "ValuationDetails");
   const inner = code(doc);
-  if (inner !== null && NONE_CODES.includes(inner)) return { kind: "none" };
+  if (inner !== null && NONE_CODES.includes(inner)) return { kind: "none", car: carFrom(doc) };
   if (!doc || (inner !== null && !OK_CODES.includes(inner))) return { kind: "failed", code: inner };
   const offer = offerFrom(doc, figure, less);
-  return offer ? { kind: "offer", offer } : { kind: "none" };
+  const car = carFrom(doc);
+  return offer ? { kind: "offer", offer, car } : { kind: "none", car };
 }
 
 export function cleanMiles(raw: unknown): number | null {
@@ -133,7 +141,7 @@ router.get("/", (_req, res) => {
   res.json({ enabled: !!key() });
 });
 
-// POST /api/instant-valuation { reg, mileage } -> { reg, mileage, offer } or { error }
+// POST /api/instant-valuation { reg, mileage } -> { reg, mileage, offer, car } or { error } (with the car if we know it)
 router.post("/", async (req, res) => {
   res.set("Cache-Control", "no-store");
   if (!key()) return res.status(503).json({ error: "off" });
@@ -143,10 +151,10 @@ router.post("/", async (req, res) => {
 
   newDay();
   const ck = `${reg}|${miles}`;
-  if (cache.has(ck)) {
-    const offer = cache.get(ck);
-    return offer ? res.json({ reg, mileage: miles, offer }) : res.status(404).json({ error: "no_value" });
-  }
+  const send = ({ offer, car }: Answer) =>
+    offer ? res.json({ reg, mileage: miles, offer, car }) : res.status(404).json({ error: "no_value", car });
+  const known = cache.get(ck);
+  if (known) return send(known);
   if (spentToday >= dailyCap()) return res.status(429).json({ error: "busy" });
   if (!allowed(visitor(req))) return res.status(429).json({ error: "busy" });
 
@@ -166,10 +174,10 @@ router.post("/", async (req, res) => {
         + (reply.code === NO_PAYMENT ? " (couldn't take payment: top up the account)" : ""));
       return res.status(502).json({ error: "unavailable" });
     }
-    const offer = reply.kind === "offer" ? reply.offer : null;
+    const answer = { offer: reply.kind === "offer" ? reply.offer : null, car: reply.car };
     if (cache.size > 2000) cache.clear();
-    cache.set(ck, offer);
-    return offer ? res.json({ reg, mileage: miles, offer }) : res.status(404).json({ error: "no_value" });
+    cache.set(ck, answer);
+    return send(answer);
   } catch (err) {
     console.error("Instant valuation error:", err instanceof Error ? err.message : err);
     res.status(502).json({ error: "unavailable" });

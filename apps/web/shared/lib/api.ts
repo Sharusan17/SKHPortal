@@ -133,19 +133,22 @@ export async function instantValuationEnabled(site: Site): Promise<boolean> {
   }
 }
 
-/** Today's price we'd pay for a car at a mileage, or null if there isn't one (off, no value, busy, down). */
-export async function getInstantValuation(site: Site, reg: string, mileage: number): Promise<number | null> {
+export type InstantValuation = { offer: number | null; car: string | null };
+
+/** Today's price we'd pay for a car at a mileage, and its make and model. Either is null if there isn't one
+ *  (off, no value, busy, down). */
+export async function getInstantValuation(site: Site, reg: string, mileage: number): Promise<InstantValuation> {
   try {
     const res = await fetch(apiUrl(site, "/instant-valuation"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reg, mileage }),
     });
-    if (!res.ok) return null;
-    const offer = Number((await res.json()).offer);
-    return offer > 0 ? offer : null;
+    const body = await res.json();
+    const offer = Number(body.offer);
+    return { offer: res.ok && offer > 0 ? offer : null, car: typeof body.car === "string" && body.car ? body.car : null };
   } catch {
-    return null;
+    return { offer: null, car: null };
   }
 }
 

@@ -88,6 +88,8 @@ export default function SellCarForm({ cars, preselect, lookup = false, instant =
   const [dvla, setDvla] = useState<VehicleData | null>(null);
   const [looking, setLooking] = useState(false);
   const [lookNote, setLookNote] = useState("");
+  // the make and model we filled in from the reg (the customer can still change it)
+  const [found, setFound] = useState("");
 
   // Bring the top of the card into view on each new step (phones especially).
   const first = useRef(true);
@@ -108,14 +110,25 @@ export default function SellCarForm({ cars, preselect, lookup = false, instant =
   const miles = Number(f.mileage.replace(/\D/g, ""));
   const plate = f.reg.toUpperCase().replace(/\s+/g, " ").trim();
 
-  // Step 1: reg and mileage. With the lookup on, find the car; otherwise go straight to the details.
+  // The price and the car's name come from one paid lookup, which the backend remembers for the day.
+  const canPrice = instant && /\d/.test(f.mileage);
+
+  // Step 1: reg and mileage. Fill in the make and model if we can, then show the DVLA's details if that
+  // lookup is on, or go straight to the questions.
   async function findCar(e: React.FormEvent) {
     e.preventDefault();
     setLookNote("");
-    if (!lookup) { setStep(3); return; }
     setLooking(true);
-    const r = await lookupVehicle(site, f.reg);
+    const [value, r] = await Promise.all([
+      canPrice ? getInstantValuation(site, plate, miles) : null,
+      lookup ? lookupVehicle(site, f.reg) : null,
+    ]);
     setLooking(false);
+    const car = value?.car ?? "";
+    // keep what the customer typed themselves
+    setF((s) => (!s.makeModel.trim() || s.makeModel === found ? { ...s, makeModel: car } : s));
+    setFound(car);
+    if (!r) { setStep(3); return; }
     if ("error" in r) { setDvla(null); setLookNote(LOOKUP_ERRORS[r.error] ?? LOOKUP_ERRORS.unavailable); return; }
     setDvla(r);
     setStep(2);
@@ -165,7 +178,7 @@ export default function SellCarForm({ cars, preselect, lookup = false, instant =
     setBusy(true);
     setError("");
     // Get the instant price first so the team sees the figure the customer was shown.
-    const price = instant && miles >= 0 && f.mileage.trim() ? await getInstantValuation(site, plate, miles) : null;
+    const price = canPrice ? (await getInstantValuation(site, plate, miles)).offer : null;
     const message = summary() + (price ? `\nInstant valuation shown: £${price.toLocaleString("en-GB")} (valid 7 days, subject to inspection)` : "");
     try {
       await createEnquiry(site, {
@@ -285,12 +298,16 @@ export default function SellCarForm({ cars, preselect, lookup = false, instant =
           <div className="sc-start">
             <label className="sc-plate-in">
               <span className="sr-only">Registration</span>
-              <input className="upper" required placeholder="ENTER REG" value={f.reg} autoComplete="off" maxLength={10}
-                onChange={(e) => { set("reg")(e); setDvla(null); setLookNote(""); }} />
+              <input className="upper" required placeholder="ENTER REG" value={f.reg} autoComplete="off" maxLength={10} readOnly={looking}
+                onChange={(e) => {
+                  const reg = e.target.value;
+                  setF((s) => ({ ...s, reg, makeModel: "" })); // a new reg is another car
+                  setFound(""); setDvla(null); setLookNote("");
+                }} />
             </label>
             <label className="ap-field sc-miles">
               <span className="sr-only">Mileage</span>
-              <input required inputMode="numeric" placeholder="Mileage" value={f.mileage} onChange={set("mileage")} />
+              <input required inputMode="numeric" placeholder="Mileage" readOnly={looking} value={f.mileage} onChange={set("mileage")} />
             </label>
             <button className="ap-btn solid" type="submit" disabled={looking}>{looking ? "Finding your car…" : "Value my car"}</button>
           </div>
@@ -309,7 +326,7 @@ export default function SellCarForm({ cars, preselect, lookup = false, instant =
         <div className="sc-found">
           <h2>We found your car</h2>
           <div className="sc-car">
-            <strong>{[dvla.year, dvla.make].filter(Boolean).join(" ") || "Your car"}</strong>
+            <strong>{[dvla.year, found || dvla.make].filter(Boolean).join(" ") || "Your car"}</strong>
             {dvla.colour && <span className="sc-sub">{dvla.colour}{dvla.fuel ? ` · ${dvla.fuel}` : ""}</span>}
             <div className="sc-tags">
               <span className="sc-plate">{plate}</span>
@@ -327,9 +344,9 @@ export default function SellCarForm({ cars, preselect, lookup = false, instant =
       {step === 3 && (
         <form onSubmit={(e) => { e.preventDefault(); setStep(4); }}>
           <h2>Tell us about it</h2>
-          <p>{dvla ? `Your ${[dvla.year, dvla.make].filter(Boolean).join(" ")}, ${plate}.` : `${plate}${miles ? `, ${miles.toLocaleString("en-GB")} miles` : ""}.`} A few details help us give you the best price.</p>
+          <p>{dvla || found ? `Your ${[dvla?.year, found || dvla?.make].filter(Boolean).join(" ")}, ${plate}.` : `${plate}${miles ? `, ${miles.toLocaleString("en-GB")} miles` : ""}.`} A few details help us give you the best price.</p>
           <div className="ap-grid">
-            <label className="ap-field"><span>Make and model{dvla ? " (add the model)" : ""}</span><input required={!dvla} placeholder="e.g. BMW 320d M Sport" value={f.makeModel} onChange={set("makeModel")} /></label>
+            <label className="ap-field"><span>Make and model{found ? " (change it if it's not right)" : dvla ? " (add the model)" : ""}</span><input required={!dvla} placeholder="e.g. BMW 320d M Sport" value={f.makeModel} onChange={set("makeModel")} /></label>
             <label className="ap-field"><span>Any finance left on it?</span>
               <select value={f.finance} onChange={set("finance")}><option>No</option><option>Yes</option><option>Not sure</option></select>
             </label>
