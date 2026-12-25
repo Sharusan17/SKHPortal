@@ -6,6 +6,7 @@ All admin tables live in their own schema (default "admin"), so they never mix w
 Prisma tables in the same database.
 """
 import re
+import time
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -75,11 +76,29 @@ class Cursor:
         return iter(self.fetchall())
 
 
+# The database sleeps when nobody is using it and takes a few seconds to wake, just like the admin.
+WAKE_SECONDS = 30
+_WAKING = re.compile(r"starting up|refused|timed? ?out|timeout expired|unreachable", re.I)
+
+
+def _open(url: str):
+    """Connect, waiting for a database that is still waking up. Anything else that's wrong, such as a
+    bad password, fails straight away."""
+    end = time.monotonic() + WAKE_SECONDS
+    while True:
+        try:
+            return psycopg.connect(url, autocommit=True, row_factory=_row_factory, connect_timeout=10)
+        except psycopg.OperationalError as e:
+            if not _WAKING.search(str(e)) or time.monotonic() >= end:
+                raise
+            time.sleep(0.5)
+
+
 class Connection:
     def __init__(self, url: str, schema: str = "admin", before=None):
         self.schema = schema
         self.url = url
-        self._pg = psycopg.connect(url, autocommit=True, row_factory=_row_factory)
+        self._pg = _open(url)
         self._tx = []
         if before:  # e.g. site.register: runs before anything here is created
             try:
