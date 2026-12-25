@@ -424,3 +424,9 @@
 :root[data-theme] a.pnl-net { text-decoration: none; } :root[data-theme] a.pnl-net:hover { filter: brightness(1.12); }
 /* Messages show over the side panel, clear of its buttons. */
 :root[data-theme]:has(.drawer-panel) .toasts { z-index: 90; bottom: calc(92px + env(safe-area-inset-bottom)); }
+.ace-mode { position: sticky; bottom: -14px; z-index: 1; display: grid; flex: none; justify-items: center; gap: 5px; margin-top: auto; padding: 10px 2px; border: 0; border-radius: 10px; background: #0A0B0D; color: inherit;
+  font: inherit; font-size: 12px; line-height: 1.15; cursor: pointer; transition: background .15s, color .15s; }
+.ace-mode:hover { background: #1B1E22; color: #fff; }
+.ace-mode:focus-visible { outline: 2px solid #2CD4E6; outline-offset: -2px; }
+@media (min-width: 861px) { :root[data-theme] .ace-mode-top { display: none; } }
+@media (max-width: 860px) { .ace-mode { display: none; } }

@@ -17,6 +17,8 @@ export default function AceShell({ page, active, nav, sides, side, business, per
   const name = business.trading_name || business.company_name;
   const logo = brandOf("ace");
   const rail = useRef(null);
+  const [theme, setMode] = useState(currentTheme);
+  const swap = () => { const next = theme === "dark" ? "light" : "dark"; setTheme(next); setMode(next); };
   // The bottom bar on a phone slides sideways: bring the page you're on into view.
   useEffect(() => {
     const el = rail.current, on = el?.querySelector(".active");
@@ -44,6 +46,7 @@ export default function AceShell({ page, active, nav, sides, side, business, per
             </a>
           ))}
         </nav>
+        <ThemeButton theme={theme} onClick={swap} className="ace-mode" text />
       </aside>
       <div className="ace-body">
         <div className="ace-top-bar">
@@ -68,7 +71,7 @@ export default function AceShell({ page, active, nav, sides, side, business, per
             <PeriodInfo business={business} name={name} period={period} status={status} checklist={checklist} />
           </div>
           <div className="ace-tools">
-            <ThemeButton />
+            <ThemeButton theme={theme} onClick={swap} className="icon-square ace-mode-top" />
             {top("flags", flags.waiting ? `Flags, ${flags.waiting} waiting on you` : "Flags",
               flags.waiting ? `${flags.waiting} waiting on you` : `${flags.open || 0} open flags`, Flag,
               (flags.waiting > 0 || flags.open > 0) && (
@@ -91,13 +94,14 @@ export default function AceShell({ page, active, nav, sides, side, business, per
   );
 }
 
-function ThemeButton() {
-  const [theme, set] = useState(currentTheme);
+// Dark or light. At the foot of the menu on a computer; in the top bar on a phone, where the menu slides.
+function ThemeButton({ theme, onClick, className, text }) {
   const next = theme === "dark" ? "light" : "dark";
   const label = `Switch to ${next} mode`;
+  const Icon = theme === "dark" ? Sun : Moon;
   return (
-    <button type="button" className="icon-square" aria-label={label} title={label} onClick={() => { setTheme(next); set(next); }}>
-      {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+    <button type="button" className={className} aria-label={label} title={label} onClick={onClick}>
+      <Icon size={text ? 20 : 18} aria-hidden="true" />{text && <span>{next === "light" ? "Light mode" : "Dark mode"}</span>}
     </button>
   );
 }

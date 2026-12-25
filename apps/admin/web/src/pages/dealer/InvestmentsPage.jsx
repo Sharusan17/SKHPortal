@@ -123,9 +123,9 @@ function Investments({ data, setData, reload }) {
             <strong className="dk-inv-big num">{money(left[i])}</strong>
             <div className="dk-inv-rows">
               <div><span>Capital put in</span><b className="num">{money(cap[i]?.total || 0)}</b></div>
-              <div><span>Profit from sold cars</span><b className="num">+{money(t.profit)}</b></div>
-              <div><span>Share of business expenses</span><b className="num">-{money(t.expenses)}</b></div>
-              <div><span>Still in unsold cars</span><b className="num">-{money(t.in_cars)}</b></div>
+              <div><span>Profit from sold cars</span><b className="num">{plus(t.profit)}</b></div>
+              <div><span>Share of business expenses</span><b className="num">{less(t.expenses)}</b></div>
+              <div><span>Still in unsold cars</span><b className="num">{less(t.in_cars)}</b></div>
               <div className="is-strong"><span>Made so far</span><b className="num">{money(t.made)}</b></div>
             </div>
             <span className="dk-inv-see">{who === i ? "Hide" : "See"} everything for {firstName(people[i]?.name)} <ChevronDown size={15} /></span>
@@ -467,7 +467,7 @@ function Breakdown({ slot, data, onClose }) {
       <div className="dk-inv-sum">
         <div><span>Capital put in</span><b className="num">{money(c.total)}</b></div>
         <div><span>Made so far</span><b className={`num ${fig(t.made)}`}>{money(t.made)}</b></div>
-        <div><span>Still in unsold cars</span><b className="num">-{money(t.in_cars)}</b></div>
+        <div><span>Still in unsold cars</span><b className="num">{less(t.in_cars)}</b></div>
         <div className="is-made"><span>Left over to give</span><b className="num">{money(leftOver)}</b></div>
       </div>
 
@@ -493,7 +493,7 @@ function Breakdown({ slot, data, onClose }) {
       <WhoGroup title="Sold cars" total={t.profit} totalLabel="profit" full={sum(sold, (x) => n(x.profit))} empty="No sold cars yet.">
         {sold.map((c) => <WhoCar key={c.car_id} car={c} share={mine(c)} />)}
       </WhoGroup>
-      <WhoGroup title="Business expenses · all time" total={-n(t.expenses)} full={-sum(exps, (x) => n(x.cost))} empty="No business expenses yet.">
+      <WhoGroup title="Business expenses · all time" total={-n(t.expenses) || 0} full={-sum(exps, (x) => n(x.cost)) || 0} empty="No business expenses yet.">
         {exps.length > 0 && (
           <div className="dk-inv-card">
             {exps.map((x) => {
@@ -518,11 +518,16 @@ function Fig({ share, full, pctOf, tone = "", minus = false }) {
   const whole = pctOf === undefined ? Math.abs(n(share) - n(full)) < 0.005 : pctOf >= 0.99995;
   return (
     <span className="dk-inv-fig">
-      <b className={`num ${tone}`}>{minus ? "-" : ""}{money(share)}</b>
-      {!whole && <small className="num">{pctOf !== undefined ? `${pct(pctOf)} of ` : "of "}{minus ? "-" : ""}{money(full)} full</small>}
+      <b className={`num ${tone}`}>{minus ? less(share) : money(share)}</b>
+      {!whole && <small className="num">{pctOf !== undefined ? `${pct(pctOf)} of ` : "of "}{minus ? less(full) : money(full)} full</small>}
     </span>
   );
 }
+
+// Money with its sign: "+£5.00" for a gain, "-£5.00" for a cost, and plain "£0.00" for nothing.
+const pence = (v) => Math.round(n(v) * 100) / 100;
+const plus = (v) => `${pence(v) > 0 ? "+" : ""}${money(pence(v) || 0)}`;
+const less = (v) => money(-pence(v) || 0);
 
 const sum = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
 
