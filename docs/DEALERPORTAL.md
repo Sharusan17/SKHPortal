@@ -100,12 +100,11 @@ Set per service on Railway. Everything not listed is in each app's `.env.example
 
 Where alert emails **go** is set in each admin, on the Website page.
 
-Both sites start with example cars (labelled Example, kept out of Google). Remove SKH's before step 3, or they show on
-`skhinc.co.uk/stock`; they also go from `/prestige`. In the database's Data tab, run the line for the business:
+SKH's example cars have been removed. ACE's site still has its own (labelled Example, kept out of Google). Once
+ACE's real cars are in, remove them in the database's Data tab. This also deletes any reservations made on them:
 
 ```sql
-DELETE FROM public."Vehicle" WHERE slug LIKE 'example-%';    -- SKH
-DELETE FROM ace_site."Vehicle" WHERE slug LIKE 'example-%';  -- ACE
+DELETE FROM ace_site."Vehicle" WHERE slug LIKE 'example-%';
 ```
 
 ## Adding a third business
