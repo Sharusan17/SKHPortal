@@ -59,7 +59,7 @@ export default function Reminders() {
       <style>{`
         .reminders { position: relative; }
         .reminders-count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px;
-          border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600;
+          border-radius: 999px; background: var(--ink); color: var(--on-ink, #fff); font-size: 11px; font-weight: 600;
           display: grid; place-items: center; pointer-events: none; }
         .reminders-count.is-overdue { background: var(--red); }
         .reminders-panel { position: absolute; right: 0; top: calc(100% + 8px); width: min(380px, calc(100vw - 32px));

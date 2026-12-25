@@ -8,6 +8,7 @@ import { useApp } from "../context.js";
 import { api } from "../api.js";
 import { money, plural, ukDate } from "../format.js";
 import { navigate } from "../router.js";
+import Drawer from "../components/Drawer.jsx";
 
 const FILTERS = [
   { value: "all", label: "All" },
@@ -78,11 +79,11 @@ export default function ExpensesPage() {
       <PageHeader title="Add Expenses" subtitle={`${period.label} · costs for the cars and the business`}
         actions={<Button variant="primary" icon={Plus} onClick={() => setAdding((a) => !a)}>Add Expense</Button>} />
 
-      <div className="grid-4">
+      <div className="grid-4 figs">
         <StatCard tone="sage" icon={Wallet} label="Spent"
           sub={`${plural(lines.length - totals.uncategorised, "line")}${Number(totals.refunds) ? ` · ${money(totals.refunds)} refunded` : ""}`}
           value={money(totals.gross)} />
-        <StatCard tone="blush" icon={PiggyBank} label="VAT to reclaim" sub="Box 4" value={money(totals.vat)} />
+        <StatCard tone="blush" mood="good" icon={PiggyBank} label="VAT to reclaim" sub="Box 4" value={money(totals.vat)} />
         <StatCard tone="sky" icon={Car} label="Car costs" sub="Linked to a car" value={money(totals.cars)} />
         <StatCard tone="sand" icon={Building2} label="General" sub="Running the business" value={money(totals.general)} />
       </div>
@@ -172,7 +173,7 @@ function ExpenseTable({ lines, meta, cars, empty }) {
 
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table className="table by-card is-exp">
         <thead>
           <tr>
             <th>Date</th><th>Description</th><th>Type</th><th>Car</th>
@@ -240,6 +241,7 @@ function ExpenseTable({ lines, meta, cars, empty }) {
 }
 
 function AddExpense({ meta, cars, onDone, onCancel }) {
+  const { site } = useApp();
   const toast = useToast();
   const [run, busy] = useAction();
   const [f, setF] = useState({
@@ -269,8 +271,8 @@ function AddExpense({ meta, cars, onDone, onCancel }) {
     onDone();
   };
 
-  return (
-    <Card title="Add an expense not paid from Tide" icon={Plus}>
+  const title = "Add an expense not paid from Tide";
+  const form = (
       <div className="stack">
         <div className="grid-3">
           <Field label="Date"><Input type="date" value={f.date} onChange={set("date")} /></Field>
@@ -305,8 +307,11 @@ function AddExpense({ meta, cars, onDone, onCancel }) {
           <Button variant="primary" icon={Plus} busy={busy} onClick={save}>Add Expense</Button>
         </div>
       </div>
-    </Card>
   );
+  if (site?.business === "ace") {
+    return <Drawer title="Add Expense" onClose={onCancel}><p className="muted" style={{ marginBottom: 14 }}>{title}</p>{form}</Drawer>;
+  }
+  return <Card title={title} icon={Plus}>{form}</Card>;
 }
 
 // The receipts on one expense: open, add more, remove.

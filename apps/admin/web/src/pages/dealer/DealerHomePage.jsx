@@ -5,6 +5,7 @@ import { useApp } from "../../context.js";
 import { api } from "../../api.js";
 import { money, plural, shortDate, todayIso } from "../../format.js";
 import { navigate } from "../../router.js";
+import AceDealerHome from "./AceDealerHome.jsx";
 
 const go = (route) => { navigate(route); };
 
@@ -49,7 +50,7 @@ const greeting = () => {
 };
 
 export default function DealerHomePage() {
-  const { business, version, period, me } = useApp();
+  const { business, version, period, me, site } = useApp();
   const load = useLoad(() => api.get("/admin/api/dealer/summary", { p: period.id }), [version, period.id]);
   const d = load.data;
 
@@ -94,6 +95,42 @@ export default function DealerHomePage() {
   const onTimePct = toHand ? Math.round(((toHand - deliveriesLate) / toHand) * 100) : 100;
   const monthName = new Date().toLocaleDateString("en-GB", { month: "long" });
 
+  const recent = (
+    <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
+      {invoices.length ? (
+        invoices.map((inv) => (
+          <ListRow key={inv.id} icon={FileText}
+            title={`${inv.invoice_no} · ${inv.reg}`}
+            sub={`${inv.buyer_name} · ${shortDate(inv.invoice_date)}`}
+            value={
+              <span className={`dk-home-inv ${inv.void ? "is-void" : ""}`}>
+                {inv.void && <Badge tone="red">Void</Badge>}
+                {money(inv.total)}
+              </span>
+            }
+            onClick={() => go("/admin/invoices")} />
+        ))
+      ) : (
+        <Empty title="No invoices yet" />
+      )}
+    </Panel>
+  );
+
+  if (site?.business === "ace") {
+    return (
+      <AceDealerHome sub={sub} error={load.error} trend={d.trend} kit={KIT} invoices={recent}
+        tiles={[
+          { label: "Deliveries to hand over", href: "/admin/deliveries", count: toHand, pct: onTimePct, tone: deliveriesLate ? "bad" : "good",
+            text: deliveriesLate ? `${deliveriesLate} past ${deliveriesLate === 1 ? "its" : "their"} date` : "All on time" },
+          { label: `MOTs due in ${monthName}`, href: "/admin/aftersales", count: mots.due || 0,
+            pct: mots.due ? Math.round(((mots.due - (mots.not_reminded || 0)) / mots.due) * 100) : 100, tone: mots.not_reminded ? "warn" : "good",
+            text: mots.not_reminded ? `${mots.not_reminded} not reminded yet` : "All reminded" },
+        ]}
+        calls={{ open: callsOpen, late: callsLate, next: calls.next || [] }}
+        customers={customers} buyCount={buy.count || 0} helpers={{ navigate, callTime, initials, compact }} />
+    );
+  }
+
   return (
     <div className="stack dk-home">
       <Header sub={sub} />
@@ -134,7 +171,7 @@ export default function DealerHomePage() {
       <div className="dk-home-row3">
         <button type="button" className="dk-home-tile dk-home-side" onClick={() => go("/admin/deliveries")}>
           <span className="dk-home-ring"
-            style={{ background: `conic-gradient(${deliveriesLate ? "var(--red)" : "#15803D"} ${onTimePct}%, rgba(17, 17, 17, .08) 0)` }}>
+            style={{ background: `conic-gradient(${deliveriesLate ? "var(--red)" : "#15803D"} ${onTimePct}%, var(--w-line, rgba(17, 17, 17, .08)) 0)` }}>
             <b className="num">{onTimePct}%</b>
           </span>
           <span className="dk-home-text">
@@ -188,24 +225,7 @@ export default function DealerHomePage() {
         ))}
       </div>
 
-      <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
-        {invoices.length ? (
-          invoices.map((inv) => (
-            <ListRow key={inv.id} icon={FileText}
-              title={`${inv.invoice_no} · ${inv.reg}`}
-              sub={`${inv.buyer_name} · ${shortDate(inv.invoice_date)}`}
-              value={
-                <span className={`dk-home-inv ${inv.void ? "is-void" : ""}`}>
-                  {inv.void && <Badge tone="red">Void</Badge>}
-                  {money(inv.total)}
-                </span>
-              }
-              onClick={() => go("/admin/invoices")} />
-          ))
-        ) : (
-          <Empty title="No invoices yet" />
-        )}
-      </Panel>
+      {recent}
 
       <style>{`
         .dk-home-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; min-width: 0; }
@@ -215,11 +235,11 @@ export default function DealerHomePage() {
         .dk-home-actions { display: flex; gap: 10px; flex-wrap: wrap; }
         .dk-home-btn {
           display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 500; font-size: 14px;
-          border-radius: 10px; padding: 9px 14px; cursor: pointer; border: 1px solid rgba(17, 17, 17, .14);
+          border-radius: 10px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--w-line, rgba(17, 17, 17, .14));
           background: var(--panel); color: var(--ink);
         }
         .dk-home-btn.is-dark { background: var(--brand-btn); color: var(--brand-btn-text); border-color: var(--brand-btn); }
-        .dk-home-btn:hover { box-shadow: 0 0 0 1px rgba(17, 17, 17, .12); }
+        .dk-home-btn:hover { box-shadow: 0 0 0 1px var(--w-line, rgba(17, 17, 17, .12)); }
         .dk-home-chip {
           width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
           background: var(--ace-navy); color: #fff; flex: none;
@@ -256,7 +276,7 @@ export default function DealerHomePage() {
           background: var(--panel); border: 0; border-radius: var(--radius, 16px); padding: 18px 20px;
           cursor: pointer; min-width: 0;
         }
-        .dk-home-tile:hover { box-shadow: 0 0 0 1px rgba(17, 17, 17, .12); }
+        .dk-home-tile:hover { box-shadow: 0 0 0 1px var(--w-line, rgba(17, 17, 17, .12)); }
         .dk-home-side { flex-direction: row; align-items: center; gap: 16px; }
         .dk-home-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
         .dk-home-label {
@@ -268,16 +288,16 @@ export default function DealerHomePage() {
           border: 1.5px solid currentColor;
         }
         .dk-home-ol.is-red { color: var(--red); }
-        .dk-home-ol.is-green { color: #15803D; }
+        .dk-home-ol.is-green { color: var(--good, #15803D); }
         .dk-home-big { font-size: 34px; font-weight: 600; line-height: 1.1; }
         .dk-home-mid { font-size: 18px; font-weight: 600; line-height: 1.25; }
         .dk-home-sub { font-size: 13px; color: var(--muted); }
         .dk-home-sub.is-red { color: var(--red); font-weight: 600; }
-        .dk-home-sub.is-green { color: #15803D; font-weight: 600; }
-        .dk-home-sub.is-orange { color: #B45309; font-weight: 600; }
+        .dk-home-sub.is-green { color: var(--good, #15803D); font-weight: 600; }
+        .dk-home-sub.is-orange { color: var(--warn, #B45309); font-weight: 600; }
         .dk-home-next {
           display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 10px;
-          border-top: 1px solid rgba(17, 17, 17, .08); font-size: 14px;
+          border-top: 1px solid var(--w-line, rgba(17, 17, 17, .08)); font-size: 14px;
         }
         .dk-home-next > span { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
         .dk-home-next > span > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -290,8 +310,8 @@ export default function DealerHomePage() {
         }
         .dk-home-ring b { grid-area: 1 / 1; font-size: 15px; font-weight: 600; z-index: 1; }
         .dk-home-mot {
-          width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; color: #B45309;
-          border: 2px solid #B45309; background: #FDF5E8; flex: none;
+          width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; color: var(--warn, #B45309);
+          border: 2px solid #B45309; background: var(--warn-bg, #FDF5E8); flex: none;
         }
         .dk-home-cust { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
         .dk-home-avatars { display: flex; }
@@ -305,8 +325,8 @@ export default function DealerHomePage() {
         .dk-home-hero { display: block; font-size: clamp(30px, 5vw, 44px); font-weight: 600; line-height: 1.1; margin-top: 4px; }
         .dk-home-hero.is-loss, .dk-home-stats .is-loss { color: var(--red); }
         .dk-home-pill { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; white-space: nowrap; }
-        .dk-home-pill.is-up { background: #DDF2E4; color: #14532D; }
-        .dk-home-pill.is-down { background: #FBE1DE; color: #A3221B; }
+        .dk-home-pill.is-up { background: var(--good-bg, #DDF2E4); color: var(--good, #14532D); }
+        .dk-home-pill.is-down { background: var(--bad-bg, #FBE1DE); color: var(--bad, #A3221B); }
         .dk-home-plot { min-width: 0; overflow: hidden; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
         .dk-home-plot svg { display: block; width: 100%; height: auto; }
         .dk-home-axis { display: flex; justify-content: space-between; margin-top: 4px; }
@@ -318,7 +338,7 @@ export default function DealerHomePage() {
           .dk-home-line { animation: none; stroke-dashoffset: 0; }
           .dk-home-area, .dk-home-dot { animation: none; opacity: 1; }
         }
-        .dk-home-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-top: 14px; border-top: 1px solid rgba(17, 17, 17, .08); }
+        .dk-home-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-top: 14px; border-top: 1px solid var(--w-line, rgba(17, 17, 17, .08)); }
         .dk-home-stats div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         .dk-home-stats b { font-size: 20px; font-weight: 600; }
         .dk-home-stats span { font-size: 13px; color: var(--muted); }
@@ -330,11 +350,11 @@ export default function DealerHomePage() {
           display: flex; gap: 14px; align-items: flex-start; text-align: left; font: inherit; color: var(--ink);
           border: 0; border-radius: var(--radius, 16px); padding: 16px; cursor: pointer; min-width: 0;
         }
-        .dk-home-kit-card:hover { box-shadow: 0 0 0 1px rgba(17, 17, 17, .12); }
+        .dk-home-kit-card:hover { box-shadow: 0 0 0 1px var(--w-line, rgba(17, 17, 17, .12)); }
         .dk-home-kit-card.is-blue { background: #EEF4FF; }
-        .dk-home-kit-card.is-navy { background: #EEF0F8; }
-        .dk-home-kit-card.is-green { background: #EDF7F0; }
-        .dk-home-kit-card.is-amber { background: #FDF5E8; }
+        .dk-home-kit-card.is-navy { background: var(--w-soft, #EEF0F8); }
+        .dk-home-kit-card.is-green { background: var(--good-bg, #EDF7F0); }
+        .dk-home-kit-card.is-amber { background: var(--warn-bg, #FDF5E8); }
         .dk-home-kit-icon {
           width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: #fff; flex: none;
         }
@@ -433,8 +453,8 @@ function ProfitChart({ trend }) {
                 <stop offset="0" stopColor={colour} stopOpacity=".18" /><stop offset="1" stopColor={colour} stopOpacity="0" />
               </linearGradient>
             </defs>
-            {[0.25, 0.5, 0.75].map((g) => <line key={g} x1="0" x2={w} y1={H * g} y2={H * g} stroke="rgba(17,17,17,.08)" strokeDasharray="3 5" />)}
-            {lo < 0 && <line x1="0" x2={w} y1={y(0)} y2={y(0)} stroke="rgba(17,17,17,.25)" />}
+            {[0.25, 0.5, 0.75].map((g) => <line key={g} x1="0" x2={w} y1={H * g} y2={H * g} stroke="var(--w-line, rgba(17,17,17,.08))" strokeDasharray="3 5" />)}
+            {lo < 0 && <line x1="0" x2={w} y1={y(0)} y2={y(0)} stroke="var(--w-line, rgba(17,17,17,.25))" />}
             <path d={`${line} L${w} ${H} L0 ${H} Z`} fill="url(#dk-home-area)" className="dk-home-area" />
             <path key={`${w}-${total}`} d={line} fill="none" stroke={colour} strokeWidth="3" strokeLinejoin="round"
               strokeLinecap="round" pathLength="1" className="dk-home-line" />

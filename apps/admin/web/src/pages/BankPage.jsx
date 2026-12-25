@@ -76,12 +76,12 @@ export default function BankPage() {
   return (
     <div className="stack">
       <PageHeader title="Bank" subtitle={`${period.label} · Tide and Barclays transactions and categories`} />
-      <div className="grid-3">
-        <StatCard tone="sage" icon={ArrowDownLeft} label="Money in" sub={period.label}
+      <div className="grid-3 figs">
+        <StatCard tone="sage" mood="good" icon={ArrowDownLeft} label="Money in" sub={period.label}
           value={prog ? money(prog.money_in) : "…"} />
-        <StatCard tone="blush" icon={ArrowUpRight} label="Money out" sub={period.label}
+        <StatCard tone="blush" mood="bad" icon={ArrowUpRight} label="Money out" sub={period.label}
           value={prog ? money(prog.money_out) : "…"} />
-        <StatCard tone="lilac" icon={CheckCircle2} label="Categorised"
+        <StatCard tone="lilac" mood="count" icon={CheckCircle2} label="Categorised"
           sub={allDates ? "All dates" : period.label}
           value={prog ? `${prog.categorised} / ${prog.total}` : "…"} />
       </div>
@@ -424,7 +424,7 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
       </div>
 
       <div className="table-wrap" style={{ marginTop: 14 }}>
-        <table className="table">
+        <table className="table by-card is-bank">
           <thead>
             <tr>
               {sortTh("date", "Date")}<th>Description</th>{sortTh("amount", "Amount", true)}<th>Category</th>

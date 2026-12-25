@@ -726,18 +726,18 @@ function InvStyles() {
       .dk-inv-drow { display: flex; align-items: center; gap: 8px; }
       .dk-inv-drow .input { flex: 1; min-width: 0; }
       .dk-inv-x:disabled { opacity: .4; cursor: default; }
-      .dk-inv-edit { display: grid; gap: 8px; background: #fff; border-radius: 12px; padding: 12px 14px; border: 1px solid var(--line, #EAEAEA); }
+      .dk-inv-edit { display: grid; gap: 8px; background: var(--w-card, #fff); border-radius: 12px; padding: 12px 14px; border: 1px solid var(--line, #EAEAEA); }
       .dk-inv-edit-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) 110px minmax(0, 150px) auto; gap: 10px; align-items: center; }
       .dk-inv-edit-row > b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .dk-inv-pct { display: flex; align-items: center; gap: 4px; }
       .dk-inv-edit-row.has-mode { grid-template-columns: 10px minmax(0, 1fr) auto 110px minmax(0, 150px) auto; }
       .dk-inv-fixed-in { grid-column: span 2; min-width: 0; }
       .dk-inv-mode { display: inline-flex; border: 1px solid var(--line, #E2E2E2); border-radius: 999px; overflow: hidden; }
-      .dk-inv-mode button { font: inherit; font-size: 12.5px; padding: 4px 10px; border: 0; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
+      .dk-inv-mode button { font: inherit; font-size: 12.5px; padding: 4px 10px; border: 0; background: var(--w-card, #fff); color: var(--ink); cursor: pointer; white-space: nowrap; }
       .dk-inv-mode button.is-on { background: var(--ace-navy); color: #fff; }
-      .dk-inv-fixed-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: #EEF0F8; color: var(--ace-navy); }
+      .dk-inv-fixed-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--w-soft, #EEF0F8); color: var(--hl, var(--ace-navy)); }
       .dk-inv-pct .input { text-align: right; }
-      .dk-inv-rest { font: inherit; font-size: 12.5px; border: 0; background: none; color: var(--ace-navy); cursor: pointer; text-decoration: underline; padding: 0; }
+      .dk-inv-rest { font: inherit; font-size: 12.5px; border: 0; background: none; color: var(--hl, var(--ace-navy)); cursor: pointer; text-decoration: underline; padding: 0; }
       .dk-inv-rest:disabled { opacity: .5; cursor: default; }
       .dk-inv-edit-f { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--line, #F0F0F0); }
       .dk-inv-dir { position: relative; overflow: hidden; background: var(--ace-navy); color: #fff; border-radius: var(--radius, 16px); padding: 22px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
@@ -756,34 +756,34 @@ function InvStyles() {
       .dk-inv-sum div { background: var(--panel-2); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
       .dk-inv-sum span { font-size: 12.5px; color: var(--muted); }
       .dk-inv-sum b { font-size: 18px; font-weight: 600; }
-      .dk-inv-sum .is-made { background: var(--ace-navy); } .dk-inv-sum .is-made span { color: #C9D2E8; } .dk-inv-sum .is-made b { color: #fff; }
+      .dk-inv-sum .is-made { background: var(--ace-navy); } .dk-inv-sum .is-made span { color: var(--on-dark, #C9D2E8); } .dk-inv-sum .is-made b { color: #fff; }
       .dk-inv-grp { display: grid; gap: 10px; }
       .dk-inv-grp-h { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1.5px solid var(--ink); }
       .dk-inv-grp-h b { font-weight: 600; }
       .dk-inv-grp-h span { font-weight: 600; white-space: nowrap; }
       .dk-inv-grp > .dk-inv-card + .dk-inv-card { margin-top: 0; }
-      .dk-inv-card { background: #F7F8FC; border-radius: 12px; padding: 10px 14px; display: grid; }
+      .dk-inv-card { background: var(--w-soft, #F7F8FC); border-radius: 12px; padding: 10px 14px; display: grid; }
       .dk-inv-card-h { display: flex; align-items: center; gap: 10px; padding: 4px 0 8px; min-width: 0; }
       .dk-inv-card-m { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .dk-inv-ln { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(17, 17, 17, .06); font-size: 14px; }
+      .dk-inv-ln { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--w-line, rgba(17, 17, 17, .06)); font-size: 14px; }
       .dk-inv-ln > span { display: flex; flex-direction: column; min-width: 0; }
       .dk-inv-ln small { font-size: 12px; }
       .dk-inv-ln b { font-weight: 500; white-space: nowrap; }
       .dk-inv-ln.is-tot b, .dk-inv-ln.is-tot span { font-weight: 600; }
       .dk-inv-fig { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
-      .dk-inv-fig small { font-size: 11.5px; font-weight: 400 !important; color: #8A93AD; white-space: nowrap; }
+      .dk-inv-fig small { font-size: 11.5px; font-weight: 400 !important; color: var(--muted-2, #8A93AD); white-space: nowrap; }
       .dk-inv-settle { display: flex; flex-direction: column; gap: 14px; }
       .dk-inv-settle-h { display: flex; gap: 12px; align-items: center; }
       .dk-inv-settle-h h3 { margin: 0; }
-      .dk-inv-settle-d { display: flex; flex-direction: column; background: #F6F7FB; border-radius: 12px; padding: 12px 14px; }
+      .dk-inv-settle-d { display: flex; flex-direction: column; background: var(--w-soft, #F6F7FB); border-radius: 12px; padding: 12px 14px; }
       .dk-inv-settle-d > b { margin-bottom: 4px; }
       .dk-inv-settle-pay { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--ace-navy); color: #fff; }
       .dk-inv-settle-pay span { flex: 1; }
       .dk-inv-settle-pay > b { font-size: 18px; }
-      .dk-inv-settle-ok { display: flex; align-items: center; gap: 8px; margin: 0; color: #1F7A4D; font-weight: 500; }
+      .dk-inv-settle-ok { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--good, #1F7A4D); font-weight: 500; }
       @media (max-width: 760px) { .dk-inv-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .dk-inv-bank { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--panel); border-radius: var(--radius, 16px); padding: 14px 18px; }
-      .dk-inv-bank-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #EEF0F8; color: var(--ace-navy); flex: none; }
+      .dk-inv-bank-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--w-soft, #EEF0F8); color: var(--hl, var(--ace-navy)); flex: none; }
       .dk-inv-bank-t { display: flex; flex-direction: column; gap: 2px; }
       .dk-inv-bank-t b { font-size: 22px; font-weight: 600; }
       .dk-inv-bank-n { flex: 1; min-width: 180px; }
@@ -794,17 +794,17 @@ function InvStyles() {
       .dk-inv-dir-h { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
       .dk-inv-dir-h b { font-weight: 500; font-size: 16px; }
       .dk-inv-av { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7); display: grid; place-items: center; font-weight: 600; font-size: 14px; flex: none; }
-      .dk-inv-k { font-size: 13px; color: #C9D2E8; }
+      .dk-inv-k { font-size: 13px; color: var(--on-dark, #C9D2E8); }
       .dk-inv-big { font-size: clamp(28px, 3vw, 36px); font-weight: 600; line-height: 1.15; }
       .dk-inv-rows { display: grid; gap: 6px; margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.16); position: relative; z-index: 1; }
       .dk-inv-rows div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
-      .dk-inv-rows span { color: #C9D2E8; }
+      .dk-inv-rows span { color: var(--on-dark, #C9D2E8); }
       .dk-inv-rows .is-strong { margin-top: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.09); }
       .dk-inv-rows .is-strong span { color: #fff; }
       .dk-inv-ph { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; }
       .dk-inv .plate { display: inline-block; background: #FFD23F; color: #111; font-weight: 600; letter-spacing: .03em; border-radius: 6px; padding: 1px 8px; font-size: 12.5px; white-space: nowrap; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
       .dk-inv-car { border-top: 1px solid var(--line, #EAEAEA); }
-      .dk-inv-car.is-open { background: #F7F8FC; border-radius: 12px; }
+      .dk-inv-car.is-open { background: var(--w-soft, #F7F8FC); border-radius: 12px; }
       .dk-inv-car-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto 20px; gap: 16px; align-items: center; padding: 14px 10px; background: none; border: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; border-radius: 12px; }
       .dk-inv-car-row:hover { background: var(--panel-2); }
       .dk-inv-car-name { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
@@ -819,12 +819,12 @@ function InvStyles() {
       .dk-inv-split { display: grid; gap: 10px; }
       .dk-inv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .dk-inv-presets { display: flex; gap: 6px; flex-wrap: wrap; }
-      .dk-inv-presets button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line, #E2E2E2); background: #fff; color: var(--ink); cursor: pointer; }
+      .dk-inv-presets button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line, #E2E2E2); background: var(--w-card, #fff); color: var(--ink); cursor: pointer; }
       .dk-inv-presets button:hover { border-color: var(--ace-navy); }
       .dk-inv-presets button.is-on { background: var(--ace-navy); border-color: var(--ace-navy); color: #fff; }
       .dk-inv-presets button:disabled { opacity: .6; cursor: default; }
       .dk-inv-tw { overflow-x: auto; }
-      .dk-inv-lines { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; border-radius: 12px; }
+      .dk-inv-lines { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--w-card, #fff); border-radius: 12px; }
       .dk-inv-lines th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid var(--line, #EAEAEA); white-space: nowrap; }
       .dk-inv-lines td { padding: 9px 10px; border-bottom: 1px solid var(--line, #F0F0F0); vertical-align: top; }
       .dk-inv-lines .r { text-align: right; white-space: nowrap; }

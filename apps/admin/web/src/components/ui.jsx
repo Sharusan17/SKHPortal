@@ -187,10 +187,10 @@ export function IconButton({ icon: IconC, label, className = "", ...rest }) {
 // Pastel summary card.
 // Props: tone ("lilac" | "sage" | "blush" | "sky" | "sand"), icon (lucide component), label, sub,
 //        value (shown large, tabular), onClick (optional; makes the card a button).
-export function StatCard({ tone = "sage", icon: IconC, label, sub, value, onClick }) {
+export function StatCard({ tone = "sage", mood = "", icon: IconC, label, sub, value, onClick }) {
   const Tag = onClick ? "button" : "div";
   return (
-    <Tag className={`stat-card stat-${tone}`} onClick={onClick} type={onClick ? "button" : undefined}>
+    <Tag className={`stat-card stat-${tone}${mood ? ` is-${mood}` : ""}`} onClick={onClick} type={onClick ? "button" : undefined}>
       <div className="stat-head">
         {IconC && <span className="stat-icon"><IconC size={16} /></span>}
         <div className="stat-text">

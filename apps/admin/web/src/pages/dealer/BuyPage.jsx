@@ -49,7 +49,7 @@ function figures(item, target) {
   return { sale, buy, costs, vat, profit, maxBuy, itemsCount, pct: sale > 0 ? (profit / sale) * 100 : 0 };
 }
 
-const toneColor = (p) => (p >= 1000 ? "#15803D" : p >= 400 ? "#C2410C" : "var(--red)");
+const toneColor = (p) => (p >= 1000 ? "var(--good, #15803D)" : p >= 400 ? "var(--warn, #C2410C)" : "var(--red)");
 
 function readTarget() {
   try {

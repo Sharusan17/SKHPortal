@@ -18,7 +18,7 @@ export const AFT_CSS = `
         @media (max-width: 960px) { .dk-aft-cols { grid-template-columns: minmax(0, 1fr); } }
         .dk-aft-col { padding: 0; overflow: hidden; min-width: 0; }
         .dk-aft-colhead { display: flex; justify-content: space-between; align-items: center; gap: 10px;
-          padding: 14px 18px; background: #FDF5E8; border-bottom: 1px solid rgba(180, 83, 9, .15); }
+          padding: 14px 18px; background: var(--warn-bg, #FDF5E8); border-bottom: 1px solid rgba(180, 83, 9, .15); }
         .dk-aft-colhead h2 { font-size: 16px; }
         .dk-aft-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
         .dk-aft-stack { display: flex; flex-direction: column; gap: 10px; }
@@ -35,7 +35,7 @@ export const AFT_CSS = `
         .dk-aft-late { color: var(--red); font-weight: 600; }
         .dk-aft-tag { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--panel-2); color: var(--muted); }
         .dk-aft-plate { display: inline-block; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; padding: 0 6px;
-          border: 1px solid var(--ink); border-radius: 4px; color: var(--ink); background: #fff; }
+          border: 1px solid var(--ink); border-radius: 4px; color: var(--ink); background: var(--w-card, #fff); }
         .dk-aft-phone { user-select: text; -webkit-user-select: text; color: var(--ink); font-variant-numeric: tabular-nums; }
         .dk-aft-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
         .dk-aft-done .dk-aft-t { text-decoration: line-through; color: var(--muted); }

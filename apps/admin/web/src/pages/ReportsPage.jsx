@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Car, Download, Landmark, PiggyBank, TrendingUp } from "lucide-react";
-import { Alert, Button, Card, PageHeader, Segmented, useLoad } from "../components/ui.jsx";
+import { Alert, Button, Card, PageHeader, Segmented, StatCard, useLoad } from "../components/ui.jsx";
 import { useApp } from "../context.js";
 import { api } from "../api.js";
 import { money, plural, ukDate } from "../format.js";
@@ -61,7 +61,7 @@ const show = (v, kind) => (kind === "minus" && Number(v) ? `-${money(Math.abs(Nu
 
 // Profit and loss, VAT and cash flow for the period picked at the top, by month or VAT quarter.
 export default function ReportsPage() {
-  const { period, version } = useApp();
+  const { period, version, site } = useApp();
   const [by, setBy] = useState("month");
   const load = useLoad(() => api.get("/admin/api/report", { p: period.id, by }), [period.id, by, version]);
   const d = load.data && (load.data.by === "car") === (by === "car") ? load.data : null;
@@ -101,6 +101,7 @@ export default function ReportsPage() {
         } />
       {load.error && <Alert tone="error">{load.error.message}</Alert>}
       {!d && !load.error && <p className="muted">Loading…</p>}
+      {site?.business === "ace" && d && (d.columns || d.cars).length > 0 && <Figures d={d} label={period.label} />}
       {d && by === "car" && <CarTable d={d} />}
       {d?.columns && d.columns.length === 0 && <Alert tone="info">Nothing to show for {period.label}.</Alert>}
       {d?.columns && d.columns.length > 0 && SECTIONS.map((s) => (
@@ -143,6 +144,21 @@ export default function ReportsPage() {
           Cash flow counts bank lines only (cash and personal-card expenses aren't in the bank).
         </p>
       )}
+    </div>
+  );
+}
+
+// The period's totals along the top (ACE's look), straight from the Total column or row below.
+function Figures({ d, label }) {
+  const t = d.total;
+  const [sales, salesNote, profit, vat, vatName] = d.columns
+    ? [t.car_sales, "Without VAT", t.car_profit, t.vat_owed, "VAT owed to HMRC"] : [t.sale_price, "VAT included", t.profit, t.vat, "VAT on the cars"];
+  return (
+    <div className="grid-4 figs">
+      <StatCard label="Car sales" sub={salesNote} value={money(sales)} />
+      <StatCard mood={Number(profit) > 0 ? "good" : Number(profit) < 0 ? "bad" : ""} label="Profit on cars" sub={label} value={money(profit)} />
+      <StatCard label={vatName} sub={label} value={money(vat)} />
+      <StatCard mood="count" label="Cars sold" sub={label} value={t.cars_sold} />
     </div>
   );
 }

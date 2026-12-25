@@ -8,6 +8,7 @@ import { api, setBusiness as showBusiness } from "./api.js";
 import { brandOf, wearBrand } from "./brand.js";
 import aceMark from "./assets/ace-mark.png";
 import { Badge, Select, useLoad } from "./components/ui.jsx";
+import AceShell from "./AceShell.jsx";
 import { AppCtx } from "./context.js";
 import { currentPage, interceptLinks, navigate } from "./router.js";
 import { plural, shortDate } from "./format.js";
@@ -186,6 +187,24 @@ function useInboxCount(on) {
     return () => { live = false; clearInterval(t); window.removeEventListener("inbox-changed", load); };
   }, [on]);
   return n;
+}
+
+// ACE's admin has its own frame (AceShell); what goes in it is decided here, as for the Sidebar.
+function AceFrame({ active, side, quarter, periods, period, version, me, ...rest }) {
+  const inboxCount = useInboxCount(side === "dealer" && allowed(me, "inbox"));
+  const isAdmin = me.role === "admin";
+  const nav = SIDES[side].pages.filter((p) => !p.hidden && allowed(me, p.id)).map((p) => ({
+    id: p.id, icon: p.icon, label: p.id === "approvals" && !isAdmin ? "My requests" : p.label,
+    ...(p.id === "inbox" ? { count: inboxCount, countLabel: `${inboxCount} new` } : {}),
+    ...(p.id === "approvals" ? { count: me.pending_requests, countLabel: `${me.pending_requests} waiting` } : {}),
+  }));
+  return (
+    <AceShell {...rest} active={active} nav={nav} sides={SIDES} side={side} period={period} periods={periods} me={me} isAdmin={isAdmin}
+      kinds={Object.entries(KIND_SHORT).filter(([k]) => (periods.options[k] || []).length)}
+      status={period.kind === "quarter" ? <QuarterStatus quarter={quarter} /> : null}
+      checklist={isAdmin ? <><strong>Checklist · {quarter.label}</strong><Checklist quarter={quarter} version={version} /></> : null}
+      showWebsite={allowed(me, "website")} />
+  );
 }
 
 function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, version, me, open = false, onClose }) {
@@ -439,10 +458,29 @@ function Dashboard() {
   // A user who opens an admin page (an old link, a typed address) lands on Home instead.
   const shown = carId || expenseId || flagId || allowed(me, page) ? page : DEFAULT_PAGE;
   const Current = carId || expenseId || flagId ? null : [...ACCOUNTS_PAGES, ...DEALER_PAGES, ...TOP_PAGES].find((p) => p.id === shown).Component;
+  const navPage = carId ? "stock" : expenseId || flagId ? "expenses" : shown;
+  const body = (
+    <>
+      <StaleBanner />
+      <main className="main">
+        {carId ? <CarPage key={page} carId={carId} />
+          : expenseId ? <ExpensePage key={page} expenseId={expenseId} />
+            : flagId ? <ExpensePage key={page} expenseId={flagId} /> : <Current key={shown} />}
+      </main>
+    </>
+  );
+  if (me.site?.business === "ace") {
+    return (
+      <AppCtx.Provider value={ctx}>
+        <AceFrame page={page} active={navPage} side={side} business={business} quarter={quarter} period={period} periods={periods}
+          setPeriodId={setPeriodId} version={version} me={me} search={search} setSearch={setSearch}>{body}</AceFrame>
+      </AppCtx.Provider>
+    );
+  }
   return (
     <AppCtx.Provider value={ctx}>
       <div className="shell">
-        <Sidebar page={carId ? "stock" : expenseId || flagId ? "expenses" : shown} side={side}
+        <Sidebar page={navPage} side={side}
           business={business} quarter={quarter} period={period}
           periods={periods} setPeriodId={setPeriodId} version={version} me={me}
           open={menuOpen} onClose={() => setMenuOpen(false)} />
@@ -490,12 +528,7 @@ function Dashboard() {
               </a>
             )}
           </div>
-          <StaleBanner />
-          <main className="main">
-            {carId ? <CarPage key={page} carId={carId} />
-              : expenseId ? <ExpensePage key={page} expenseId={expenseId} />
-                : flagId ? <ExpensePage key={page} expenseId={flagId} /> : <Current key={shown} />}
-          </main>
+          {body}
         </div>
       </div>
     </AppCtx.Provider>

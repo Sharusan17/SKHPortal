@@ -13,13 +13,13 @@
 .vd-flags svg { flex: none; margin-top: 2px; }
 .vd-flags .is-red { background: var(--red-bg); }
 .vd-flags .is-red svg { color: var(--red); }
-.vd-flags .is-amber { background: #FDF1E0; }
-.vd-flags .is-amber svg { color: #C2410C; }
+.vd-flags .is-amber { background: var(--warn-bg, #FDF1E0); }
+.vd-flags .is-amber svg { color: var(--warn, #C2410C); }
 .vd-parts { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .vd-parts li { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; display: grid;
   gap: 6px; align-content: start; min-width: 0; }
 .vd-part-h { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.vd-state { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 600; color: #C2410C; }
+.vd-state { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 600; color: var(--warn, #C2410C); }
 .vd-parts .is-clear .vd-state { color: var(--green); }
 .vd-parts .is-found { border-color: var(--red); background: var(--red-bg); }
 .vd-parts .is-found .vd-state { color: var(--red); }

@@ -43,7 +43,7 @@ const S = {
     width: 28, height: 28, borderRadius: "50%", background: "var(--panel-2)", color: "var(--ink)",
     display: "grid", placeItems: "center", fontSize: 13, fontWeight: 600, flex: "none",
   },
-  chipInk: { background: "var(--ink)", color: "#FFFFFF" },
+  chipInk: { background: "var(--ink)", color: "var(--on-ink, #FFFFFF)" },
   text: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column" },
   label: { fontSize: 14, fontWeight: 500, lineHeight: 1.3 },
   sub: { fontSize: 12, color: "var(--muted)" },
