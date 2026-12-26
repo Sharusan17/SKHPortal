@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2, CalendarClock, CalendarCheck, CalendarX, CheckCircle2, Circle, Car, ArrowLeftRight,
   BarChart3, Calculator, ClipboardCheck, Flag, Globe, HandCoins, PoundSterling, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
-  ReceiptPoundSterling, ReceiptText, Search, ShieldCheck, Truck, Users, Wrench, Inbox,
+  ReceiptPoundSterling, ReceiptText, Search, ClipboardList, ShieldCheck, Truck, Users, Wrench, Inbox,
 } from "lucide-react";
 import { api, setBusiness as showBusiness } from "./api.js";
 import { brandOf, wearBrand } from "./brand.js";
@@ -34,6 +34,8 @@ import DeliveriesPage from "./pages/dealer/DeliveriesPage.jsx";
 import AftersalesPage from "./pages/dealer/AftersalesPage.jsx";
 import InboxPage from "./pages/dealer/InboxPage.jsx";
 import WebsitePage from "./pages/dealer/WebsitePage.jsx";
+import JobsPage from "./pages/dealer/JobsPage.jsx";
+import CustomerPage from "./pages/dealer/CustomerPage.jsx";
 import InvestmentsPage from "./pages/dealer/InvestmentsPage.jsx";
 
 // The two sides of the sidebar switch, Account and Dealer. Account is the website as it was; Dealer is the
@@ -56,6 +58,7 @@ const DEALER_PAGES = [
   { id: "stock", label: "Stock Book", icon: Car, Component: StockPage },
   { id: "invoices", label: "Create Invoice", icon: ReceiptPoundSterling, Component: InvoicesPage },
   { id: "buy", label: "Cars to Buy", icon: Calculator, Component: BuyPage },
+  { id: "jobs", label: "Jobs", icon: ClipboardList, Component: JobsPage, aceOnly: true },
   { id: "customers", label: "Customers", icon: Users, Component: CustomersPage },
   { id: "deliveries", label: "Deliveries", icon: Truck, Component: DeliveriesPage },
   { id: "aftersales", label: "Services and MOT", icon: Wrench, Component: AftersalesPage },
@@ -66,8 +69,12 @@ const SIDES = {
   dealer: { label: "Dealer", sub: "Cars and customers", icon: Car, home: "/admin/dealer", pages: DEALER_PAGES },
 };
 
+// One customer's own page (ACE only). The code in the address stands for them; it isn't their name or email.
+const CUSTOMER = /^customer\/[0-9a-f]{16}$/;
+
 // Which side a page belongs to; null for the pages reached from the top bar (business, users, flags).
 function sideOfPage(id) {
+  if (CUSTOMER.test(id)) return "dealer";
   if (/^car\/\d+$/.test(id)) return "dealer"; // one car's own page, under the Stock Book
   if (/^expense\/\d+$/.test(id) || /^flag\/\d+$/.test(id)) return "accounts";
   if (DEALER_PAGES.some((p) => p.id === id)) return "dealer";
@@ -96,8 +103,9 @@ const TOP_PAGES = [
   { id: "flags", label: "Flags", icon: Flag, Component: FlagsPage },
 ];
 
-// The pages this person may open: everything for an admin, the server's list for a user.
-const allowed = (me, id) => (!me.pages || me.pages.includes(id) || id === "approvals" || id === "users");
+// The pages this person may open: everything for an admin, the server's list for a user. Some pages are only ACE's.
+const ACE_ONLY = DEALER_PAGES.filter((p) => p.aceOnly).map((p) => p.id);
+const allowed = (me, id) => (me.site?.business === "ace" || !ACE_ONLY.includes(id)) && (!me.pages || me.pages.includes(id) || id === "approvals" || id === "users");
 
 const DEFAULT_PAGE = "home";
 
@@ -106,6 +114,7 @@ function usePathPage() {
   const read = () => {
     const id = currentPage();
     if (/^car\/\d+$/.test(id)) return id; // one car's own page, under the Stock book
+    if (CUSTOMER.test(id)) return id;
     if (/^expense\/\d+$/.test(id)) return id; // one expense's own page, under Expenses
     return [...ACCOUNTS_PAGES, ...DEALER_PAGES, ...TOP_PAGES].some((p) => p.id === id) ? id : DEFAULT_PAGE;
   };
@@ -174,28 +183,31 @@ function SidebarLogo({ name, hasLogo, brand }) {
 
 const KIND_SHORT = { quarter: "Quarter", year: "Year", tax_year: "Tax year", financial_year: "Fin. year", all: "All time" };
 
-// New website messages waiting, for the badge on Website Inbox. Checked every minute and after any change.
-function useInboxCount(on) {
+// Open jobs or new website messages, for the number in the menu. Checked every minute and after any change.
+const useInboxCount = (on) => useOpenCount(on, "inbox");
+function useOpenCount(on, what) {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!on) return undefined;
     let live = true;
-    const load = () => api.get("/admin/api/dealer/inbox/count").then((d) => live && setN(d.open || 0)).catch(() => {});
+    const load = () => api.get(`/admin/api/dealer/${what}/count`).then((d) => live && setN(d.open || 0)).catch(() => {});
     load();
     const t = setInterval(load, 60000);
-    window.addEventListener("inbox-changed", load);
-    return () => { live = false; clearInterval(t); window.removeEventListener("inbox-changed", load); };
-  }, [on]);
+    window.addEventListener(`${what}-changed`, load);
+    return () => { live = false; clearInterval(t); window.removeEventListener(`${what}-changed`, load); };
+  }, [on, what]);
   return n;
 }
 
 // ACE's admin has its own frame (AceShell); what goes in it is decided here, as for the Sidebar.
 function AceFrame({ active, side, quarter, periods, period, version, me, ...rest }) {
   const inboxCount = useInboxCount(side === "dealer" && allowed(me, "inbox"));
+  const jobCount = useOpenCount(side === "dealer" && allowed(me, "jobs"), "jobs");
   const isAdmin = me.role === "admin";
   const nav = SIDES[side].pages.filter((p) => !p.hidden && allowed(me, p.id)).map((p) => ({
     id: p.id, icon: p.icon, label: p.id === "approvals" && !isAdmin ? "My requests" : p.label,
     ...(p.id === "inbox" ? { count: inboxCount, countLabel: `${inboxCount} new` } : {}),
+    ...(p.id === "jobs" ? { count: jobCount, countLabel: `${jobCount} open` } : {}),
     ...(p.id === "approvals" ? { count: me.pending_requests, countLabel: `${me.pending_requests} waiting` } : {}),
   }));
   return (
@@ -455,15 +467,17 @@ function Dashboard() {
   const expenseId = page.startsWith("expense/") ? Number(page.slice(8)) : null;
   // Old /admin/flag/<id> links: a flag lives on its expense's page now.
   const flagId = page.startsWith("flag/") ? Number(page.slice(5)) : null;
+  const customerId = CUSTOMER.test(page) && me.site?.business === "ace" && allowed(me, "customers") ? page.slice(9) : null;
   // A user who opens an admin page (an old link, a typed address) lands on Home instead.
-  const shown = carId || expenseId || flagId || allowed(me, page) ? page : DEFAULT_PAGE;
-  const Current = carId || expenseId || flagId ? null : [...ACCOUNTS_PAGES, ...DEALER_PAGES, ...TOP_PAGES].find((p) => p.id === shown).Component;
-  const navPage = carId ? "stock" : expenseId || flagId ? "expenses" : shown;
+  const shown = carId || expenseId || flagId || customerId || (allowed(me, page) && !CUSTOMER.test(page)) ? page : DEFAULT_PAGE;
+  const Current = carId || expenseId || flagId || customerId ? null : [...ACCOUNTS_PAGES, ...DEALER_PAGES, ...TOP_PAGES].find((p) => p.id === shown).Component;
+  const navPage = carId ? "stock" : customerId ? "customers" : expenseId || flagId ? "expenses" : shown;
   const body = (
     <>
       <StaleBanner />
       <main className="main">
         {carId ? <CarPage key={page} carId={carId} />
+          : customerId ? <CustomerPage key={page} customerId={customerId} />
           : expenseId ? <ExpensePage key={page} expenseId={expenseId} />
             : flagId ? <ExpensePage key={page} expenseId={flagId} /> : <Current key={shown} />}
       </main>

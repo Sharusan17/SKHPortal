@@ -240,13 +240,14 @@ function ExpenseTable({ lines, meta, cars, empty }) {
   );
 }
 
-function AddExpense({ meta, cars, onDone, onCancel }) {
+// `initial` fills the form in (a job's cost); onDone gets the new expense's id.
+export function AddExpense({ meta, cars, onDone, onCancel, initial }) {
   const { site } = useApp();
   const toast = useToast();
   const [run, busy] = useAction();
   const [f, setF] = useState({
     date: today(), description: "", amount: "", expense_type: meta.expense_types[0].name,
-    paid_by: "Cash", vat: "", car_id: "", notes: "", refund: false,
+    paid_by: "Cash", vat: "", car_id: "", notes: "", refund: false, ...initial,
   });
   const [files, setFiles] = useState([]);
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v?.target ? v.target.value : v }));
@@ -268,7 +269,7 @@ function AddExpense({ meta, cars, onDone, onCancel }) {
       files.forEach((file) => fd.append("files", file));
       await run(() => api.post(`/admin/api/transactions/${res.id}/receipts`, fd));
     }
-    onDone();
+    onDone(res.id);
   };
 
   const title = "Add an expense not paid from Tide";

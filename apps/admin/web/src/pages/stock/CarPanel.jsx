@@ -13,6 +13,7 @@ import Valuation from "../../components/Valuation.jsx";
 import { confirmPaid, detailRows, Flags, HistoryCheck, LookupCost, VehicleDetails } from "../../components/VehicleData.jsx";
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
+import CarOverview, { CarPrice, ReservedBar } from "../dealer/CarOverview.jsx";
 
 const TABS = [
   { id: "purchase", label: "Purchase" },
@@ -23,6 +24,7 @@ const TABS = [
   { id: "documents", label: "Documents" },
   { id: "sale", label: "Sale" },
 ];
+const OVERVIEW = { id: "overview", label: "Overview" }; // ACE's car page opens on it
 const DOC_KINDS = ["Purchase invoice", "Auction bill", "Repair receipt", "Other"];
 const FEE_VAT_HINT = "No VAT on the fee (auctioneers' scheme): it counts towards the margin. "
   + "VAT shown: it's reclaimed in Box 4.";
@@ -67,10 +69,13 @@ const STAGE_TONE = { completed: "green", sold: "blue" };
 
 // Side drawer for one car (full width on a phone). Each section saves its own fields.
 export default function CarPanel({ car, onClose, page = false }) {
-  const { meta, refresh, isAdmin } = useApp();
+  const { meta, refresh, isAdmin, site, version } = useApp();
   const today = meta.today || todayIso();
+  const ace = page && site?.business === "ace";
+  const firstTab = ace ? "overview" : "purchase";
+  const extra = useLoad(() => (ace ? api.get(`/admin/api/dealer/cars/${car.id}`) : Promise.resolve(null)), [car.id, version, ace]);
   const schemes = meta.car_schemes;
-  const [tab, setTab] = useState("purchase");
+  const [tab, setTab] = useState(firstTab);
   const [form, setForm] = useState(() => formFrom(car));
   const [stageTo, setStageTo] = useState(car.status || "bought");
   const [save, saving] = useAction();
@@ -79,7 +84,7 @@ export default function CarPanel({ car, onClose, page = false }) {
   useEffect(() => {
     setForm(formFrom(car));
     setStageTo(car.status || "bought");
-    setTab("purchase");
+    setTab(firstTab);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [car.id]);
 
@@ -117,6 +122,8 @@ export default function CarPanel({ car, onClose, page = false }) {
   const sections = (
     <>
 
+        {ace && <ReservedBar extra={extra.data} onChanged={extra.reload} />}
+
         {!car.sale_date && (
           <div className="row" style={{ gap: 8 }}>
             <div style={{ width: 200, maxWidth: "100%" }}>
@@ -129,7 +136,11 @@ export default function CarPanel({ car, onClose, page = false }) {
           </div>
         )}
 
-        <Tabs tabs={TABS} value={tab} onChange={setTab} />
+        <Tabs tabs={ace ? [OVERVIEW, ...TABS] : TABS} value={tab} onChange={setTab} />
+
+        {ace && tab === "overview" && (
+          <CarOverview car={car} load={extra} money={<CarSummary car={car} form={form} />} onTab={setTab} />
+        )}
 
         {tab === "purchase" && (
           <Card>
@@ -240,21 +251,24 @@ export default function CarPanel({ car, onClose, page = false }) {
               <Badge tone={stageTone}>{car.stage_label}</Badge>
               {car.on_website && <Badge tone="green">Live on website</Badge>}
               {!car.sale_date && !car.bill_paid && <Badge tone="orange">Bill unpaid</Badge>}
+              {ace && extra.data?.reservation && <Badge tone="orange">Reserved</Badge>}
             </div>
           </div>
           </div>
+          {ace && <CarPrice car={car} extra={extra.data} />}
           {!car.invoice && (
             <div className="page-actions">
               <Button variant="danger" icon={Trash2} busy={saving} onClick={deleteCar}>Delete car</Button>
             </div>
           )}
         </div>
-        <div className="car-page">
+        <div className={`car-page ${tab === "overview" ? "is-overview" : ""}`}>
           <div className="stack" style={{ minWidth: 0 }}>{sections}</div>
-          <CarSummary car={car} form={form} />
+          {tab !== "overview" && <CarSummary car={car} form={form} />}
         </div>
         <style>{`
           .car-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+          .car-page.is-overview { grid-template-columns: minmax(0, 1fr); }
           @media (max-width: 1000px) { .car-page { grid-template-columns: minmax(0, 1fr); } }
           .car-hero { padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; cursor: pointer;
             width: 168px; aspect-ratio: 4 / 3; flex: none; background: var(--panel-2); }
