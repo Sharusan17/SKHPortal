@@ -11,7 +11,8 @@ const BLANK = { name: "", company_no: "", vat_no: "", address: "", phone: "", em
   sort_code: "", account_no: "", prefix: "", style: "workshop", colour: "#042433", confirm: false };
 const COLOURS = ["#042433", "#1F4E79", "#0F766E", "#15803D", "#B3261E", "#C2410C", "#7C2D12", "#111827"];
 
-export default function BusinessProfiles() {
+// addOnTop: the Add button sits in the box's heading (ACE's Business page).
+export default function BusinessProfiles({ addOnTop = false }) {
   const { version, meta } = useApp();
   const load = useLoad(() => api.get("/admin/api/business-profiles"), [version]);
   const [editing, setEditing] = useState(null); // { start, id } while adding or changing one
@@ -29,7 +30,8 @@ export default function BusinessProfiles() {
   };
 
   return (
-    <Card title="Businesses and templates" icon={Building2} className="tone-sand">
+    <Card title="Businesses and templates" icon={Building2} className="tone-sand"
+      actions={addOnTop && !editing && <Button size="sm" icon={Plus} onClick={() => setEditing({ start: BLANK, id: null })}>Add another business</Button>}>
       <style>{BP_CSS}</style>
       <div className="stack">
         <p className="muted small">
@@ -68,7 +70,7 @@ export default function BusinessProfiles() {
             </div>
           ))}
         </div>
-        {!editing && (
+        {!addOnTop && !editing && (
           <div className="row">
             <Button icon={Plus} onClick={() => setEditing({ start: BLANK, id: null })}>Add another business</Button>
           </div>

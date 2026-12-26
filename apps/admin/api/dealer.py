@@ -331,6 +331,7 @@ def _delivery_row(car: dict, d, invoices: dict, today: date) -> dict:
     full = invoices.get(inv["id"]) if inv else None
     return {
         "car_id": car["id"], "reg": car["reg"] or "", "make_model": car["make_model"] or "",
+        "photo_id": car.get("photo_id"),
         "buyer_name": (full["buyer_name"] if full else None) or car.get("buyer_name") or None,
         "buyer_phone": (full["buyer_phone"] if full else None) or None,
         "sale_date": core.iso(car["sale_date"]), "sale_price": _fmt(car["sale_price"]),

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Calculator, Check, Loader2, Plus, Trash2 } from "lucide-react";
+import { Calculator, Car, Check, Loader2, Plus, Trash2, X } from "lucide-react";
 import { api } from "../../api.js";
 import {
   Alert, Button, Empty, Field, MoneyInput, Segmented, useLoad, useToast,
 } from "../../components/ui.jsx";
 import { money, plural } from "../../format.js";
 import { navigate } from "../../router.js";
+import { useApp } from "../../context.js";
 import { BuyingCheck } from "../../components/VehicleData.jsx";
+import "../../ace/buy.css";
 
 const COST_FIELDS = [
   ["fees", "Auction or buyer fee"],
@@ -89,9 +91,33 @@ function Gauge({ profit }) {
   );
 }
 
+// ACE: a big half-circle with the profit inside it.
+function AceGauge({ profit, pct }) {
+  const f = Math.max(0, Math.min(1, profit / 2000));
+  const a = Math.PI * (1 - f);
+  const x = 50 + 42 * Math.cos(a);
+  const y = 52 - 42 * Math.sin(a);
+  const color = profit >= 0 ? "var(--good)" : "var(--bad)";
+  return (
+    <div className="ace-buy-gauge">
+      <svg viewBox="0 0 100 56" aria-hidden="true">
+        <path d="M8 52 A42 42 0 0 1 92 52" fill="none" stroke="var(--track)" strokeWidth="9" strokeLinecap="round" />
+        {f > 0 && (
+          <path d={`M8 52 A42 42 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`} fill="none" stroke={color}
+            strokeWidth="9" strokeLinecap="round" />
+        )}
+      </svg>
+      <b style={{ color }}>{money(profit)}</b>
+      <span className="ace-buy-hint">Profit, {pct.toFixed(1)}% of the sale price</span>
+    </div>
+  );
+}
+
 export default function BuyPage() {
   const load = useLoad(() => api.get("/admin/api/dealer/buy"), []);
   const toast = useToast();
+  const { site } = useApp();
+  const ace = site?.business === "ace";
 
   const [items, setItems] = useState(null);
   const [tab, setTab] = useState("active");
@@ -216,6 +242,195 @@ export default function BuyPage() {
   };
 
   const saveText = { saving: "Saving…", saved: "Saved", error: "Not saved" }[save] || "";
+
+  if (ace) {
+    return (
+      <div className="ace-buy">
+        <header className="ace-buy-head">
+          <div>
+            <h1>Cars to Buy</h1>
+            <p className="muted small">Cars you are looking at. Pick one to see what it would make after everything.</p>
+          </div>
+          <div className="ace-buy-head-actions">
+            <span className="ace-buy-save" role="status" aria-live="polite">{saveText}</span>
+            <Button variant="primary" icon={Plus} busy={adding} onClick={addCar}>Add a car to the list</Button>
+          </div>
+        </header>
+
+        {items.length === 0 ? (
+          <div className="card ace-buy-empty">
+            <Empty icon={Calculator} title="No cars on your list yet">
+              Add the first car you are looking at. Type in the asking price and the costs to see what it would make.
+            </Empty>
+            <Button variant="primary" icon={Plus} busy={adding} onClick={addCar}>Add the first car</Button>
+          </div>
+        ) : (
+          <div className="ace-buy-body">
+            <section className="card ace-buy-list" aria-label="Cars on your list">
+              <div className="ace-buy-list-head">
+                <h2>Cars on your list</h2>
+                <Segmented ariaLabel="Show cars"
+                  options={TABS.map((t) => ({ value: t.value, label: `${t.label} (${counts[t.value]})` }))}
+                  value={tab} onChange={pickTab} />
+              </div>
+
+              {shown.length === 0 ? (
+                <div className="ace-buy-none">
+                  {tab === "active" ? "No cars to look at right now. Add one to the list." :
+                    tab === "bought" ? "Cars you mark as bought show here." : "Cars you remove show here."}
+                </div>
+              ) : (
+                <ul className="ace-buy-rows">
+                  {shown.map((i) => {
+                    const r = figures(i, target);
+                    const extra = [i.mileage ? `${Number(i.mileage).toLocaleString("en-GB")} miles` : "", i.source || ""]
+                      .filter(Boolean).join(" · ");
+                    return (
+                      <li key={i.id}>
+                        <button type="button" className="ace-buy-row" aria-pressed={current?.id === i.id}
+                          onClick={() => { setSelId(i.id); setConfirming(false); }}>
+                          <span className="ace-buy-pic" aria-hidden="true"><Car size={28} /></span>
+                          <span className="ace-buy-row-main">
+                            <b>{i.title || "Untitled car"}</b>
+                            <span className="ace-buy-meta">{i.reg || "No reg yet"} · {STATUS_LABEL[i.status] || i.status}</span>
+                            <span className="ace-buy-meta">
+                              Asking {money(num(i.buy))} · {i.scheme === "Standard" ? "Standard VAT" : "Margin"}{extra ? ` · ${extra}` : " · No mileage or source yet"}
+                            </span>
+                            <span className={`ace-buy-profit ${r.profit >= 0 ? "is-good" : "is-bad"}`}>
+                              {money(r.profit)} profit
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              <div className="ace-buy-list-foot">
+                <Button icon={Plus} busy={adding} onClick={addCar}>Add a car to the list</Button>
+              </div>
+            </section>
+
+            {current && f && (
+              <section className="card ace-buy-calc" aria-label="Deal calculator">
+                <div className="ace-buy-calc-head">
+                  <h2>Deal calculator</h2>
+                  <span className={`ace-buy-badge ace-buy-badge-${current.status}`}>{STATUS_LABEL[current.status]}</span>
+                </div>
+
+                <div className="ace-buy-calc-cols">
+                  <div className="ace-buy-fields">
+                    <Field label="Car" className="ace-buy-full">
+                      <input ref={titleRef} className="input" value={current.title ?? ""}
+                        placeholder="Make, model and trim"
+                        onChange={(e) => edit({ title: e.target.value })} />
+                    </Field>
+                    <Field label="Reg">
+                      <input className="input" value={current.reg ?? ""} onChange={(e) => edit({ reg: e.target.value })} />
+                    </Field>
+                    <Field label="Mileage">
+                      <input className="input" inputMode="numeric" value={current.mileage ?? ""}
+                        onChange={(e) => edit({ mileage: e.target.value.replace(/[^0-9]/g, "") })} />
+                    </Field>
+                    <div className="ace-buy-full">
+                      <BuyingCheck key={current.id} reg={current.reg} mileage={current.mileage} target={target}
+                        mostToPay={(sale) => figures({ ...current, sale }, target).maxBuy}
+                        onUse={({ sale, title }) => edit({ sale, ...(!current.title && title ? { title } : {}) })} />
+                    </div>
+                    <Field label="Link" className="ace-buy-full">
+                      <input className="input" type="url" inputMode="url" value={current.link ?? ""}
+                        placeholder="https://"
+                        onChange={(e) => edit({ link: e.target.value })} />
+                    </Field>
+                    <Field label="Where you found it" className="ace-buy-full">
+                      <input className="input" value={current.source ?? ""}
+                        onChange={(e) => edit({ source: e.target.value })} />
+                    </Field>
+                    <h3 className="ace-buy-full">Price</h3>
+                    <Field label="Buy price">
+                      <MoneyInput value={current.buy ?? ""} onChange={(v) => edit({ buy: v })} />
+                    </Field>
+                    <Field label="Expected sale price">
+                      <MoneyInput value={current.sale ?? ""} onChange={(v) => edit({ sale: v })} />
+                    </Field>
+                    <h3 className="ace-buy-full">Costs</h3>
+                    {COST_FIELDS.map(([k, label]) => (
+                      <Field key={k} label={label}>
+                        <MoneyInput value={current[k] ?? ""} onChange={(v) => edit({ [k]: v })} />
+                      </Field>
+                    ))}
+                    <div className="ace-buy-full">
+                      <span className="ace-buy-label">VAT scheme</span>
+                      <Segmented ariaLabel="VAT scheme" options={SCHEME_OPTIONS} value={current.scheme || "Margin"}
+                        onChange={(v) => edit({ scheme: v })} />
+                      <div className="ace-buy-hint">
+                        Margin: VAT is charged only on the profit. Standard: VAT is charged on the full sale price.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="ace-buy-result">
+                    <AceGauge profit={f.profit} pct={f.pct} />
+
+                    <div className="ace-buy-lines">
+                      <div><span>Sale price</span><span>{money(f.sale)}</span></div>
+                      <div><span>Buy price</span><span className="is-bad">-{money(f.buy)}</span></div>
+                      <div>
+                        <span>Costs, {plural(f.itemsCount, "item")}</span><span className="is-bad">-{money(f.costs)}</span>
+                      </div>
+                      <div>
+                        <span>{current.scheme === "Standard" ? "VAT on sale, less VAT on purchase" : "VAT on the margin"}</span>
+                        {f.vat < 0
+                          ? <span className="is-good">+{money(-f.vat)}</span>
+                          : <span className="is-bad">-{money(f.vat)}</span>}
+                      </div>
+                      <div className="ace-buy-total">
+                        <b>Profit</b>
+                        <b className={f.profit >= 0 ? "is-good" : "is-bad"}>{money(f.profit)}</b>
+                      </div>
+                    </div>
+
+                    <div className="ace-buy-bid">
+                      <div>
+                        <span className="ace-buy-hint">Most to pay for a profit of</span>
+                        <MoneyInput value={String(target)} aria-label="Target profit"
+                          onChange={(v) => {
+                            const n = num(v);
+                            setTargetState(n);
+                            writeTarget(n);
+                          }} />
+                      </div>
+                      <div className="ace-buy-bid-right">
+                        <span className="ace-buy-hint">Highest bid</span>
+                        <b>{money(f.maxBuy)}</b>
+                      </div>
+                    </div>
+
+                    <div className="ace-buy-actions">
+                      <Button size="sm" variant="danger" icon={X} onClick={() => setConfirming(true)}>Remove</Button>
+                      <Button size="sm" icon={Check} onClick={() => setStatus("offered")}>Mark as offered</Button>
+                      <Button variant="primary" icon={Check} onClick={markBought}>Mark as bought</Button>
+                    </div>
+
+                    {confirming && (
+                      <div className="ace-buy-confirm" role="alert">
+                        <p>Remove {current.title || "this car"} from your list? It moves to Dropped, where you can still see it.</p>
+                        <div>
+                          <Button variant="danger" onClick={removeCar}>Yes, remove it</Button>
+                          <Button onClick={() => setConfirming(false)}>Keep it</Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="dk-buy">

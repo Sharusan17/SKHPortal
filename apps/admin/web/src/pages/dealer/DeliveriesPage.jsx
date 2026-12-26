@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Car, Truck } from "lucide-react";
 import { Alert, Badge, Empty, StatCard, useLoad, useToast } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
 import { money, shortDate, todayIso } from "../../format.js";
+import { photoUrl } from "../stock/CarPhotos.jsx";
+import "../../ace/deliveries.css";
 
 const GREEN = "#15803D";
 const DELIVERIES_URL = "/admin/api/dealer/deliveries";
@@ -74,13 +76,14 @@ export default function DeliveriesPage() {
 
   const ready = data !== undefined;
   const lateCount = cars.filter(isLate).length;
+  const ace = site?.business === "ace";
 
   return (
     <>
       <Header lateCount={lateCount} loaded={ready} />
 
       {!ready && loading && <p className="muted">Loading deliveries...</p>}
-      {site?.business === "ace" && cars.length > 0 && <Figures open={cars.filter((c) => c.step < steps.length - 1)} late={lateCount} />}
+      {ace && cars.length > 0 && <Figures open={cars.filter((c) => c.step < steps.length - 1)} late={lateCount} />}
 
       {ready && cars.length === 0 && (
         <div className="card dk-del-empty">
@@ -90,7 +93,11 @@ export default function DeliveriesPage() {
         </div>
       )}
 
-      {ready && cars.length > 0 && (
+      {ready && cars.length > 0 && ace && (
+        <AceBoard steps={steps} cars={cars} onMove={moveTo} onDate={setHandover} />
+      )}
+
+      {ready && cars.length > 0 && !ace && (
         <div className="dk-del-scroll">
           <div className="dk-del-board">
             {steps.map((name, i) => {
@@ -131,7 +138,7 @@ function Figures({ open, late }) {
     <div className="grid-3 figs" style={{ marginBottom: 18 }}>
       <StatCard mood="count" label="To hand over" sub={open.length === 1 ? "car" : "cars"} value={open.length} />
       <StatCard mood={late ? "bad" : "good"} label="On time" sub={late ? `${late} past the date` : "None late"} value={`${open.length - late} of ${open.length}`} />
-      <StatCard label="Next handover" sub={next ? next.reg : "No date set"} value={next ? shortDate(next.handover_date.slice(0, 10)) : "None"} />
+      <StatCard label="Next handover" sub={next ? `${next.buyer_name || "No buyer named"} · ${next.reg}` : "No date set"} value={next ? shortDate(next.handover_date.slice(0, 10)) : "None"} />
     </div>
   );
 }
@@ -218,6 +225,121 @@ function DeliveryCard({ car, steps, onBack, onNext, onDate }) {
           <span className="dk-del-done">Handed over</span>
         )}
       </div>
+    </article>
+  );
+}
+
+// ACE's board: six step columns, each car as a photo card with its actions.
+function AceBoard({ steps, cars, onMove, onDate }) {
+  return (
+    <div className="ace-del-scroll">
+      <div className="ace-del-board">
+        {steps.map((name, i) => {
+          const list = cars.filter((c) => c.step === i).sort(byHandover);
+          return (
+            <section className="ace-del-col" key={name}>
+              <header className="ace-del-head">
+                <h3>{name}</h3>
+                <b className="ace-del-count">{list.length}</b>
+              </header>
+              {list.length === 0 && <p className="ace-del-none">Nothing here</p>}
+              {list.map((car) => (
+                <AceCar
+                  key={car.car_id}
+                  car={car}
+                  steps={steps}
+                  onBack={() => onMove(car, car.step - 1)}
+                  onNext={() => onMove(car, car.step + 1)}
+                  onDate={(v) => onDate(car, v)}
+                />
+              ))}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// The photo, or a quiet box with a car icon when the car has no photo (or it fails to load).
+function CarPic({ car }) {
+  const [failed, setFailed] = useState(false);
+  if (!car.photo_id || failed) {
+    return <div className="ace-del-pic is-empty" aria-hidden="true"><Car size={28} /></div>;
+  }
+  return <img className="ace-del-pic" src={photoUrl(car.photo_id)} alt="" loading="lazy" onError={() => setFailed(true)} />;
+}
+
+function AceCar({ car, steps, onBack, onNext, onDate }) {
+  const step = car.step;
+  const late = isLate(car);
+  const pct = ringPct(step);
+  const owed = Number(car.owed || 0);
+  const handover = (car.handover_date || "").slice(0, 10);
+
+  return (
+    <article className={`ace-del-car${late ? " is-late" : ""}`}>
+      <CarPic car={car} />
+
+      <div className="ace-del-top">
+        <a className="ace-del-plate" href={`/admin/car/${car.car_id}`}>{car.reg}</a>
+        {step > 0 && (
+          <button
+            type="button"
+            className="ace-del-back"
+            onClick={onBack}
+            aria-label={`Move back to ${steps[step - 1]}`}
+            title={`Move back to ${steps[step - 1]}`}
+          >
+            <ArrowLeft size={16} />
+          </button>
+        )}
+      </div>
+
+      <h4 className="ace-del-name">{car.make_model}</h4>
+      <p className="ace-del-who">
+        {car.buyer_name || "No buyer named"}
+        {late && <span className="ace-del-late"> · Late</span>}
+      </p>
+
+      <div
+        className="ace-del-bar"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-label={`${pct}% through the steps${late ? ", late" : ""}`}
+      >
+        <i style={{ width: `${pct}%` }} />
+      </div>
+
+      <small className="ace-del-pct">{pct}%</small>
+
+      <label className="ace-del-field">
+        <span>Handover</span>
+        <input
+          type="date"
+          className="ace-del-date"
+          value={handover}
+          onChange={(e) => onDate(e.target.value)}
+          aria-label={`Handover date for ${car.reg}`}
+        />
+      </label>
+
+      <div className="ace-del-money">
+        <span>Paid {money(car.paid || 0)}</span>
+        <a href="/admin/invoices" className={`ace-del-owed${owed > 0 ? " is-owed" : ""}`}>
+          Owed {money(car.owed || 0)}
+        </a>
+      </div>
+
+      {step < LAST_STEP ? (
+        <button type="button" className="ace-del-next" onClick={onNext}>
+          {steps[step + 1]} <ArrowRight size={16} />
+        </button>
+      ) : (
+        <span className="ace-del-done">Handed over</span>
+      )}
     </article>
   );
 }
