@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowDown, ArrowRight, ArrowUp, CheckCircle2, ChevronDown, HandCoins, Landmark, PiggyBank, Plus, Scale, Trash2,
-  UserPlus, Users, X,
+  ArrowDown, ArrowRight, ArrowUp, CheckCircle2, ChevronDown, HandCoins, Landmark, PiggyBank, Plus, Scale,
+  SlidersHorizontal, Trash2, UserPlus, Users, X,
 } from "lucide-react";
 import { Alert, Badge, Button, Empty, MoneyInput, Segmented, useAction, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
 import { money, plural, shortDate } from "../../format.js";
+import "../../ace/investments.css";
 
 const n = (v) => Number(v) || 0;
 const pct = (f) => `${Math.round(f * 100)}%`;
@@ -16,7 +17,11 @@ const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).jo
 // A split is { "<director id>": share }, the shares adding up to 1.
 const shareOf = (row, id) => n(row.shares?.[String(id)]);
 const COLOURS = ["var(--ace-navy)", "#7FA2F0", "#E8A33D", "#3FA27A", "#C2566B", "#8C6CD6", "#4BB3C4", "#A0785A"];
-const colour = (i) => COLOURS[i % COLOURS.length];
+// --inv-N is only set in the ACE look (ace/investments.css); everyone else gets COLOURS.
+const colour = (i) => `var(--inv-${i % COLOURS.length}, ${COLOURS[i % COLOURS.length]})`;
+const useAce = () => useApp().site?.business === "ace";
+// ACE shows gains in green and costs in red on the investor cards.
+const sign = (v) => (pence(v) > 0 ? "ace-inv-up" : pence(v) < 0 ? "ace-inv-down" : "");
 const firstName = (name) => String(name || "").split(/\s+/)[0];
 
 // An equal split, to four places, the first director taking the odd 0.0001.
@@ -85,6 +90,7 @@ function Investments({ data, setData, reload }) {
   const cap = data.capital || [];
   const left = data.left || [];
   const [run, busy] = useAction();
+  const ace = useAce();
   const ns = data.not_split || {};
 
   // Show the new split at once, then save; the totals come back with the reload.
@@ -123,10 +129,10 @@ function Investments({ data, setData, reload }) {
             <strong className="dk-inv-big num">{money(left[i])}</strong>
             <div className="dk-inv-rows">
               <div><span>Capital put in</span><b className="num">{money(cap[i]?.total || 0)}</b></div>
-              <div><span>Profit from sold cars</span><b className="num">{plus(t.profit)}</b></div>
-              <div><span>Share of business expenses</span><b className="num">{less(t.expenses)}</b></div>
-              <div><span>Still in unsold cars</span><b className="num">{less(t.in_cars)}</b></div>
-              <div className="is-strong"><span>Made so far</span><b className="num">{money(t.made)}</b></div>
+              <div><span>Profit from sold cars</span><b className={`num ${sign(t.profit)}`}>{plus(t.profit)}</b></div>
+              <div><span>Share of business expenses</span><b className={`num ${sign(-n(t.expenses))}`}>{less(t.expenses)}</b></div>
+              <div><span>Still in unsold cars</span><b className={`num ${sign(-n(t.in_cars))}`}>{less(t.in_cars)}</b></div>
+              <div className="is-strong"><span>Made so far</span><b className={`num ${sign(t.made)}`}>{money(t.made)}</b></div>
             </div>
             <span className="dk-inv-see">{who === i ? "Hide" : "See"} everything for {firstName(people[i]?.name)} <ChevronDown size={15} /></span>
           </button>
@@ -155,12 +161,18 @@ function Investments({ data, setData, reload }) {
         </Alert>
       )}
 
-      <Segmented ariaLabel="Show" value={tab} onChange={setTab}
-        options={[{ value: "cars", label: `Cars (${data.cars.length})` }, { value: "expenses", label: "Business expenses" }]} />
+      {/* ACE shows both lists, one under the other. */}
+      {!ace && (
+        <Segmented ariaLabel="Show" value={tab} onChange={setTab}
+          options={[{ value: "cars", label: `Cars (${data.cars.length})` }, { value: "expenses", label: "Business expenses" }]} />
+      )}
 
-      {tab === "cars"
-        ? <Cars cars={data.cars} people={people} busy={busy} onSplit={(id, s, f) => save("car", id, s, f)} />
-        : <Expenses rows={data.expenses} label={data.period} people={people} busy={busy} onSplit={(id, s) => save("expense", id, s)} />}
+      {(ace || tab === "cars") && (
+        <Cars cars={data.cars} people={people} busy={busy} onSplit={(id, s, f) => save("car", id, s, f)} />
+      )}
+      {(ace || tab === "expenses") && (
+        <Expenses rows={data.expenses} label={data.period} people={people} busy={busy} onSplit={(id, s) => save("expense", id, s)} />
+      )}
     </div>
   );
 }
@@ -178,11 +190,19 @@ function Header() {
   );
 }
 
-function SplitBar({ row, people }) {
+// Below this share a name doesn't fit inside the bar, so the line of text under it stays.
+const NAME_FITS = 0.4;
+const allFit = (row, people) => people.every((p) => { const v = shareOf(row, p.id); return !(v > 0) || v >= NAME_FITS; });
+
+function SplitBar({ row, people, names = false }) {
   const parts = people.map((p, i) => ({ p, i, v: shareOf(row, p.id) })).filter((x) => x.v > 0);
   return (
     <div className="dk-inv-bar" role="img" aria-label={parts.map((x) => `${x.p.name} ${pct(x.v)}`).join(", ")}>
-      {parts.map((x) => <i key={x.p.id} style={{ width: `${x.v * 100}%`, background: colour(x.i) }} />)}
+      {parts.map((x) => (
+        <i key={x.p.id} className={`is-c${x.i % COLOURS.length}`} style={{ width: `${x.v * 100}%`, background: colour(x.i) }}>
+          {names && x.v >= NAME_FITS && <span title={x.p.name}><em>{firstName(x.p.name)}</em> {pct(x.v)}</span>}
+        </i>
+      ))}
     </div>
   );
 }
@@ -580,11 +600,13 @@ function WhoCar({ car, share }) {
 // ---------------------------------------------------------------- cars
 
 function Cars({ cars, people, busy, onSplit }) {
+  const ace = useAce();
   const [show, setShow] = useState("stock");
   const [open, setOpen] = useState(null);
   const shown = useMemo(() => cars.filter((c) => show === "all" || (show === "sold" ? c.sold : !c.sold)), [cars, show]);
   return (
     <section className="panel">
+      {ace && <h3 className="ace-inv-h">Cars ({cars.length})</h3>}
       <div className="dk-inv-ph">
         <span className="muted small">Click a car to see everything on it and change the split.</span>
         <Segmented ariaLabel="Which cars" value={show} onChange={setShow}
@@ -592,16 +614,19 @@ function Cars({ cars, people, busy, onSplit }) {
       </div>
       {shown.length ? shown.map((c) => {
         const isOpen = open === c.car_id;
+        const toggle = () => setOpen(isOpen ? null : c.car_id);
         return (
           <div key={c.car_id} className={`dk-inv-car ${isOpen ? "is-open" : ""}`}>
-            <button type="button" className="dk-inv-car-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : c.car_id)}>
+            <button type="button" className="dk-inv-car-row" aria-expanded={isOpen} onClick={toggle}>
               <span className="dk-inv-car-name">
                 <span className="plate">{c.reg || "No reg"}</span>
                 <span className="muted small">{c.make_model}{c.sold ? ` · sold ${shortDate(c.sale_date)}` : ""}</span>
               </span>
               <span className="dk-inv-car-split">
-                <SplitBar row={c} people={people} />
-                <span className="small">{c.split_set ? <SplitText row={c} people={people} /> : <Badge tone="orange">Not split</Badge>}</span>
+                {(!ace || c.split_set) && <SplitBar row={c} people={people} names={ace} />}
+                {!(ace && c.split_set && allFit(c, people)) && (
+                  <span className="small">{c.split_set ? <SplitText row={c} people={people} /> : <Badge tone="orange">Not split</Badge>}</span>
+                )}
               </span>
               <span className="dk-inv-car-fig">
                 <span className="muted small">{c.sold ? "Profit" : "Put in"}</span>
@@ -609,6 +634,10 @@ function Cars({ cars, people, busy, onSplit }) {
               </span>
               <ChevronDown size={18} className="dk-inv-chev" />
             </button>
+            {ace && (
+              <Button size="sm" className="ace-inv-change" icon={SlidersHorizontal} aria-expanded={isOpen}
+                aria-label={`Change split, ${c.reg || c.make_model || "car"}`} onClick={toggle}>Change split</Button>
+            )}
             {isOpen && <CarDetail car={c} people={people} busy={busy} onSplit={(s, f) => onSplit(c.car_id, s, f)} />}
           </div>
         );
@@ -678,10 +707,12 @@ function CarDetail({ car, people, busy, onSplit }) {
 // ---------------------------------------------------------------- business expenses
 
 function Expenses({ rows, label, people, busy, onSplit }) {
+  const ace = useAce();
   const [custom, setCustom] = useState(null); // the expense whose custom split is open
   const total = rows.reduce((s, x) => s + n(x.cost), 0);
   return (
     <section className="panel">
+      {ace && <h3 className="ace-inv-h">Business expenses</h3>}
       <div className="dk-inv-ph">
         <span className="muted small">Expenses not linked to a car · {label} · {money(total)} after VAT back. Change the period at the top.</span>
       </div>
