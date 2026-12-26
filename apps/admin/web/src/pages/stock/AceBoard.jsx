@@ -42,7 +42,7 @@ function CarRow({ car, stat, onOpen }) {
         </span>
         <span className="ace-stk-sub">
           {sold ? car.invoice && `Invoice ${car.invoice.invoice_no}`
-            : `${car.days_in_stock ?? 0} days in stock · ${car.days_in_stage ?? 0} in stage`}
+            : <><span className={car.days_in_stock > 30 ? "is-long" : ""}>{`${car.days_in_stock ?? 0} days in stock`}</span>{` · ${car.days_in_stage ?? 0} in stage`}</>}
         </span>
         <span className="ace-stk-tags">
           {sold ? <SoldBadge car={car} /> : !car.bill_paid && <Badge tone="orange">Bill unpaid</Badge>}

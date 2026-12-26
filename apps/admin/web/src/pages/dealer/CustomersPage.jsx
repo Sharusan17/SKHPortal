@@ -152,10 +152,10 @@ export default function CustomersPage() {
   const [callForm, setCallForm] = useState(false); // ACE's add a call back form
   const detailRef = useRef(null);
 
-  // On phones the detail stacks under the list, so bring it into view when a customer is picked.
+  // On small screens the detail stacks under the list, so bring it into view when a customer is picked.
   const pick = (key) => {
     setPicked(key);
-    if (window.matchMedia("(max-width: 900px)").matches) {
+    if (window.matchMedia(`(max-width: ${ace ? 1100 : 900}px)`).matches) {
       detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };

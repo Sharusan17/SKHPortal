@@ -21,6 +21,7 @@
 :root[data-theme] .ace-stk-name { font-size: 15px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 :root[data-theme] .ace-stk-sub { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 :root[data-theme] .ace-stk-sub strong { font-weight: 600; color: var(--ink); }
+:root[data-theme] .ace-stk-sub .is-long { color: var(--warn); }
 :root[data-theme] .ace-stk-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; font-variant-numeric: tabular-nums; }
 :root[data-theme] .ace-stk-line b { font-size: 15px; font-weight: 700; }
 :root[data-theme] .ace-stk-line span { font-size: 13px; color: var(--muted); }

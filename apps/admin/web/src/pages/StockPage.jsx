@@ -77,9 +77,9 @@ export default function StockPage() {
           value={profit !== null ? money(profit) : <Spinner />} />
       </div>
 
-      {adding && <AddCar onClose={() => setAdding(false)} />}
-
       {ace && <AceStockBar cars={all} />}
+
+      {adding && <AddCar onClose={() => setAdding(false)} />}
 
       {view === "board" && ace && all.length > 0 ? (
         <>
