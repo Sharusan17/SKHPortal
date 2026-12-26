@@ -70,11 +70,11 @@ export default function JobsPage() {
                 <tbody>
                   {list.map((j) => (
                     <tr key={j.id}>
-                      <td><button type="button" className="ck-link" onClick={() => setOpen(j.id)}>{j.title}</button></td>
+                      <td><button type="button" className="ck-link" onClick={() => setOpen(j.id)}>{j.title}</button>{j.parts_note && <small className="ck-soon">{j.parts_note}</small>}</td>
                       <td data-l="Type"><Kind kind={j.kind} /></td>
                       <td data-l="Car"><a href={`/admin/car/${j.car_id}`}><b>{j.reg || "No reg"}</b> <span className="muted">{j.make_model}</span></a></td>
                       <td data-l="Stage"><Badge tone={STAGE_TONE[j.stage]}>{j.stage}</Badge></td>
-                      <td data-l="Status"><span>{j.status_label}{j.parts_note && <small className="ck-soon">{j.parts_note}</small>}</span></td>
+                      <td data-l="Status">{j.status_label}</td>
                       <td data-l="Who">{j.person || <span className="muted">Nobody yet</span>}</td>
                       <td data-l={show === "done" ? "Done" : "Due"} className={j.late ? "ck-late" : j.due_today ? "ck-soon" : ""}>
                         {j.status === "done" ? shortDate(j.done_at) : j.due_today ? "Today" : shortDate(j.due_on) || <span className="muted">No date</span>}</td>

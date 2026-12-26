@@ -377,7 +377,7 @@ export function JobDrawer({ jobId, statuses, kinds, onClose, onChanged }) {
             ))}
           </div>
         )}
-        <p className="small muted">{job.txn_id ? "This job is in your expenses." : "Costs and part prices are notes. They count in your profit once you add the real bill."}</p>
+        <p className="small muted">{job.txn_id ? "This job is in your expenses. Parts or costs added since aren't, so change the expense if the total has gone up." : "Costs and part prices are notes. They count in your profit once you add the real bill."}</p>
         <div className="ck-acts">
           <Button variant={done ? "secondary" : "primary"} icon={Check} busy={busy} onClick={() => act(() => api.patch(url, { status: done ? "todo" : "done" }))}>{done ? "Not done yet" : "Mark as done"}</Button>
           {job.txn_id ? <a className="btn btn-secondary" href={`/admin/expense/${job.txn_id}`}><Wallet size={16} /><span>Open expense</span></a>

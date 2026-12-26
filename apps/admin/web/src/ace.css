@@ -535,7 +535,8 @@ a.ck-text { color: var(--ink); }
 .ck-part { flex-wrap: wrap; }
 .ck-part .ck-text { flex: 1 1 150px; }
 :root[data-theme] .ck-part select.input { width: 118px; flex: none; min-height: 38px; padding: 4px 8px; }
-.ck-table small { display: block; min-width: 112px; font-size: 13px; }
+.ck-table td:has(small) { flex-wrap: wrap; }
+.ck-table small { display: block; flex-basis: 100%; text-align: left; font-size: 13px; }
 .ck-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ck-check { flex-wrap: wrap; }
 .ck-check .ck-text { flex: 1 1 150px; }
