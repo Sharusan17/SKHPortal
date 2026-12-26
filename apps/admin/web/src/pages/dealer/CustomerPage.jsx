@@ -211,10 +211,17 @@ function MessageForm({ how, person, onSaved }) {
     going.current = true;
     // Opened first, while the click still counts: browsers block a window opened later.
     if (wa) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text.trim())}`, "_blank", "noopener");
-    if (app) window.location.href = `mailto:${person.email}?subject=${encodeURIComponent(subject.trim())}&body=${encodeURIComponent(text.trim().replace(/\n/g, "\r\n"))}`;
     const res = await run(() => api.post(`/admin/api/dealer/people/${person.id}/messages`,
       { how: app ? "email_app" : how, body: text, ...(wa ? {} : { subject, once: once.current }) }));
     going.current = false;
+    // Kept first, then opened: a webmail opens in this tab and would stop it being saved.
+    if (res && app) {
+      const link = Object.assign(document.createElement("a"), {
+        href: `mailto:${person.email}?subject=${encodeURIComponent(subject.trim())}&body=${encodeURIComponent(text.trim().replace(/\n/g, "\r\n"))}` });
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }
     if (res) { once.current = crypto.randomUUID(); setSubject(""); setText(start); onSaved(); }
   };
   return (
