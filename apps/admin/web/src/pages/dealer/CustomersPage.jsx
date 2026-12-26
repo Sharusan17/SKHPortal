@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
-import { ArrowRight, FileText, Loader2, Phone, Plus, Search, Users } from "lucide-react";
+import { ArrowRight, Car, FileText, Loader2, Phone, Plus, Search, Users } from "lucide-react";
 import { api } from "../../api.js";
-import { Alert, Badge, Button, Empty, useAction, useLoad } from "../../components/ui.jsx";
+import { Alert, Badge, Button, Empty, PageHeader, useAction, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { money, shortDate, todayIso } from "../../format.js";
 import { navigate } from "../../router.js";
 import { AFT_CSS, CallBacksPanel } from "./CallBacks.jsx";
+import { photoUrl } from "../stock/CarPhotos.jsx";
+import "../../ace/customers.css";
 
 const AVATAR_COLOURS = ["#2F6FD0", "#14244F", "#15803D", "#B45309", "#7C3A0B", "#6D4AB0"];
 
@@ -147,6 +149,7 @@ export default function CustomersPage() {
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState(null);
   const [addCall, busy] = useAction();
+  const [callForm, setCallForm] = useState(false); // ACE's add a call back form
   const detailRef = useRef(null);
 
   // On phones the detail stacks under the list, so bring it into view when a customer is picked.
@@ -181,6 +184,182 @@ export default function CustomersPage() {
     refresh(); // the call backs list picks it up
     return { message: `Call back added for ${c.name}.` };
   });
+
+  if (ace) {
+    const openCallForm = () => {
+      setCallForm(true);
+      setTimeout(() => {
+        document.getElementById("call-backs")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        document.querySelector("#call-backs form input")?.focus({ preventScroll: true });
+      }, 0);
+    };
+    const callBacks = <CallBacksPanel showForm={callForm} setShowForm={setCallForm} />;
+    return (
+      <div className="ace-cust">
+        <style>{AFT_CSS}</style>
+        <PageHeader title="Customers" subtitle="Everyone you have sold to or spoken to, and who to ring back."
+          actions={<Button variant="primary" icon={Phone} onClick={openCallForm}>Add a call back</Button>} />
+        {load.error && (
+          <Alert tone="error" title="Could not load customers">
+            {load.error.message}{" "}
+            <Button size="sm" onClick={load.reload}>Try again</Button>
+          </Alert>
+        )}
+        {!load.data && !load.error && <div className="muted"><Loader2 size={18} className="spin" /> Loading customers</div>}
+        {load.data && customers.length === 0 && (
+          <section className="card">
+            <Empty icon={Users} title="No customers yet">
+              People appear here when they buy a car, ask about one on your website, or you add them as a lead.
+            </Empty>
+          </section>
+        )}
+        {selected && (
+          <div className="ace-cust-grid">
+            <section className="card ace-cust-list">
+              <header className="ace-cust-listhead">
+                <h2>Customers</h2>
+                <strong className="ace-cust-total num">{customers.length}</strong>
+              </header>
+              <label className="ace-cust-search">
+                <Search size={16} aria-hidden="true" />
+                <input type="search" placeholder="Name, phone, email or reg" value={q}
+                  onChange={(e) => setQ(e.target.value)} aria-label="Search customers" />
+              </label>
+              {shown.length === 0 ? (
+                <p className="muted ace-cust-none">No customers match &ldquo;{q.trim()}&rdquo;.</p>
+              ) : (
+                <ul className="ace-cust-items">
+                  {shown.map((c) => {
+                    const active = c.key === selected.key;
+                    const n = c.cars.length;
+                    return (
+                      <li key={c.key}>
+                        <button type="button" className={`ace-cust-item ${active ? "on" : ""}`}
+                          onClick={() => pick(c.key)} aria-current={active ? "true" : undefined}>
+                          <span className="ace-cust-av">{initialsOf(c.name)}</span>
+                          <span className="ace-cust-item-text">
+                            <b>{c.name}</b>
+                            <span className="ace-cust-line">
+                              {c.cars[0]?.reg && <span className="ace-cust-plate">{c.cars[0].reg}</span>}
+                              <span>{n ? `${n} car${n === 1 ? "" : "s"}` : "No car yet"} · {money(c.spent)}</span>
+                            </span>
+                          </span>
+                          {motSoon(c.next_mot) && <span className="ace-cust-mot">MOT</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <div className="ace-cust-main" ref={detailRef}>
+              <section className="card ace-cust-id">
+                <div className="ace-cust-idrow">
+                  <span className="ace-cust-av lg">
+                    {initialsOf(selected.name)}
+                  </span>
+                  <div className="ace-cust-who">
+                    <h2>{selected.name}</h2>
+                    <p className="muted">
+                      {[selected.phone, selected.email, selected.address].filter(Boolean).join(" · ")
+                        || "No contact details yet"}
+                    </p>
+                  </div>
+                </div>
+                <div className="ace-cust-acts">
+                  <Button variant="primary" size="sm" icon={Plus} onClick={() => navigate("/admin/invoices")}>
+                    New invoice
+                  </Button>
+                  <Button size="sm" variant="secondary" icon={Phone} busy={busy} onClick={() => callBack(selected)}>
+                    Add call back
+                  </Button>
+                  <Button size="sm" icon={ArrowRight} onClick={() => navigate(`/admin/customer/${selected.id}`)}>
+                    Open customer
+                  </Button>
+                </div>
+                <div className="ace-cust-figs">
+                  <div className="ace-cust-fig"><span>Cars</span><b>{selected.cars.length}</b></div>
+                  <div className="ace-cust-fig"><span>Spent</span><b>{money(selected.spent)}</b></div>
+                  <div className={`ace-cust-fig ${Number(selected.owed) > 0 ? "red" : ""}`}>
+                    <span>Owed</span><b>{money(selected.owed)}</b>
+                  </div>
+                  <div className={`ace-cust-fig ${motSoon(selected.next_mot) ? "orange" : ""}`}>
+                    <span>Next MOT</span><b>{selected.next_mot ? shortDate(selected.next_mot) : "None"}</b>
+                  </div>
+                </div>
+              </section>
+
+              <div className="ace-cust-two">
+                <section className="card ace-cust-block">
+                  <h3>Cars</h3>
+                  {selected.cars.length === 0 ? (
+                    <p className="muted">No cars yet.</p>
+                  ) : (
+                    <ul className="ace-cust-rows">
+                      {selected.cars.map((car) => {
+                        const d = daysUntil(car.mot_expiry);
+                        const motClass = d === null ? "" : d < 0 ? "ace-cust-late" : d <= 30 ? "ace-cust-soon" : "";
+                        const sub = [
+                          car.sale_date && `Sold ${shortDate(car.sale_date)}`,
+                          car.mot_expiry && `MOT ${shortDate(car.mot_expiry)}`,
+                        ].filter(Boolean);
+                        return (
+                          <li key={car.car_id}>
+                            <a className="ace-cust-row" href={`/admin/car/${car.car_id}`}
+                              onClick={go(`/admin/car/${car.car_id}`)}>
+                              {car.photo_id
+                                ? <img className="ace-cust-pic" src={photoUrl(car.photo_id)} alt="" loading="lazy" />
+                                : <span className="ace-cust-pic is-empty" aria-hidden="true"><Car size={22} /></span>}
+                              <span className="ace-cust-row-text">
+                                <b>{car.make_model}</b>
+                                {car.reg && <span className="ace-cust-plate">{car.reg}</span>}
+                                <span className={`ace-cust-sub ${motClass}`}>{sub.join(" · ") || "No dates yet"}</span>
+                              </span>
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+
+                <section className="card ace-cust-block">
+                  <h3>Invoices</h3>
+                  {selected.invoices.length === 0 ? (
+                    <Empty icon={FileText} title="No invoices yet">
+                      Invoices for this customer will show here.
+                    </Empty>
+                  ) : (
+                    <ul className="ace-cust-rows">
+                      {selected.invoices.map((inv) => {
+                        const st = invoiceStatus(inv);
+                        return (
+                          <li key={inv.id}>
+                            <a className="ace-cust-row" href="/admin/invoices" onClick={go("/admin/invoices")}>
+                              <span className="ace-cust-row-text">
+                                <b>{inv.invoice_no}</b>
+                                <span className="ace-cust-sub">{shortDate(inv.invoice_date)}</span>
+                              </span>
+                              <span className="ace-cust-money">{money(inv.total)}</span>
+                              <Badge tone={st.tone}>{st.label}</Badge>
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              </div>
+
+              {callBacks}
+            </div>
+          </div>
+        )}
+        {!selected && callBacks}
+      </div>
+    );
+  }
 
   let body;
   if (load.error) {

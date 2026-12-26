@@ -7,6 +7,7 @@ import {
 import { useApp } from "../context.js";
 import { money, plural, ukDate } from "../format.js";
 import AddCar from "./stock/AddCar.jsx";
+import AceBoard, { AceStockBar } from "./stock/AceBoard.jsx";
 import StockBoard from "./stock/StockBoard.jsx";
 import StockList from "./stock/StockList.jsx";
 import { matchesSearch } from "./stock/stockShared.js";
@@ -18,7 +19,8 @@ const openCar = (id) => { navigate(`/admin/car/${id}`); };
 const Spinner = () => <Loader2 size={18} className="spin" />;
 
 export default function StockPage() {
-  const { quarter, period, version, search = "", isAdmin } = useApp();
+  const { quarter, period, version, search = "", isAdmin, site } = useApp();
+  const ace = site?.business === "ace"; // its own layout for the board; same cars and buttons
 
   // /api/stock feeds the board, the list and the metrics; each car opens on its own page.
   const stockLoad = useLoad(() => api.get("/admin/api/stock"), [version]);
@@ -77,7 +79,14 @@ export default function StockPage() {
 
       {adding && <AddCar onClose={() => setAdding(false)} />}
 
-      {view === "board" ? (
+      {ace && <AceStockBar cars={all} />}
+
+      {view === "board" && ace && all.length > 0 ? (
+        <>
+          {search.trim() && <p className="small muted" style={{ margin: 0 }}>Matching “{search.trim()}”</p>}
+          <AceBoard cars={shown} stats={stats} onOpen={openCar} />
+        </>
+      ) : view === "board" ? (
         <Card title="Board" icon={Car}
           actions={search.trim() ? <span className="small muted">Matching “{search.trim()}”</span> : null}>
           {all.length === 0 ? (

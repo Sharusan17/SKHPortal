@@ -215,9 +215,49 @@ function CallsColumn({ load, onSave, onDone, onRemove }) {
   );
 }
 
+// ACE: the same call backs as a table card. The page holds whether the form is open, so its
+// own "Add a call back" button can open it too.
+function CallsTable({ load, onSave, onDone, onRemove, showForm, setShowForm }) {
+  const all = load.data?.calls || [];
+  const list = all.slice().sort((a, b) => Number(a.done) - Number(b.done) || (a.due_at < b.due_at ? -1 : 1));
+  const open = all.filter((c) => !c.done).length;
+  const late = all.some((c) => !c.done && c.late);
+  return (
+    <section className="card ace-cb" id="call-backs">
+      <header className="ace-cb-head">
+        <h2>Call backs</h2>
+        <span className={`ace-cb-count ${late ? "is-late" : ""}`}>{open} to do</span>
+        <Button size="sm" icon={Plus} onClick={() => setShowForm((v) => !v)}>Add a call back</Button>
+      </header>
+      {load.error && load.data && <Alert tone="error">{load.error.message}</Alert>}
+      {showForm && <CallForm onSave={onSave} onCancel={() => setShowForm(false)} />}
+      <ColumnState load={load} empty={!list.length && "No call backs. Add one above."}>
+        <div className="ace-cb-row head" aria-hidden="true"><span>Who</span><span>What about</span><span>When</span><span /></div>
+        {list.map((c) => (
+          <div key={c.id} className={`ace-cb-row ${c.done ? "is-done" : ""}`}>
+            <div className="ace-cb-who">
+              <b>{c.name}</b>
+              {c.phone && <span className="ace-cb-phone">{c.phone}</span>}
+            </div>
+            <div className="ace-cb-what">{c.reason}</div>
+            <div className={`ace-cb-when ${!c.done && c.late ? "is-late" : ""}`}>
+              {c.done ? "Done" : dueLabel(c.due_at)}
+              {!c.done && c.late && <span className="ace-cb-tag">Overdue</span>}
+            </div>
+            <div className="ace-cb-acts">
+              {!c.done && <Button size="sm" variant="ghost" icon={Check} onClick={() => onDone(c)}>Done</Button>}
+              <Button size="sm" variant="ghost" icon={Trash2} aria-label="Remove call back" onClick={() => onRemove(c)} />
+            </div>
+          </div>
+        ))}
+      </ColumnState>
+    </section>
+  );
+}
+
 // The call backs list with its own loading and saving, for any page.
-export function CallBacksPanel() {
-  const { version } = useApp();
+export function CallBacksPanel({ showForm, setShowForm }) {
+  const { version, site } = useApp();
   const save = useSaver();
   const calls = useLoad(() => api.get("/admin/api/dealer/calls"), [version]);
   const markCallDone = (c) =>
@@ -227,5 +267,7 @@ export function CallBacksPanel() {
     save(() => api.del(`/admin/api/dealer/calls/${c.id}`), "Call back removed");
   };
   const addCall = (body) => save(() => api.post("/admin/api/dealer/calls", body), "Call back added");
-  return <CallsColumn load={calls} onSave={addCall} onDone={markCallDone} onRemove={removeCall} />;
+  const Panel = site?.business === "ace" ? CallsTable : CallsColumn;
+  return <Panel load={calls} onSave={addCall} onDone={markCallDone} onRemove={removeCall}
+    showForm={showForm} setShowForm={setShowForm} />;
 }
