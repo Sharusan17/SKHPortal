@@ -1,0 +1,32 @@
+/* ACE Investments. Only the ACE look uses these. */
+:root[data-theme] { --inv-0: #2CD4E6; --inv-1: #0E5665; }
+:root[data-theme] .dk-inv-av { border-color: #2CD4E6 !important; }
+
+/* The cards stay dark in both themes, so these colours do too. */
+:root[data-theme] .dk-inv-rows .ace-inv-up { color: #35E093; }
+:root[data-theme] .dk-inv-rows .ace-inv-down { color: #FF8F8F; }
+
+:root[data-theme] .dk-inv .dk-inv-bank { background: #EAF4F6; border-color: transparent; color: #0A2A31; }
+:root[data-theme="light"] .dk-inv .dk-inv-bank { background: #fff; border-color: #C3CDD2; }
+:root[data-theme] .dk-inv-bank :is(.muted, .btn) { color: #24454D; }
+:root[data-theme] .dk-inv-bank .dk-inv-bank-ic { background: none; border: 1px solid #0A2A31; border-radius: 50%; color: #0A2A31; }
+:root[data-theme] .dk-inv-bank .is-profit { color: #067F4F; }
+:root[data-theme] .dk-inv-bank .is-loss { color: #C01F2D; }
+:root[data-theme] .dk-inv-bank .btn { background: none; border: 1px solid #0A2A31; }
+:root[data-theme] .dk-inv-bank .btn:hover { background: #D3E6EA; }
+
+:root[data-theme] .ace-inv-h { font-size: 16px; font-weight: 650; margin: 0 0 8px; }
+:root[data-theme] .dk-inv-car-split .dk-inv-bar { height: 28px; gap: 0; border-radius: 7px; }
+:root[data-theme] .dk-inv-bar i { display: grid; place-items: center; min-width: 0; overflow: hidden; font-style: normal; color: #08090B; }
+:root[data-theme] .dk-inv-bar .is-c1 { color: #fff; }
+:root[data-theme] .dk-inv-bar span { display: flex; gap: 4px; max-width: 100%; padding: 0 5px; white-space: nowrap; font-size: 13px; font-weight: 650; }
+
+:root[data-theme] .dk-inv-bar em { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+
+:root[data-theme] .dk-inv-car { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+:root[data-theme] .dk-inv-car > .dk-inv-detail { grid-column: 1 / -1; min-width: 0; }
+:root[data-theme] .dk-inv-car > .ace-inv-change { margin-right: 10px; }
+@media (max-width: 700px) {
+  :root[data-theme] .dk-inv-car { grid-template-columns: minmax(0, 1fr); }
+  :root[data-theme] .dk-inv-car > .ace-inv-change { margin: 0 10px 12px; }
+}
