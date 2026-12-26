@@ -13,7 +13,6 @@ import { AddressFinder } from "../components/VehicleData.jsx";
 import { navigate } from "../router.js";
 import { money, plural, todayIso, ukDate } from "../format.js";
 import "./invoices/invoices-form.css";
-import "../ace/invoices.css";
 import CreditNotePanel from "./invoices/CreditNotePanel.jsx";
 
 // Field order and labels follow the printed invoice (invoice_pdf.py).
@@ -146,8 +145,7 @@ function LineList({ idBase, lines, max, onLine, errMsg, placeholder }) {
 }
 
 export default function InvoicesPage() {
-  const { meta, version, refresh, quarter, search, period, site } = useApp();
-  const ace = site?.business === "ace";
+  const { meta, version, refresh, quarter, search, period } = useApp();
   const today = meta.today || todayIso();
 
   const cars = useLoad(() => api.get("/admin/api/cars"), [version]);
@@ -155,7 +153,6 @@ export default function InvoicesPage() {
   const list = useLoad(() => api.get("/admin/api/invoices"), [version]);
   // Saved buyers (trade companies included). Optional: the form still works without them.
   const customers = useLoad(() => api.get("/admin/api/invoices/customers"), [version]);
-  const [find, setFind] = useState(""); // ACE's own search box on the invoice list
   const [payId, setPayId] = useState(null);
   const [creditId, setCreditId] = useState(null);
   const payments = useLoad(
@@ -322,11 +319,12 @@ export default function InvoicesPage() {
   const waitingSum = waiting.reduce((s, inv) => s + numOr0(inv.payment.outstanding), 0);
   const paidCount = all.filter((inv) => inv.payment && inv.payment.status === "paid").length;
 
-  // The search at the top of the page and the list's own box each filter by number, reg or buyer.
-  const terms = [search, find].map((s) => (s || "").trim()).filter(Boolean);
-  const q = terms.join(" + ");
-  const rows = all.filter((inv) => terms.every((s) => [inv.invoice_no, inv.reg, inv.buyer_name]
-    .some((v) => String(v || "").toLowerCase().includes(s.toLowerCase()))));
+  // Global search filters the list by number, reg or buyer.
+  const q = (search || "").trim();
+  const ql = q.toLowerCase();
+  const rows = ql
+    ? all.filter((inv) => [inv.invoice_no, inv.reg, inv.buyer_name].some((v) => String(v || "").toLowerCase().includes(ql)))
+    : all;
   const payInv = payId ? all.find((inv) => inv.id === payId) : null;
 
   const set = (patch) => setF((prev) => ({ ...prev, ...patch }));
@@ -600,7 +598,7 @@ export default function InvoicesPage() {
       </Field>
       <AddressFinder onPick={(lines) => setIn(prefix === "buyer" ? "buyer" : "deliver", "address", padAddress(lines))} />
       {party.address.map((line, i) => (
-        <Field key={i} variant="line" className={ace && i > 0 ? `ace-iv-line ace-iv-line-${i}` : ""} label={i === 0 ? "Address" : " "}
+        <Field key={i} variant="line" label={i === 0 ? "Address" : " "}
           error={i === 0 ? errOf(`${prefix}.address`) : undefined}>
           <Input id={i === 0 ? `f-${prefix}.address` : `f-${prefix}.address.${i}`} value={line}
             placeholder={`Address line ${i + 1}`} className={cls(`${prefix}.address`)}
@@ -621,54 +619,6 @@ export default function InvoicesPage() {
   const shownLines = (p) => [p.name, ...p.address].filter((x) => x && String(x).trim());
   const payStatus = payments.data ? PAY_BADGE[payments.data.status] || PAY_BADGE.unpaid : null;
   const payVoid = payments.data?.status === "void";
-
-  const invoiceTo = (
-    <Panel title="Invoice to" className="tone-lilac">
-      <div className="stack-sm">
-        <p className="trade-hint">
-          Selling to another dealer or trade company? Pick or enter the company here. It's still a normal sale for VAT.
-        </p>
-        <datalist id="saved-buyers">
-          {savedBuyers.map((c) => <option key={c.name} value={c.name} />)}
-        </datalist>
-        <div className={ace ? "ace-iv-party" : "stack-sm"}>{partyInputs("buyer", f.buyer, onBuyerName)}</div>
-      </div>
-    </Panel>
-  );
-  const deliverTo = (
-    <Panel title="Deliver to" className="tone-sage">
-      <div className="stack-sm">
-        <label className="check-row">
-          <input type="checkbox" checked={f.sameAsBuyer} onChange={(e) => set({ sameAsBuyer: e.target.checked })} />
-          Same as buyer
-        </label>
-        {f.sameAsBuyer ? (
-          <div className="ro-box">
-            {shownLines(f.buyer).length
-              ? shownLines(f.buyer).map((l, i) => <div key={i}>{l}</div>)
-              : <span className="muted">Same as the invoice-to details.</span>}
-          </div>
-        ) : partyInputs("deliver_to", f.deliver, (v) => setIn("deliver", "name", v))}
-      </div>
-    </Panel>
-  );
-  const salesInvoice = (
-    <Panel title="Sales invoice" className="tone-sky">
-      <div className="stack-sm">
-        <div className="kv-row"><span>Invoice no</span><span>{invoiceNo}</span></div>
-        <div className="kv-row"><span>Stock number</span><span>{car && car.stock_no ? String(car.stock_no) : "-"}</span></div>
-        <div className="kv-row"><span>VAT number</span><span>{seller.vat_no || "-"}</span></div>
-        <Field variant="line" label="Invoice date" error={errOf("invoice_date")}>
-          <Input id="f-invoice_date" type="date" value={f.invoiceDate} className={cls("invoice_date")}
-            onChange={(e) => set({ invoiceDate: e.target.value })} />
-        </Field>
-        <Field variant="line" label="Salesperson" error={errOf("salesperson")}>
-          <Input id="f-salesperson" value={f.salesperson} className={cls("salesperson")}
-            onChange={(e) => set({ salesperson: e.target.value })} />
-        </Field>
-      </div>
-    </Panel>
-  );
 
   return (
     <div className="stack inv-page">
@@ -724,14 +674,51 @@ export default function InvoicesPage() {
         {view === "edit" ? (
           <>
             {/* Parties and sales details */}
-            {ace ? (
-              <div className="ace-iv-parties">
-                {invoiceTo}
-                <div className="ace-iv-side">{salesInvoice}{deliverTo}</div>
-              </div>
-            ) : (
-              <div className="cols-3">{invoiceTo}{deliverTo}{salesInvoice}</div>
-            )}
+            <div className="cols-3">
+              <Panel title="Invoice to" className="tone-lilac">
+                <div className="stack-sm">
+                  <p className="trade-hint">
+                    Selling to another dealer or trade company? Pick or enter the company here. It's still a normal sale for VAT.
+                  </p>
+                  <datalist id="saved-buyers">
+                    {savedBuyers.map((c) => <option key={c.name} value={c.name} />)}
+                  </datalist>
+                  {partyInputs("buyer", f.buyer, onBuyerName)}
+                </div>
+              </Panel>
+
+              <Panel title="Deliver to" className="tone-sage">
+                <div className="stack-sm">
+                  <label className="check-row">
+                    <input type="checkbox" checked={f.sameAsBuyer} onChange={(e) => set({ sameAsBuyer: e.target.checked })} />
+                    Same as buyer
+                  </label>
+                  {f.sameAsBuyer ? (
+                    <div className="ro-box">
+                      {shownLines(f.buyer).length
+                        ? shownLines(f.buyer).map((l, i) => <div key={i}>{l}</div>)
+                        : <span className="muted">Same as the invoice-to details.</span>}
+                    </div>
+                  ) : partyInputs("deliver_to", f.deliver, (v) => setIn("deliver", "name", v))}
+                </div>
+              </Panel>
+
+              <Panel title="Sales invoice" className="tone-sky">
+                <div className="stack-sm">
+                  <div className="kv-row"><span>Invoice no</span><span>{invoiceNo}</span></div>
+                  <div className="kv-row"><span>Stock number</span><span>{car && car.stock_no ? String(car.stock_no) : "-"}</span></div>
+                  <div className="kv-row"><span>VAT number</span><span>{seller.vat_no || "-"}</span></div>
+                  <Field variant="line" label="Invoice date" error={errOf("invoice_date")}>
+                    <Input id="f-invoice_date" type="date" value={f.invoiceDate} className={cls("invoice_date")}
+                      onChange={(e) => set({ invoiceDate: e.target.value })} />
+                  </Field>
+                  <Field variant="line" label="Salesperson" error={errOf("salesperson")}>
+                    <Input id="f-salesperson" value={f.salesperson} className={cls("salesperson")}
+                      onChange={(e) => set({ salesperson: e.target.value })} />
+                  </Field>
+                </div>
+              </Panel>
+            </div>
 
             {/* Vehicle */}
             <Panel title="Vehicle" className="tone-blush">
@@ -781,7 +768,7 @@ export default function InvoicesPage() {
             <Panel title="Accessories" className="tone-sage">
               <div className="split-cols">
                 <div className="stack-sm">
-                  <div className={`table-wrap ${ace ? "ace-iv-items" : ""}`}>
+                  <div className="table-wrap">
                     <table className="table">
                       <thead>
                         <tr>
@@ -851,8 +838,8 @@ export default function InvoicesPage() {
 
             {/* Price build-up */}
             <Panel title="Price build-up" className="tone-sand">
-              <div className={`split-cols ${ace ? "ace-iv-price" : "split-even"}`}>
-                <div className={ace ? "ace-iv-prices" : "grid-2"}>
+              <div className="split-cols split-even">
+                <div className="grid-2">
                   {PRICING.map(([k, label]) => (
                     <Field key={k} label={label} error={errOf(`pricing.${k}`)}>
                       <MoneyInput id={`f-pricing.${k}`} value={f.pricing[k]} className={cls(`pricing.${k}`)}
@@ -934,24 +921,13 @@ export default function InvoicesPage() {
       </div>
 
       <Card title="Invoices" icon={ReceiptPoundSterling}
-        actions={(
-          <>
-            {(search || "").trim() && <Badge tone="blue" icon={Search}>{`Search: ${search.trim()}`}</Badge>}
-            {ace && (
-              <label className="ace-iv-find">
-                <Search size={16} aria-hidden="true" />
-                <input type="search" placeholder="Name, reg or number" value={find}
-                  onChange={(e) => setFind(e.target.value)} aria-label="Search invoices" />
-              </label>
-            )}
-          </>
-        )}>
+        actions={ql ? <Badge tone="blue" icon={Search}>{`Search: ${q}`}</Badge> : null}>
         {all.length === 0 ? (
           <Empty icon={FileText} title="No invoices yet">Create the first one above.</Empty>
         ) : rows.length === 0 ? (
           <Empty icon={Search} title="No invoices match">Nothing matches "{q}". Clear the search box to see every invoice.</Empty>
         ) : (
-          <div className={`table-wrap ${ace ? "ace-iv-list" : ""}`}>
+          <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
