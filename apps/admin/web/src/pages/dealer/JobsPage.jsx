@@ -21,7 +21,7 @@ export default function JobsPage() {
   const d = load.data;
   if (!d) return load.error ? <Alert tone="error" title="Could not load jobs">{load.error.message}</Alert> : <p className="muted"><Loader2 size={18} className="spin" /> Loading jobs</p>;
 
-  const has = (j, term) => `${j.title} ${j.reg} ${j.reg.replace(/\s/g, "")} ${j.make_model} ${j.person} ${j.kind}`.toLowerCase().includes(term.trim().toLowerCase());
+  const has = (j, term) => `${j.title} ${j.reg} ${j.reg.replace(/\s/g, "")} ${j.make_model} ${j.person} ${j.kind} ${j.parts.map((p) => `${p.name} ${p.part_no} ${p.supplier}`).join(" ")}`.toLowerCase().includes(term.trim().toLowerCase());
   const list = d.jobs.filter((j) => (!kind || j.kind === kind) && has(j, q) && has(j, search || ""));
   const due = d.jobs.filter((j) => (j.late || j.due_today) && j.status !== "done");
   const pick = (k) => { setKind(k); setShow("open"); setView("list"); window.scrollTo(0, 0); };
@@ -60,7 +60,7 @@ export default function JobsPage() {
         <Card title={kind ? <Kind kind={kind} /> : show === "done" ? "Finished jobs" : "All open jobs"}
           actions={kind && <Button size="sm" icon={X} onClick={() => setKind("")}>Show all types</Button>}>
           <div className="row ck-find">
-            <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Reg, car, job or person" aria-label="Find a job" />
+            <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Reg, car, job, part or person" aria-label="Find a job" />
             <Segmented ariaLabel="Show" value={show} onChange={setShow} options={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }]} />
           </div>
           {list.length === 0 ? <p className="muted">{d.jobs.length ? "Nothing matches." : show === "done" ? "No finished jobs yet." : "No open jobs."}</p> : (
@@ -70,7 +70,7 @@ export default function JobsPage() {
                 <tbody>
                   {list.map((j) => (
                     <tr key={j.id}>
-                      <td><button type="button" className="ck-link" onClick={() => setOpen(j.id)}>{j.title}</button></td>
+                      <td><button type="button" className="ck-link" onClick={() => setOpen(j.id)}>{j.title}</button>{j.parts_note && <small className="ck-soon">{j.parts_note}</small>}</td>
                       <td data-l="Type"><Kind kind={j.kind} /></td>
                       <td data-l="Car"><a href={`/admin/car/${j.car_id}`}><b>{j.reg || "No reg"}</b> <span className="muted">{j.make_model}</span></a></td>
                       <td data-l="Stage"><Badge tone={STAGE_TONE[j.stage]}>{j.stage}</Badge></td>

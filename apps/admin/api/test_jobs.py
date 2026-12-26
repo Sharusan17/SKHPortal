@@ -46,11 +46,12 @@ def _reserve(conn, rid="r1", vid="v1", name="Ann Sample", email="ann@x.test", ph
 
 def test_day_to_day_work_needs_no_approval_but_deleting_does():
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
-    for method, path in (("POST", "jobs"), ("PATCH", "jobs/3"), ("POST", "jobs/3/costs"), ("POST", "jobs/3/files"), ("PATCH", "checks/3/pdi"),
+    for method, path in (("POST", "jobs"), ("PATCH", "jobs/3"), ("POST", "jobs/3/costs"), ("POST", "jobs/3/files"),
+                         ("POST", "jobs/3/parts"), ("PATCH", "jobs/3/parts/4"), ("POST", "jobs/3/time"), ("PATCH", "checks/3/pdi"),
                          ("POST", "leads"), ("PATCH", "leads/3"), ("POST", "notes"), ("PATCH", "notes/3"), ("PATCH", "people/ab12")):
         assert users.decide(user, method, f"/api/dealer/{path}", perms) == ("allow", ""), path
         assert users.decide(user, method, f"/api/dealer/{path}", {**perms, "dealer": False})[0] == "deny", path
-    for path in ("jobs/3", "jobs/3/costs/4", "jobs/files/3", "leads/3", "notes/3"):
+    for path in ("jobs/3", "jobs/3/costs/4", "jobs/3/parts/4", "jobs/3/time/4", "jobs/files/3", "leads/3", "notes/3"):
         assert users.decide(user, "DELETE", f"/api/dealer/{path}", perms) == ("queue", "dealer"), path
     assert users.decide(user, "POST", "/api/dealer/buy", perms)[0] == "queue"  # the rest is as it was
     assert users.decide(user, "POST", "/api/dealer/jobsheet", perms)[0] == "queue"
@@ -121,6 +122,58 @@ def test_checklists_keep_everyones_ticks(conn):
         jobs.check_update(conn, car, "v5c", {"items": {"nope": "ok"}}, JO)
 
 
+def test_parts_and_time_on_a_job(conn):
+    car, other = _car(conn, sold=False), _car(conn, "MA11RGN", sold=False)
+    j = jobs.job_create(conn, {
+        "car_id": car, "title": "Brakes", "kind": "Parts to fit", "costs": [{"label": "Fitting", "amount": "60"}],
+        "parts": [{"name": " Front pads ", "part_no": "BP-1", "qty": "2", "price": "£20.50", "supplier": "Example Parts"}, {"name": "Clips"}],
+        "time": [{"person": "Max", "minutes": 90}]}, JO)
+    pads, clips = j["parts"]
+    assert (pads["name"], pads["qty"], pads["total"], pads["status_label"]) == ("Front pads", 2, "41.00", "To order")
+    assert (clips["qty"], clips["price"], clips["total"]) == (1, None, None)
+    assert j["cost"] == "101.00" and j["minutes"] == 90 and j["parts_note"] == "2 parts to order"
+    j = jobs.part_update(conn, j["id"], clips["id"], {"status": "ordered", "price": "4", "qty": 3})
+    assert j["cost"] == "113.00" and j["parts_note"] == "1 part to order, 1 on the way"
+    j = jobs.part_update(conn, j["id"], pads["id"], {"status": "fitted"})
+    assert j["parts_note"] == "1 part on the way" and j["parts"][0]["price"] == "20.50"  # the rest is kept
+    j = jobs.time_add(conn, j["id"], {"minutes": "30"})
+    assert j["minutes"] == 120
+    assert jobs.time_delete(conn, j["id"], j["time"][0]["id"])["minutes"] == 30
+    second = jobs.job_create(conn, {"car_id": other, "title": "MOT", "kind": "MOT"}, JO)
+    for wrong in (lambda: jobs.part_update(conn, second["id"], pads["id"], {"qty": 1}),  # another job's part
+                  lambda: jobs.part_delete(conn, second["id"], pads["id"]),
+                  lambda: jobs.time_delete(conn, second["id"], j["time"][-1]["id"])):
+        with pytest.raises(jobs.Missing):
+            wrong()
+    assert jobs.job_update(conn, j["id"], {"status": "done"}, JO)["parts_note"] == ""
+    assert jobs.part_delete(conn, j["id"], clips["id"])["cost"] == "101.00"
+    jobs.job_delete(conn, j["id"])
+    for t in ("dealer_job_parts", "dealer_job_time"):
+        assert conn.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"] == 0
+
+
+@pytest.mark.parametrize("bad", [{"parts": [{"name": " "}]}, {"parts": [{"name": "Pads", "qty": 0}]}, {"parts": [{"name": "Pads", "qty": "1.5"}]},
+                                 {"parts": [{"name": "Pads", "price": "-1"}]}, {"parts": [{"name": "Pads", "status": "lost"}]},
+                                 {"time": [{"minutes": 0}]}, {"time": [{"minutes": 6001}]}, {"costs": [{"label": "x"}]}])
+def test_a_bad_line_adds_no_job(conn, bad):
+    with pytest.raises(ValueError):
+        jobs.job_create(conn, {"car_id": _car(conn, sold=False), "title": "Brakes", "kind": "MOT", **bad}, JO)
+    assert conn.execute("SELECT COUNT(*) AS n FROM dealer_jobs").fetchone()["n"] == 0
+
+
+def test_a_job_moves_to_another_car_unless_it_is_in_the_expenses(conn):
+    car, other = _car(conn, sold=False), _car(conn, "MA11RGN", sold=False)
+    j = jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "parts": [{"name": "Clips", "price": "5"}]}, JO)
+    j = jobs.job_update(conn, j["id"], {"car_id": other}, JO)
+    assert j["car_id"] == other and j["cost"] == "5.00" and not jobs.car_page(conn, car)["jobs"]
+    with pytest.raises(jobs.Missing):
+        jobs.job_update(conn, j["id"], {"car_id": 9999}, JO)
+    txn = core.add_expense(conn, TODAY, "Paint", 5, next(iter(core.EXPENSE_TYPES)), "Cash", None, other, "", False)
+    jobs.job_update(conn, j["id"], {"txn_id": txn}, JO)
+    with pytest.raises(ValueError, match="expenses"):
+        jobs.job_update(conn, j["id"], {"car_id": car}, JO)
+
+
 def test_job_costs_and_files_leave_the_books_alone(conn):
     car = _car(conn)
     kept = _car(conn, "MA11RGN", sold=False)
@@ -128,7 +181,7 @@ def test_job_costs_and_files_leave_the_books_alone(conn):
     before, home = figures(), core.home_summary(conn, today=TODAY)["actions"]
     assert any(a["kind"] == "document" and a["car_id"] == kept for a in home)
     j = jobs.job_create(conn, {"car_id": kept, "title": "Paint", "kind": "Paint", "cost": "500"}, JO)
-    jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "cost": "500"}, JO)
+    jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "cost": "500", "parts": [{"name": "Bumper", "price": "300"}]}, JO)
     jobs.file_add(conn, j["id"], "../../before photo.jpg", b"picture")
     assert figures() == before and core.home_summary(conn, today=TODAY)["actions"] == home  # still asks for the invoice
     assert conn.execute("SELECT COUNT(*) AS n FROM transactions").fetchone()["n"] == 0
@@ -136,7 +189,8 @@ def test_job_costs_and_files_leave_the_books_alone(conn):
 
 def test_job_files_and_the_backup(conn):
     car = _car(conn, sold=False)
-    j = jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "cost": "1"}, JO)
+    j = jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "cost": "1", "parts": [{"name": "Clips"}],
+                               "time": [{"minutes": 5}]}, JO)
     jobs.file_add(conn, j["id"], "../../a b.jpg", b"one")
     jobs.file_add(conn, j["id"], "a b.jpg", b"two")  # the same name twice keeps both
     with pytest.raises(ValueError):
@@ -152,7 +206,7 @@ def test_job_files_and_the_backup(conn):
         path = conn.files_dir / "check.db"
         path.write_bytes(z.read("vat.db"))
     b = sqlite3.connect(path)
-    for t in ("dealer_jobs", "dealer_job_costs", "dealer_checks", "dealer_leads", "dealer_notes", "dealer_people"):
+    for t in ("dealer_jobs", "dealer_job_costs", "dealer_job_parts", "dealer_job_time", "dealer_checks", "dealer_leads", "dealer_notes", "dealer_people"):
         assert b.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] == 1, t
     b.close()
     where = jobs.file_path(conn, files[0]["id"])[0]
