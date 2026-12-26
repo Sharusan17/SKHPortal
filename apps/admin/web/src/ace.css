@@ -533,6 +533,13 @@ a.ck-text { color: var(--ink); }
 .ck-mini .btn { justify-self: end; }
 .ck-lines { margin: 12px 0; }
 .ck-part { flex-wrap: wrap; }
+.ck-bill { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 2px 14px; align-items: center; margin-top: -4px; color: var(--muted); font-size: 13px; }
+.ck-bill svg { color: var(--good); margin-right: -8px; }
+.ck-bill :is(a, button) { padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.ck-bill :is(a, button):hover { text-decoration: underline; }
+.ck-bills { display: grid; gap: 12px; }
+.ck-bills > .btn, .ck-mini .field .btn { justify-self: start; }
+.ck-pick { max-height: 280px; padding-right: 8px; overflow-y: auto; }
 .ck-part .ck-text { flex: 1 1 150px; }
 :root[data-theme] .ck-part select.input { width: 118px; flex: none; min-height: 38px; padding: 4px 8px; }
 .ck-table td:has(small) { flex-wrap: wrap; }

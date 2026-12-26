@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { api } from "../../api.js";
 import Drawer from "../../components/Drawer.jsx";
-import { Alert, Button, Field, Input, MoneyInput, Select, Textarea, useAction, useLoad } from "../../components/ui.jsx";
+import { Alert, Button, Field, Input, MoneyInput, Select, Textarea, useAction, useLoad, useToast } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { money, shortDate, todayIso } from "../../format.js";
 import { AddExpense } from "../ExpensesPage.jsx";
@@ -119,8 +119,8 @@ const minutesOf = (d) => Math.round((Number(d.hours) || 0) * 60 + (Number(d.minu
 export const spent = (m) => [m >= 60 && `${Math.floor(m / 60)}h`, (m % 60 || !m) && `${m % 60}m`].filter(Boolean).join(" ");
 const READY = { parts: (d) => !!d.name.trim(), costs: (d) => !!d.amount, time: (d) => minutesOf(d) > 0 };
 const STARTED = {
-  parts: (d) => !!(d.name.trim() || d.part_no.trim() || d.price || d.supplier.trim()),
-  costs: (d) => !!(d.label.trim() || d.amount),
+  parts: (d) => !!(d.name.trim() || d.part_no.trim() || d.price || d.supplier.trim() || d.txn_id),
+  costs: (d) => !!(d.label.trim() || d.amount || d.txn_id),
   time: (d) => minutesOf(d) > 0,
 };
 const toBody = (what, d) => (what === "time" ? { minutes: minutesOf(d), person: d.person } : d);
@@ -131,8 +131,83 @@ const PartBits = ({ part }) => (
     {(part.part_no || part.supplier) && <span className="muted">{[part.part_no, part.supplier].filter(Boolean).join(" · ")}</span>}</span>
 );
 
+// ---- the expense a cost or part is in the books as
+
+// What linking expense `x` fills in, where nothing has been typed: a part's price only if the bill splits evenly.
+const fillFrom = (what, d, x) => {
+  const pence = Math.round(Number(x.gross) * 100);
+  if (what === "costs") return { label: d.label.trim() || x.description, amount: d.amount || (pence > 0 ? x.gross : "") };
+  const each = pence / (Number(d.qty) || 1);
+  return { name: d.name.trim() || x.description, price: d.price || (pence > 0 && Number.isInteger(each) ? (each / 100).toFixed(2) : "") };
+};
+const withExpense = (what, d, x, put = false) => ({ ...d, ...fillFrom(what, d, x), txn_id: x.id, on_car: put, expense: { ...x, on_car: x.on_car || put } });
+const newExpense = (what, d, title, car, kind) => ({
+  description: `${(what === "parts" ? d.name : d.label)?.trim() || title.trim() || "Job"}, ${car.reg || car.make_model}`,
+  amount: what === "parts" ? (Number(d.price) ? (Number(d.price) * (Number(d.qty) || 1)).toFixed(2) : "") : d.amount || "",
+  car_id: String(car.id), expense_type: what === "parts" ? "Parts" : EXPENSE_TYPE[kind] || "Prep and repairs",
+});
+const fetchExpense = async (id, carId) => {
+  const x = await api.get(`/admin/api/expenses/${id}`);
+  return { id: x.id, date: x.date, description: x.description, gross: Number(x.gross).toFixed(2), on_car: x.car_id === Number(carId) };
+};
+
+// "In expenses", with the bill when it isn't the same amount as the cost.
+const Linked = ({ x, amount, busy, newTab, onUnlink }) => (
+  <span className="ck-bill"><Wallet size={14} aria-hidden="true" />
+    <a href={`/admin/expense/${x.id}`} {...(newTab ? { target: "_blank", rel: "noreferrer" } : {})}>In expenses</a>
+    {Number(x.gross) !== Number(amount || 0) && <span>Bill {money(x.gross)}</span>}
+    {!x.on_car && <span>Not on this car</span>}
+    {onUnlink && <button type="button" disabled={busy} onClick={onUnlink}>Unlink</button>}
+  </span>
+);
+
+// Pick an expense that's already there, or add one. onPick(expense, put it on the car?)
+function ExpenseBox({ carId, busy, onPick, onNew }) {
+  const { isAdmin } = useApp();
+  const [typed, setTyped] = useState("");
+  const [q, setQ] = useState("");
+  const [ask, setAsk] = useState(null); // an expense that isn't on a car yet
+  useEffect(() => { const t = setTimeout(() => setQ(typed.trim()), 250); return () => clearTimeout(t); }, [typed]);
+  const load = useLoad(() => api.get(`/admin/api/dealer/cars/${carId}/expenses`, { q }), [carId, q]);
+  const list = load.data?.expenses;
+  if (ask) {
+    return (
+      <div className="ck-bills">
+        <p><b>{ask.description || "This expense"}</b>, {money(ask.gross)}, isn't on a car yet. Put it on this car so it counts in the car's profit?</p>
+        <div className="ck-acts">
+          <Button type="button" size="sm" variant="primary" busy={busy} onClick={() => onPick(ask, true)}>Put it on this car</Button>
+          <Button type="button" size="sm" disabled={busy} onClick={() => onPick(ask, false)}>Just link it</Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="ck-bills" onKeyDown={(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); e.stopPropagation(); } }}>
+      {/* A user's expense waits for approval, so there would be nothing to link yet. */}
+      {isAdmin && <Button type="button" size="sm" icon={Plus} onClick={onNew}>Add a new expense</Button>}
+      <Field label={isAdmin ? "Or link one you already have" : "Link an expense"}>
+        <Input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Name or amount" />
+      </Field>
+      {load.error ? <Alert tone="error">{load.error.message}</Alert> : !list ? <p className="small muted">Loading</p> : !list.length
+        ? <p className="small muted">{q ? "No expense matches that." : "No expenses on this car, and none without a car."}</p> : (
+          <div className="ck-pick">
+            {list.map((x) => (
+              <button key={x.id} type="button" className="ck-line" disabled={busy} onClick={() => (x.on_car || !isAdmin ? onPick(x, false) : setAsk(x))}>
+                <span className="ck-text"><b>{x.description || "No description"}</b>
+                  <span className="muted">{[shortDate(x.date), x.paid_by, x.on_car ? "On this car" : "Not on a car", x.used && "Already on a job"].filter(Boolean).join(" · ")}</span></span>
+                <b className="num">{money(x.gross)}</b>
+              </button>
+            ))}
+          </div>
+        )}
+    </div>
+  );
+}
+
 // Not a <form>: on a new job it sits inside one. Enter in a box still adds it.
-function LineForm({ what, value, onChange, busy, onSave, label, statuses }) {
+// `carId` and `onNewExpense` add the expense choices to a cost or a part.
+function LineForm({ what, value, onChange, busy, onSave, label, statuses, carId, onNewExpense }) {
+  const [linking, setLinking] = useState(false);
   const set = (k) => (v) => onChange({ ...value, [k]: v?.target ? v.target.value : v });
   const ready = READY[what](value);
   const save = () => ready && !busy && onSave(toBody(what, value));
@@ -165,6 +240,16 @@ function LineForm({ what, value, onChange, busy, onSave, label, statuses }) {
           <Field label="Who did it"><Who value={value.person} onChange={set("person")} /></Field>
         </>
       )}
+      {onNewExpense && (value.txn_id ? (
+        <Linked x={value.expense} newTab amount={what === "parts" ? Number(value.price) * Number(value.qty) : value.amount}
+          onUnlink={() => onChange({ ...value, txn_id: null, on_car: false, expense: null })} />
+      ) : linking && carId ? (
+        <ExpenseBox carId={carId} onNew={onNewExpense} onPick={(x, put) => { setLinking(false); onChange(withExpense(what, value, x, put)); }} />
+      ) : (
+        <Field hint={carId ? "" : "Pick a car first"}>
+          <Button type="button" size="sm" icon={Wallet} disabled={!carId} onClick={() => setLinking(true)}>Link or add an expense</Button>
+        </Field>
+      ))}
       <Button type="button" variant="primary" size="sm" busy={busy} disabled={!ready} onClick={save}>{label}</Button>
     </div>
   );
@@ -188,8 +273,11 @@ function AddButtons({ open, onToggle, onFiles, busy, skip = [] }) {
 const asForm = (files) => { const fd = new FormData(); files.forEach((f) => fd.append("files", f)); return fd; };
 const Remove = ({ what, busy, onClick }) => <button type="button" className="icon-btn" aria-label={`Remove ${what}`} disabled={busy} onClick={onClick}><X size={16} /></button>;
 
-// Add a job (or change its name, type and note). `cars` offers a car to pick; `carId` fixes it.
-export function JobForm({ carId, cars, kinds, job, kind, onClose, onSaved }) {
+// Add a job (or change its name, type and note). `cars` offers a car to pick; `car` fixes it.
+export function JobForm({ car, cars, kinds, job, kind, onClose, onSaved }) {
+  const { meta, refresh } = useApp();
+  const carId = car?.id;
+  const [bill, setBill] = useState(false); // adding an expense for the cost or part being typed
   const [run, busy] = useAction();
   const [tried, setTried] = useState(false);
   const [f, setF] = useState({
@@ -213,6 +301,15 @@ export function JobForm({ carId, cars, kinds, job, kind, onClose, onSaved }) {
     setDraft({ ...BLANK[k], ...(k === "time" ? { person: f.person } : {}) });
   };
   const addLine = (body) => { put(adding, [...lines[adding], body]); setAdding(""); };
+  const linked = [...lines.parts, ...lines.costs, ...(adding ? [draft] : [])].some((x) => x.txn_id);
+  const onCar = car || cars?.find((c) => String(c.id) === f.car_id);
+  const billDone = async (id) => {
+    setBill(false);
+    const x = await run(() => fetchExpense(id, onCar.id), { quiet: true });
+    if (!x) return;
+    const d = withExpense(adding, draft, x);
+    if (READY[adding](d)) addLine(d); else setDraft(d);
+  };
   const isOpen = (k) => adding === k || shown.includes(k) || !!f[k];
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v?.target ? v.target.value : v }));
   const save = async (e) => {
@@ -227,13 +324,17 @@ export function JobForm({ carId, cars, kinds, job, kind, onClose, onSaved }) {
     if (!res) return;
     if (files.length) await run(() => api.post(`/admin/api/dealer/jobs/${res.id}/files`, asForm(files)), { quiet: true });
     jobsChanged(); onSaved(res);
+    if (linked) refresh();
   };
+  if (bill) {
+    return <AddExpense meta={meta} cars={[onCar]} onCancel={() => setBill(false)} onDone={billDone} initial={newExpense(adding, draft, f.title, onCar, f.kind)} />;
+  }
   return (
     <Drawer title={job ? "Change job" : "Add job"} onClose={onClose}>
       <form className="stack" onSubmit={save} noValidate>
         {!carId && !job && (
-          <Field label="Car" error={tried && !f.car_id ? "Pick a car" : ""}>
-            <Select value={f.car_id} onChange={set("car_id")} options={[{ value: "", label: "Choose a car" },
+          <Field label="Car" error={tried && !f.car_id ? "Pick a car" : ""} hint={linked ? "To change the car, take off the costs that are in expenses" : ""}>
+            <Select value={f.car_id} disabled={linked} onChange={set("car_id")} options={[{ value: "", label: "Choose a car" },
               ...cars.map((c) => ({ value: String(c.id), label: `${[c.reg || "No reg", c.make_model].filter(Boolean).join(" · ")}${c.sold ? " (sold)" : ""}` }))]} />
           </Field>
         )}
@@ -249,7 +350,8 @@ export function JobForm({ carId, cars, kinds, job, kind, onClose, onSaved }) {
             <h3 className="ck-h3">Add</h3>
             <AddButtons skip={["car_id"]} busy={busy} open={isOpen} onToggle={toggle} onFiles={(x) => put("files", [...lines.files, ...x])} />
             {adding && <LineForm key={adding} what={adding} value={draft} onChange={setDraft} statuses={partStatuses}
-              label={{ parts: "Add part", costs: "Add cost", time: "Add time" }[adding]} onSave={addLine} />}
+              label={{ parts: "Add part", costs: "Add cost", time: "Add time" }[adding]} onSave={addLine}
+              carId={onCar?.id} onNewExpense={adding === "time" ? undefined : () => setBill(true)} />}
             {tried && unfinished && <p className="field-error" role="alert">{FINISH[adding]}</p>}
             {(shown.includes("person") || shown.includes("due_on")) && (
               <div className="ck-mini">
@@ -259,11 +361,13 @@ export function JobForm({ carId, cars, kinds, job, kind, onClose, onSaved }) {
             )}
             <div className="ck-lines">
               {lines.parts.map((p, i) => (
-                <div key={`p${i}`} className="ck-line"><PartBits part={p} /><span className="muted">{PART_STATUSES[p.status]}</span>
-                  {p.price && <b className="num">{money(Number(p.price) * Number(p.qty))}</b>}<Remove what={p.name} onClick={drop("parts", i)} /></div>
+                <div key={`p${i}`} className="ck-line ck-part"><PartBits part={p} /><span className="muted">{PART_STATUSES[p.status]}</span>
+                  {p.price && <b className="num">{money(Number(p.price) * Number(p.qty))}</b>}<Remove what={p.name} onClick={drop("parts", i)} />
+                  {p.txn_id && <Linked x={p.expense} amount={Number(p.price) * Number(p.qty)} newTab />}</div>
               ))}
               {lines.costs.map((c, i) => (
-                <div key={`c${i}`} className="ck-line"><span className="ck-text">{c.label || "Cost"}</span><b className="num">{money(c.amount)}</b><Remove what={c.label || "cost"} onClick={drop("costs", i)} /></div>
+                <div key={`c${i}`} className="ck-line ck-part"><span className="ck-text">{c.label || "Cost"}</span><b className="num">{money(c.amount)}</b><Remove what={c.label || "cost"} onClick={drop("costs", i)} />
+                  {c.txn_id && <Linked x={c.expense} amount={c.amount} newTab />}</div>
               ))}
               {lines.time.map((x, i) => (
                 <div key={`t${i}`} className="ck-line"><span className="ck-text">{x.person || "Time"}</span><b className="num">{spent(x.minutes)}</b><Remove what="time" onClick={drop("time", i)} /></div>
@@ -272,7 +376,7 @@ export function JobForm({ carId, cars, kinds, job, kind, onClose, onSaved }) {
                 <div key={`f${i}`} className="ck-line"><span className="ck-text">{x.name}</span><Remove what={x.name} onClick={drop("files", i)} /></div>
               ))}
             </div>
-            <p className="small muted">Costs and part prices are notes. They count in your profit once you add the real bill.</p>
+            <p className="small muted">Costs and part prices are notes. They count in your profit once the real bill is in your expenses.</p>
           </div>
         )}
         <div className="row row-end"><Button type="submit" variant="primary" icon={job ? Check : Plus} busy={busy}>{job ? "Save job" : "Add job"}</Button></div>
@@ -289,11 +393,14 @@ export function JobDrawer({ jobId, statuses, kinds, onClose, onChanged }) {
   const [run, busy] = useAction();
   const [adding, setAdding] = useState("");
   const [view, setView] = useState("job"); // job | edit | expense
+  const [bill, setBill] = useState(null); // the cost or part an expense is being added for: { what, line? }
+  const [linking, setLinking] = useState(""); // the saved line being linked, e.g. "costs3"
+  const toast = useToast();
   const job = load.data;
   const url = `/admin/api/dealer/jobs/${jobId}`;
   const act = async (fn) => {
     const res = await run(fn);
-    if (res) { setAdding(""); setPart(null); load.reload(); jobsChanged(); onChanged(); }
+    if (res) { setAdding(""); setPart(null); setLinking(""); load.reload(); jobsChanged(); onChanged(); }
     return res;
   };
   if (!job) return <Drawer title="Job" onClose={onClose}>{load.error ? <Alert tone="error">{load.error.message}</Alert> : <p className="muted">Loading</p>}</Drawer>;
@@ -305,6 +412,32 @@ export function JobDrawer({ jobId, statuses, kinds, onClose, onChanged }) {
         onDone={async (id) => { await act(() => api.patch(url, { txn_id: id })); setView("job"); refresh(); }} />
     );
   }
+  const link = (what, line, x, put) => act(() => api.patch(`${url}/${what}/${line.id}`, {
+    txn_id: x.id, on_car: put, ...(what === "parts" && !line.price ? { price: fillFrom("parts", { ...line, price: "" }, x).price } : {}) }));
+  if (bill) {
+    const { what, line } = bill;
+    const car = { id: job.car_id, reg: job.reg, make_model: job.make_model };
+    const done = async (id) => {
+      setBill(null);
+      const x = await run(() => fetchExpense(id, job.car_id), { quiet: true });
+      const d = x && !line && withExpense(what, draft, x);
+      if (d && !READY[what](d)) { setDraft(d); refresh(); return; }
+      const res = x && await (line ? link(what, line, x, false) : act(() => api.post(`${url}/${what}`, d)));
+      if (!res) toast("error", "The expense was added, but isn't linked yet. Pick it from the list instead of adding it again.");
+      refresh();
+    };
+    return <AddExpense meta={meta} cars={[car]} onCancel={() => setBill(null)} onDone={done} initial={newExpense(what, line || draft, job.title, car, job.kind)} />;
+  }
+  const someLinked = [...job.costs, ...job.parts].some((x) => x.expense);
+  // Under each cost and part: the expense it's in, or a way to say which.
+  const expenseOf = (what, line, amount) => (line.expense
+    ? <Linked x={line.expense} amount={amount} busy={busy} onUnlink={() => act(() => api.patch(`${url}/${what}/${line.id}`, { txn_id: null }))} />
+    : !job.txn_id && (
+      <span className="ck-bill"><button type="button" aria-expanded={linking === what + line.id} onClick={() => setLinking(linking === what + line.id ? "" : what + line.id)}>Link or add an expense</button></span>
+    ));
+  const picker = (what, line) => linking === what + line.id && (
+    <div className="ck-mini"><ExpenseBox carId={job.car_id} busy={busy} onNew={() => setBill({ what, line })} onPick={(x, put) => link(what, line, x, put)} /></div>
+  );
   const sendFiles = (files) => files.length && act(() => api.post(`${url}/files`, asForm(files)));
   const remove = async () => {
     if (!window.confirm(`Delete "${job.title}"? Its comments and files go too. This can't be undone.`)) return;
@@ -351,7 +484,9 @@ export function JobDrawer({ jobId, statuses, kinds, onClose, onChanged }) {
                     onChange={(v) => act(() => api.patch(`${url}/parts/${p.id}`, { status: v }))} />
                   <button type="button" className="icon-btn" aria-label={`Change ${p.name}`} aria-expanded={part === p.id} onClick={() => change(p)}><Pencil size={16} /></button>
                   <Remove what={p.name} busy={busy} onClick={() => act(() => api.del(`${url}/parts/${p.id}`))} />
+                  {expenseOf("parts", p, p.total)}
                 </div>
+                {picker("parts", p)}
                 {part === p.id && <LineForm what="parts" value={draft} onChange={setDraft} statuses={partStatuses} busy={busy} label="Save part"
                   onSave={(body) => act(() => api.patch(`${url}/parts/${p.id}`, body))} />}
               </div>
@@ -362,8 +497,10 @@ export function JobDrawer({ jobId, statuses, kinds, onClose, onChanged }) {
           <div>
             <h3 className="ck-h3">Costs</h3>
             {job.costs.map((c) => (
-              <div key={c.id} className="ck-line"><span className="ck-text">{c.label || "Cost"}</span><b className="num">{money(c.amount)}</b>
+              <div key={c.id}><div className="ck-line ck-part"><span className="ck-text">{c.label || "Cost"}</span><b className="num">{money(c.amount)}</b>
                 <button type="button" className="icon-btn" aria-label={`Remove ${c.label || "cost"}`} disabled={busy} onClick={() => act(() => api.del(`${url}/costs/${c.id}`))}><X size={16} /></button>
+                {expenseOf("costs", c, c.amount)}</div>
+                {picker("costs", c)}
               </div>
             ))}
           </div>
@@ -377,18 +514,21 @@ export function JobDrawer({ jobId, statuses, kinds, onClose, onChanged }) {
             ))}
           </div>
         )}
-        <p className="small muted">{job.txn_id ? "This job is in your expenses. Parts or costs added since aren't, so change the expense if the total has gone up." : "Costs and part prices are notes. They count in your profit once you add the real bill."}</p>
+        <p className="small muted">{job.txn_id ? "This job is in your expenses. Parts or costs added since aren't, so change the expense if the total has gone up."
+          : someLinked ? "Anything marked In expenses counts through that expense. The rest are notes."
+            : "Costs and part prices are notes. They count in your profit once the real bill is in your expenses."}</p>
         <div className="ck-acts">
           <Button variant={done ? "secondary" : "primary"} icon={Check} busy={busy} onClick={() => act(() => api.patch(url, { status: done ? "todo" : "done" }))}>{done ? "Not done yet" : "Mark as done"}</Button>
           {job.txn_id ? <a className="btn btn-secondary" href={`/admin/expense/${job.txn_id}`}><Wallet size={16} /><span>Open expense</span></a>
             // A user's expense waits for approval, so the job couldn't tell it had been added and would offer it again.
-            : isAdmin && <Button icon={Wallet} onClick={() => setView("expense")}>Add to expenses</Button>}
+            : isAdmin && !someLinked && <Button icon={Wallet} onClick={() => setView("expense")}>Add to expenses</Button>}
         </div>
         <div>
           <h3 className="ck-h3">Add</h3>
           <AddButtons busy={busy} open={(k) => adding === k} onToggle={toggle} onFiles={sendFiles} />
           {BLANK[adding] && <LineForm key={adding} what={adding} value={draft} onChange={setDraft} statuses={partStatuses} busy={busy}
-            label={{ parts: "Add part", costs: "Add cost", time: "Add time" }[adding]} onSave={(body) => act(() => api.post(`${url}/${adding}`, body))} />}
+            label={{ parts: "Add part", costs: "Add cost", time: "Add time" }[adding]} onSave={(body) => act(() => api.post(`${url}/${adding}`, body))}
+            carId={job.car_id} onNewExpense={adding === "time" || job.txn_id ? undefined : () => setBill({ what: adding })} />}
           {adding === "car_id" && <MoveCar job={job} busy={busy} onSave={(id) => act(() => api.patch(url, { car_id: id }))} />}
           {(adding === "person" || adding === "due_on") && (
             <OneField key={adding} what={adding} start={job[adding] || ""} busy={busy} onSave={(v) => act(() => api.patch(url, { [adding]: v }))} />

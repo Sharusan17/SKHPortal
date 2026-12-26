@@ -47,7 +47,7 @@ def _reserve(conn, rid="r1", vid="v1", name="Ann Sample", email="ann@x.test", ph
 def test_day_to_day_work_needs_no_approval_but_deleting_does():
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     for method, path in (("POST", "jobs"), ("PATCH", "jobs/3"), ("POST", "jobs/3/costs"), ("POST", "jobs/3/files"),
-                         ("POST", "jobs/3/parts"), ("PATCH", "jobs/3/parts/4"), ("POST", "jobs/3/time"), ("PATCH", "checks/3/pdi"),
+                         ("POST", "jobs/3/parts"), ("PATCH", "jobs/3/parts/4"), ("PATCH", "jobs/3/costs/4"), ("POST", "jobs/3/time"), ("PATCH", "checks/3/pdi"),
                          ("POST", "leads"), ("PATCH", "leads/3"), ("POST", "notes"), ("PATCH", "notes/3"), ("PATCH", "people/ab12")):
         assert users.decide(user, method, f"/api/dealer/{path}", perms) == ("allow", ""), path
         assert users.decide(user, method, f"/api/dealer/{path}", {**perms, "dealer": False})[0] == "deny", path
@@ -240,6 +240,95 @@ def test_a_job_goes_into_expenses_once(conn):
         jobs.job_update(conn, j["id"], {"txn_id": txn}, JO)
     core.delete_expense(conn, txn)
     assert jobs.job_get(conn, j["id"])["txn_id"] is None  # taken out of the books: it can go in again
+
+
+BOSS = {"name": "Owner", "email": "owner@x.test", "role": "admin"}
+
+
+def _spend(conn, what, amount, car=None, **more):
+    return core.add_expense(conn, TODAY, what, amount, "Prep and repairs", "Cash", None, car, "", **more)
+
+
+def test_a_cost_or_part_is_linked_to_an_expense(conn):
+    car, other = _car(conn, sold=False), _car(conn, "MA11RGN", sold=False)
+    mine, general, theirs = _spend(conn, "Paint shop", 180, car), _spend(conn, "Parts order", 84), _spend(conn, "Tyres", 90, other)
+    before = [core.car_costs(conn, c) for c in (car, other)]
+    j = jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "costs": [{"label": "Paint", "amount": "150", "txn_id": mine}],
+                               "parts": [{"name": "Grille", "price": "84"}]}, JO)
+    x = j["costs"][0]["expense"]
+    assert (x["id"], x["gross"], x["on_car"]) == (mine, "180.00", True) and j["cost"] == "234.00"  # both amounts are kept
+    cost, part = j["costs"][0]["id"], j["parts"][0]["id"]
+    j = jobs.part_update(conn, j["id"], part, {"txn_id": general}, JO)
+    assert j["parts"][0]["expense"]["on_car"] is False and j["parts"][0]["price"] == "84.00"
+    assert [core.car_costs(conn, c) for c in (car, other)] == before  # linking alone changes no figures
+    for wrong, words in ((theirs, "another car"), (9999, "isn't there"), ("x", "isn't there")):
+        with pytest.raises(ValueError, match=words):
+            jobs.cost_update(conn, j["id"], cost, {"txn_id": wrong}, BOSS)
+    with pytest.raises(ValueError, match="count them twice"):
+        jobs.job_update(conn, j["id"], {"txn_id": mine}, BOSS)
+    with pytest.raises(ValueError, match="Unlink"):
+        jobs.job_update(conn, j["id"], {"car_id": other}, BOSS)
+    second = jobs.job_create(conn, {"car_id": car, "title": "More", "kind": "Paint", "costs": [{"amount": "30", "txn_id": mine}]}, JO)
+    assert second["costs"][0]["expense"]["id"] == mine  # one bill, two jobs
+    with pytest.raises(jobs.Missing):
+        jobs.cost_update(conn, second["id"], cost, {"txn_id": None}, JO)  # another job's cost
+    core.delete_expense(conn, mine)
+    j = jobs.job_get(conn, j["id"])
+    assert j["costs"][0]["expense"] is None and j["costs"][0]["amount"] == "150.00"
+    j = jobs.part_update(conn, j["id"], part, {"txn_id": None}, JO)
+    assert j["parts"][0]["expense"] is None and core.get_expense(conn, general)["gross"] == 84  # unlinked, not deleted
+    assert jobs.job_update(conn, j["id"], {"car_id": other}, JO)["car_id"] == other
+    j = jobs.job_update(conn, j["id"], {"txn_id": general}, BOSS)
+    with pytest.raises(ValueError, match="whole job"):
+        jobs.cost_update(conn, j["id"], cost, {"txn_id": general}, BOSS)
+
+
+def test_only_an_admin_puts_an_expense_on_the_car(conn):
+    car = _car(conn, sold=False)
+    general = _spend(conn, "Parts order", 84)
+    j = jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "cost": "84"}, JO)
+    cost = j["costs"][0]["id"]
+    for who in (JO, None):
+        with pytest.raises(ValueError, match="admin"):
+            jobs.cost_update(conn, j["id"], cost, {"txn_id": general, "on_car": True}, who)
+    assert not core.car_costs(conn, car) and jobs.job_get(conn, j["id"])["costs"][0]["expense"] is None
+    with pytest.raises(ValueError):  # a mistake further down the form: no job, and the expense stays off the car
+        jobs.job_create(conn, {"car_id": car, "title": "x", "kind": "MOT", "costs": [{"amount": "1", "txn_id": general, "on_car": True}],
+                               "parts": [{"name": ""}]}, BOSS)
+    assert not core.car_costs(conn, car)
+    assert jobs.cost_update(conn, j["id"], cost, {"txn_id": general, "on_car": True}, BOSS)["costs"][0]["expense"]["on_car"]
+    assert [x["gross"] for x in core.car_costs(conn, car)] == [84]
+
+
+def test_expenses_offered_for_a_job(conn):
+    car, other = _car(conn, sold=False), _car(conn, "MA11RGN", sold=False)
+    general, mine = _spend(conn, "Parts order", "1084.50"), _spend(conn, "Paint 100% shop", 180, car)
+    _spend(conn, "Tyres", 90, other)
+    refund = _spend(conn, "Parts back", 20, car, refund=True)
+    bank = core.add_transaction(conn, TODAY, "CARD PARTS LTD", -45, core.UNCATEGORISED)
+    core.add_transaction(conn, TODAY, "CUSTOMER", 500, core.UNCATEGORISED)
+    core.add_transaction(conn, TODAY, "AUCTION CAR", -5000, core.CAR_PURCHASE)
+    found = jobs.expense_choices(conn, car)
+    assert [x["id"] for x in found] == [mine, bank, general]
+    assert [(x["on_car"], x["used"], x["paid_by"]) for x in found] == [(True, False, "Cash"), (False, False, "Bank"), (False, False, "Cash")]
+    assert [x["id"] for x in jobs.expense_choices(conn, car, "parts")] == [bank, general]
+    assert [x["id"] for x in jobs.expense_choices(conn, car, "£1,084")] == [general]
+    assert jobs.expense_choices(conn, car, "nothing like it") == []
+    j = jobs.job_create(conn, {"car_id": car, "title": "Back", "kind": "Paint", "costs": [{"amount": "20", "txn_id": refund}]}, JO)
+    assert j["costs"][0]["expense"]["gross"] == "-20.00" and jobs.expense_choices(conn, car)[0]["used"] is False
+    jobs.cost_add(conn, j["id"], {"amount": "180", "txn_id": mine}, JO)
+    assert jobs.expense_choices(conn, car)[0]["used"] is True
+
+
+def test_costs_saved_before_links_existed_are_kept(conn):
+    j = jobs.job_create(conn, {"car_id": _car(conn, sold=False), "title": "Paint", "kind": "Paint", "cost": "84", "parts": [{"name": "Clips"}]}, JO)
+    for t in ("dealer_job_costs", "dealer_job_parts"):
+        conn.execute(f"ALTER TABLE {t} DROP COLUMN txn_id")
+    jobs.ensure(conn)
+    now = jobs.job_get(conn, j["id"])
+    assert now["cost"] == "84.00" and now["costs"][0]["expense"] is None and now["parts"][0]["name"] == "Clips"
+    with zipfile.ZipFile(io.BytesIO(core.backup_zip(conn))) as z:
+        assert "vat.db" in z.namelist()
 
 
 # ---------------------------------------------------------------- leads and the website

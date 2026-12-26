@@ -166,7 +166,7 @@ export default function CarOverview({ car, load, money: moneyCard, onTab }) {
       </div>
       {open && "lead" in open && <LeadDrawer lead={open.lead} carId={car.id} sources={d.sources} statuses={d.lead_statuses} onClose={close} onSaved={saved} />}
       {open?.check && <CheckDrawer carId={car.id} list={open.check} onClose={close} onChanged={reload} />}
-      {open?.job === "new" && <JobForm carId={car.id} kinds={d.kinds} onClose={close} onSaved={saved} />}
+      {open?.job === "new" && <JobForm car={car} kinds={d.kinds} onClose={close} onSaved={saved} />}
       {open?.job && open.job !== "new" && <JobDrawer key={open.job} jobId={open.job} statuses={d.statuses} kinds={d.kinds} onClose={close} onChanged={reload} />}
       {printing && <JobSheet title={`Job card: ${car.reg || "No reg"}`} sub={car.make_model} jobs={d.jobs} onDone={() => setPrinting(false)} />}
     </div>
