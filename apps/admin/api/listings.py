@@ -378,6 +378,7 @@ def push(conn, car_id: int) -> None:
     cols = "status, price, \"wasPrice\"" if has_was else "status, price"
     current = conn.execute(f'SELECT {cols} FROM {_t(conn, "Vehicle")} WHERE id = ?', (vid,)).fetchone() if vid else None
     import jobs  # here, not at the top: jobs reads the inbox, which reads this module
+    jobs.keep_web_leads(conn)  # a reservation cancelled in the inbox must not hold the car again
     if car["sale_date"]:
         status = "SOLD"
     elif car_id in jobs.reserved_cars(conn):

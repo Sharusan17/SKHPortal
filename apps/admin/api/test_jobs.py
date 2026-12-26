@@ -242,15 +242,20 @@ def test_a_car_reserved_by_phone_shows_reserved_on_the_website(conn):
     assert shown() == "AVAILABLE"
 
 
+def _full_website(conn):
+    """The website columns a listing writes to."""
+    conn.execute(f'ALTER TABLE {wi._t(conn, "Vehicle")} ADD brand TEXT, ADD body TEXT, ADD fuel TEXT, ADD gearbox TEXT, ADD year INT, '
+                 'ADD mileage INT, ADD monthly INT, ADD description TEXT, ADD featured BOOLEAN, ADD "createdAt" TIMESTAMP')
+    conn.execute(f'CREATE TABLE {wi._t(conn, "VehicleImage")} (id TEXT PRIMARY KEY, "vehicleId" TEXT REFERENCES '
+                 f'{wi._t(conn, "Vehicle")}(id) ON DELETE CASCADE, url TEXT, alt TEXT, position INT, "createdAt" TIMESTAMP DEFAULT now())')
+
+
 def test_a_car_reserved_before_it_goes_live_goes_live_reserved(conn):
     car = _car(conn, sold=False)
     full = {"title": "Audi RS6", "brand": "Audi", "year": 2021, "mileage": 31000, "price": 79995,
             "body": "Estate", "fuel": "Petrol", "gearbox": "Automatic", "description": "One owner."}
     shown = lambda: [r["s"] for r in conn.execute(f'SELECT status::text AS s FROM {wi._t(conn, "Vehicle")}')]  # noqa: E731
-    conn.execute(f'ALTER TABLE {wi._t(conn, "Vehicle")} ADD brand TEXT, ADD body TEXT, ADD fuel TEXT, ADD gearbox TEXT, ADD year INT, '
-                 'ADD mileage INT, ADD monthly INT, ADD description TEXT, ADD featured BOOLEAN, ADD "createdAt" TIMESTAMP')
-    conn.execute(f'CREATE TABLE {wi._t(conn, "VehicleImage")} (id TEXT PRIMARY KEY, "vehicleId" TEXT REFERENCES '
-                 f'{wi._t(conn, "Vehicle")}(id) ON DELETE CASCADE, url TEXT, alt TEXT, position INT, "createdAt" TIMESTAMP DEFAULT now())')
+    _full_website(conn)
     lead = jobs.lead_create(conn, {"car_id": car, "name": "Ann", "status": "reserved", "source": "Phone"}, JO)
     listings.save(conn, car, full)
     listings.publish(conn, car)
@@ -265,6 +270,34 @@ def test_a_car_reserved_before_it_goes_live_goes_live_reserved(conn):
     jobs.lead_update(conn, lead["id"], {"status": "lost"})
     listings.push(conn, car)
     assert shown() == ["AVAILABLE"]
+
+
+def test_a_cancelled_website_reservation_stays_cancelled(conn):
+    _full_website(conn)
+    car = _car(conn, sold=False)
+    listings.save(conn, car, {"title": "Audi RS6", "brand": "Audi", "year": 2021, "mileage": 31000, "price": 79995,
+                              "body": "Estate", "fuel": "Petrol", "gearbox": "Automatic", "description": "One owner."})
+    listings.publish(conn, car)
+    shown = lambda: conn.execute(f'SELECT status::text AS s FROM {wi._t(conn, "Vehicle")}').fetchone()["s"]  # noqa: E731
+    _reserve(conn, vid=conn.execute("SELECT vehicle_id FROM car_listings").fetchone()["vehicle_id"])
+    assert jobs.car_page(conn, car)["reservation"]
+    wi.set_reservation(conn, "r1", "cancelled")
+    listings.push(conn, car)  # saved again before anyone opens a page that refreshes the leads
+    assert shown() == "AVAILABLE"
+
+
+def test_a_reservation_moved_back_to_viewing_stays_there(conn):
+    car = _car(conn, sold=False)
+    _listed(conn, car)
+    _reserve(conn)
+    lead = jobs.car_page(conn, car)["reservation"]
+    for status in ("viewing", "closing", "active"):
+        jobs.lead_update(conn, lead["id"], {"status": "reserved"})
+        jobs.lead_update(conn, lead["id"], {"status": status})
+        page = jobs.car_page(conn, car)
+        assert page["reservation"] is None and page["leads"][0]["status"] == status
+        assert jobs.person(conn, lead["customer_id"])["leads"][0]["status"] == status
+        assert conn.execute(f'SELECT status::text AS s FROM {wi._t(conn, "Vehicle")}').fetchone()["s"] == "AVAILABLE"
 
 
 def test_a_reservation_is_over_once_the_car_is_sold(conn):
