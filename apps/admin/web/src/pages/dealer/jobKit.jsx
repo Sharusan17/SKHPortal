@@ -276,6 +276,7 @@ const Remove = ({ what, busy, onClick }) => <button type="button" className="ico
 // Add a job (or change its name, type and note). `cars` offers a car to pick; `car` fixes it.
 export function JobForm({ car, cars, kinds, job, kind, onClose, onSaved }) {
   const { meta, refresh } = useApp();
+  const toast = useToast();
   const carId = car?.id;
   const [bill, setBill] = useState(false); // adding an expense for the cost or part being typed
   const [run, busy] = useAction();
@@ -306,7 +307,7 @@ export function JobForm({ car, cars, kinds, job, kind, onClose, onSaved }) {
   const billDone = async (id) => {
     setBill(false);
     const x = await run(() => fetchExpense(id, onCar.id), { quiet: true });
-    if (!x) return;
+    if (!x) { toast("error", "The expense was added, but isn't linked yet. Pick it from the list instead of adding it again."); return; }
     const d = withExpense(adding, draft, x);
     if (READY[adding](d)) addLine(d); else setDraft(d);
   };
