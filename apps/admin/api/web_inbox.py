@@ -199,7 +199,8 @@ def set_reservation(conn, reservation_id: str, status: str) -> dict:
 
 def _sync_vehicle(conn, vehicle_id: str | None, status: str) -> None:
     """A held car shows as reserved on the website. A reservation taken (pending or confirmed) holds an
-    available car; cancelling it frees the car again, unless another reservation still holds it.
+    available car; cancelling it frees the car again, unless another reservation still holds it, taken
+    on the website or by hand in the dealer kit.
     A sold car is never changed here."""
     if not vehicle_id:
         return
@@ -211,7 +212,9 @@ def _sync_vehicle(conn, vehicle_id: str | None, status: str) -> None:
     elif status == "cancelled" and v["status"] == "RESERVED":
         held = conn.execute(f'SELECT 1 FROM {_t(conn, "Reservation")} WHERE "vehicleId" = ? '
                             "AND status IN ('pending', 'confirmed') LIMIT 1", (vehicle_id,)).fetchone()
-        if held:
+        import jobs  # here, not at the top: jobs reads this module
+        car = conn.execute("SELECT car_id FROM car_listings WHERE vehicle_id = ?", (vehicle_id,)).fetchone()
+        if held or (car and car["car_id"] in jobs.reserved_cars(conn, by_hand=True)):
             return
         new = "AVAILABLE"
     else:

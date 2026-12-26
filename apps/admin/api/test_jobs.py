@@ -242,6 +242,60 @@ def test_a_car_reserved_by_phone_shows_reserved_on_the_website(conn):
     assert shown() == "AVAILABLE"
 
 
+def test_a_car_reserved_before_it_goes_live_goes_live_reserved(conn):
+    car = _car(conn, sold=False)
+    full = {"title": "Audi RS6", "brand": "Audi", "year": 2021, "mileage": 31000, "price": 79995,
+            "body": "Estate", "fuel": "Petrol", "gearbox": "Automatic", "description": "One owner."}
+    shown = lambda: [r["s"] for r in conn.execute(f'SELECT status::text AS s FROM {wi._t(conn, "Vehicle")}')]  # noqa: E731
+    conn.execute(f'ALTER TABLE {wi._t(conn, "Vehicle")} ADD brand TEXT, ADD body TEXT, ADD fuel TEXT, ADD gearbox TEXT, ADD year INT, '
+                 'ADD mileage INT, ADD monthly INT, ADD description TEXT, ADD featured BOOLEAN, ADD "createdAt" TIMESTAMP')
+    conn.execute(f'CREATE TABLE {wi._t(conn, "VehicleImage")} (id TEXT PRIMARY KEY, "vehicleId" TEXT REFERENCES '
+                 f'{wi._t(conn, "Vehicle")}(id) ON DELETE CASCADE, url TEXT, alt TEXT, position INT, "createdAt" TIMESTAMP DEFAULT now())')
+    lead = jobs.lead_create(conn, {"car_id": car, "name": "Ann", "status": "reserved", "source": "Phone"}, JO)
+    listings.save(conn, car, full)
+    listings.publish(conn, car)
+    assert shown() == ["RESERVED"]
+    listings.unpublish(conn, car)  # taken down and put back up
+    listings.publish(conn, car)
+    assert shown() == ["RESERVED"]
+    vid = conn.execute("SELECT vehicle_id FROM car_listings WHERE car_id = ?", (car,)).fetchone()["vehicle_id"]
+    _reserve(conn, vid=vid, name="Bob", email="bob@x.test")
+    wi.set_reservation(conn, "r1", "cancelled")
+    assert shown() == ["RESERVED"]  # Ann still has it
+    jobs.lead_update(conn, lead["id"], {"status": "lost"})
+    listings.push(conn, car)
+    assert shown() == ["AVAILABLE"]
+
+
+def test_a_reservation_is_over_once_the_car_is_sold(conn):
+    car = _car(conn, sold=False)
+    _listed(conn, car)
+    _reserve(conn)
+    r = jobs.car_page(conn, car)["reservation"]
+    jobs.lead_update(conn, r["id"], {"status": "reserved", "collect_at": "2026-12-26T11:00"})
+    assert [x["kind"] for x in jobs.person(conn, r["customer_id"])["planned"]] == ["collection"]
+    conn.execute("UPDATE cars SET sale_date = '2026-12-02', sale_price = '79995' WHERE id = ?", (car,))
+    _invoice(conn, car, name="Ann Sample", email="ann@x.test", phone="", price="79995")
+    p = jobs.person(conn, r["customer_id"])
+    assert p["deal"]["kind"] == "invoice" and p["planned"] == []
+    inv = p["invoices"][0]["id"]
+    core.add_payment(conn, inv, TODAY, 79995, "Cash", "")
+    p = jobs.person(conn, r["customer_id"])
+    assert p["deal"] is None and p["planned"] == [] and p["open_leads"] == 0
+    assert (p["leads"][0]["open"], p["leads"][0]["status_label"]) == (False, "Car sold")
+    assert jobs.car_page(conn, car)["reservation"] is None and jobs.reserved_cars(conn) == set()
+    conn.execute(f'UPDATE {wi._t(conn, "Vehicle")} SET status = \'SOLD\'')
+    for status in ("lost", "reserved"):  # tidying up afterwards leaves the website saying sold
+        jobs.lead_update(conn, r["id"], {"status": status})
+        assert conn.execute(f'SELECT status::text AS s FROM {wi._t(conn, "Vehicle")}').fetchone()["s"] == "SOLD"
+
+
+def test_messages_already_answered_come_in_closed(conn):
+    _add(conn, "Enquiry", {"id": "e1", "name": "Bob", "email": "b@x.test", "message": "Hi", "status": "done"})
+    [p] = jobs.people(conn)
+    assert p["open_leads"] == 0 and jobs.person(conn, p["id"])["leads"][0]["status"] == "closed"
+
+
 def test_a_website_lead_cannot_be_deleted(conn):
     car = _car(conn, sold=False)
     _listed(conn, car)

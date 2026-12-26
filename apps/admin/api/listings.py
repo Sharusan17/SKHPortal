@@ -377,8 +377,11 @@ def push(conn, car_id: int) -> None:
     has_was = _has_column(conn, "Vehicle", "wasPrice")
     cols = "status, price, \"wasPrice\"" if has_was else "status, price"
     current = conn.execute(f'SELECT {cols} FROM {_t(conn, "Vehicle")} WHERE id = ?', (vid,)).fetchone() if vid else None
+    import jobs  # here, not at the top: jobs reads the inbox, which reads this module
     if car["sale_date"]:
         status = "SOLD"
+    elif car_id in jobs.reserved_cars(conn):
+        status = "RESERVED"  # held for someone here, before it went live or since
     elif current and current["status"] == "RESERVED":
         status = "RESERVED"  # a £99 reservation taken on the website stands
     else:

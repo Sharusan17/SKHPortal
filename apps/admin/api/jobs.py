@@ -36,7 +36,7 @@ JOB_KINDS = ["MOT", "Service", "Paint", "Dent removal", "Wheels", "Interior and 
              "Tyres and brakes", "Windscreen", "Valet", "Quality check", "Urgent"]
 JOB_STATUSES = {"todo": "To do", "doing": "In progress", "waiting": "Waiting for parts", "done": "Done"}
 LEAD_STATUSES = {"active": "Active", "viewing": "Viewing", "closing": "Closing", "reserved": "Reserved",
-                 "sold": "Sold", "lost": "Lost"}
+                 "sold": "Sold", "lost": "Lost", "closed": "Closed"}
 LEAD_OPEN = ("active", "viewing", "closing", "reserved")
 LEAD_SOURCES = ["Your website", "Autotrader", "Phone", "Walk-in", "Instagram", "Facebook", "Other"]
 WEBSITE = LEAD_SOURCES[0]
@@ -400,17 +400,19 @@ def check_update(conn, car_id: int, kind: str, data: dict, who: dict) -> dict:
 
 # ---------------------------------------------------------------- leads
 
-_FROM_ENQUIRY = "CASE {0} WHEN 'viewing' THEN 'viewing' WHEN 'sold' THEN 'sold' WHEN 'lost' THEN 'lost' ELSE 'active' END"
+_FROM_ENQUIRY = "CASE {0} WHEN 'viewing' THEN 'viewing' WHEN 'sold' THEN 'sold' WHEN 'lost' THEN 'lost' WHEN 'done' THEN 'closed' ELSE 'active' END"
 _FROM_RESERVATION = "CASE {0} WHEN 'cancelled' THEN 'lost' ELSE 'reserved' END"
 _WHEN = """to_char({0}."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/London', 'YYYY-MM-DD"T"HH24:MI:SS')"""
+
+
+def _made(conn) -> bool:
+    return bool(conn.execute("SELECT to_regclass(?) AS t", (f'"{conn.schema}"."dealer_leads"',)).fetchone()["t"])
 
 
 def keep_web_leads(conn) -> None:
     """Copy the website's enquiries and reservations into dealer_leads. A new status on the website's
     side (the Website Inbox) is carried over; details changed here are kept."""
-    if not conn.execute("SELECT to_regclass(?) AS t", (f'"{conn.schema}"."dealer_leads"',)).fetchone()["t"]:
-        return
-    if not web_inbox.ready(conn):
+    if not _made(conn) or not web_inbox.ready(conn):
         return
     t = lambda name: web_inbox._t(conn, name)  # noqa: E731
     join = (f'LEFT JOIN {t("Vehicle")} v ON v.id = w."vehicleId" LEFT JOIN car_listings l ON l.vehicle_id = v.id '
@@ -433,15 +435,28 @@ def keep_web_leads(conn) -> None:
                      f'FROM {t("Reservation")} w {join} WHERE TRUE {done}', (WEBSITE,))
 
 
-def reserved_cars(conn) -> set[int]:
+# A lead with whether its car has been sold: from then on it's over, whatever its own status says.
+_LEADS = "SELECT l.*, c.sale_date AS car_sold FROM dealer_leads l LEFT JOIN cars c ON c.id = l.car_id"
+
+
+def reserved_cars(conn, by_hand: bool = False) -> set[int]:
+    """Cars someone is holding. by_hand: only the ones reserved here, not on the website."""
+    if not _made(conn):
+        return set()
     return {r["car_id"] for r in conn.execute(
-        "SELECT DISTINCT car_id FROM dealer_leads WHERE status = 'reserved' AND car_id IS NOT NULL")}
+        f"{_LEADS} WHERE l.status = 'reserved' AND c.id IS NOT NULL AND c.sale_date IS NULL"
+        + (" AND l.web_type IS DISTINCT FROM 'reservation'" if by_hand else ""))}
+
+
+def _get_lead(conn, lead_id: int):
+    return conn.execute(f"{_LEADS} WHERE l.id = ?", (lead_id,)).fetchone()
 
 
 def _lead_out(r) -> dict:
+    over = bool(r["car_sold"]) and r["status"] in LEAD_OPEN
     return {"id": r["id"], "car_id": r["car_id"], "car_name": r["car_name"], "name": r["name"], "phone": r["phone"],
-            "email": r["email"], "source": r["source"], "status": r["status"], "status_label": LEAD_STATUSES[r["status"]],
-            "open": r["status"] in LEAD_OPEN, "note": r["note"], "collect_at": r["collect_at"], "amount": r["amount"],
+            "email": r["email"], "source": r["source"], "status": r["status"], "status_label": "Car sold" if over else LEAD_STATUSES[r["status"]],
+            "open": r["status"] in LEAD_OPEN and not over, "note": r["note"], "collect_at": r["collect_at"], "amount": r["amount"],
             "web_type": r["web_type"], "web_kind": r["web_kind"], "web_status": r["web_status"], "ref": r["web_ref"],
             "created_at": r["created_at"], "customer_id": _ids(r["name"], r["email"], r["phone"])[0]}
 
@@ -482,13 +497,14 @@ def lead_create(conn, data: dict, who: dict) -> dict:
         lead_id = _insert(conn, "dealer_leads", row)
         if row["status"] == "reserved":
             _hold_on_website(conn, row["car_id"])
-    return _lead_out(_row(conn, "dealer_leads", lead_id))
+    return _lead_out(_get_lead(conn, lead_id))
 
 
 # What a new status here means in the Website Inbox.
 _TO_WEB = {"enquiry": {"active": "replied", "viewing": "viewing", "closing": "viewing", "reserved": "viewing",
-                       "sold": "sold", "lost": "lost"},
-           "reservation": {"reserved": "confirmed", "lost": "cancelled"}}
+                       "sold": "sold", "lost": "lost", "closed": "done"},
+           "reservation": {"reserved": "confirmed", "active": "cancelled", "viewing": "cancelled", "closing": "cancelled",
+                           "lost": "cancelled", "closed": "cancelled"}}
 
 
 def lead_update(conn, lead_id: int, data: dict) -> dict:
@@ -508,7 +524,7 @@ def lead_update(conn, lead_id: int, data: dict) -> dict:
         _write(conn, "dealer_leads", changes, lead_id)
         if status and "reserved" in (status, cur["status"]) and status != "sold":
             _hold_on_website(conn, cur["car_id"])
-        new = _row(conn, "dealer_leads", lead_id)
+        new = _get_lead(conn, lead_id)
         _move_notes(conn, _ids(cur["name"], cur["email"], cur["phone"]), _ids(new["name"], new["email"], new["phone"]))
     return _lead_out(new)
 
@@ -524,9 +540,13 @@ def lead_delete(conn, lead_id: int) -> dict:
     return {"message": "Lead deleted."}
 
 
+def _in_order(leads: list[dict]) -> list[dict]:
+    return sorted(leads, key=lambda x: (not x["open"], x["status"] != "reserved"))
+
+
 def car_leads(conn, car_id: int) -> list[dict]:
-    rows = [_lead_out(r) for r in conn.execute("SELECT * FROM dealer_leads WHERE car_id = ? ORDER BY created_at DESC, id DESC", (car_id,))]
-    return sorted(rows, key=lambda x: (x["status"] != "reserved", not x["open"]))
+    rows = [_lead_out(r) for r in conn.execute(f"{_LEADS} WHERE l.car_id = ? ORDER BY l.created_at DESC, l.id DESC", (car_id,))]
+    return _in_order(rows)
 
 
 # ---------------------------------------------------------------- notes
@@ -600,7 +620,7 @@ def _groups(conn) -> list[dict]:
                for r in conn.execute("SELECT * FROM dealer_people ORDER BY updated_at")]
     records += [("buyer", _ids(c["name"], c["email"], c["phone"]), c) for c in dealer.customer_list(conn)]
     records += [("lead", _ids(r["name"], r["email"], r["phone"]), _lead_out(r))
-                for r in conn.execute("SELECT * FROM dealer_leads ORDER BY created_at DESC, id DESC")]
+                for r in conn.execute(f"{_LEADS} ORDER BY l.created_at DESC, l.id DESC")]
     parent: dict[str, str] = {}
 
     def root(x):
@@ -722,7 +742,7 @@ def person(conn, person_id: str) -> dict:
             (history if handed else planned).append({
                 "kind": "handover", "id": i["vehicle_id"], "at": d["handover_date"], "by": "",
                 "title": f"{'Handed over' if handed else 'Handover of'} {car_of(i['vehicle_id'])['make_model'] or 'the car'}"})
-    out["leads"] = sorted(leads, key=lambda x: (x["status"] != "reserved", not x["open"]))
+    out["leads"] = _in_order(leads)
     out["deal"] = _deal(conn, out, live, car_of)
     out["planned"] = sorted(planned, key=lambda x: x["at"] or "")
     out["history"] = sorted(history, key=lambda x: x["at"] or "", reverse=True)
@@ -737,7 +757,7 @@ def _deal(conn, p: dict, live: list[dict], car_of) -> dict | None:
         if pay["outstanding"] > 0:
             return {"kind": "invoice", "invoice_no": i["invoice_no"], "car": car_of(i["vehicle_id"]),
                     "price": _fmt(pay["due"]), "paid": _fmt(pay["paid"]), "owed": _fmt(pay["outstanding"])}
-    x = next((x for x in p["leads"] if x["status"] == "reserved" and x["car_id"]), None)
+    x = next((x for x in p["leads"] if x["status"] == "reserved" and x["open"] and x["car_id"]), None)
     return {"kind": "reservation", "car": x["car"], "price": x["car"]["price"], "paid": None, "owed": None} if x else None
 
 
@@ -798,7 +818,7 @@ def car_page(conn, car_id: int) -> dict:
         add(k["done_at"], "Checked", k["label"])
     add(c["sale_date"], "Sold", c.get("buyer_name") or "")
     return {
-        "reservation": next((x for x in leads if x["status"] == "reserved"), None) if not c["sale_date"] else None,
+        "reservation": next((x for x in leads if x["status"] == "reserved" and x["open"]), None),
         "price": listing["price"] if listing else None, "leads": leads, "checks": lists, "jobs": mine,
         "comments": notes(conn, "car_id", [car_id]), "history": sorted(past, key=lambda x: x["at"], reverse=True),
         "kinds": JOB_KINDS, "statuses": JOB_STATUSES, "lead_statuses": LEAD_STATUSES, "sources": LEAD_SOURCES,
