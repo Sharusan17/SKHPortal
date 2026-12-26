@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Calculator, CheckCircle2, FileText, Link2, Paperclip, Receipt, Save, Trash2, X } from "lucide-react";
+import { ArrowLeft, Calculator, CheckCircle2, FileText, Link2, Paperclip, Pencil, Receipt, Save, Trash2, X } from "lucide-react";
 import { api } from "../../api.js";
 import {
   Alert, Badge, Button, Card, Field, IconButton, Input, MoneyInput, Segmented, Select, Tabs, Textarea,
@@ -13,7 +13,7 @@ import Valuation from "../../components/Valuation.jsx";
 import { confirmPaid, detailRows, Flags, HistoryCheck, LookupCost, VehicleDetails } from "../../components/VehicleData.jsx";
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
-import CarOverview, { CarPrice, ReservedBar } from "../dealer/CarOverview.jsx";
+import CarOverview, { CarPrice, EditMenu, ReservedBar } from "../dealer/CarOverview.jsx";
 
 const TABS = [
   { id: "purchase", label: "Purchase" },
@@ -75,7 +75,10 @@ export default function CarPanel({ car, onClose, page = false }) {
   const firstTab = ace ? "overview" : "purchase";
   const extra = useLoad(() => (ace ? api.get(`/admin/api/dealer/cars/${car.id}`) : Promise.resolve(null)), [car.id, version, ace]);
   const schemes = meta.car_schemes;
-  const [tab, setTab] = useState(firstTab);
+  const [tab, setTabOnly] = useState(firstTab);
+  const [startAt, setStartAt] = useState(null); // a box on the Website tab, picked in the Edit vehicle menu
+  const [editing, setEditing] = useState(false);
+  const setTab = (id, at) => { setStartAt(at ? { at } : null); setTabOnly(id); };
   const [form, setForm] = useState(() => formFrom(car));
   const [stageTo, setStageTo] = useState(car.status || "bought");
   const [save, saving] = useAction();
@@ -136,10 +139,10 @@ export default function CarPanel({ car, onClose, page = false }) {
           </div>
         )}
 
-        <Tabs tabs={ace ? [OVERVIEW, ...TABS] : TABS} value={tab} onChange={setTab} />
+        <Tabs tabs={ace ? [OVERVIEW, ...TABS] : TABS} value={tab} onChange={(id) => setTab(id)} />
 
         {ace && tab === "overview" && (
-          <CarOverview car={car} load={extra} money={<CarSummary car={car} form={form} />} onTab={setTab} />
+          <CarOverview car={car} load={extra} money={<CarSummary car={car} form={form} />} onTab={(id) => setTab(id)} />
         )}
 
         {tab === "purchase" && (
@@ -225,7 +228,7 @@ export default function CarPanel({ car, onClose, page = false }) {
         )}
         {tab === "costs" && <CostsSection car={car} />}
         {tab === "photos" && <CarPhotos car={car} />}
-        {tab === "website" && <CarListing car={car} onPhotos={() => setTab("photos")} />}
+        {tab === "website" && <CarListing car={car} onPhotos={() => setTab("photos")} startAt={startAt} />}
         {tab === "documents" && <DocumentsSection car={car} />}
         {tab === "sale" && <SaleSection car={car} today={today} />}
     </>
@@ -256,11 +259,13 @@ export default function CarPanel({ car, onClose, page = false }) {
           </div>
           </div>
           {ace && <CarPrice car={car} extra={extra.data} />}
-          {!car.invoice && (
+          {(ace || !car.invoice) && (
             <div className="page-actions">
-              <Button variant="danger" icon={Trash2} busy={saving} onClick={deleteCar}>Delete car</Button>
+              {ace && <Button icon={Pencil} onClick={() => setEditing(true)}>Edit vehicle</Button>}
+              {!car.invoice && <Button variant="danger" icon={Trash2} busy={saving} onClick={deleteCar}>Delete car</Button>}
             </div>
           )}
+          {editing && <EditMenu onClose={() => setEditing(false)} onPick={(id, at) => { setEditing(false); setTab(id, at); }} />}
         </div>
         <div className={`car-page ${tab === "overview" ? "is-overview" : ""}`}>
           <div className="stack" style={{ minWidth: 0 }}>{sections}</div>

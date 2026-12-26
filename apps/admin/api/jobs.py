@@ -5,7 +5,7 @@
   dealer_checks      a car's checklists: V5C, appraisal, pre-delivery inspection
   dealer_leads       who is interested in a car: typed by hand, or copied from the website's enquiries
                      and £99 reservations (the copy keeps the link to the car when it leaves the website)
-  dealer_notes       comments on a job or a car, and notes and diary entries on a customer
+  dealer_notes       comments on a job or a car, and notes, diary entries and messages sent to a customer
   dealer_people      contact details changed by hand on a customer's page
 
 A job's cost is only a note: the VAT and profit figures never read these tables. New expenses go
@@ -31,6 +31,7 @@ from fastapi.responses import FileResponse
 
 import core
 import dealer
+import mailer
 import web_inbox
 from dealer import Missing, _day, _due, _flag, _fmt, _money, _row, _stamp, _today, _write
 
@@ -45,6 +46,7 @@ LEAD_OPEN = ("active", "viewing", "closing", "reserved")
 LEAD_SOURCES = ["Your website", "Autotrader", "Phone", "Walk-in", "Instagram", "Facebook", "Other"]
 WEBSITE = LEAD_SOURCES[0]
 MAX_TEXT = 4000
+MESSAGES = {"email": "Email", "email_app": "Email", "whatsapp": "WhatsApp"}  # email_app: written in their own email app
 MAX_FILE = 25 * 1024 * 1024
 
 CHECKS = {
@@ -140,6 +142,8 @@ def ensure(conn) -> None:
     conn.executescript(SCHEMA)
     for table in ("dealer_job_costs", "dealer_job_parts"):  # the expense a cost or part is in the books as
         conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS txn_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL")
+    for column in ("sent", "sent_to", "subject"):  # a message to a customer: how it went, where, and an email's subject
+        conn.execute(f"ALTER TABLE dealer_notes ADD COLUMN IF NOT EXISTS {column} TEXT")
 
 
 def _text(v, label: str, need: str = "") -> str:
@@ -749,7 +753,8 @@ def car_leads(conn, car_id: int) -> list[dict]:
 
 def _note_out(r) -> dict:
     return {"id": r["id"], "author": r["author"], "author_email": r["author_email"], "body": r["body"],
-            "due_at": r["due_at"], "done_at": r["done_at"], "created_at": r["created_at"]}
+            "due_at": r["due_at"], "done_at": r["done_at"], "created_at": r["created_at"],
+            "sent": r["sent"], "sent_to": r["sent_to"], "subject": r["subject"]}
 
 
 def notes(conn, on: str, ids: list) -> list[dict]:
@@ -777,6 +782,8 @@ def note_create(conn, data: dict, who: dict) -> dict:
 
 def note_update(conn, note_id: int, data: dict, who: dict) -> dict:
     cur = _row(conn, "dealer_notes", note_id)
+    if cur["sent"]:
+        raise ValueError("A message can't be changed once it's gone.")
     changes: dict = {}
     if "body" in data:
         if who.get("role") != "admin" and cur["author_email"] != (who.get("email") or "").lower():
@@ -789,6 +796,32 @@ def note_update(conn, note_id: int, data: dict, who: dict) -> dict:
     if changes:
         _write(conn, "dealer_notes", changes, note_id)
     return _note_out(_row(conn, "dealer_notes", note_id))
+
+
+def note_delete(conn, note_id: int) -> dict:
+    if _row(conn, "dealer_notes", note_id)["sent"] == "email":
+        raise ValueError("The customer has this email, so it stays in their history.")
+    return dealer._delete(conn, "dealer_notes", note_id)
+
+
+def message_send(conn, person_id: str, data: dict, who: dict) -> dict:
+    """Email a customer, or keep what was written to them in WhatsApp or the person's own email app."""
+    how = _pick(data.get("how"), MESSAGES, "way to send it")
+    g, _ = _find(conn, person_id)
+    body = _text(data.get("body"), "The message", "Write something first.")
+    to = g["phone"] if how == "whatsapp" else g["email"]
+    if not to:
+        raise ValueError(f"Add their {'phone number' if how == 'whatsapp' else 'email address'} under Contact details first.")
+    subject = None
+    if how != "whatsapp":
+        subject = " ".join(_text(data.get("subject"), "The subject", "Give the email a subject.").split())[:200]
+    with conn:  # kept only if it went
+        _insert(conn, "dealer_notes", {
+            "customer_id": g["id"], "body": body, "subject": subject, "sent": how, "sent_to": to, "author": who["name"],
+            "author_email": (who.get("email") or "").lower(), "created_at": _stamp()})
+        if how == "email":
+            mailer.send(conn, to, subject, body, re.sub(r"[^\w-]", "", str(data.get("once") or ""))[:80])
+    return {"message": f"Email sent to {to}." if how == "email" else "Kept in their history."}
 
 
 # ---------------------------------------------------------------- customers
@@ -901,7 +934,12 @@ def person(conn, person_id: str) -> dict:
     planned, history = [], []
     mine = notes(conn, "customer_id", g["ids"])
     for n in mine:
-        if n["due_at"] and not n["done_at"]:
+        if n["sent"]:
+            email = n["sent"] != "whatsapp"
+            history.append({"kind": "email" if email else "whatsapp", "id": n["id"], "at": n["created_at"], "by": n["author"],
+                            "title": n["subject"] if email else n["body"], "detail": n["body"] if email else "",
+                            "sent": n["sent"], "to": n["sent_to"]})
+        elif n["due_at"] and not n["done_at"]:
             planned.append({"kind": "diary", "id": n["id"], "at": n["due_at"], "title": n["body"], "by": n["author"]})
         else:
             history.append({"kind": "diary" if n["due_at"] else "note", "id": n["id"],
@@ -1180,7 +1218,7 @@ def register(app, db, me) -> None:
     @app.delete("/api/dealer/notes/{note_id}")
     @_checked
     def delete_note(note_id: int, conn=Depends(db)):
-        return dealer._delete(conn, "dealer_notes", note_id)
+        return note_delete(conn, note_id)
 
     @app.get("/api/dealer/people")
     def get_people(conn=Depends(db)):
@@ -1189,7 +1227,13 @@ def register(app, db, me) -> None:
     @app.get("/api/dealer/people/{person_id}")
     @_checked
     def get_person(person_id: str, conn=Depends(db)):
-        return {**person(conn, person_id), "sources": LEAD_SOURCES, "lead_statuses": LEAD_STATUSES}
+        return {**person(conn, person_id), "sources": LEAD_SOURCES, "lead_statuses": LEAD_STATUSES,
+                "can_email": mailer.ready(conn), "reply_to": mailer.reply_to(conn)}
+
+    @app.post("/api/dealer/people/{person_id}/messages")
+    @_checked
+    def post_message(person_id: str, body: dict, request: Request, conn=Depends(db)):
+        return message_send(conn, person_id, body, me(request))
 
     @app.patch("/api/dealer/people/{person_id}")
     @_checked

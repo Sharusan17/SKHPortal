@@ -11,6 +11,7 @@ import core
 import dealer
 import jobs
 import listings
+import mailer
 import server
 import users
 import web_inbox as wi
@@ -48,7 +49,7 @@ def test_day_to_day_work_needs_no_approval_but_deleting_does():
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     for method, path in (("POST", "jobs"), ("PATCH", "jobs/3"), ("POST", "jobs/3/costs"), ("POST", "jobs/3/files"),
                          ("POST", "jobs/3/parts"), ("PATCH", "jobs/3/parts/4"), ("PATCH", "jobs/3/costs/4"), ("POST", "jobs/3/time"), ("PATCH", "checks/3/pdi"),
-                         ("POST", "leads"), ("PATCH", "leads/3"), ("POST", "notes"), ("PATCH", "notes/3"), ("PATCH", "people/ab12")):
+                         ("POST", "leads"), ("PATCH", "leads/3"), ("POST", "notes"), ("PATCH", "notes/3"), ("PATCH", "people/ab12"), ("POST", "people/ab12/messages")):
         assert users.decide(user, method, f"/api/dealer/{path}", perms) == ("allow", ""), path
         assert users.decide(user, method, f"/api/dealer/{path}", {**perms, "dealer": False})[0] == "deny", path
     for path in ("jobs/3", "jobs/3/costs/4", "jobs/3/parts/4", "jobs/3/time/4", "jobs/files/3", "leads/3", "notes/3"):
@@ -519,6 +520,84 @@ def test_a_reservation_is_never_counted_as_money_paid(conn):
     [p] = jobs.people(conn)
     deal = jobs.person(conn, p["id"])["deal"]
     assert deal["kind"] == "reservation" and deal["paid"] is None and deal["owed"] is None and deal["price"] == "79995.00"
+
+
+class _Reply:
+    def __init__(self, status, body=None):
+        self.status_code, self.body = status, body or {}
+
+    def json(self):
+        return self.body
+
+
+def _person(conn, **more):
+    lead = jobs.lead_create(conn, {"name": "Ann Sample", "email": "ann@x.test", "phone": "07700 900123", "source": "Phone", **more}, JO)
+    return next(p["id"] for p in jobs.people(conn) if p["name"] == lead["name"])
+
+
+def test_an_email_is_sent_and_kept(conn, monkeypatch):
+    who, sent = _person(conn), []
+    monkeypatch.setattr(mailer.requests, "post", lambda url, **k: sent.append((url, k)) or _Reply(200, {"id": "1"}))
+    mail = {"how": "email", "subject": " Your\nviewing ", "body": "Hi Ann, see you Friday.", "once": "abc-1", "to": "someone@else.test"}
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.setenv("ALERT_FROM", "ACE <hello@ace.test>")
+    monkeypatch.setenv("SKH_ALERT_FROM", "SKH <hello@skh.test>")
+    with pytest.raises(ValueError, match="set up"):
+        jobs.message_send(conn, who, mail, JO)
+    monkeypatch.setenv("RESEND_API_KEY", "key-for-tests")
+    assert mailer.ready(conn) and jobs.message_send(conn, who, mail, JO)["message"] == "Email sent to ann@x.test."
+    (url, k), = sent
+    assert url == "https://api.resend.com/emails" and k["headers"]["Idempotency-Key"] == "abc-1"
+    assert k["json"]["to"] == ["ann@x.test"] and k["json"]["subject"] == "Your viewing"  # never an address from the page
+    assert k["json"]["from"] == ("ACE <hello@ace.test>" if conn.biz.key == "ace" else "SKH <hello@skh.test>")
+    assert k["json"].get("reply_to", "") == mailer.reply_to(conn)
+    x = next(h for h in jobs.person(conn, who)["history"] if h["kind"] == "email")
+    assert (x["title"], x["detail"], x["by"], x["to"]) == ("Your viewing", "Hi Ann, see you Friday.", "Jo", "ann@x.test")
+    with pytest.raises(ValueError, match="stays"):
+        jobs.note_delete(conn, x["id"])
+    with pytest.raises(ValueError, match="can't be changed"):
+        jobs.note_update(conn, x["id"], {"body": "Something else"}, JO)
+
+
+def test_an_email_that_did_not_go_is_not_kept(conn, monkeypatch):
+    who = _person(conn)
+    for k in ("ALERT_FROM", "SKH_ALERT_FROM"):
+        monkeypatch.setenv(k, "hello@ace.test")
+    monkeypatch.setenv("RESEND_API_KEY", "key-for-tests")
+
+    def offline(*a, **k):
+        raise mailer.requests.ConnectionError("no")
+    mail = {"how": "email", "subject": "Hello", "body": "Hi"}
+    for post, words in ((offline, "Press Send again"), (lambda *a, **k: _Reply(403, {"message": "not verified"}), "sender address"),
+                        (lambda *a, **k: _Reply(500), "nothing was sent")):
+        monkeypatch.setattr(mailer.requests, "post", post)
+        with pytest.raises(ValueError, match=words):
+            jobs.message_send(conn, who, mail, JO)
+    for wrong in ({**mail, "subject": " "}, {**mail, "body": ""}, {**mail, "how": "pigeon"}):
+        with pytest.raises(ValueError):
+            jobs.message_send(conn, who, wrong, JO)
+    assert not [h for h in jobs.person(conn, who)["history"] if h.get("sent")]
+
+
+def test_one_business_never_sends_from_the_others_address(conn, monkeypatch):
+    monkeypatch.setenv("RESEND_API_KEY", "key-for-tests")
+    mine, other = ("ALERT_FROM", "SKH_ALERT_FROM") if conn.biz.key == "ace" else ("SKH_ALERT_FROM", "ALERT_FROM")
+    monkeypatch.delenv(mine, raising=False)
+    monkeypatch.setenv(other, "hello@other.test")
+    assert not mailer.ready(conn)
+
+
+def test_a_whatsapp_is_kept_and_can_be_taken_out(conn):
+    who = _person(conn)
+    jobs.message_send(conn, who, {"how": "whatsapp", "body": "Hi Ann"}, JO)
+    jobs.message_send(conn, who, {"how": "email_app", "body": "Hi Ann", "subject": "Hello"}, JO)
+    found = {h["kind"]: h for h in jobs.person(conn, who)["history"] if h.get("sent")}
+    assert found["whatsapp"]["title"] == "Hi Ann" and found["email"]["sent"] == "email_app"
+    jobs.note_delete(conn, found["whatsapp"]["id"])
+    assert [h["kind"] for h in jobs.person(conn, who)["history"] if h.get("sent")] == ["email"]
+    no_email = _person(conn, name="Bob Sample", email="", phone="07700 900456")
+    with pytest.raises(ValueError, match="email address"):
+        jobs.message_send(conn, no_email, {"how": "email_app", "body": "Hi", "subject": "x"}, JO)
 
 
 def test_changing_contact_details_keeps_the_notes(conn):
