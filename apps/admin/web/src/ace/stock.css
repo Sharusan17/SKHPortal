@@ -1,0 +1,32 @@
+/* ACE's Stock Book: the money bar and the four stage columns. */
+:root[data-theme] .ace-stk-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+:root[data-theme] .ace-stk-bar > div { flex: 1 1 0; min-width: max-content; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 12px; border-radius: 6px; font-size: 14px; font-variant-numeric: tabular-nums; background: var(--accent-soft); color: var(--ink); }
+:root[data-theme] .ace-stk-bar > .is-in_prep { background: #0D5566; color: #fff; }
+:root[data-theme] .ace-stk-bar > .is-for_sale { background: var(--cy); color: var(--on-cy); }
+
+:root[data-theme] .ace-stk-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+:root[data-theme] .ace-stk-col { min-width: 0; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+:root[data-theme] .ace-stk-col > header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+:root[data-theme] .ace-stk-col > header h3 { margin: 0; font-size: 15px; font-weight: 650; }
+:root[data-theme] .ace-stk-col > header b { font-size: 15px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+:root[data-theme] .ace-stk-none { margin: 0; padding: 14px 0 4px; font-size: 14px; color: var(--muted); }
+
+:root[data-theme] .ace-stk-car { width: 100%; display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+:root[data-theme] .ace-stk-car + .ace-stk-car { border-top: 1px solid var(--border); }
+:root[data-theme] .ace-stk-car:hover { background: var(--surface-2); }
+:root[data-theme] .ace-stk-car:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:root[data-theme] .ace-stk-pic { display: block; width: 84px; height: 84px; object-fit: cover; border-radius: 8px; background: var(--surface-2); }
+:root[data-theme] .ace-stk-pic.is-empty { display: grid; place-items: center; box-sizing: border-box; border: 1px dashed var(--border-strong); color: var(--muted); }
+:root[data-theme] .ace-stk-text { display: grid; gap: 3px; min-width: 0; }
+:root[data-theme] .ace-stk-name { font-size: 15px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+:root[data-theme] .ace-stk-sub { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+:root[data-theme] .ace-stk-sub strong { font-weight: 600; color: var(--ink); }
+:root[data-theme] .ace-stk-sub .is-long { color: var(--warn); }
+:root[data-theme] .ace-stk-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; font-variant-numeric: tabular-nums; }
+:root[data-theme] .ace-stk-line b { font-size: 15px; font-weight: 700; }
+:root[data-theme] .ace-stk-line span { font-size: 13px; color: var(--muted); }
+:root[data-theme] .ace-stk-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+:root[data-theme] .ace-stk-tags:not(:empty) { margin-top: 3px; }
+
+@media (max-width: 1239px) { :root[data-theme] .ace-stk-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { :root[data-theme] .ace-stk-board { grid-template-columns: minmax(0, 1fr); } }

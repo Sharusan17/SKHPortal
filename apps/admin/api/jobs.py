@@ -897,7 +897,11 @@ def _summary(g: dict) -> dict:
 
 def people(conn) -> list[dict]:
     keep_web_leads(conn)
-    return sorted((_summary(g) for g in _groups(conn)), key=lambda p: p["last_seen"] or "", reverse=True)
+    photos = {r["car_id"]: r["id"] for r in conn.execute("SELECT car_id, id FROM car_photos WHERE is_main = 1")}
+    out = [_summary(g) for g in _groups(conn)]
+    for p in out:
+        p["cars"] = [{**c, "photo_id": photos.get(c["car_id"])} for c in p["cars"]]
+    return sorted(out, key=lambda p: p["last_seen"] or "", reverse=True)
 
 
 def _find(conn, person_id: str) -> tuple[dict, list[dict]]:

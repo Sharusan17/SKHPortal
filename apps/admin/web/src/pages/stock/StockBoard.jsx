@@ -11,7 +11,7 @@ const cardStyle = {
 };
 
 // Invoice payment state for a sold car; completed cars are always Paid.
-function SoldBadge({ car }) {
+export function SoldBadge({ car }) {
   if (car.stage === "completed") return <Badge tone="green">Paid</Badge>;
   const inv = car.invoice;
   if (!inv) return <Badge tone="orange">No invoice</Badge>;
