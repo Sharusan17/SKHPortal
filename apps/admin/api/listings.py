@@ -339,6 +339,8 @@ def _take_down(conn, r) -> None:
     isn't lost; enquiries about it keep their message (the website unlinks them)."""
     if not r["vehicle_id"] or not website_ready(conn):
         return
+    import jobs  # here, not at the top: jobs reads the inbox, which reads this module
+    jobs.keep_web_leads(conn)  # so the people who asked about it stay with the car
     held = conn.execute(f'SELECT 1 FROM {_t(conn, "Reservation")} WHERE "vehicleId" = ? LIMIT 1',
                         (r["vehicle_id"],)).fetchone()
     if held:
@@ -375,8 +377,12 @@ def push(conn, car_id: int) -> None:
     has_was = _has_column(conn, "Vehicle", "wasPrice")
     cols = "status, price, \"wasPrice\"" if has_was else "status, price"
     current = conn.execute(f'SELECT {cols} FROM {_t(conn, "Vehicle")} WHERE id = ?', (vid,)).fetchone() if vid else None
+    import jobs  # here, not at the top: jobs reads the inbox, which reads this module
+    jobs.keep_web_leads(conn)  # a reservation cancelled in the inbox must not hold the car again
     if car["sale_date"]:
         status = "SOLD"
+    elif car_id in jobs.reserved_cars(conn):
+        status = "RESERVED"  # held for someone here, before it went live or since
     elif current and current["status"] == "RESERVED":
         status = "RESERVED"  # a £99 reservation taken on the website stands
     else:
