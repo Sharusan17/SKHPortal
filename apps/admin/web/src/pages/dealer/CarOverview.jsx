@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Eye, FileText, Handshake, Pencil, Plus, Printer, Save } from "lucide-react";
+import {
+  Camera, Car, Eye, FileText, Globe, Handshake, Pencil, Plus, PoundSterling, Printer, ReceiptPoundSterling, Save, ShoppingCart, Text, Wallet,
+} from "lucide-react";
 import { api } from "../../api.js";
 import Drawer from "../../components/Drawer.jsx";
 import { Alert, Badge, Button, Card, Field, Segmented, Textarea, useAction, useLoad } from "../../components/ui.jsx";
@@ -170,6 +172,23 @@ export default function CarOverview({ car, load, money: moneyCard, onTab }) {
       {open?.job && open.job !== "new" && <JobDrawer key={open.job} jobId={open.job} statuses={d.statuses} kinds={d.kinds} onClose={close} onChanged={reload} />}
       {printing && <JobSheet title={`Job card: ${car.reg || "No reg"}`} sub={car.make_model} jobs={d.jobs} onDone={() => setPrinting(false)} />}
     </div>
+  );
+}
+
+// Every part of the car that can be changed, one tile each: the tab it's on, and the box to go to.
+const AREAS = [
+  ["Vehicle details", Car, "vehicle"], ["Description", Text, "website", "description"], ["Pricing", PoundSterling, "website", "price"],
+  ["Photos", Camera, "photos"], ["Documents", FileText, "documents"], ["Expenses", Wallet, "costs"],
+  ["Purchase", ShoppingCart, "purchase"], ["Website", Globe, "website"], ["Sale", ReceiptPoundSterling, "sale"],
+];
+export function EditMenu({ onPick, onClose }) {
+  return (
+    <Drawer title="Edit vehicle" onClose={onClose}>
+      <p className="muted">Choose what to change.</p>
+      <div className="ck-areas">
+        {AREAS.map(([name, Icon, tab, at]) => <button key={name} type="button" onClick={() => onPick(tab, at)}><Icon size={26} aria-hidden="true" />{name}</button>)}
+      </div>
+    </Drawer>
   );
 }
 

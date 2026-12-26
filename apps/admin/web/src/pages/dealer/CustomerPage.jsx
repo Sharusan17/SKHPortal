@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
-  ArrowLeft, CalendarDays, Car, Globe, Handshake, KeyRound, Loader2, Pencil, Phone, Plus, ReceiptPoundSterling, Save, StickyNote, Trash2, UserPlus,
+  ArrowLeft, CalendarDays, Car, Globe, Handshake, KeyRound, Loader2, Mail, MessageCircle, Pencil, Phone, Plus, ReceiptPoundSterling, Save, Send, StickyNote, Trash2, UserPlus,
 } from "lucide-react";
 import { api } from "../../api.js";
 import Drawer from "../../components/Drawer.jsx";
@@ -10,10 +10,11 @@ import { money, shortDate, todayIso } from "../../format.js";
 import { navigate } from "../../router.js";
 import { photoUrl } from "../stock/CarPhotos.jsx";
 import { phoneError } from "./CallBacks.jsx";
+import { firstName, waNumber } from "./InboxPage.jsx";
 import { pounds, when } from "./jobKit.jsx";
 import LeadDrawer, { LeadBadge } from "./LeadDrawer.jsx";
 
-const ICONS = { diary: CalendarDays, note: StickyNote, call: Phone, website: Globe, lead: UserPlus, invoice: ReceiptPoundSterling, handover: KeyRound, collection: KeyRound };
+const ICONS = { email: Mail, whatsapp: MessageCircle, diary: CalendarDays, note: StickyNote, call: Phone, website: Globe, lead: UserPlus, invoice: ReceiptPoundSterling, handover: KeyRound, collection: KeyRound };
 
 function CarLine({ car, sub, price, badge, onClick }) {
   const inside = (
@@ -42,7 +43,7 @@ export default function CustomerPage({ customerId }) {
   }
   const act = async (fn) => { const res = await run(fn); if (res) { load.reload(); } return res; };
   const tick = (x, done) => act(() => api.patch(`/admin/api/dealer/${x.kind === "call" ? "calls" : "notes"}/${x.id}`, { done }));
-  const remove = (x) => window.confirm("Delete this note?") && act(() => api.del(`/admin/api/dealer/notes/${x.id}`));
+  const remove = (x) => window.confirm(x.sent ? "Take this message out of their history? It doesn't unsend it." : "Delete this note?") && act(() => api.del(`/admin/api/dealer/notes/${x.id}`));
   const startCall = () => { setWrite("call"); document.getElementById("ck-write")?.scrollIntoView({ block: "center", behavior: "smooth" }); };
   const latest = p.leads.find((l) => l.open && l.car_id);
   return (
@@ -97,7 +98,7 @@ export default function CustomerPage({ customerId }) {
           </Card>
         </div>
         <div className="stack">
-          <WriteBox person={p} what={write} setWhat={setWrite} onSaved={load.reload} />
+          <WriteBox key={p.id} person={p} what={write} setWhat={setWrite} onSaved={load.reload} />
           <h2 className="ck-h2">Planned</h2>
           {p.planned.length === 0 && !p.deal && <p className="muted">Nothing planned.</p>}
           <ul className="ck-time is-planned">
@@ -121,11 +122,11 @@ export default function CustomerPage({ customerId }) {
           {p.history.length === 0 && <p className="muted">Nothing yet.</p>}
           <ul className="ck-time">
             {p.history.map((x, i) => (
-              <Entry key={`${x.kind}${x.id}${i}`} kind={x.kind} onDelete={x.kind === "note" || x.kind === "diary" ? () => remove(x) : null} busy={busy}>
+              <Entry key={`${x.kind}${x.id}${i}`} kind={x.kind} onDelete={x.kind === "note" || x.kind === "diary" || (x.sent && x.sent !== "email") ? () => remove(x) : null} busy={busy}>
                 {x.kind === "diary" || x.kind === "call" ? (
                   <label className="ck-tick"><input type="checkbox" checked disabled={busy} onChange={() => tick(x, false)} /><span><b>{x.title}</b><span className="muted">{when(x.at)}{x.by ? ` · ${x.by}` : ""}</span></span></label>
-                ) : <><b className={x.kind === "note" ? "ck-body is-plain" : ""}>{x.title}</b>{x.detail && <span className="ck-body">{x.detail}</span>}
-                  <span className="muted">{[x.kind === "note" ? "Note" : "", when(x.at), x.by, x.amount && pounds(x.amount)].filter(Boolean).join(" · ")}</span></>}
+                ) : <><b className={x.kind === "note" || x.kind === "whatsapp" ? "ck-body is-plain" : ""}>{x.title}</b>{x.detail && <span className="ck-body">{x.detail}</span>}
+                  <span className="muted">{[x.kind === "note" ? "Note" : SENT[x.sent], when(x.at), x.by, x.amount && pounds(x.amount)].filter(Boolean).join(" · ")}</span></>}
               </Entry>
             ))}
           </ul>
@@ -152,7 +153,8 @@ function Entry({ kind, onDelete, busy, children }) {
   );
 }
 
-const WRITE = [["note", "Note", StickyNote], ["diary", "Diary", CalendarDays], ["call", "Call", Phone]];
+const WRITE = [["note", "Note", StickyNote], ["diary", "Diary", CalendarDays], ["call", "Call", Phone], ["email", "Email", Mail], ["whatsapp", "WhatsApp", MessageCircle]];
+const SENT = { email: "Email sent", email_app: "Opened in an email app", whatsapp: "Opened in WhatsApp" };
 
 function WriteBox({ person, what, setWhat, onSaved }) {
   const [text, setText] = useState("");
@@ -173,7 +175,7 @@ function WriteBox({ person, what, setWhat, onSaved }) {
       <div className="ck-sub" role="tablist" aria-label="Add">
         {WRITE.map(([id, name, Icon]) => <button key={id} type="button" role="tab" aria-selected={what === id} onClick={() => setWhat(id)}><Icon size={16} aria-hidden="true" />{name}</button>)}
       </div>
-      <form className="stack" onSubmit={save}>
+      {what === "email" || what === "whatsapp" ? <MessageForm key={what} how={what} person={person} onSaved={onSaved} /> : <form className="stack" onSubmit={save}>
         <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={label} aria-label={label} />
         {what !== "note" && (
           <div className="ck-two"><Field label="Date"><Input type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
@@ -182,8 +184,58 @@ function WriteBox({ person, what, setWhat, onSaved }) {
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <Button type="submit" variant="primary" icon={Save} busy={busy} disabled={what !== "call" && !text.trim()}>{{ note: "Save note", diary: "Add to diary", call: "Add call back" }[what]}</Button>
         </div>
-      </form>
+      </form>}
     </section>
+  );
+}
+
+// An email or a WhatsApp. Email goes from here once it's set up on Railway; until then it opens their own email app.
+function MessageForm({ how, person, onSaved }) {
+  const us = useApp().site?.reply_name || "";
+  const start = `Hi ${firstName(person.name) || "there"},\n\n${how === "email" ? `\n\n${us}` : ""}`;
+  const [subject, setSubject] = useState("");
+  const [text, setText] = useState(start);
+  const [run, busy] = useAction();
+  const once = useRef(crypto.randomUUID()); // the same email pressed twice is only sent once
+  const going = useRef(false);
+  const change = (put) => (e) => { once.current = crypto.randomUUID(); put(e.target.value); };
+  const phone = waNumber(person.phone);
+  const wa = how === "whatsapp";
+  const app = !wa && !person.can_email;
+  if (wa ? !phone : !person.email) {
+    return <p className="muted">{wa ? (person.phone ? "Their phone number isn't a UK one WhatsApp can open. Change it with Edit." : "Add their phone number with Edit to message them.") : "Add their email address with Edit to email them."}</p>;
+  }
+  const save = async (e) => {
+    e.preventDefault();
+    if (going.current) return;
+    going.current = true;
+    // Opened first, while the click still counts: browsers block a window opened later.
+    if (wa) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text.trim())}`, "_blank", "noopener");
+    const res = await run(() => api.post(`/admin/api/dealer/people/${person.id}/messages`,
+      { how: app ? "email_app" : how, body: text, ...(wa ? {} : { subject, once: once.current }) }));
+    going.current = false;
+    // Kept first, then opened: a webmail opens in this tab and would stop it being saved.
+    if (res && app) {
+      const link = Object.assign(document.createElement("a"), {
+        href: `mailto:${person.email}?subject=${encodeURIComponent(subject.trim())}&body=${encodeURIComponent(text.trim().replace(/\n/g, "\r\n"))}` });
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }
+    if (res) { once.current = crypto.randomUUID(); setSubject(""); setText(start); onSaved(); }
+  };
+  return (
+    <form className="stack" onSubmit={save}>
+      <p className="small muted">To {wa ? person.phone : person.email}.{" "}
+        {wa ? "WhatsApp opens with this ready, and you press send there." : app ? "This opens your own email app with it filled in."
+          : person.reply_to ? `Their reply goes to ${person.reply_to}.` : ""}</p>
+      {!wa && <Field label="Subject"><Input value={subject} maxLength={200} onChange={change(setSubject)} /></Field>}
+      <Field label="Message"><Textarea rows={7} maxLength={4000} value={text} onChange={change(setText)} /></Field>
+      <div className="row" style={{ justifyContent: "flex-end" }}>
+        <Button type="submit" variant="primary" icon={wa ? MessageCircle : app ? Mail : Send} busy={busy}
+          disabled={!text.trim() || text.trim() === start.trim() || (!wa && !subject.trim())}>{wa ? "Open WhatsApp" : app ? "Open email app" : "Send email"}</Button>
+      </div>
+    </form>
   );
 }
 

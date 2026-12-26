@@ -21,7 +21,8 @@ function formFrom(l) {
 }
 
 // Website tab: the car's advert on the Prestige Motors site. Photos come from the Photos tab.
-export default function CarListing({ car, onPhotos }) {
+// `startAt` ({ at: "price" | "description" }) goes straight to that box: ACE's Edit vehicle menu.
+export default function CarListing({ car, onPhotos, startAt }) {
   const { version, refresh, meta, isAdmin } = useApp();
   const load = useLoad(() => api.get(`/admin/api/dealer/listings/${car.id}`), [car.id, version]);
   // This car's website numbers (views, enquiries, days in stock). Optional: the car page works without them.
@@ -33,6 +34,13 @@ export default function CarListing({ car, onPhotos }) {
   const stat = stats.data?.cars?.[car.id];
 
   useEffect(() => { if (l) setForm(formFrom(l)); }, [l]);
+  const shown = !!form;
+  useEffect(() => {
+    const box = startAt && shown && document.querySelector(`.at-${startAt.at}`);
+    if (!box) return;
+    box.scrollIntoView({ block: "center" });
+    box.querySelector("input, textarea")?.focus({ preventScroll: true });
+  }, [startAt, shown]);
   useEffect(() => {
     if (!copied) return undefined;
     const t = setTimeout(() => setCopied(false), 2000);
@@ -123,12 +131,12 @@ export default function CarListing({ car, onPhotos }) {
           </Field>
           <Field label="MPG" hint="Leave blank to hide it."><Input inputMode="decimal" {...inp("mpg")} /></Field>
           <Field label="Seats"><Input inputMode="numeric" {...inp("seats")} /></Field>
-          <Field label="Price"><MoneyInput value={form.price} onChange={put("price")} /></Field>
+          <Field className="at-price" label="Price"><MoneyInput value={form.price} onChange={put("price")} /></Field>
           <Field label="From per month" hint="The finance figure shown on the advert. Leave blank to show none.">
             <MoneyInput value={form.monthly} onChange={put("monthly")} />
           </Field>
         </div>
-        <Field label="Description" hint="Spec, history, condition: what a buyer wants to know.">
+        <Field className="at-description" label="Description" hint="Spec, history, condition: what a buyer wants to know.">
           <Textarea rows={8} {...inp("description")} />
         </Field>
         <Toggle checked={form.featured} onChange={put("featured")} label="Featured (shown first on the website)" />

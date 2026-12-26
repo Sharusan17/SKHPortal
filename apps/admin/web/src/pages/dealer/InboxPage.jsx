@@ -75,13 +75,13 @@ const when = (iso) => {
 };
 
 // UK mobile numbers as wa.me wants them: 07... becomes 447... Empty when it isn't a usable UK number.
-const waNumber = (phone) => {
-  let digits = (phone || "").replace(/\D/g, "");
+export const waNumber = (phone) => {
+  let digits = (phone || "").replace(/\D/g, "").replace(/^00/, "").replace(/^440/, "44"); // 0044..., +44 (0)7...
   if (digits.startsWith("0")) digits = "44" + digits.slice(1);
   return /^44\d{9,10}$/.test(digits) ? digits : "";
 };
 
-const firstName = (name) => (name || "").trim().split(" ")[0];
+export const firstName = (name) => (name || "").trim().split(" ")[0];
 
 // The pre-written reply, the same words on WhatsApp and in email (email adds the subject line).
 export function replyText(m, us = "ACE Prestige Motors") {
