@@ -30,6 +30,7 @@ import vehicle_facts
 import flags
 import dealer
 import investments
+import jobs
 import business_profiles
 import car_photos
 import listings
@@ -174,6 +175,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     users.ensure(conn)
     flags.ensure(conn)
     dealer.ensure(conn)
+    jobs.ensure(conn)
     investments.ensure(conn)
     business_profiles.ensure(conn)
     service_invoices.ensure(conn)
@@ -1391,6 +1393,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     # ---------------------------------------------------------------- dealer
 
     dealer.register(app, db, biz, period)
+    jobs.register(app, db, me)
     investments.register(app, db, period)
     business_profiles.register(app, db)
     service_invoices.register(app, db)

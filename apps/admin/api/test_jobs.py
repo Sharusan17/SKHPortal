@@ -1,0 +1,333 @@
+"""Jobs, checklists, leads, notes and customer pages. See test_dealer.py for the test database."""
+import io
+import sqlite3
+import zipfile
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+import core
+import dealer
+import jobs
+import listings
+import server
+import users
+import web_inbox as wi
+from test_dealer import _car, _invoice
+from test_site_info import CAR, both, clean_env, db, env, needs_db  # noqa: F401 (fixtures)
+from test_web_inbox import _add
+from test_web_inbox import conn as inbox_conn  # noqa: F401 (a business with website tables)
+
+JO = {"name": "Jo", "email": "jo@x.test", "role": "user"}
+MAX = {"name": "Max", "email": "max@x.test", "role": "user"}
+TODAY = date(2026, 12, 3)
+
+
+@pytest.fixture
+def conn(inbox_conn):  # noqa: F811
+    dealer.ensure(inbox_conn)
+    jobs.ensure(inbox_conn)
+    jobs.ensure(inbox_conn)  # safe on every start
+    return inbox_conn
+
+
+def _listed(conn, car_id, vid="v1", name="Audi RS6"):
+    _add(conn, "Vehicle", {"id": vid, "slug": f"s-{vid}", "name": name, "price": 79995})
+    conn.execute("INSERT INTO car_listings (car_id, title, price, published, published_at, vehicle_id) "
+                 "VALUES (?, ?, 79995, 1, '2026-12-01T09:00:00', ?)", (car_id, name, vid))
+
+
+def _reserve(conn, rid="r1", vid="v1", name="Ann Sample", email="ann@x.test", phone="07700 900123", **more):
+    _add(conn, "Reservation", {"id": rid, "ref": f"SKH-{rid}", "name": name, "email": email, "phone": phone, "vehicleId": vid, **more})
+
+
+# ---------------------------------------------------------------- who may do what
+
+def test_day_to_day_work_needs_no_approval_but_deleting_does():
+    user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
+    for method, path in (("POST", "jobs"), ("PATCH", "jobs/3"), ("POST", "jobs/3/costs"), ("POST", "jobs/3/files"), ("PATCH", "checks/3/pdi"),
+                         ("POST", "leads"), ("PATCH", "leads/3"), ("POST", "notes"), ("PATCH", "notes/3"), ("PATCH", "people/ab12")):
+        assert users.decide(user, method, f"/api/dealer/{path}", perms) == ("allow", ""), path
+        assert users.decide(user, method, f"/api/dealer/{path}", {**perms, "dealer": False})[0] == "deny", path
+    for path in ("jobs/3", "jobs/3/costs/4", "jobs/files/3", "leads/3", "notes/3"):
+        assert users.decide(user, "DELETE", f"/api/dealer/{path}", perms) == ("queue", "dealer"), path
+    assert users.decide(user, "POST", "/api/dealer/buy", perms)[0] == "queue"  # the rest is as it was
+    assert users.decide(user, "POST", "/api/dealer/jobsheet", perms)[0] == "queue"
+    assert "jobs" in users.USER_PAGES
+
+
+def test_phone_numbers_typed_differently_are_the_same():
+    assert len({jobs._phone(p) for p in ("07700 900123", "+44 7700 900123", "0044 7700900123", "+44 (0)7700 900123")}) == 1
+    assert jobs._phone("0000") == "" and jobs._phone(None) == ""
+
+
+# ---------------------------------------------------------------- jobs
+
+def test_a_job_from_start_to_finish(conn):
+    car = _car(conn, sold=False)
+    j = jobs.job_create(conn, {"car_id": car, "title": " Bumper chips ", "kind": "Paint", "due_on": "2026-12-03", "cost": "£180"}, JO)
+    assert (j["title"], j["status"], j["cost"], j["stage"], j["created_by"]) == ("Bumper chips", "todo", "180.00", "In stock", "Jo")
+    j = jobs.cost_add(conn, j["id"], {"label": "Clips", "amount": "12.5"})
+    assert j["cost"] == "192.50" and [x["label"] for x in j["costs"]] == ["Bumper chips", "Clips"]
+    j = jobs.cost_delete(conn, j["id"], j["costs"][0]["id"])
+    assert j["cost"] == "12.50"
+    jobs.note_create(conn, {"job_id": j["id"], "body": "Booked in"}, MAX)
+    j = jobs.job_update(conn, j["id"], {"status": "done"}, MAX)
+    assert j["done_by"] == "Max" and j["done_at"] and j["comments"][0]["author"] == "Max"
+    assert jobs.job_board(conn)["jobs"] == [] and len(jobs.job_board(conn, "done")["jobs"]) == 1
+    j = jobs.job_update(conn, j["id"], {"status": "todo"}, JO)
+    assert j["done_at"] is None and j["done_by"] is None and jobs.open_count(conn) == 1
+    jobs.job_delete(conn, j["id"])
+    with pytest.raises(dealer.Missing):
+        jobs.job_get(conn, j["id"])
+
+
+@pytest.mark.parametrize("bad", [{"title": " "}, {"kind": "Magic"}, {"status": "lost"}, {"due_on": "soon"}, {"cost": "abc"}, {"cost": "-5"}])
+def test_a_job_with_a_mistake_is_not_saved(conn, bad):
+    car = _car(conn, sold=False)
+    with pytest.raises(ValueError):
+        jobs.job_create(conn, {"car_id": car, "title": "MOT", "kind": "MOT", **bad}, JO)
+    assert jobs.open_count(conn) == 0
+
+
+def test_the_jobs_page_counts(conn):
+    stock, held, sold = _car(conn, "AA11AAA", sold=False), _car(conn, "BB22BBB", sold=False), _car(conn, "CC33CCC")
+    jobs.lead_create(conn, {"car_id": held, "name": "Ann", "status": "reserved"}, JO)
+    for car, kind, due in ((stock, "MOT", None), (sold, "MOT", "2026-12-02"), (held, "Valet", "2026-12-03")):
+        jobs.job_create(conn, {"car_id": car, "title": kind, "kind": kind, "due_on": due}, JO)
+    b = jobs.job_board(conn, today=TODAY)
+    assert [(j["reg"], j["stage"], j["late"], j["due_today"]) for j in b["jobs"]] == [
+        ("CC33CCC", "Sold", True, False), ("BB22BBB", "Reserved", False, True), ("AA11AAA", "In stock", False, False)]
+    assert next(k for k in b["by_kind"] if k["kind"] == "MOT") == {"kind": "MOT", "stock": 1, "sold": 1}
+    assert {k: v["count"] for k, v in b["todo"].items() if k != "no_cost"} == {"pdi": 2, "appraisal": 2, "v5c": 2, "photos": 2}
+    assert b["todo"]["no_cost"] == 3
+    jobs.check_update(conn, stock, "v5c", {"items": {"here": "ok"}}, JO)
+    jobs.check_update(conn, held, "pdi", {"items": {k: "ok" for k, _ in jobs.CHECKS["pdi"][1]}}, JO)
+    dealer.delivery_update(conn, sold, {"step": 5}, TODAY)
+    b = jobs.job_board(conn, today=TODAY)
+    assert b["todo"]["v5c"]["cars"] == [{"id": held, "reg": "BB22BBB"}] and b["todo"]["pdi"]["count"] == 0
+
+
+def test_checklists_keep_everyones_ticks(conn):
+    car = _car(conn, sold=False)
+    jobs.check_update(conn, car, "v5c", {"items": {"here": "ok"}}, JO)
+    c = jobs.check_update(conn, car, "v5c", {"items": {"reg": "issue"}, "note": "Reg is one digit out"}, MAX)
+    assert (c["done"], c["total"], c["issues"], c["complete"], c["by"]) == (2, 6, 1, False, "Max")
+    c = jobs.check_update(conn, car, "v5c", {"items": {k: "ok" for k, _ in jobs.CHECKS["v5c"][1]}}, JO)
+    assert c["complete"] and c["done_at"] and c["note"] == "Reg is one digit out"
+    assert jobs.check_update(conn, car, "v5c", {"items": {"slip": ""}}, JO)["done_at"] is None
+    with pytest.raises(ValueError):
+        jobs.check_update(conn, car, "v5c", {"items": {"nope": "ok"}}, JO)
+
+
+def test_job_costs_and_files_leave_the_books_alone(conn):
+    car = _car(conn)
+    kept = _car(conn, "MA11RGN", sold=False)
+    figures = lambda: [(c["id"], c["profit"]) for c in core.car_overview(conn, TODAY)]  # noqa: E731
+    before, home = figures(), core.home_summary(conn, today=TODAY)["actions"]
+    assert any(a["kind"] == "document" and a["car_id"] == kept for a in home)
+    j = jobs.job_create(conn, {"car_id": kept, "title": "Paint", "kind": "Paint", "cost": "500"}, JO)
+    jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "cost": "500"}, JO)
+    jobs.file_add(conn, j["id"], "../../before photo.jpg", b"picture")
+    assert figures() == before and core.home_summary(conn, today=TODAY)["actions"] == home  # still asks for the invoice
+    assert conn.execute("SELECT COUNT(*) AS n FROM transactions").fetchone()["n"] == 0
+
+
+def test_job_files_and_the_backup(conn):
+    car = _car(conn, sold=False)
+    j = jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "cost": "1"}, JO)
+    jobs.file_add(conn, j["id"], "../../a b.jpg", b"one")
+    jobs.file_add(conn, j["id"], "a b.jpg", b"two")  # the same name twice keeps both
+    with pytest.raises(ValueError):
+        jobs.file_add(conn, j["id"], "run.exe", b"no")
+    files = jobs.job_get(conn, j["id"])["files"]
+    assert [jobs.file_path(conn, f["id"])[0].read_bytes() for f in files] == [b"one", b"two"]
+    jobs.check_update(conn, car, "pdi", {"items": {"oil": "ok"}}, JO)
+    lead = jobs.lead_create(conn, {"car_id": car, "name": "Ann", "email": "ann@x.test"}, JO)
+    jobs.note_create(conn, {"customer_id": lead["customer_id"], "body": "Hi"}, JO)
+    jobs.person_update(conn, lead["customer_id"], {"best_time": "Evenings"})
+    with zipfile.ZipFile(io.BytesIO(core.backup_zip(conn))) as z:
+        assert sum(n.startswith("documents/jobs/") for n in z.namelist()) == 2
+        path = conn.files_dir / "check.db"
+        path.write_bytes(z.read("vat.db"))
+    b = sqlite3.connect(path)
+    for t in ("dealer_jobs", "dealer_job_costs", "dealer_checks", "dealer_leads", "dealer_notes", "dealer_people"):
+        assert b.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] == 1, t
+    b.close()
+    where = jobs.file_path(conn, files[0]["id"])[0]
+    jobs.job_delete(conn, j["id"])
+    assert not where.exists() and not conn.execute("SELECT 1 FROM files WHERE path LIKE 'documents/jobs/%'").fetchone()
+
+
+def test_deleting_a_car_takes_its_jobs_but_keeps_the_person(conn):
+    car = _car(conn, sold=False)
+    j = jobs.job_create(conn, {"car_id": car, "title": "MOT", "kind": "MOT", "cost": "45"}, JO)
+    jobs.note_create(conn, {"job_id": j["id"], "body": "x"}, JO)
+    jobs.note_create(conn, {"car_id": car, "body": "y"}, JO)
+    jobs.check_update(conn, car, "v5c", {"items": {"here": "ok"}}, JO)
+    jobs.lead_create(conn, {"car_id": car, "name": "Ann", "phone": "07700900123"}, JO)
+    conn.execute("DELETE FROM cars WHERE id = ?", (car,))  # as the stock book does it
+    for t in ("dealer_jobs", "dealer_job_costs", "dealer_notes", "dealer_checks"):
+        assert conn.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"] == 0, t
+    [p] = jobs.people(conn)
+    assert p["name"] == "Ann" and jobs.person(conn, p["id"])["leads"][0]["car"]["make_model"] == "Ford Focus"
+
+
+def test_a_job_goes_into_expenses_once(conn):
+    car = _car(conn, sold=False)
+    j = jobs.job_create(conn, {"car_id": car, "title": "Paint", "kind": "Paint", "cost": "180"}, JO)
+    with pytest.raises(ValueError):
+        jobs.job_update(conn, j["id"], {"txn_id": 999}, JO)
+    kind = next(iter(core.EXPENSE_TYPES))
+    txn = core.add_expense(conn, TODAY, "Paint", 180, kind, "Cash", None, car, "", False)
+    assert jobs.job_update(conn, j["id"], {"txn_id": txn}, JO)["txn_id"] == txn
+    with pytest.raises(ValueError, match="already"):
+        jobs.job_update(conn, j["id"], {"txn_id": txn}, JO)
+    core.delete_expense(conn, txn)
+    assert jobs.job_get(conn, j["id"])["txn_id"] is None  # taken out of the books: it can go in again
+
+
+# ---------------------------------------------------------------- leads and the website
+
+def test_website_reservations_and_enquiries_reach_the_car(conn):
+    car = _car(conn, sold=False)
+    _listed(conn, car)
+    _reserve(conn, createdAt="2026-07-01 10:00")
+    _add(conn, "Enquiry", {"id": "e1", "name": "Bob", "email": "bob@x.test", "message": "Still there?", "vehicleId": "v1"})
+    page = jobs.car_page(conn, car)
+    r = page["reservation"]
+    assert (r["name"], r["web_status"], r["amount"], r["source"]) == ("Ann Sample", "pending", 99, "Your website")
+    assert r["created_at"] == "2026-07-01T11:00:00"  # the website keeps UTC, the dealer kit shows UK time
+    assert [x["name"] for x in page["leads"]] == ["Ann Sample", "Bob"]
+    jobs.car_page(conn, car)
+    assert conn.execute("SELECT COUNT(*) AS n FROM dealer_leads").fetchone()["n"] == 2  # looking again adds nothing
+
+    jobs.lead_update(conn, r["id"], {"status": "reserved", "collect_at": "2026-12-26T11:00"})
+    inbox = {m["id"]: m["status"] for m in wi.messages(conn, show="all")["items"]}
+    assert inbox["r1"] == "confirmed"
+    bob = page["leads"][1]
+    jobs.lead_update(conn, bob["id"], {"status": "closing"})
+    assert {m["id"]: m["status"] for m in wi.messages(conn, show="all")["items"]}["e1"] == "viewing"
+    assert next(x for x in jobs.car_leads(conn, car) if x["name"] == "Bob")["status"] == "closing"  # not put back to viewing
+    jobs.keep_web_leads(conn)
+    assert next(x for x in jobs.car_leads(conn, car) if x["name"] == "Bob")["status"] == "closing"
+
+    wi.set_reservation(conn, "r1", "cancelled")  # answered in the Website Inbox instead
+    page = jobs.car_page(conn, car)
+    assert page["reservation"] is None and next(x for x in page["leads"] if x["name"] == "Ann Sample")["status"] == "lost"
+
+
+def test_leads_stay_with_a_car_taken_off_the_website(conn):
+    car = _car(conn, sold=False)
+    _listed(conn, car)
+    _add(conn, "Enquiry", {"id": "e1", "name": "Bob", "email": "bob@x.test", "message": "Hi", "vehicleId": "v1"})
+    r = conn.execute("SELECT * FROM car_listings WHERE car_id = ?", (car,)).fetchone()
+    listings._take_down(conn, r)
+    conn.execute("UPDATE car_listings SET published = 0, vehicle_id = NULL WHERE car_id = ?", (car,))
+    assert not conn.execute(f'SELECT 1 FROM {wi._t(conn, "Vehicle")}').fetchone()
+    assert [x["name"] for x in jobs.car_page(conn, car)["leads"]] == ["Bob"]
+
+
+def test_a_car_reserved_by_phone_shows_reserved_on_the_website(conn):
+    car = _car(conn, sold=False)
+    _listed(conn, car)
+    shown = lambda: conn.execute(f'SELECT status::text AS s FROM {wi._t(conn, "Vehicle")}').fetchone()["s"]  # noqa: E731
+    a = jobs.lead_create(conn, {"car_id": car, "name": "Ann", "status": "reserved", "source": "Phone"}, JO)
+    b = jobs.lead_create(conn, {"car_id": car, "name": "Bob", "status": "reserved", "source": "Phone"}, JO)
+    assert shown() == "RESERVED"
+    jobs.lead_update(conn, a["id"], {"status": "lost"})
+    assert shown() == "RESERVED"  # Bob still has it
+    jobs.lead_delete(conn, b["id"])
+    assert shown() == "AVAILABLE"
+
+
+def test_a_website_lead_cannot_be_deleted(conn):
+    car = _car(conn, sold=False)
+    _listed(conn, car)
+    _reserve(conn)
+    with pytest.raises(ValueError, match="lost"):
+        jobs.lead_delete(conn, jobs.car_page(conn, car)["reservation"]["id"])
+
+
+# ---------------------------------------------------------------- customers
+
+def test_one_person_from_invoice_website_and_phone(conn):
+    old, car = _car(conn, "OLD1ABC"), _car(conn, "NEW1ABC", sold=False)
+    _listed(conn, car)
+    _invoice(conn, old, name="Ann Sample", email="ANN@x.test", phone="", price="1000")
+    _reserve(conn)
+    jobs.lead_create(conn, {"car_id": old, "name": "A Sample", "phone": "+44 7700 900123", "source": "Phone"}, JO)
+    _add(conn, "Enquiry", {"id": "e9", "name": "Ann Sample", "email": "other@x.test", "message": "A different Ann"})
+    found = jobs.people(conn)
+    assert len(found) == 2  # the same name alone doesn't make them one person
+    ann = next(p for p in found if p["cars"])
+    assert "@" not in ann["id"] and jobs._phone(ann["phone"]) == "07700900123"
+    dealer.call_create(conn, {"name": "Ann", "phone": "07700900123", "reason": "Finance", "due_at": "2026-12-10T10:00"})
+    done = dealer.call_create(conn, {"name": "Ann", "phone": "07700900123", "reason": "First call", "due_at": "2026-01-10T10:00"})
+    dealer.call_update(conn, done["id"], {"done": True})
+    conn.execute("UPDATE dealer_calls SET done_at = '2026-01-10T10:00:00' WHERE id = ?", (done["id"],))
+    jobs.note_create(conn, {"customer_id": ann["id"], "body": "Wants the second key"}, JO)
+    diary = jobs.note_create(conn, {"customer_id": ann["id"], "body": "Test drive", "due_at": "2026-12-09T10:00"}, JO)
+
+    p = jobs.person(conn, ann["id"])
+    assert [x["title"] for x in p["planned"]] == ["Test drive", "Finance"]
+    titles = [x["title"] for x in p["history"]]
+    for t in ("Wants the second key", "Reserved Ford Focus on your website", "First call", "Bought Ford Focus"):
+        assert t in titles, t
+    assert p["deal"]["owed"] == "1000.00" and len(p["leads"]) == 2
+    jobs.note_update(conn, diary["id"], {"done": True}, MAX)
+    assert "Test drive" in [x["title"] for x in jobs.person(conn, ann["id"])["history"]]
+    with pytest.raises(ValueError):
+        jobs.note_update(conn, diary["id"], {"body": "changed"}, MAX)
+
+
+def test_a_reservation_is_never_counted_as_money_paid(conn):
+    car = _car(conn, sold=False)
+    _listed(conn, car)
+    _reserve(conn)
+    [p] = jobs.people(conn)
+    deal = jobs.person(conn, p["id"])["deal"]
+    assert deal["kind"] == "reservation" and deal["paid"] is None and deal["owed"] is None and deal["price"] == "79995.00"
+
+
+def test_changing_contact_details_keeps_the_notes(conn):
+    car = _car(conn, sold=False)
+    lead = jobs.lead_create(conn, {"car_id": car, "name": "Ann", "phone": "07700900123"}, JO)
+    jobs.note_create(conn, {"customer_id": lead["customer_id"], "body": "Hello"}, JO)
+    p = jobs.person_update(conn, lead["customer_id"], {"email": "ann@x.test", "best_time": "After 17:00"})
+    assert p["email"] == "ann@x.test" and p["best_time"] == "After 17:00"
+    assert [x["title"] for x in jobs.person(conn, p["id"])["history"] if x["kind"] == "note"] == ["Hello"]
+    assert jobs.person(conn, lead["customer_id"])["name"] == "Ann"  # the old address still opens
+
+    b = jobs.lead_create(conn, {"car_id": car, "name": "Bob", "phone": "07700900999"}, JO)
+    jobs.note_create(conn, {"customer_id": b["customer_id"], "body": "Hi Bob"}, JO)
+    b2 = jobs.lead_update(conn, b["id"], {"phone": "07700900888"})
+    assert [x["title"] for x in jobs.person(conn, b2["customer_id"])["history"] if x["kind"] == "note"] == ["Hi Bob"]
+
+
+# ---------------------------------------------------------------- two businesses
+
+@needs_db
+def test_skh_and_ace_never_see_each_others(both):  # noqa: F811
+    app, skh, ace, _ = both
+    made = {}
+    for c, who in ((skh, "skh"), (ace, "ace")):
+        assert c.post("/admin/api/cars", json={**CAR, "reg": f"{who.upper()}1"}).status_code < 300
+        made[who] = next(x["id"] for x in c.get("/admin/api/cars").json() if x["reg"] == f"{who.upper()}1")
+    d = "/admin/api/dealer"
+    job = ace.post(f"{d}/jobs", json={"car_id": made["ace"], "title": "Secret job", "kind": "MOT", "cost": "45"}).json()
+    ace.post(f"{d}/jobs/{job['id']}/files", files={"files": ("a.jpg", b"x")})
+    lead = ace.post(f"{d}/leads", json={"car_id": made["ace"], "name": "Secret Sam", "email": "sam@x.test"}).json()
+    ace.post(f"{d}/notes", json={"customer_id": lead["customer_id"], "body": "Secret note"})
+    file_id = ace.get(f"{d}/jobs/{job['id']}").json()["files"][0]["id"]
+    assert ace.get(f"{d}/jobs/files/{file_id}").content == b"x"
+    assert ace.get(f"{d}/cars/{made['ace']}").json()["leads"][0]["name"] == "Secret Sam"
+    assert ace.get(f"{d}/people/{lead['customer_id']}").json()["history"][0]["title"] == "Secret note"
+    for path in (f"jobs/{job['id']}", f"jobs/files/{file_id}", f"people/{lead['customer_id']}"):
+        assert skh.get(f"{d}/{path}").status_code == 404, path
+        assert TestClient(app).get(f"{d}/{path}").status_code == 401, path
+    assert skh.get(f"{d}/jobs").json()["jobs"] == [] and skh.get(f"{d}/people").json()["people"] == []
+    assert skh.patch(f"{d}/jobs/{job['id']}", json={"title": "Mine"}).status_code == 404
+    assert skh.get(f"{d}/jobs/count").json() == {"open": 0} and ace.get(f"{d}/jobs/count").json() == {"open": 1}
+    assert ace.get("/admin/api/backup.zip").status_code == 200

@@ -339,6 +339,8 @@ def _take_down(conn, r) -> None:
     isn't lost; enquiries about it keep their message (the website unlinks them)."""
     if not r["vehicle_id"] or not website_ready(conn):
         return
+    import jobs  # here, not at the top: jobs reads the inbox, which reads this module
+    jobs.keep_web_leads(conn)  # so the people who asked about it stay with the car
     held = conn.execute(f'SELECT 1 FROM {_t(conn, "Reservation")} WHERE "vehicleId" = ? LIMIT 1',
                         (r["vehicle_id"],)).fetchone()
     if held:

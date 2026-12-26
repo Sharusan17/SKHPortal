@@ -209,7 +209,7 @@ def who(conn, auth: admin_auth.Auth, email: str | None) -> dict | None:
 
 # Pages a user sees (the rest are hidden and refused).
 USER_PAGES = ["home", "stock", "invoices", "expenses", "flags", "reports",
-              "dealer", "inbox", "website", "buy", "customers", "deliveries", "aftersales"]
+              "dealer", "inbox", "website", "jobs", "buy", "customers", "deliveries", "aftersales"]
 
 # Reads a user may make. Everything else under /api/ is refused for users.
 _USER_READS = [
@@ -271,6 +271,12 @@ def decide(person: dict, method: str, path: str, perms: dict[str, bool]) -> tupl
         if not perms.get("dealer", True):
             return "deny", "Your admin has switched that off for users."
         return "allow", ""
+    # Ticking off a job, a comment, a lead or a note is day-to-day work, not a change to the books: no
+    # approval either. Deleting one still needs it.
+    if method in ("POST", "PATCH") and re.fullmatch(r"/api/dealer/(jobs|checks|leads|notes|people)(/.*)?", path):
+        if not perms.get("dealer", True):
+            return "deny", "Your admin has switched that off for users."
+        return "allow", ""
     # Questions and answers on flags are a conversation, not a change to the books: no approval.
     if method == "POST" and re.fullmatch(r"/api/flags/\d+/(comments|state)", path):
         return "allow", ""
@@ -303,6 +309,9 @@ _WHAT = [  # (method, pattern, words) for a readable summary
     ("POST", r"/api/invoices/(\d+)/refunds", "Record a refund on invoice"),
     ("DELETE", r"/api/payments/(\d+)", "Remove payment"),
     ("PUT", r"/api/dealer/website/settings", "Change the website's settings"),
+    ("DELETE", r"/api/dealer/jobs/(\d+)", "Delete job"), ("DELETE", r"/api/dealer/jobs/(\d+)/costs/\d+", "Remove a cost from job"),
+    ("DELETE", r"/api/dealer/jobs/files/\d+", "Remove a file from a job"),
+    ("DELETE", r"/api/dealer/leads/(\d+)", "Delete lead"), ("DELETE", r"/api/dealer/notes/(\d+)", "Delete note"),
 ]
 
 
@@ -320,6 +329,10 @@ def _label_for(conn, path: str, words: str, ref: str | None) -> str:
         if "/expenses/" in path or "/transactions/" in path:
             r = conn.execute("SELECT description FROM transactions WHERE id = ?", (int(ref),)).fetchone()
             return f"{words}: {r['description']}" if r else f"{words} {ref}"
+        if "/dealer/jobs/" in path or "/dealer/leads/" in path:
+            col, table = ("title", "dealer_jobs") if "/jobs/" in path else ("name", "dealer_leads")
+            r = conn.execute(f"SELECT {col} AS label FROM {table} WHERE id = ?", (int(ref),)).fetchone()
+            return f"{words}: {r['label']}" if r else f"{words} {ref}"
     except Exception:  # a summary is only a label; never fail a request over it
         pass
     return f"{words} {ref}"
