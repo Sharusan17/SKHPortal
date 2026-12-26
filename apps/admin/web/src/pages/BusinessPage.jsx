@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { api, download } from "../api.js";
 import { useApp } from "../context.js";
+import AceBusinessForm from "./AceBusinessForm.jsx";
 import {
   Alert, Badge, Button, Card, Collapsible, Field, Input, PageHeader, Select, Textarea, Toggle, useAction, useToast,
 } from "../components/ui.jsx";
@@ -20,7 +21,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
   "October", "November", "December"];
 
 // Financial year end as "MM-DD", picked as day + month (Companies House calls it the accounting reference date).
-function YearEndPicker({ value, onChange }) {
+export function YearEndPicker({ value, onChange }) {
   const [mm, dd] = (value || "").split("-");
   const put = (m, d) => onChange(m && d ? `${m}-${d}` : "");
   return (
@@ -64,7 +65,7 @@ function useVrnCheck(vrn, hmrcVrn) {
   return check;
 }
 
-function LogoUpload({ hasLogo }) {
+export function LogoUpload({ hasLogo }) {
   const [run, busy] = useAction();
   const [version, setVersion] = useState(Date.now());
   const [shown, setShown] = useState(hasLogo);
@@ -99,7 +100,7 @@ function LogoUpload({ hasLogo }) {
 }
 
 export function BusinessForm({ onSaved }) {
-  const { meta, business } = useApp();
+  const { meta, business, site } = useApp();
   const toast = useToast();
   const [form, setForm] = useState(() => fromBusiness(business, meta));
   const [hmrc, setHmrc] = useState(null);
@@ -136,6 +137,42 @@ export function BusinessForm({ onSaved }) {
     }
   }
 
+  // Both checks in one go. One not being set up, or failing, doesn't stop the other. Returns what
+  // each found; nothing is saved until Save business details.
+  async function checkBoth() {
+    setLookupBusy("both");
+    setHmrc(null);
+    const found = [];
+    let name = form.company_name;
+    if (!meta.lookups.companies_house) found.push({ tone: "warning", title: "Companies House isn't set up", text: "Its key needs adding on Railway." });
+    else if (!form.company_number.trim()) found.push({ tone: "warning", title: "Companies House not checked", text: "Fill in the company number first." });
+    else {
+      try {
+        const data = await api.post("/admin/api/lookup/companies-house", { company_number: form.company_number });
+        const filled = Object.fromEntries(Object.entries(data).filter(([, v]) => v));
+        name = filled.company_name || name;
+        setForm((f) => ({ ...f, ...filled }));
+        found.push({ tone: "success", title: `Companies House: ${name}`, text: "The company boxes are filled in. Check them, then save." });
+      } catch (e) {
+        found.push({ tone: "error", title: "Companies House", text: e.message });
+      }
+    }
+    if (!meta.lookups.hmrc) found.push({ tone: "warning", title: "HMRC isn't set up", text: "Its keys need adding on Railway." });
+    else if (!check?.shape_ok) found.push({ tone: "warning", title: "HMRC not checked", text: "Fill in a full VAT number first." });
+    else {
+      try {
+        const data = await api.post("/admin/api/lookup/hmrc", { vrn: form.vrn, company_name: name });
+        setHmrc(data);
+        found.push(data.name_matches ? { tone: "success", title: `HMRC: ${data.name}`, text: data.address }
+          : { tone: "warning", title: `HMRC has a different name: ${data.name}`, text: `The company name here is ${name}.` });
+      } catch (e) {
+        found.push({ tone: "error", title: "HMRC", text: e.message });
+      }
+    }
+    setLookupBusy(null);
+    return found;
+  }
+
   async function save() {
     const start = (v) => (String(v ?? "").trim() === "" ? null : Number(v));
     const saved = await run(() => api.put("/admin/api/business", {
@@ -150,6 +187,13 @@ export function BusinessForm({ onSaved }) {
   }
 
   const status = form.company_status.trim();
+
+  if (site?.business === "ace" && business) {
+    return (
+      <AceBusinessForm form={form} set={set} setText={setText} meta={meta} business={business} check={check}
+        hmrcHere={hmrcHere} checking={lookupBusy === "both"} onCheck={checkBoth} saving={busy} onSave={save} />
+    );
+  }
 
   // Companies House and HMRC lookup buttons and their results. Shown inline during onboarding,
   // folded into a collapsible once the business exists.
@@ -331,7 +375,17 @@ export function BusinessForm({ onSaved }) {
 }
 
 export default function BusinessPage() {
-  const { setBusiness, refresh } = useApp();
+  const { setBusiness, refresh, site } = useApp();
+  const note = <p className="muted small row"><Landmark size={14} /> Figures are worked out here; file them through your MTD bridging software.</p>;
+  if (site?.business === "ace") {
+    return (
+      <div className="stack">
+        <PageHeader title="Business" subtitle="Company and VAT details used for your returns." />
+        <BusinessForm onSaved={(b) => { setBusiness(b); refresh(); }} />
+        {note}
+      </div>
+    );
+  }
   return (
     <div className="stack">
       <PageHeader title="Business" subtitle="Company and VAT details used for your returns." />
@@ -345,7 +399,7 @@ export default function BusinessPage() {
           <Button icon={Download} onClick={() => download("/admin/api/backup.zip")}>Download backup</Button>
         </div>
       </Card>
-      <p className="muted small row"><Landmark size={14} /> Figures are worked out here; file them through your MTD bridging software.</p>
+      {note}
     </div>
   );
 }

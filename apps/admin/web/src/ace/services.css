@@ -1,0 +1,42 @@
+/* ACE's Services and MOT page. */
+:root[data-theme] .sv { gap: 16px; }
+:root[data-theme] .sv .page-head { margin-bottom: 0; }
+:root[data-theme] .sv-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+:root[data-theme] .sv-cols > .card { min-height: 220px; padding: 12px 14px; }
+:root[data-theme] .sv-cols header { display: flex; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+:root[data-theme] .sv-cols header b { color: var(--accent); }
+:root[data-theme] .sv-cols > .card > p { padding-top: 12px; }
+:root[data-theme] .sv-job { padding: 12px 0; }
+:root[data-theme] .sv-job + .sv-job { border-top: 1px solid var(--border); }
+:root[data-theme] .sv-job-top { display: flex; justify-content: space-between; gap: 10px; }
+:root[data-theme] .sv-job-top b { overflow-wrap: anywhere; }
+:root[data-theme] .sv-job small { flex: none; color: var(--muted); font-size: 13px; }
+:root[data-theme] .sv-job p { margin: 2px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+:root[data-theme] .sv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 10px; }
+:root[data-theme] .sv .dk-aft-inv { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; color: var(--good); font-size: 13px; font-weight: 600; }
+:root[data-theme] .sv-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+:root[data-theme] .sv-table small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+:root[data-theme] .sv-table td { height: auto; padding-top: 9px; padding-bottom: 9px; overflow-wrap: anywhere; }
+:root[data-theme] .sv-table .badge { white-space: nowrap; }
+:root[data-theme] .sv-inv .num { text-align: right; }
+:root[data-theme] .sv-inv tr:not(.sv-more) td { border-bottom: 0; }
+:root[data-theme] .sv-inv .is-void { opacity: .6; }
+:root[data-theme] .sv-more td { padding-top: 0; }
+:root[data-theme] .sv-more .dk-sinv-acts { justify-content: flex-start; margin-left: -8px; }
+:root[data-theme] .sv .drawer-in .dk-aft-form { padding: 0; background: none; }
+:root[data-theme] .sv .drawer-in .dk-aft-formtitle { display: none; }
+@media (max-width: 1100px) { :root[data-theme] .sv-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  :root[data-theme] .sv-cols { grid-template-columns: minmax(0, 1fr); }
+  :root[data-theme] .sv-cols > .card { min-height: 0; }
+  :root[data-theme] .sv-table, :root[data-theme] .sv-table tbody { display: block; }
+  :root[data-theme] .sv-table thead { display: none; }
+  :root[data-theme] .sv-table tr { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  :root[data-theme] .sv-table td { padding: 0; border: 0; }
+  :root[data-theme] .sv-table:not(.sv-inv) td { flex: 1 0 45%; }
+  :root[data-theme] .sv-table:not(.sv-inv) td:nth-child(even) { text-align: right; }
+  :root[data-theme] .sv-inv tr:not(.sv-more) { border: 0; padding-bottom: 0; }
+  :root[data-theme] .sv-more td { flex: 1; }
+  :root[data-theme] .sv-more .dk-sinv-acts { margin-left: 0; }
+  :root[data-theme] .sv .btn { min-height: 40px; }
+}

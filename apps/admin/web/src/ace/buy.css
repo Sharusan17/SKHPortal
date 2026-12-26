@@ -1,0 +1,117 @@
+/* ACE Cars to Buy: a list of cars (1/3) beside the deal calculator (2/3). Only the ACE look uses these. */
+:root[data-theme] .ace-buy { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+:root[data-theme] .ace-buy-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+:root[data-theme] .ace-buy-head h1 { margin: 0; }
+:root[data-theme] .ace-buy-head p { margin-top: 6px; }
+:root[data-theme] .ace-buy-head-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-left: auto; }
+:root[data-theme] .ace-buy-save { font-size: 13px; color: var(--muted); min-width: 70px; text-align: right; }
+
+:root[data-theme] .ace-buy-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+:root[data-theme] .ace-buy .card { min-width: 0; }
+:root[data-theme] .ace-buy-list, :root[data-theme] .ace-buy-calc, :root[data-theme] .ace-buy-empty { padding: 18px; }
+:root[data-theme] .ace-buy-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 20px; text-align: center; }
+:root[data-theme] .ace-buy-empty .empty { border: 0; }
+:root[data-theme] .ace-buy-none { padding: 20px 0; color: var(--muted); }
+
+:root[data-theme] .ace-buy h2 { font-size: 16px; font-weight: 650; margin: 0; }
+:root[data-theme] .ace-buy-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+:root[data-theme] .ace-buy-list-head .segmented { flex-wrap: wrap; }
+:root[data-theme] .ace-buy-rows { list-style: none; margin: 0; padding: 0; }
+:root[data-theme] .ace-buy-rows li + li { border-top: 1px solid var(--border); }
+:root[data-theme] .ace-buy-row {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 10px; margin: 0;
+  border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+:root[data-theme] .ace-buy-row:hover { background: var(--hover); }
+:root[data-theme] .ace-buy-row[aria-pressed="true"] { background: var(--accent-soft); }
+:root[data-theme] .ace-buy-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:root[data-theme] .ace-buy-pic {
+  width: 72px; height: 72px; flex: none; display: grid; place-items: center; border-radius: 10px;
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+}
+:root[data-theme] .ace-buy-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+:root[data-theme] .ace-buy-row-main b { font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+:root[data-theme] .ace-buy-meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+:root[data-theme] .ace-buy-profit { font-weight: 700; font-size: 15px; margin-top: 2px; }
+:root[data-theme] .ace-buy-list-foot { margin-top: 12px; }
+
+:root[data-theme] .ace-buy-calc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+:root[data-theme] .ace-buy-badge {
+  display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+  background: var(--track); color: var(--muted);
+}
+:root[data-theme] .ace-buy-badge-offered { background: var(--accent-soft); color: var(--accent); }
+:root[data-theme] .ace-buy-badge-bought { background: var(--good-bg); color: var(--good); }
+:root[data-theme] .ace-buy-badge-dropped { background: var(--bad-bg); color: var(--bad); }
+
+:root[data-theme] .ace-buy-calc-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 26px; align-items: start; }
+:root[data-theme] .ace-buy-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-width: 0; }
+:root[data-theme] .ace-buy-fields h3 { margin-top: 4px; font-size: 14px; font-weight: 650; }
+:root[data-theme] .ace-buy-full { grid-column: 1 / -1; min-width: 0; }
+:root[data-theme] .ace-buy-label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 6px; }
+:root[data-theme] .ace-buy-hint { font-size: 12px; color: var(--muted); }
+:root[data-theme] .ace-buy-full > .ace-buy-hint { margin-top: 6px; }
+
+:root[data-theme] .ace-buy-result { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+:root[data-theme] .ace-buy-gauge { position: relative; width: 100%; max-width: 300px; margin: 0 auto; text-align: center; }
+:root[data-theme] .ace-buy-gauge svg { display: block; width: 100%; height: auto; }
+:root[data-theme] .ace-buy-gauge b {
+  position: absolute; left: 0; right: 0; bottom: 22%; font: 700 46px/1 var(--cap); white-space: nowrap;
+}
+:root[data-theme] .ace-buy-gauge .ace-buy-hint { display: block; margin-top: 6px; font-size: 14px; }
+
+:root[data-theme] .ace-buy-lines { display: flex; flex-direction: column; }
+:root[data-theme] .ace-buy-lines > div {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border);
+  font-size: 15px;
+}
+:root[data-theme] .ace-buy-lines > div > span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+:root[data-theme] .ace-buy-total { border-top: 1px solid var(--border-strong) !important; font-size: 18px; padding-top: 12px !important; }
+:root[data-theme] .ace-buy-total b:last-child { font-size: 20px; font-family: var(--cap); font-weight: 700; }
+:root[data-theme] .ace-buy .is-good { color: var(--good); }
+:root[data-theme] .ace-buy .is-bad { color: var(--bad); }
+
+:root[data-theme] .ace-buy-bid {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+  background: var(--cy); color: var(--on-cy); border-radius: var(--radius-sm); padding: 14px 16px;
+}
+:root[data-theme] .ace-buy-bid .ace-buy-hint { color: var(--on-cy); opacity: .85; display: block; }
+:root[data-theme] .ace-buy-bid .money-input { max-width: 150px; margin-top: 6px; }
+:root[data-theme] .ace-buy-bid .money-input .input { background: #06171A; color: #EEF3F5; border-color: #06171A; }
+:root[data-theme] .ace-buy-bid .money-input > span { color: #EEF3F5; }
+:root[data-theme] .ace-buy-bid-right { text-align: right; }
+:root[data-theme] .ace-buy-bid-right b { display: block; font: 700 30px/1.1 var(--cap); margin-top: 4px; }
+
+:root[data-theme] .ace-buy-actions .btn { padding-inline: 11px; font-size: 14px; }
+:root[data-theme] .ace-buy-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+:root[data-theme] .ace-buy-confirm {
+  border: 1px solid var(--bad); background: var(--bad-bg); color: var(--bad); border-radius: var(--radius-sm);
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+}
+:root[data-theme] .ace-buy-confirm p { margin: 0; color: var(--ink); }
+:root[data-theme] .ace-buy-confirm div { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 1280px) {
+  :root[data-theme] .ace-buy-calc-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 960px) {
+  :root[data-theme] .ace-buy-body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  :root[data-theme] .ace-buy-head-actions { width: 100%; justify-content: space-between; margin-left: 0; }
+  :root[data-theme] .ace-buy-calc-cols, :root[data-theme] .ace-buy-fields { grid-template-columns: minmax(0, 1fr); }
+  :root[data-theme] .ace-buy .input { min-height: 40px; min-width: 0; max-width: 100%; }
+  :root[data-theme] .ace-buy .btn { min-height: 40px; }
+  :root[data-theme] .ace-buy .segmented { display: flex; width: 100%; }
+  :root[data-theme] .ace-buy .segmented button { flex: 1 1 auto; min-height: 40px; justify-content: center; padding: 6px 8px; white-space: nowrap; }
+  :root[data-theme] .ace-buy-pic { width: 56px; height: 56px; }
+  :root[data-theme] .ace-buy-gauge b { font-size: 38px; }
+  :root[data-theme] .ace-buy-actions .btn, :root[data-theme] .ace-buy-confirm .btn { flex: 1 1 auto; }
+  :root[data-theme] .ace-buy-bid-right { text-align: left; }
+  :root[data-theme] .ace-buy-list-foot .btn { width: 100%; }
+}
+
+/* The paid checks: the note sits beside its button, wrapping inside its own column. */
+:root[data-theme] .ace-buy .vd-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; }
+:root[data-theme] .ace-buy .vd-head .btn { flex: none; }
+:root[data-theme] .ace-buy .vd-head > span { min-width: 0; }

@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Check, FileText, Play, Plus, ReceiptText, RotateCcw, Trash2, Wrench } from "lucide-react";
-import { Alert, Badge, Button, Field, Input, useLoad } from "../../components/ui.jsx";
+import { ArrowRight, Check, FileText, Play, Plus, ReceiptText, RotateCcw, Trash2, Wrench } from "lucide-react";
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
 import { shortDate, todayIso } from "../../format.js";
 import { AFT_CSS, ColumnState, phoneError, useSaver } from "./CallBacks.jsx";
 import BusinessProfiles from "./BusinessProfiles.jsx";
 import { InvoiceForm, InvoiceList, SINV_CSS, blankInvoice, invoiceFromBooking } from "./ServiceInvoices.jsx";
+import Drawer from "../../components/Drawer.jsx";
+import "../../ace/services.css";
 
 const STATUS = {
   booked: { label: "Booked", tone: "gray" },
@@ -206,10 +208,84 @@ function MotsColumn({ load, onRemind }) {
   );
 }
 
+/* ---------- ACE's layout ---------- */
+
+function AceJobs({ load, onMove, onRemove, onInvoice, invoiceOf }) {
+  const list = load.data?.bookings || [];
+  if (!load.data) return <Card><ColumnState load={load} /></Card>;
+  return (
+    <>
+      {load.error && <Alert tone="error">{load.error.message}</Alert>}
+      <div className="sv-cols">
+        {Object.entries(STATUS).map(([key, st]) => {
+          const jobs = list.filter((b) => (STATUS[b.status] ? b.status : "booked") === key);
+          return (
+            <section key={key} className="card">
+              <header><h3>{st.label}</h3><b>{jobs.length}</b></header>
+              {!jobs.length && <p className="muted">{key === "booked" ? "No bookings from today on. Use New booking to add one." : "Nothing here."}</p>}
+              {jobs.map((b) => {
+                const [main, ...more] = MOVES[key];
+                const inv = invoiceOf(b.id);
+                return (
+                  <div key={b.id} className="sv-job">
+                    <div className="sv-job-top"><b>{b.job}</b><small>{dayLabel(b.date)}, {b.time}</small></div>
+                    <p>{b.reg && `${b.reg.toUpperCase()} · `}{b.customer_name}{b.phone && <> · <span className="dk-aft-phone">{b.phone}</span></>}</p>
+                    {b.notes && <p>{b.notes}</p>}
+                    <div className="sv-acts">
+                      {key !== "done" && <Button size="sm" icon={ArrowRight} onClick={() => onMove(b, main[0], main[1])}>{main[1]}</Button>}
+                      {inv ? <span className="dk-aft-inv"><FileText size={14} /> {inv}</span>
+                        : <Button size="sm" variant={key === "done" ? "secondary" : "ghost"} icon={ReceiptText} onClick={() => onInvoice(b)}>Invoice</Button>}
+                      {(key === "done" ? [main] : more).map(([to, label, Icon]) => (
+                        <Button key={to} size="sm" variant="ghost" icon={Icon} onClick={() => onMove(b, to, label)}>{label}</Button>
+                      ))}
+                      <Button size="sm" variant="ghost" icon={Trash2} aria-label="Remove booking" onClick={() => onRemove(b)} />
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function AceMots({ load, onRemind }) {
+  const list = (load.data?.mots || []).slice().sort((a, b) => a.days - b.days);
+  return (
+    <Card title="MOT reminders" actions={<span className="muted small">Next {DAYS_WINDOW} days</span>}>
+      {load.error && load.data && <Alert tone="error">{load.error.message}</Alert>}
+      <ColumnState load={load} empty={!list.length && `No MOTs running out in the next ${DAYS_WINDOW} days.`}>
+        <table className="table sv-table">
+          <thead><tr><th>Reg</th><th>Customer</th><th>Runs out</th><th aria-label="Reminder" /></tr></thead>
+          <tbody>
+            {list.map((m) => (
+              <tr key={m.car_id}>
+                <td>{m.reg}<small>{m.make_model}</small></td>
+                <td>{m.owner === "stock" ? "Stock car" : (m.buyer_name || "Customer")}
+                  {m.owner !== "stock" && m.buyer_phone && <small className="dk-aft-phone">{m.buyer_phone}</small>}</td>
+                <td>
+                  <Badge tone={m.days < 14 ? "red" : m.days < 31 ? "orange" : "gray"}>{shortDate(m.mot_expiry)}</Badge>
+                  <small>{m.days < 0 ? "expired" : m.days === 1 ? "1 day left" : `${m.days} days left`}</small>
+                </td>
+                <td>{m.reminded_at ? <Badge tone="green">Reminded {shortDate(m.reminded_at)}</Badge>
+                  : <Button size="sm" icon={Check} onClick={() => onRemind(m)}>Mark reminded</Button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ColumnState>
+      <p className="muted small">Send the reminder by text or call, then mark it here.</p>
+    </Card>
+  );
+}
+
 /* ---------- page ---------- */
 
 export default function AftersalesPage() {
-  const { version, isAdmin } = useApp();
+  const { version, isAdmin, site } = useApp();
+  const ace = site?.business === "ace";
   const save = useSaver();
   const bookings = useLoad(() => api.get("/admin/api/dealer/bookings"), [version]);
   const mots = useLoad(() => api.get("/admin/api/dealer/mots", { days: DAYS_WINDOW }), [version]);
@@ -233,6 +309,40 @@ export default function AftersalesPage() {
 
   const remind = (m) =>
     save(() => api.post(`/admin/api/dealer/mots/${m.car_id}/reminded`, {}), `Marked reminded: ${m.reg}`);
+
+  if (ace) {
+    const close = () => setShowBook(false);
+    return (
+      <div className="dk-aft sv">
+        <style>{AFT_CSS}</style>
+        <style>{SINV_CSS}</style>
+        <PageHeader title="Services and MOT" subtitle="Workshop bookings, MOTs running out, and invoices for the work." actions={<>
+          <Button size="sm" icon={Plus} onClick={() => setShowBook(true)}>New booking</Button>
+          <Button variant="primary" icon={Plus} onClick={() => openForm(blankInvoice())}>New invoice</Button>
+        </>} />
+        {showBook && (
+          <Drawer title="New booking" onClose={close}>
+            <BookingForm onCancel={close} onSave={(body) => save(() => api.post("/admin/api/dealer/bookings", body), "Booking added")} />
+          </Drawer>
+        )}
+        {form && (
+          <section className="card" id="dk-sinv">
+            <InvoiceForm key={form.editing ?? "new"} start={form.start} editing={form.editing}
+              onCancel={() => setForm(null)} onDone={() => { setForm(null); invoices.reload(); }} />
+          </section>
+        )}
+        <AceJobs load={bookings} onMove={moveBooking} onRemove={removeBooking}
+          onInvoice={(b) => openForm(invoiceFromBooking(b))} invoiceOf={(id) => byBooking[id]} />
+        <div className="sv-two">
+          <AceMots load={mots} onRemind={remind} />
+          <Card title="Service and MOT invoices">
+            <InvoiceList table load={invoices} onChanged={invoices.reload} onEdit={(inv) => openForm(inv, inv.id)} />
+          </Card>
+        </div>
+        {isAdmin && <BusinessProfiles addOnTop />}
+      </div>
+    );
+  }
 
   return (
     <div className="dk-aft">

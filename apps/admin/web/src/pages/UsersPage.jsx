@@ -12,7 +12,19 @@ const BLANK = { first_name: "", last_name: "", email: "", role: "user", password
 // /admin/users, from the people icon at the top. Everyone sees their own account (change password,
 // sign out); admins also manage who can sign in, their role, and what users may do.
 export default function UsersPage() {
-  const { me, isAdmin } = useApp();
+  const { me, isAdmin, site } = useApp();
+  if (site?.business === "ace") {
+    return (
+      <div className="stack">
+        <PageHeader title={isAdmin ? "Users" : "Your account"}
+          subtitle={isAdmin ? "Your account, who can sign in, and what they can do" : "Your sign-in"} />
+        <div className={isAdmin ? "ace-users" : "ace-users is-one"}>
+          {isAdmin && <PeopleAdmin ace />}
+          <AccountCard me={me} ace />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="stack">
       <PageHeader title={isAdmin ? "Users" : "Your account"}
@@ -23,8 +35,25 @@ export default function UsersPage() {
   );
 }
 
-function AccountCard({ me }) {
+function AccountCard({ me, ace }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
+  if (ace) {
+    return (
+      <Card title="Your account" className="ace-account">
+        <div className="ace-me">
+          <span className="ace-av" aria-hidden="true">{(me.name || "?").trim()[0]?.toUpperCase()}</span>
+          <span className="list-text">
+            <b>{me.name}</b>
+            <span className="muted">{me.email}{me.owner ? " · owner" : ""}</span>
+          </span>
+          <Badge tone={me.role === "admin" ? "green" : "gray"}>{me.role === "admin" ? "Admin" : "User"}</Badge>
+        </div>
+        <Button icon={KeyRound} onClick={() => setPasswordOpen(true)}>Change password</Button>
+        <Button icon={LogOut} onClick={signOut}>Sign out</Button>
+        {passwordOpen && <PasswordDialog me={me} onClose={() => setPasswordOpen(false)} />}
+      </Card>
+    );
+  }
   return (
     <Card title="Your account" icon={UserRound}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 12 }}>
@@ -44,7 +73,7 @@ function AccountCard({ me }) {
 }
 
 // Admins only: the people who can sign in, and the toggles for what users may do.
-function PeopleAdmin() {
+function PeopleAdmin({ ace }) {
   const { me } = useApp();
   const load = useLoad(() => api.get("/admin/api/users"), []);
   const [editing, setEditing] = useState(null); // null, "new", or a user id
@@ -63,6 +92,63 @@ function PeopleAdmin() {
     if (!active && !window.confirm(`Switch off ${u.name}? They won't be able to sign in until switched back on.`)) return;
     if (await run(() => api.patch(`/admin/api/users/${u.id}`, { active }))) load.reload();
   };
+
+  if (ace) {
+    const done = () => { setEditing(null); load.reload(); };
+    const role = (r) => <Badge tone={r === "admin" ? "green" : "gray"}>{roles[r]}</Badge>;
+    return (
+      <div className="stack">
+        {editing === "new" && <UserForm roles={roleOptions} minPw={minPw} onCancel={() => setEditing(null)} onSaved={done} />}
+        <Card title="People" actions={editing !== "new" && <Button size="sm" variant="primary" icon={Plus} onClick={() => setEditing("new")}>Add user</Button>}>
+          <table className="table ace-people">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th aria-label="Edit" /><th>Can sign in</th></tr></thead>
+            <tbody>
+              {editing === "owner" ? (
+                <tr><td colSpan={5}>
+                  <OwnerForm owner={owner} onCancel={() => setEditing(null)}
+                    onSaved={() => { done(); window.dispatchEvent(new Event("approvals-changed")); }} />
+                </td></tr>
+              ) : (
+                <tr>
+                  <td>{owner?.name || "Owner"}{me.owner ? " (you)" : ""}</td>
+                  <td>{ownerEmail}<span className="muted small">Owner, signs in with the password set on Railway</span></td>
+                  <td>{role("admin")}</td>
+                  <td><Button size="sm" icon={Pencil} onClick={() => setEditing("owner")}>Edit</Button></td>
+                  <td className="muted">Always</td>
+                </tr>
+              )}
+              {users.map((u) => (editing === u.id ? (
+                <tr key={u.id}><td colSpan={5}>
+                  <UserForm user={u} roles={roleOptions} minPw={minPw} self={u.email === me.email} onCancel={() => setEditing(null)} onSaved={done} />
+                </td></tr>
+              ) : (
+                <tr key={u.id} className={u.active ? "" : "is-off"}>
+                  <td>{u.name}{u.email === me.email ? " (you)" : ""}</td>
+                  <td>{u.email}</td>
+                  <td>{role(u.role)}</td>
+                  <td><Button size="sm" icon={Pencil} onClick={() => setEditing(u.id)}>Edit</Button></td>
+                  <td>{u.email !== me.email ? <Toggle checked={u.active} onChange={(on) => setActive(u, on)} label={u.active ? "On" : "Off"} />
+                    : <span className="muted">On</span>}</td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+          {users.length === 0 && <p className="small muted">No other users yet. Add one to give someone their own sign-in.</p>}
+        </Card>
+        <Card title="What users can do">
+          <div className="stack">
+            <p className="muted">
+              Users see Home, Stock Book, Invoices, Expenses, Flags and Reports (totals only), never the bank lines, the VAT
+              return or the business settings. Everything they save waits for an admin to approve it on the Approvals page.
+            </p>
+            {Object.entries(labels).map(([key, label]) => (
+              <Toggle key={key} checked={!!permissions[key]} disabled={busy} label={label} onChange={(on) => toggle(key, on)} />
+            ))}
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="stack">

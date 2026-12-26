@@ -591,3 +591,25 @@ a.ck-text { color: var(--ink); }
   .print-sheet .tick { width: 44px; text-align: center; }
   .print-sheet .sign { border-top: 1px solid #777; width: 260px; padding-top: 6px; }
 }
+
+/* ---------------------------------------------------------------- Business and Users */
+.ace-biz { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ace-users { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.ace-users.is-one { grid-template-columns: minmax(0, 480px); }
+.ace-account .btn { width: 100%; justify-content: flex-start; margin-top: 10px; }
+.ace-me { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.ace-me b { font-size: 17px; }
+.ace-me .list-text { overflow-wrap: anywhere; }
+.ace-av { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #0E7490; color: #fff; font-weight: 700; }
+.ace-people td .small { display: block; }
+.ace-people tr.is-off td:not(:nth-child(n + 4)) { opacity: .55; }
+@media (max-width: 560px) { .ace-biz .btn { max-width: 100%; height: auto; min-height: 40px; white-space: normal; } }
+@media (max-width: 1100px) { .ace-biz, .ace-users { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  .ace-people, .ace-people tbody { display: block; }
+  .ace-people thead { display: none; }
+  .ace-people tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  :root[data-theme] .ace-people td { display: block; height: auto; padding: 0; border: 0; }
+  .ace-people td:first-child { font-weight: 600; }
+  .ace-people td:nth-child(-n + 2), .ace-people td[colspan] { flex: 1 0 100%; overflow-wrap: anywhere; }
+}

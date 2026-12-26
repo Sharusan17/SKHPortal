@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Ban, Banknote, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Alert, Badge, Button, Empty, Field, Input, MoneyInput, Segmented, Select, useAction, useLoad } from "../../components/ui.jsx";
 import { api } from "../../api.js";
@@ -211,7 +211,7 @@ function CashForm({ inv, onDone, onCancel }) {
   );
 }
 
-export function InvoiceList({ load, onEdit, onChanged }) {
+export function InvoiceList({ load, onEdit, onChanged, table }) {
   const [cash, setCash] = useState(null);
   const [run, busy] = useAction();
   const list = load.data?.invoices || [];
@@ -226,6 +226,61 @@ export function InvoiceList({ load, onEdit, onChanged }) {
   if (load.error && !load.data) return <Alert tone="error" title="Could not load the invoices">{load.error.message}</Alert>;
   if (!load.data) return <p className="muted small">Loading...</p>;
   if (!list.length) return <Empty icon={FileText} title="No service or MOT invoices yet">Use New invoice, or Invoice on a booking.</Empty>;
+  const actions = (inv) => (
+    <div className="dk-sinv-acts">
+      <a className="btn btn-sm btn-ghost" href={`/admin/api/dealer/service-invoices/${inv.id}/pdf`} target="_blank" rel="noreferrer">
+        <FileText size={15} /> PDF
+      </a>
+      {!inv.void && <Button size="sm" variant="ghost" icon={Pencil} onClick={() => onEdit(inv)}>Change</Button>}
+      {!inv.void && inv.status !== "paid" && (
+        <Button size="sm" variant="ghost" icon={Banknote} onClick={() => setCash(cash === inv.id ? null : inv.id)}>Paid cash</Button>
+      )}
+      {!inv.void && !inv.payments.length && (
+        <Button size="sm" variant="ghost" icon={Ban} disabled={busy} onClick={() => voidIt(inv)}>Void</Button>
+      )}
+    </div>
+  );
+  const payments = (inv) => (
+    <>
+      {inv.payments.length > 0 && (
+        <span className="small muted">
+          {inv.payments.map((p) => (
+            <span key={p.id} className="dk-sinv-pay">
+              {money(p.amount)} {p.txn_id ? "from the bank" : (p.method || "cash").toLowerCase()} {shortDate(p.paid_on)}
+              <button type="button" className="dk-sinv-x sm" disabled={busy} onClick={() => unpay(p)} aria-label="Remove payment"><X size={12} /></button>
+            </span>
+          ))}
+        </span>
+      )}
+      {cash === inv.id && <CashForm inv={inv} onCancel={() => setCash(null)} onDone={() => { setCash(null); onChanged(); }} />}
+    </>
+  );
+  if (table) {
+    return (
+      <table className="table sv-table sv-inv">
+        <thead><tr><th>No</th><th>Reg</th><th>Kind</th><th>Status</th><th className="num">Total</th></tr></thead>
+        <tbody>
+          {list.map((inv) => {
+            const st = STATUS[inv.status] || STATUS.unpaid;
+            return (
+              <Fragment key={inv.id}>
+                <tr className={inv.void ? "is-void" : ""}>
+                  <td><b>{inv.invoice_no}</b><small>{shortDate(inv.invoice_date)}</small></td>
+                  <td>{inv.reg || "No reg"}<small>{inv.customer_name}</small></td>
+                  <td>{inv.kind === "mot" ? "MOT" : "Service"}
+                    {inv.style && <small>{inv.style[0].toUpperCase() + inv.style.slice(1)} template</small>}
+                    {!inv.main_business && <small>{inv.business_name}</small>}</td>
+                  <td><Badge tone={st.tone}>{st.label}</Badge>{inv.status === "part_paid" && <small>{money(inv.owed)} due</small>}</td>
+                  <td className="num">{money(inv.total)}</td>
+                </tr>
+                <tr className="sv-more"><td colSpan={5}>{payments(inv)}{actions(inv)}</td></tr>
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    );
+  }
   return (
     <ul className="dk-sinv-list">
       {list.map((inv) => {
@@ -241,33 +296,12 @@ export function InvoiceList({ load, onEdit, onChanged }) {
                 {inv.style && <span className="muted small">{inv.style[0].toUpperCase() + inv.style.slice(1)} template</span>}
               </div>
               <span className="small">{inv.customer_name}{inv.reg && <> · <span className="dk-aft-plate">{inv.reg}</span></>}</span>
-              {inv.payments.length > 0 && (
-                <span className="small muted">
-                  {inv.payments.map((p) => (
-                    <span key={p.id} className="dk-sinv-pay">
-                      {money(p.amount)} {p.txn_id ? "from the bank" : (p.method || "cash").toLowerCase()} {shortDate(p.paid_on)}
-                      <button type="button" className="dk-sinv-x sm" disabled={busy} onClick={() => unpay(p)} aria-label="Remove payment"><X size={12} /></button>
-                    </span>
-                  ))}
-                </span>
-              )}
-              {cash === inv.id && <CashForm inv={inv} onCancel={() => setCash(null)} onDone={() => { setCash(null); onChanged(); }} />}
+              {payments(inv)}
             </div>
             <div className="dk-sinv-side">
               <b className="num">{money(inv.total)}</b>
               <Badge tone={st.tone}>{st.label}{inv.status === "part_paid" ? ` · ${money(inv.owed)} due` : ""}</Badge>
-              <div className="dk-sinv-acts">
-                <a className="btn btn-sm btn-ghost" href={`/admin/api/dealer/service-invoices/${inv.id}/pdf`} target="_blank" rel="noreferrer">
-                  <FileText size={15} /> PDF
-                </a>
-                {!inv.void && <Button size="sm" variant="ghost" icon={Pencil} onClick={() => onEdit(inv)}>Change</Button>}
-                {!inv.void && inv.status !== "paid" && (
-                  <Button size="sm" variant="ghost" icon={Banknote} onClick={() => setCash(cash === inv.id ? null : inv.id)}>Paid cash</Button>
-                )}
-                {!inv.void && !inv.payments.length && (
-                  <Button size="sm" variant="ghost" icon={Ban} disabled={busy} onClick={() => voidIt(inv)}>Void</Button>
-                )}
-              </div>
+              {actions(inv)}
             </div>
           </li>
         );
