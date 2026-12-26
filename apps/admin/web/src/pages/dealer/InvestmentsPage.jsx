@@ -191,7 +191,7 @@ function Header() {
 }
 
 // Below this share a name doesn't fit inside the bar, so the line of text under it stays.
-const NAME_FITS = 0.25;
+const NAME_FITS = 0.4;
 const allFit = (row, people) => people.every((p) => { const v = shareOf(row, p.id); return !(v > 0) || v >= NAME_FITS; });
 
 function SplitBar({ row, people, names = false }) {
