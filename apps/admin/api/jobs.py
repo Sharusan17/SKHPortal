@@ -8,9 +8,10 @@
   dealer_notes       comments on a job or a car, and notes and diary entries on a customer
   dealer_people      contact details changed by hand on a customer's page
 
-A job's cost is only a note: nothing here writes to the books, and the VAT and profit figures never
-read these tables. "Add to expenses" goes through /api/expenses like any other cost, and the job only
-remembers which expense it was.
+A job's cost is only a note: the VAT and profit figures never read these tables. New expenses go
+through /api/expenses like any other cost, and the job (or one of its costs or parts) only remembers
+which expense it was. The one thing written to the books here is an expense's car, and only when an
+admin asks for it while linking an expense that isn't on a car.
 
 Customers aren't stored: people() puts together everyone on an invoice, a lead or a website message,
 matching by email and then by phone. Their id is a short code, never their name or email, because it
@@ -64,6 +65,7 @@ CHECKS = {
         ("keys", "Both keys and the locking wheel nut"), ("papers", "Handbook and paperwork ready")]),
 }
 CHECK_STATES = ("", "ok", "issue")
+EXPENSES = (core.EXPENSE_VAT, core.EXPENSE_NO_VAT, core.UNCATEGORISED)  # what a cost or part can be linked to
 
 # Text and whole numbers only: the backup copies every table into SQLite.
 SCHEMA = """
@@ -134,8 +136,10 @@ CREATE TABLE IF NOT EXISTS dealer_people (
 
 
 def ensure(conn) -> None:
-    """Create the tables if they are missing. Existing tables are never changed."""
+    """Create the tables if they are missing, and add the columns older ones don't have yet."""
     conn.executescript(SCHEMA)
+    for table in ("dealer_job_costs", "dealer_job_parts"):  # the expense a cost or part is in the books as
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS txn_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL")
 
 
 def _text(v, label: str, need: str = "") -> str:
@@ -220,6 +224,56 @@ def _part_values(data: dict) -> dict:
     return out
 
 
+def expense_choices(conn, car_id: int, q: str = "") -> list[dict]:
+    """Expenses a job on this car can be linked to, from any date: the car's own first, then those not on
+    a car. Refunds and another car's expenses are left out."""
+    _car(conn, car_id)
+    find = f"%{str(q or '').strip().lower()}%"
+    amount = f"%{re.sub('[£, ]', '', str(q or ''))}%"
+    rows = conn.execute(
+        "SELECT t.id, t.date, t.description, t.amount, t.paid_by, c.id AS car_id, "
+        "EXISTS (SELECT 1 FROM dealer_job_costs x WHERE x.txn_id = t.id) OR EXISTS (SELECT 1 FROM dealer_job_parts x "
+        "WHERE x.txn_id = t.id) OR EXISTS (SELECT 1 FROM dealer_jobs x WHERE x.txn_id = t.id) AS used "
+        "FROM transactions t LEFT JOIN cars c ON c.id = t.car_id "
+        "WHERE t.category IN (?, ?, ?) AND t.amount LIKE ? AND (c.id IS NULL OR c.id = ?) "
+        "AND (LOWER(COALESCE(t.description, '')) LIKE ? OR t.amount LIKE ?) "
+        "ORDER BY CASE WHEN c.id IS NULL THEN 1 ELSE 0 END, t.date DESC, t.id DESC LIMIT 40",
+        (*EXPENSES, "-%", car_id, find, amount)).fetchall()
+    return [{"id": r["id"], "date": r["date"], "description": r["description"] or "", "gross": _fmt(-core.dec(r["amount"])),
+             "paid_by": r["paid_by"] or "Bank", "on_car": r["car_id"] is not None, "used": bool(r["used"])} for r in rows]
+
+
+def _link(conn, job_id: int, data: dict, who: dict | None) -> dict:
+    """The expense a cost or part is linked to: {} when it isn't being changed, None to unlink."""
+    if "txn_id" not in data:
+        return {}
+    if dealer._blank(data["txn_id"]):
+        return {"txn_id": None}
+    job = _row(conn, "dealer_jobs", job_id)
+    if job["txn_id"]:
+        raise ValueError("This whole job is already in your expenses.")
+    try:
+        txn_id = int(data["txn_id"])
+    except (TypeError, ValueError):
+        txn_id = 0
+    t = conn.execute("SELECT t.id, t.category, t.amount, c.id AS car_id FROM transactions t "
+                     "LEFT JOIN cars c ON c.id = t.car_id WHERE t.id = ?", (txn_id,)).fetchone()
+    if t is None or t["category"] not in EXPENSES or (t["category"] == core.UNCATEGORISED and core.dec(t["amount"]) >= 0):
+        raise ValueError("That expense isn't there any more.")
+    if t["car_id"] and t["car_id"] != job["car_id"]:
+        raise ValueError("That expense is on another car, so it can't be linked to this job.")
+    if data.get("on_car") and not t["car_id"]:  # this changes the car's profit, so not without an admin
+        if (who or {}).get("role") != "admin":
+            raise ValueError("Only an admin can put an expense on a car.")
+        conn.execute("UPDATE transactions SET car_id = ? WHERE id = ?", (job["car_id"], txn_id))
+    return {"txn_id": txn_id}
+
+
+def _any_linked(conn, job_id: int) -> bool:
+    return any(conn.execute(f"SELECT 1 FROM {t} WHERE job_id = ? AND txn_id IS NOT NULL LIMIT 1", (job_id,)).fetchone()
+               for t in ("dealer_job_costs", "dealer_job_parts"))
+
+
 def _part_out(r) -> dict:
     return {"id": r["id"], "name": r["name"], "part_no": r["part_no"], "qty": r["qty"], "price": r["price"],
             "total": None if r["price"] is None else _fmt(core.dec(r["price"]) * r["qty"]), "supplier": r["supplier"],
@@ -244,12 +298,24 @@ def _jobs(conn, where: str = "", params=(), today: date | None = None) -> list[d
         return []
     ids = [r["id"] for r in rows]
     marks = ", ".join("?" * len(ids))
+    bills = {r["id"]: {"id": r["id"], "date": r["date"], "description": r["description"] or "",
+                       "gross": _fmt(-core.dec(r["amount"])), "car_id": r["car_id"]} for r in conn.execute(
+        "SELECT id, date, description, amount, car_id FROM transactions WHERE id IN ("
+        f"SELECT txn_id FROM dealer_job_costs WHERE job_id IN ({marks}) UNION "
+        f"SELECT txn_id FROM dealer_job_parts WHERE job_id IN ({marks}))", ids + ids)}
+    car_of = {r["id"]: r["car_id"] for r in rows}
+
+    def bill(r):
+        b = bills.get(r["txn_id"])
+        return {"expense": b and {**{k: b[k] for k in ("id", "date", "description", "gross")},
+                                  "on_car": b["car_id"] == car_of[r["job_id"]]}}
+
     costs: dict[int, list] = {}
     for r in conn.execute(f"SELECT * FROM dealer_job_costs WHERE job_id IN ({marks}) ORDER BY id", ids):
-        costs.setdefault(r["job_id"], []).append({"id": r["id"], "label": r["label"], "amount": r["amount"]})
+        costs.setdefault(r["job_id"], []).append({"id": r["id"], "label": r["label"], "amount": r["amount"], **bill(r)})
     parts: dict[int, list] = {}
     for r in conn.execute(f"SELECT * FROM dealer_job_parts WHERE job_id IN ({marks}) ORDER BY id", ids):
-        parts.setdefault(r["job_id"], []).append(_part_out(r))
+        parts.setdefault(r["job_id"], []).append({**_part_out(r), **bill(r)})
     time: dict[int, list] = {}
     for r in conn.execute(f"SELECT * FROM dealer_job_time WHERE job_id IN ({marks}) ORDER BY id", ids):
         time.setdefault(r["job_id"], []).append({"id": r["id"], "person": r["person"], "minutes": r["minutes"],
@@ -295,7 +361,7 @@ def job_create(conn, data: dict, who: dict) -> dict:
             cost_add(conn, job_id, {"label": vals["title"], "amount": data["cost"]})
         for key, add in (("costs", cost_add), ("parts", part_add), ("time", time_add)):  # filled in on the Add job form
             for x in data.get(key) or []:
-                add(conn, job_id, x)
+                add(conn, job_id, x, who)
     return job_get(conn, job_id)
 
 
@@ -306,10 +372,14 @@ def job_update(conn, job_id: int, data: dict, who: dict) -> dict:
         car = _car(conn, data["car_id"])
         if car["id"] != cur["car_id"] and cur["txn_id"]:
             raise ValueError("This job is in your expenses, so its cost would stay on the old car. Add a new job on the other car instead.")
+        if car["id"] != cur["car_id"] and _any_linked(conn, job_id):
+            raise ValueError("Some of this job's costs are linked to expenses on this car. Unlink them first, then move the job.")
         changes["car_id"] = car["id"]
     if "txn_id" in data:  # the expense this job was added to the books as
         if cur["txn_id"]:
             raise ValueError("This job is already in your expenses.")
+        if _any_linked(conn, job_id):
+            raise ValueError("Some of this job's costs are already linked to expenses, so adding the whole job would count them twice.")
         t = conn.execute("SELECT id FROM transactions WHERE id = ?", (int(data["txn_id"]),)).fetchone()
         if t is None:
             raise ValueError("That expense isn't there.")
@@ -332,10 +402,22 @@ def job_delete(conn, job_id: int) -> dict:
     return {"message": "Job deleted."}
 
 
-def cost_add(conn, job_id: int, data: dict) -> dict:
+def cost_add(conn, job_id: int, data: dict, who: dict | None = None) -> dict:
     _row(conn, "dealer_jobs", job_id)
     _insert(conn, "dealer_job_costs", {"job_id": job_id, "label": _text(data.get("label"), "The name"),
-                                       "amount": _amount(data.get("amount"))})
+                                       "amount": _amount(data.get("amount")), **_link(conn, job_id, data, who)})
+    return job_get(conn, job_id)
+
+
+def cost_update(conn, job_id: int, cost_id: int, data: dict, who: dict | None = None) -> dict:
+    _of_job(conn, "dealer_job_costs", job_id, cost_id, "cost")
+    changes = _link(conn, job_id, data, who)
+    if "label" in data:
+        changes["label"] = _text(data["label"], "The name")
+    if "amount" in data:
+        changes["amount"] = _amount(data["amount"])
+    if changes:
+        _write(conn, "dealer_job_costs", changes, cost_id)
     return job_get(conn, job_id)
 
 
@@ -345,9 +427,9 @@ def cost_delete(conn, job_id: int, cost_id: int) -> dict:
     return job_get(conn, job_id)
 
 
-def part_add(conn, job_id: int, data: dict) -> dict:
+def part_add(conn, job_id: int, data: dict, who: dict | None = None) -> dict:
     _row(conn, "dealer_jobs", job_id)
-    _insert(conn, "dealer_job_parts", {"job_id": job_id, **_part_values({"name": "", **data})})
+    _insert(conn, "dealer_job_parts", {"job_id": job_id, **_part_values({"name": "", **data}), **_link(conn, job_id, data, who)})
     return job_get(conn, job_id)
 
 
@@ -356,9 +438,9 @@ def _of_job(conn, table: str, job_id: int, line_id: int, words: str) -> None:
         raise Missing(f"That {words} isn't there any more.")
 
 
-def part_update(conn, job_id: int, part_id: int, data: dict) -> dict:
+def part_update(conn, job_id: int, part_id: int, data: dict, who: dict | None = None) -> dict:
     _of_job(conn, "dealer_job_parts", job_id, part_id, "part")
-    changes = _part_values(data)
+    changes = {**_part_values(data), **_link(conn, job_id, data, who)}
     if changes:
         _write(conn, "dealer_job_parts", changes, part_id)
     return job_get(conn, job_id)
@@ -370,7 +452,7 @@ def part_delete(conn, job_id: int, part_id: int) -> dict:
     return job_get(conn, job_id)
 
 
-def time_add(conn, job_id: int, data: dict) -> dict:
+def time_add(conn, job_id: int, data: dict, who: dict | None = None) -> dict:
     _row(conn, "dealer_jobs", job_id)
     _insert(conn, "dealer_job_time", {
         "job_id": job_id, "person": _text(data.get("person"), "The name"), "created_at": _stamp(),
@@ -996,9 +1078,15 @@ def register(app, db, me) -> None:
 
     @app.post("/api/dealer/jobs/{job_id}/costs")
     @_checked
-    def post_cost(job_id: int, body: dict, conn=Depends(db)):
+    def post_cost(job_id: int, body: dict, request: Request, conn=Depends(db)):
         with conn:
-            return cost_add(conn, job_id, body)
+            return cost_add(conn, job_id, body, me(request))
+
+    @app.patch("/api/dealer/jobs/{job_id}/costs/{cost_id}")
+    @_checked
+    def patch_cost(job_id: int, cost_id: int, body: dict, request: Request, conn=Depends(db)):
+        with conn:
+            return cost_update(conn, job_id, cost_id, body, me(request))
 
     @app.delete("/api/dealer/jobs/{job_id}/costs/{cost_id}")
     @_checked
@@ -1008,15 +1096,15 @@ def register(app, db, me) -> None:
 
     @app.post("/api/dealer/jobs/{job_id}/parts")
     @_checked
-    def post_part(job_id: int, body: dict, conn=Depends(db)):
+    def post_part(job_id: int, body: dict, request: Request, conn=Depends(db)):
         with conn:
-            return part_add(conn, job_id, body)
+            return part_add(conn, job_id, body, me(request))
 
     @app.patch("/api/dealer/jobs/{job_id}/parts/{part_id}")
     @_checked
-    def patch_part(job_id: int, part_id: int, body: dict, conn=Depends(db)):
+    def patch_part(job_id: int, part_id: int, body: dict, request: Request, conn=Depends(db)):
         with conn:
-            return part_update(conn, job_id, part_id, body)
+            return part_update(conn, job_id, part_id, body, me(request))
 
     @app.delete("/api/dealer/jobs/{job_id}/parts/{part_id}")
     @_checked
@@ -1053,6 +1141,11 @@ def register(app, db, me) -> None:
     @_checked
     def get_car(car_id: int, conn=Depends(db)):
         return car_page(conn, car_id)
+
+    @app.get("/api/dealer/cars/{car_id}/expenses")
+    @_checked
+    def get_car_expenses(car_id: int, q: str = "", conn=Depends(db)):
+        return {"expenses": expense_choices(conn, car_id, q)}
 
     @app.patch("/api/dealer/checks/{car_id}/{kind}")
     @_checked
