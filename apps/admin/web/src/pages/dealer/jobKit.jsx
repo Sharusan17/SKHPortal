@@ -151,7 +151,7 @@ export function JobForm({ carId, cars, kinds, job, kind, onClose, onSaved }) {
 }
 
 export function JobDrawer({ jobId, statuses, kinds, onClose, onChanged }) {
-  const { meta, refresh } = useApp();
+  const { meta, refresh, isAdmin } = useApp();
   const load = useLoad(() => api.get(`/admin/api/dealer/jobs/${jobId}`), [jobId]);
   const [run, busy] = useAction();
   const [adding, setAdding] = useState("");
@@ -214,7 +214,8 @@ export function JobDrawer({ jobId, statuses, kinds, onClose, onChanged }) {
         <div className="ck-acts">
           <Button variant={done ? "secondary" : "primary"} icon={Check} busy={busy} onClick={() => act(() => api.patch(url, { status: done ? "todo" : "done" }))}>{done ? "Not done yet" : "Mark as done"}</Button>
           {job.txn_id ? <a className="btn btn-secondary" href={`/admin/expense/${job.txn_id}`}><Wallet size={16} /><span>Open expense</span></a>
-            : <Button icon={Wallet} onClick={() => setView("expense")}>Add to expenses</Button>}
+            // A user's expense waits for approval, so the job couldn't tell it had been added and would offer it again.
+            : isAdmin && <Button icon={Wallet} onClick={() => setView("expense")}>Add to expenses</Button>}
         </div>
         <div>
           <h3 className="ck-h3">Add</h3>

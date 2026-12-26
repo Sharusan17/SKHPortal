@@ -259,7 +259,7 @@ export function ListRow({ icon: IconC, title, sub, value, onClick }) {
 export function Button({ variant = "secondary", icon: IconC, busy, children, className = "", size, ...rest }) {
   return (
     <button className={`btn btn-${variant} ${size === "sm" ? "btn-sm" : ""} ${className}`}
-      disabled={busy || rest.disabled} {...rest}>
+      {...rest} disabled={busy || rest.disabled}>
       {busy ? <Loader2 size={16} className="spin" /> : IconC && <IconC size={16} />}
       {children && <span>{children}</span>}
     </button>

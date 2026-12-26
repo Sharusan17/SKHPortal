@@ -7,7 +7,7 @@ import { navigate } from "../../router.js";
 import { phoneError } from "./CallBacks.jsx";
 import { Avatar, when } from "./jobKit.jsx";
 
-export const leadTone = (l) => (l.status === "reserved" || l.status === "sold" ? "green" : l.status === "closing" ? "blue" : l.status === "viewing" ? "orange" : "gray");
+export const leadTone = (l) => (!l.open && l.status !== "sold" ? "gray" : l.status === "reserved" || l.status === "sold" ? "green" : l.status === "closing" ? "blue" : l.status === "viewing" ? "orange" : "gray");
 export const LeadBadge = ({ lead }) => <Badge tone={leadTone(lead)}>{lead.status_label}</Badge>;
 
 export function LeadRow({ lead, onOpen }) {
@@ -65,7 +65,7 @@ export default function LeadDrawer({ lead, carId, cars, person, sources, statuse
         <Field label="Phone" error={phoneBad}><Input type="tel" value={f.phone} onChange={set("phone")} /></Field>
         <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} /></Field>
         {!lead?.web_type && <Field label="Came from"><Select options={sources} value={f.source} onChange={set("source")} /></Field>}
-        <Field label="Status" hint={f.status === "reserved" ? "Your website shows the car as reserved too." : undefined}>
+        <Field label="Status" hint={f.status === "reserved" && f.status !== lead?.status ? "Your website shows the car as reserved too." : undefined}>
           <Select value={f.status} onChange={set("status")} options={Object.entries(statuses).map(([value, label]) => ({ value, label }))} />
         </Field>
         <div className="ck-two">
