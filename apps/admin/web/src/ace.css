@@ -531,6 +531,12 @@ a.ck-text { color: var(--ink); }
 .ck-file.is-busy { opacity: .6; }
 .ck-mini { display: grid; gap: 12px; margin-top: 12px; padding: 14px; border-radius: 10px; background: var(--track); }
 .ck-mini .btn { justify-self: end; }
+.ck-lines { margin: 12px 0; }
+.ck-part { flex-wrap: wrap; }
+.ck-part .ck-text { flex: 1 1 150px; }
+:root[data-theme] .ck-part select.input { width: 118px; flex: none; min-height: 38px; padding: 4px 8px; }
+.ck-table td:has(small) { flex-wrap: wrap; }
+.ck-table small { display: block; flex-basis: 100%; text-align: left; font-size: 13px; }
 .ck-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ck-check { flex-wrap: wrap; }
 .ck-check .ck-text { flex: 1 1 150px; }
@@ -587,6 +593,7 @@ a.ck-text { color: var(--ink); }
   .print-sheet h1 { font-size: 24px; margin: 4px 0; color: #000; }
   .print-sheet table { width: 100%; border-collapse: collapse; margin: 16px 0 28px; }
   .print-sheet :is(th, td) { border: 1px solid #777; padding: 8px; text-align: left; vertical-align: top; }
+  .print-sheet ul { margin: 6px 0 0; padding-left: 18px; }
   .print-sheet tr { break-inside: avoid; }
   .print-sheet .tick { width: 44px; text-align: center; }
   .print-sheet .sign { border-top: 1px solid #777; width: 260px; padding-top: 6px; }
