@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { FileText, Loader2, Phone, Plus, Search, Users } from "lucide-react";
+import { ArrowRight, FileText, Loader2, Phone, Plus, Search, Users } from "lucide-react";
 import { api } from "../../api.js";
 import { Alert, Badge, Button, Empty, useAction, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
@@ -138,8 +138,12 @@ const CSS = `
 `;
 
 export default function CustomersPage() {
-  const { version, refresh } = useApp();
-  const load = useLoad(() => api.get("/admin/api/dealer/customers"), [version]);
+  const { version, refresh, site } = useApp();
+  // ACE's list has everyone who bought, asked or reserved, each with their own page; the other has buyers.
+  const ace = site?.business === "ace";
+  const load = useLoad(() => (ace
+    ? api.get("/admin/api/dealer/people").then((d) => ({ customers: d.people.map((p) => ({ ...p, key: p.id })) }))
+    : api.get("/admin/api/dealer/customers")), [version, ace]);
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState(null);
   const [addCall, busy] = useAction();
@@ -192,7 +196,8 @@ export default function CustomersPage() {
     body = (
       <section className="card">
         <Empty icon={Users} title="No customers yet">
-          Customers appear here once an invoice has a buyer's name on it.
+          {ace ? "People appear here when they buy a car, ask about one on your website, or you add them as a lead."
+            : "Customers appear here once an invoice has a buyer's name on it."}
         </Empty>
       </section>
     );
@@ -247,6 +252,7 @@ export default function CustomersPage() {
                   </p>
                 </div>
                 <div className="dk-cust-actions">
+                  {ace && <Button size="sm" icon={ArrowRight} onClick={() => navigate(`/admin/customer/${selected.id}`)}>Open customer</Button>}
                   <Button size="sm" variant="secondary" icon={Phone} busy={busy}
                     onClick={() => callBack(selected)}>
                     Add call back
