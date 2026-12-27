@@ -7,13 +7,15 @@ import {
 
 // Runs `fn` when `deps` change; `reload()` runs it again. Keeps the last data while reloading.
 // When something changed elsewhere (live.jsx) it runs again quietly, and the page only redraws if the answer differs.
-export function useLoad(fn, deps) {
+// { quiet: false } leaves that out, for a load that fills in a form: it must never replace what is being typed.
+export function useLoad(fn, deps, { quiet = true } = {}) {
   const [state, setState] = useState({ data: undefined, error: null, loading: true });
   const [tick, setTick] = useState(0);
   const latest = useRef(fn);
   latest.current = fn;
   const round = useRef(0);
   useEffect(() => {
+    if (!quiet) return undefined;
     let live = true;
     const quietly = () => {
       const mine = round.current;
@@ -24,7 +26,7 @@ export function useLoad(fn, deps) {
     };
     window.addEventListener("live-refresh", quietly);
     return () => { live = false; window.removeEventListener("live-refresh", quietly); };
-  }, []);
+  }, [quiet]);
   useEffect(() => {
     let live = true;
     round.current += 1;

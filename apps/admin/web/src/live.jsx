@@ -25,6 +25,7 @@ const write = (key, value) => {
 const CAN_NOTIFY = typeof window !== "undefined" && "Notification" in window && window.isSecureContext
   && !/Android|iPhone|iPad/i.test(navigator.userAgent);
 
+// Filters (data-filter) only change what is shown, so they don't count.
 const TYPED = "input:not([type=button]):not([type=submit]):not([type=search]), textarea, select, [contenteditable=true]";
 
 // Has something been typed or picked on this page and not saved yet? Cleared by a save or by leaving the page.
@@ -32,7 +33,7 @@ function useUnsaved() {
   const unsaved = useRef(false);
   useEffect(() => {
     let path = window.location.pathname;
-    const edit = (e) => { if (e.target.closest?.(".main") && e.target.matches(TYPED)) unsaved.current = true; };
+    const edit = (e) => { if (e.target.closest?.(".main") && e.target.matches(TYPED) && !e.target.closest("[data-filter]")) unsaved.current = true; };
     const saved = () => { unsaved.current = false; };
     const moved = () => { if (window.location.pathname !== path) { path = window.location.pathname; saved(); } };
     document.addEventListener("input", edit, true);
@@ -50,7 +51,8 @@ function useUnsaved() {
 }
 
 const busy = () => !!document.querySelector('[aria-modal="true"]')
-  || !!document.activeElement?.closest?.(".main")?.contains(document.activeElement) && document.activeElement.matches(TYPED);
+  || !!document.activeElement?.closest?.(".main")?.contains(document.activeElement) && document.activeElement.matches(TYPED)
+    && !document.activeElement.closest("[data-filter]");
 
 export function useLive(me) {
   const who = me ? `${me.site?.business || ""}:${me.email || ""}` : null;
