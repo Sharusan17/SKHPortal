@@ -1,0 +1,60 @@
+/* Add a car: three steps and a bar that says what's missing. Colours come from each business's theme. */
+.ac { display: grid; gap: 12px; min-width: 0; }
+.ac p { margin: 0; }
+.ac-step { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 16px; font-weight: 600; }
+.ac-step .step-num { flex: none; background: var(--accent-soft, var(--panel-2)); color: var(--accent, var(--ink)); }
+.ac-reg { display: flex; flex-wrap: wrap; gap: 10px; }
+.ac-reg .btn { height: 64px; font-size: 15px; }
+.ac-plate { display: flex; flex: 1 1 260px; max-width: 420px; height: 64px; border-radius: 10px; overflow: hidden; background: #F7D117; cursor: text; }
+.ac-plate span { display: flex; align-items: flex-end; justify-content: center; width: 34px; flex: none; padding-bottom: 8px;
+  background: #0B3A9B; color: #fff; font-size: 12px; font-weight: 600; }
+.ac-plate input { flex: 1; min-width: 0; border: 0; background: transparent; color: #111; text-align: center;
+  font-family: inherit; font-size: 30px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
+.ac-plate input:focus { outline: none; }
+.ac-plate:focus-within { box-shadow: var(--focus-ring); }
+.ac .field-error { margin-top: 8px; }
+.ac .ac-under { margin-top: 10px; }
+.ac-name { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ac-name b { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.ac-name .btn { flex: none; }
+.ac-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin: 0; }
+.ac-facts > div { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--panel-2); }
+:root[data-theme] .ac-facts > div { background: var(--surface-2); }
+.ac-facts dt { font-size: 12px; color: var(--muted); }
+.ac-facts dd { margin: 2px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.ac-q { font-weight: 600; }
+.ac-choice { display: flex; flex-wrap: wrap; gap: 10px; }
+.ac-choice button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: transparent; color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; }
+.ac-choice button:hover { background: var(--hover, var(--panel-2)); }
+.ac-choice button[aria-pressed="true"] { border-color: var(--accent, var(--ink)); background: var(--accent-soft, var(--panel-2));
+  box-shadow: inset 0 0 0 1px var(--accent, var(--ink)); }
+.ac-choice button:focus-visible, .ac-more:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ac-vat { max-width: 280px; }
+.ac-file { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); }
+.ac-file > svg, .ac-file .btn { flex: none; }
+.ac-file > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ac-more { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 32px; padding: 0; border: 0;
+  background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.ac-more svg { transition: transform .15s; }
+.ac-more.is-open svg { transform: rotate(180deg); }
+.ac-bar { position: sticky; bottom: 12px; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface, #fff); }
+.ac-bar > span { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
+.ac-bar svg { flex: none; }
+.ac-bar .btn { flex: none; }
+.ac-bar .is-todo { color: var(--warn, #9A4A06); }
+.ac-bar .is-bad { color: var(--red); }
+.ac-bar .is-ready { color: var(--green); }
+.ac-done { display: grid; justify-items: center; gap: 8px; padding: 20px 0; text-align: center; }
+.ac-done:focus { outline: none; }
+.ac-done > svg { color: var(--green); }
+.ac-done > b { font-size: 20px; font-weight: 600; }
+.ac-done .row { justify-content: center; margin-top: 10px; }
+@media (max-width: 860px) {
+  .ac-reg .btn { flex: 1 1 100%; height: 52px; }
+  .ac-plate { max-width: none; }
+  .ac-choice button { flex: 1 1 100%; }
+  :root[data-theme] .ac-bar { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+.ac .link-btn { padding: 0; border: 0; background: none; color: var(--accent, var(--ink)); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

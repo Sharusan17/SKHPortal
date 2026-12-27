@@ -98,6 +98,8 @@ class CarIn(BaseModel):
     colour: str = ""
     first_reg: date | None = None
     mileage: str = ""
+    buyer_fee: float | None = None  # an auction's fee, with the VAT shown on it if any
+    buyer_fee_vat: float | None = None
 
 
 class CarsSave(BaseModel):
@@ -733,11 +735,17 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             bad("Pick Margin or Standard.")
         if body.scheme == core.STANDARD and not (body.purchase_vat or 0) > 0:
             bad("Enter the purchase VAT for a Standard car, or choose Margin.")
+        fee, fee_vat = body.buyer_fee or 0, body.buyer_fee_vat or 0
+        if fee < 0 or fee_vat < 0 or fee_vat > fee:
+            bad("The buyer's fee VAT can't be more than the fee itself.")
         car_id = core.add_car(conn, body.reg, body.make_model, body.scheme, body.purchase_date,
                               body.purchase_price, body.purchase_vat if body.scheme == core.STANDARD else None,
                               purchase_invoice_no=body.purchase_invoice_no, seller_name=body.seller_name,
                               colour=body.colour, first_reg=body.first_reg, mileage=body.mileage)
-        core.match_car_payments(conn)
+        if fee:
+            core.update_car(conn, car_id, {"buyer_fee": fee, "buyer_fee_vat": fee_vat})  # matches payments too
+        else:
+            core.match_car_payments(conn)
         return {"message": f"{body.reg.strip().upper()} added to stock.", "id": car_id}
 
     @app.put("/api/cars")
