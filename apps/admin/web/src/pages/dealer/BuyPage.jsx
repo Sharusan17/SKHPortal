@@ -465,7 +465,7 @@ export default function BuyPage() {
         .dk-buy-gauge svg { width: 72px; height: 42px; display: block; margin: 0 auto; }
         .dk-buy-gauge b { font-size: 13px; font-weight: 600; display: block; margin-top: -4px; white-space: nowrap; }
         .dk-buy-none { padding: 20px; color: var(--muted); }
-        .dk-buy-calc { position: sticky; top: 16px; padding: 0; overflow: hidden; }
+        .dk-buy-calc { padding: 0; overflow: hidden; } /* not sticky: it is taller than the screen, so its buttons would be out of reach beside a long list */
         .dk-buy-calc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
           padding: 16px 18px; border-bottom: 1px solid var(--border); }
         .dk-buy-calc-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
@@ -494,7 +494,6 @@ export default function BuyPage() {
         .dk-buy-empty .empty { border: 0; }
         @media (max-width: 960px) {
           .dk-buy-body { grid-template-columns: minmax(0, 1fr); }
-          .dk-buy-calc { position: static; }
           .dk-buy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
           .dk-buy-max, .dk-buy-profit { flex-wrap: wrap; }
         }
