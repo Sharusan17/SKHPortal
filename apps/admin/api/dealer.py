@@ -214,6 +214,9 @@ def customer_list(conn, today: date | None = None) -> list[dict]:
     """Buyers built from invoices: one entry per name plus email (or phone), newest first."""
     today = today or _today()
     cars = {c["id"]: c for c in core.list_cars(conn)}
+    credits: dict[int, list] = {}
+    for cn in core.list_credit_notes(conn):
+        credits.setdefault(cn["invoice_id"], []).append(cn)
     groups: dict[str, dict] = {}
     for inv in core.list_invoices(conn):  # newest first, so the first invoice gives the details
         name = core.text(inv["buyer_name"])
@@ -236,9 +239,12 @@ def customer_list(conn, today: date | None = None) -> list[dict]:
         if inv["void"]:
             paid = owed = "0.00"
         else:
-            pay = core.payment_status(conn, inv)
+            given_back = credits.get(inv["id"], [])
+            pay = core.payment_status(conn, inv, credits=given_back)
             paid, owed = _fmt(pay["paid"]), _fmt(pay["outstanding"])
-            g["_spent"] += Decimal(total)
+            # A returned car's sale is undone, part-exchange and all; a price reduction comes off it.
+            if not any(cn["kind"] == "return" for cn in given_back):
+                g["_spent"] += Decimal(total) - sum((cn["amount"] for cn in given_back), Decimal("0"))
             g["_owed"] += Decimal(owed)
             car = cars.get(inv["vehicle_id"])
             if car is not None:

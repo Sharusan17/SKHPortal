@@ -57,7 +57,8 @@ export default function BankPage() {
   const periodTxns = everything.filter(inPeriod);
   const txns = allDates ? everything : periodTxns; // what the list shows
   // The boxes at the top are always for the selected period.
-  const amounts = periodTxns.map((t) => Number(t.amount) || 0);
+  // Expenses paid by cash or personal card are in the list but never went through the bank.
+  const amounts = periodTxns.filter((t) => (t.paid_by ?? "Bank") === "Bank").map((t) => Number(t.amount) || 0);
   const prog = {
     money_in: amounts.filter((a) => a > 0).reduce((s, a) => s + a, 0),
     money_out: -amounts.filter((a) => a < 0).reduce((s, a) => s + a, 0),

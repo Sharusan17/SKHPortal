@@ -986,16 +986,17 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         # p=all: every transaction, whatever its date (so nothing imported is out of sight)
         span = None if p == "all" else period(conn, p) if p else quarter(conn, q)
         df = core.get_transactions_df(conn, span)
-        links = {r["id"]: r["car_id"] for r in conn.execute("SELECT id, car_id FROM transactions")}
+        links = {r["id"]: r for r in conn.execute("SELECT id, car_id, paid_by FROM transactions")}
         regs = {r["id"]: r["reg"] for r in conn.execute("SELECT id, reg FROM cars")}
         paid = {r["txn_id"]: (r["invoice_id"], r["invoice_no"]) for r in conn.execute(
             "SELECT p.txn_id, p.invoice_id, i.invoice_no FROM invoice_payments p "
             "JOIN invoices i ON i.id = p.invoice_id WHERE p.txn_id IS NOT NULL")}
         rows = []
         for t in df.to_dict("records"):
-            car_id = links.get(t["id"])
+            car_id = links[t["id"]]["car_id"]
             inv = paid.get(t["id"])
             rows.append({**t, "car_id": car_id, "car_reg": regs.get(car_id),
+                         "paid_by": links[t["id"]]["paid_by"] or "Bank",
                          "invoice_id": inv[0] if inv else None, "invoice_no": inv[1] if inv else None})
         return jsonable_encoder(rows)
 
