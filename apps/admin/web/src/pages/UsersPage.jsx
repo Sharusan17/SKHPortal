@@ -138,8 +138,10 @@ function PeopleAdmin({ ace }) {
         <Card title="What users can do">
           <div className="stack">
             <p className="muted">
-              Users see Home, Stock Book, Invoices, Expenses, Flags and Reports (totals only), never the bank lines, the VAT
-              return or the business settings. Everything they save waits for an admin to approve it on the Approvals page.
+              Users can do everything on the Dealer side, and it saves straight away. That includes refunds,
+              deleting cars, changing the website and paid lookups. On the Account side they see Home, Expenses,
+              Flags and Reports (totals only), never the bank lines, the VAT return, investments or the business
+              settings. Expenses and receipts they add wait for an admin on the Approvals page.
             </p>
             {Object.entries(labels).map(([key, label]) => (
               <Toggle key={key} checked={!!permissions[key]} disabled={busy} label={label} onChange={(on) => toggle(key, on)} />
@@ -202,8 +204,10 @@ function PeopleAdmin({ ace }) {
         <Card title="What users can do" icon={KeyRound}>
           <div className="stack-sm">
             <p className="small muted">
-              Users see Home, Stock Book, Invoices, Expenses, Flags and Reports (totals only), never the bank
-              lines, the VAT return or the business settings. Everything they save waits for an admin to approve it on the Approvals page.
+              Users can do everything on the Dealer side, and it saves straight away. That includes refunds,
+              deleting cars, changing the website and paid lookups. On the Account side they see Home, Expenses,
+              Flags and Reports (totals only), never the bank lines, the VAT return, investments or the business
+              settings. Expenses and receipts they add wait for an admin on the Approvals page.
             </p>
             {Object.entries(labels).map(([key, label]) => (
               <Toggle key={key} checked={!!permissions[key]} disabled={busy} label={label}

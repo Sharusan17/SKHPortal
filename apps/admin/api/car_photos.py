@@ -6,7 +6,7 @@ Like car documents, the files live in the database's files table (they outlive d
 working copy under the data folder. One photo per car is the main one; the first upload is.
 
 Routes: list and view sit under /api/cars and /api/photos (users may see them); upload, change and
-delete are user requests that go for approval in the "documents" area, like car documents.
+delete are in the "documents" area for users, like car documents.
 """
 from __future__ import annotations
 

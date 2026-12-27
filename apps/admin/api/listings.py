@@ -9,7 +9,7 @@ main photo first, as links to /admin/api/public/photos/... which the website for
 puts it back on sale, and a car deleted from the stock book comes off the website. The server
 runs it after any change to cars or invoices.
 
-Routes sit under /api/dealer (users can read; their changes wait for an admin's approval), plus
+Routes sit under /api/dealer (open to users), plus
 the open photo route under /api/public, which only serves photos of cars that are live.
 """
 from __future__ import annotations

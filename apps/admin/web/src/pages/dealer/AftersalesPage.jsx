@@ -284,7 +284,7 @@ function AceMots({ load, onRemind }) {
 /* ---------- page ---------- */
 
 export default function AftersalesPage() {
-  const { version, isAdmin, site } = useApp();
+  const { version, site } = useApp();
   const ace = site?.business === "ace";
   const save = useSaver();
   const bookings = useLoad(() => api.get("/admin/api/dealer/bookings"), [version]);
@@ -339,7 +339,7 @@ export default function AftersalesPage() {
             <InvoiceList table load={invoices} onChanged={invoices.reload} onEdit={(inv) => openForm(inv, inv.id)} />
           </Card>
         </div>
-        {isAdmin && <BusinessProfiles addOnTop />}
+        <BusinessProfiles addOnTop />
       </div>
     );
   }
@@ -387,7 +387,7 @@ export default function AftersalesPage() {
         </div>
       </section>
 
-      {isAdmin && <BusinessProfiles />}
+      <BusinessProfiles />
     </div>
   );
 }

@@ -127,9 +127,9 @@ const PART_LOOK = {
 
 // Finance, write-off, stolen and mileage for a reg.
 export function HistoryCheck({ reg }) {
-  const { meta, isAdmin } = useApp();
+  const { meta } = useApp();
   const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/vehicle-history", { reg }, plate(reg));
-  if (!meta.lookups?.vdg || !isAdmin) return null;
+  if (!meta.lookups?.vdg) return null;
   const price = meta.lookups.vdg_prices?.history;
   const run = () => { if (confirmPaid(`Run the full history check on ${plate(reg)}?`, price)) lookUp(); };
   return (
@@ -175,11 +175,11 @@ export function HistoryCheck({ reg }) {
 // Reg and mileage in; details, value and things to look into out. mostToPay(sale) comes from the deal
 // calculator, so the highest price uses the same target profit, costs and VAT.
 export function BuyingCheck({ reg, mileage, target, mostToPay, onUse }) {
-  const { meta, isAdmin } = useApp();
+  const { meta } = useApp();
   const ready = plate(reg) && String(mileage ?? "").trim();
   const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/buying-check", { reg, mileage },
     `${plate(reg)}|${mileage ?? ""}`);
-  if (!meta.lookups?.vdg || !isAdmin) return null;
+  if (!meta.lookups?.vdg) return null;
   const run = () => {
     if (confirmPaid(`Check ${plate(reg)} before you buy?`, meta.lookups.vdg_prices?.buying)) lookUp();
   };
@@ -247,9 +247,9 @@ export function BuyingCheck({ reg, mileage, target, mostToPay, onUse }) {
 }
 
 // Service invoices: the make and model from the reg. Free for a car we already know (stock or an earlier
-// invoice); for any other car an admin can look it up. Only fills an empty box.
+// invoice); any other car can be looked up. Only fills an empty box.
 export function CarFromReg({ reg, makeModel, onFill }) {
-  const { meta, isAdmin } = useApp();
+  const { meta } = useApp();
   const [state, setState] = useState({});
   const key = plate(reg);
   const latest = useRef({});
@@ -277,7 +277,7 @@ export function CarFromReg({ reg, makeModel, onFill }) {
   }, [key]);
 
   const paid = !!meta.lookups?.vdg;
-  const canLookUp = isAdmin && (paid || meta.lookups?.dvla || meta.lookups?.mot);
+  const canLookUp = paid || meta.lookups?.dvla || meta.lookups?.mot;
   const lookUp = async () => {
     if (paid && !confirmPaid(`Look up ${key}?`, meta.lookups.vdg_prices?.check)) return;
     setState({ unknown: true, busy: true });
@@ -323,10 +323,10 @@ const axleRows = (name, a) => (a ? [
 
 // For the workshop: tyre sizes, pressures and wheel torque, and the starter battery, from the reg.
 export function WorkshopLookup({ reg }) {
-  const { meta, isAdmin } = useApp();
+  const { meta } = useApp();
   const [tyres, getTyres] = usePaidLookup("/admin/api/vehicle-tyres", { reg }, plate(reg));
   const [battery, getBattery] = usePaidLookup("/admin/api/vehicle-battery", { reg }, plate(reg));
-  if (!meta.lookups?.vdg || !isAdmin) return null;
+  if (!meta.lookups?.vdg) return null;
   const prices = meta.lookups.vdg_prices || {};
   return (
     <div className="stack-sm">
@@ -379,11 +379,11 @@ export function WorkshopLookup({ reg }) {
 
 // Postcode in, pick an address; onPick gets its lines.
 export function AddressFinder({ onPick }) {
-  const { meta, isAdmin } = useApp();
+  const { meta } = useApp();
   const [postcode, setPostcode] = useState("");
   const pc = plate(postcode);
   const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/address-lookup", { postcode }, pc);
-  if (!meta.lookups?.vdg || !isAdmin) return null;
+  if (!meta.lookups?.vdg) return null;
   const run = () => { if (pc && confirmPaid(`Find addresses at ${pc}?`, meta.lookups.vdg_prices?.address)) lookUp(); };
   return (
     <div className="vd-address">

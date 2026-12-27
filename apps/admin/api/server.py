@@ -250,7 +250,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     @app.middleware("http")
     async def require_login(request: Request, call_next):
-        """Signed in, and allowed: admins do anything; a user's changes are held for approval."""
+        """Signed in, and allowed: admins do anything; a user's changes to the accounts are held for approval."""
         path = local_path(request)
         if not path.startswith("/api/") or path in open_paths or path.startswith("/api/public/"):
             return await call_next(request)
@@ -840,7 +840,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         except lookups.LookupFailed as e:
             bad(str(e))
 
-    # Add a car: everything about a reg in one go (paid, admins only).
+    # Add a car: everything about a reg in one go (paid).
     @app.get("/api/vehicle-everything")
     def vehicle_everything(reg: str, mileage: str = ""):
         try:
@@ -850,7 +850,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         found["listing"] = listings.suggestions(found.get("details"), found.get("fuel"), found.get("engine_cc"))
         return jsonable_encoder(found)
 
-    # Both of these are paid and for admins only: users.py lets users read only the paths it lists.
+    # Both of these are paid.
     @app.get("/api/vehicle-history")
     def vehicle_history(reg: str):
         try:

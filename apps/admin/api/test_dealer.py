@@ -96,8 +96,8 @@ def test_dealer_pages_and_permissions():
     perms = {k: True for k in users.PERMISSIONS}
     assert users.decide(admin, "POST", "/api/dealer/buy", perms) == ("allow", "")
     assert users.decide(user, "GET", "/api/dealer/summary", perms) == ("allow", "")
-    assert users.decide(user, "POST", "/api/dealer/calls", perms) == ("queue", "dealer")
-    assert users.decide(user, "DELETE", "/api/dealer/buy/3", perms) == ("queue", "dealer")
+    assert users.decide(user, "POST", "/api/dealer/calls", perms) == ("allow", "")
+    assert users.decide(user, "DELETE", "/api/dealer/buy/3", perms) == ("allow", "")
     switched_off = {**perms, "dealer": False}
     assert users.decide(user, "PATCH", "/api/dealer/deliveries/4", switched_off)[0] == "deny"
     assert users.decide(user, "PUT", "/api/dealer/buy/3", perms)[0] == "deny"

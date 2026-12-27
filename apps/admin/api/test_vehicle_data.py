@@ -332,8 +332,8 @@ def test_everything_keeps_what_worked(vdg):
     assert any(e.startswith("Value: ") and "Top up" in e for e in r["errors"])
 
 
-def test_everything_is_for_admins():
-    assert users.decide({"role": "user"}, "GET", "/api/vehicle-everything", {})[0] == "deny"
+def test_everything_is_for_users_too():
+    assert users.decide({"role": "user"}, "GET", "/api/vehicle-everything", {}) == ("allow", "")
     assert users.decide({"role": "user"}, "GET", "/api/dealer/service-invoices/car", {})[0] == "allow"
 
 
@@ -521,8 +521,9 @@ def test_addresses(vdg):
     assert len(vdg.seen) == 1
 
 
-def test_paid_checks_are_for_admins():
+def test_paid_checks_are_for_users_too_until_the_dealer_areas_are_off():
     for path in ("/api/vehicle-tyres", "/api/vehicle-battery", "/api/address-lookup", "/api/vehicle-history", "/api/buying-check", "/api/vehicle-valuation", "/api/vehicle-spec"):
-        assert users.decide({"role": "user"}, "GET", path, {})[0] == "deny"
+        assert users.decide({"role": "user"}, "GET", path, {}) == ("allow", "")
+        assert users.decide({"role": "user"}, "GET", path, {"dealer": False, "stock": False, "invoices": False})[0] == "deny"
         assert users.decide({"role": "admin"}, "GET", path, {})[0] == "allow"
-    assert users.decide({"role": "user"}, "PUT", "/api/cars/1/vehicle-details", {})[0] == "deny"
+    assert users.decide({"role": "user"}, "PUT", "/api/cars/1/vehicle-details", {}) == ("allow", "")

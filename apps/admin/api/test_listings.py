@@ -52,8 +52,8 @@ def test_routes_and_who_can_use_them():
         assert p in paths, p
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     assert users.decide(user, "GET", "/api/dealer/listings/3", perms) == ("allow", "")
-    assert users.decide(user, "PATCH", "/api/dealer/listings/3", perms)[0] == "queue"
-    assert users.decide(user, "POST", "/api/dealer/listings/3/publish", perms)[0] == "queue"
+    assert users.decide(user, "PATCH", "/api/dealer/listings/3", perms) == ("allow", "")
+    assert users.decide(user, "POST", "/api/dealer/listings/3/publish", perms) == ("allow", "")
 
 
 # ---------------------------------------------------------------- database
