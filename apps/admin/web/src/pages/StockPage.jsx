@@ -67,6 +67,8 @@ export default function StockPage() {
           </>
         } />
 
+      {adding && <AddCar onClose={() => setAdding(false)} />}
+
       <div className="grid-4 figs">
         <StatCard tone="sage" mood="count" icon={Car} label="In stock" value={unsold.length} sub="Unsold cars" />
         <StatCard tone="sand" icon={Calculator} label="Stock at cost · incl. VAT" value={money(atCost)}
@@ -78,8 +80,6 @@ export default function StockPage() {
       </div>
 
       {ace && <AceStockBar cars={all} />}
-
-      {adding && <AddCar onClose={() => setAdding(false)} />}
 
       {view === "board" && ace && all.length > 0 ? (
         <>
