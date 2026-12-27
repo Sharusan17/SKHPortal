@@ -158,9 +158,12 @@ def test_buy_list_round_trip(conn):
         dealer.buy_update(conn, item["id"], {"status": "dropped"})
 
 
-def test_buy_create_needs_a_title_or_reg(conn):
-    with pytest.raises(ValueError):
-        dealer.buy_create(conn, {"buy": "100"})
+def test_buy_create_can_start_blank(conn):
+    """"Add a car" makes the row first; the title and reg are typed into it after."""
+    item = dealer.buy_create(conn, {})
+    assert item["title"] == "" and item["reg"] == "" and item["buy"] is None and item["status"] == "watching"
+    item = dealer.buy_update(conn, item["id"], {"title": "Golf", "reg": "AB12CDE"})
+    assert item["title"] == "Golf" and item["reg"] == "AB12CDE"
 
 
 def test_deliveries_steps_late_and_handed_over_window(conn):
@@ -247,7 +250,8 @@ def test_summary_counts(conn):
     dealer.call_create(conn, {"name": "Pat", "due_at": "2020-01-01T09:00"})
     dealer.buy_create(conn, {"title": "Astra", "status": "offered"})
     s = dealer.dealer_summary(conn, None, TODAY)
-    assert s["calls"] == {"open": 1, "late": 1}
+    assert s["calls"] == {"open": 1, "late": 1, "first_late": "Pat",
+                          "next": [{"name": "Pat", "due_at": "2020-01-01T09:00", "late": True}]}
     assert s["deliveries"] == {"open": 1, "late": 0}
     assert s["buy"]["count"] == 1 and s["buy"]["best"][0]["title"] == "Astra"
     assert s["recent_invoices"][0]["total"] == "1000.00"

@@ -305,8 +305,8 @@ def test_capital_typed_plus_tagged_bank_payments(conn):
     assert [p["id"] for p in cap[0]["payments"]] == [paid_in, taken]
     assert cap[1]["total"] == "0.00"
     ov = investments.overview(conn)
-    assert ov["left"][0] == "23460.00"  # less the 50/50 share of the fuel
-    assert ov["left"][1] == "-20.00" and ov["in_bank"] == "23440.00"
+    assert ov["left"][0] == "23480.00"  # less their half (£20) of the £40 fuel
+    assert ov["left"][1] == "-20.00" and ov["in_bank"] == "23460.00"  # 5000 + 20000 - 1500 - 40
 
     with pytest.raises(ValueError):
         investments.set_capital_txn(conn, expense, {"person": 1})  # not Exclude

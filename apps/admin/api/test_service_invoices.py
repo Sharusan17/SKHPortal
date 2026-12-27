@@ -21,6 +21,10 @@ SELLER = {"name": "SKH Prestige Motors Ltd", "phone": "01234 567890", "email": "
           "vat_no": "123 4567 89", "address_line": "Street, Town", "company_no": "12345678",
           "sort_code": "00-00-00", "account_no": "00000000"}
 
+# The main business in the test database (made up).
+BIZ = {"company_name": "Main Motors Ltd", "stagger": "MAR", "accounting_scheme": core.ACCOUNTING_SCHEMES[0],
+       "uses_margin_scheme": 1}
+
 
 def _lines():
     return [{"desc": "Full service", "qty": 1, "price": "180", "vat": True},
@@ -119,6 +123,7 @@ def conn(tmp_path):
     c = core.connect(_db_url(), schema=schema, files_dir=tmp_path)
     bp.ensure(c)
     si.ensure(c)
+    core.save_business(c, {**BIZ, "vrn": "123456789"})  # made up; needed to charge VAT
     yield c
     c.executescript(f'DROP SCHEMA "{schema}" CASCADE')
     c.close()
@@ -158,6 +163,12 @@ def test_create_number_pay_from_bank_and_unlink(conn):
     out = core.add_transaction(conn, date(2026, 12, 8), "FUEL", "-40.00", core.EXPENSE_NO_VAT)
     with pytest.raises(ValueError):
         si.link_bank(conn, a["id"], out)  # money out
+
+
+def test_no_vat_number_means_no_vat_lines(conn):
+    core.save_business(conn, {**BIZ, "vrn": ""})
+    with pytest.raises(ValueError, match="no VAT number"):
+        si.create(conn, {"customer_name": "Jane", "items": _lines()})
 
 
 def test_cash_payment_and_void(conn):
