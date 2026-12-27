@@ -417,7 +417,7 @@ function TransactionsTab({ txns, prog, drafts, setDrafts, quarter, meta, cars, i
       <Progress value={total ? done / total : 0} label={`${done} of ${total} transactions categorised`} />
 
       <div className="row" style={{ justifyContent: "space-between", marginTop: 14 }}>
-        <Toggle checked={onlyUncat} onChange={setOnlyUncat} label="Only uncategorised" />
+        <Toggle data-filter checked={onlyUncat} onChange={setOnlyUncat} label="Only uncategorised" />
         <Button icon={Sparkles} busy={busy} onClick={autoCategorise}
           title="Uses your rules, how the same payee was categorised before, and matches car payments to the stock book.">
           Auto-categorise
@@ -744,7 +744,7 @@ function RulesTab() {
   const { meta, version, refresh } = useApp();
   const toast = useToast();
   const [run, busy] = useAction();
-  const rules = useLoad(() => api.get("/admin/api/rules"), [version]);
+  const rules = useLoad(() => api.get("/admin/api/rules"), [version], { quiet: false });
   const [rows, setRows] = useState([]);
   const seq = useRef(0);
 

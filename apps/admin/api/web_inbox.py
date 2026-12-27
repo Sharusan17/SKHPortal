@@ -15,6 +15,8 @@ away (see users.decide).
 """
 from __future__ import annotations
 
+from datetime import timezone
+
 from fastapi import Depends, HTTPException
 from fastapi.responses import Response
 
@@ -153,6 +155,41 @@ def counts(conn) -> dict:
         if (m["type"] == "enquiry" and m["status"] == "new") or (m["type"] == "reservation" and m["open"]):
             by[m["kind"]] = by.get(m["kind"], 0) + 1
     return {"ready": True, "open": sum(by.values()), "by_kind": by}
+
+
+NEW_TITLES = {"valuation": "New valuation request", "aftersale": "New aftersale request",
+              "sourcing": "New car sourcing request", "car": "New car enquiry"}
+
+
+def _utc(v) -> str | None:
+    """The website's times are in UTC without saying so."""
+    return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).isoformat() if v else None
+
+
+def waiting(conn, most: int = 40) -> tuple[list[dict], str]:
+    """New enquiries and pending reservations as notifications, and a mark that changes when either list
+    does. Light enough to ask for every few seconds."""
+    if not ready(conn):
+        return [], ""
+    out = []
+    for r in conn.execute(
+            f'SELECT e.id, e."createdAt" AS at, e.name, e.division, e.message, e."vehicleId" AS vid, v.name AS car '
+            f'FROM {_t(conn, "Enquiry")} e LEFT JOIN {_t(conn, "Vehicle")} v ON v.id = e."vehicleId" '
+            f"WHERE e.status = 'new' ORDER BY e.\"createdAt\" DESC LIMIT ?", (most,)):
+        title = NEW_TITLES.get(_kind(r["division"], r["vid"]), "New website message")
+        out.append({"id": f"enquiry:{r['id']}", "kind": "inbox", "title": title + (f": {r['car']}" if r["car"] else ""),
+                    "text": f"{r['name']}: {r['message']}", "link": "/admin/inbox", "at": _utc(r["at"])})
+    for r in conn.execute(
+            f'SELECT r.id, r."createdAt" AS at, r.name, r.amount, r.ref, v.name AS car '
+            f'FROM {_t(conn, "Reservation")} r LEFT JOIN {_t(conn, "Vehicle")} v ON v.id = r."vehicleId" '
+            f"WHERE r.status = 'pending' ORDER BY r.\"createdAt\" DESC LIMIT ?", (most,)):
+        out.append({"id": f"reservation:{r['id']}", "kind": "reservation", "title": f"New reservation: {r['car'] or 'a car'}",
+                    "text": f"{r['name']}, £{r['amount']}, ref {r['ref']}", "link": "/admin/inbox", "at": _utc(r["at"])})
+    m = conn.execute(f'SELECT (SELECT count(*) FROM {_t(conn, "Enquiry")}) AS e, '
+                     f'(SELECT max("createdAt") FROM {_t(conn, "Enquiry")}) AS el, '
+                     f'(SELECT count(*) FROM {_t(conn, "Reservation")}) AS r, '
+                     f'(SELECT max("createdAt") FROM {_t(conn, "Reservation")}) AS rl').fetchone()
+    return out, f"{m['e']}.{_utc(m['el'])}.{m['r']}.{_utc(m['rl'])}"
 
 
 def messages(conn, kind: str = "all", show: str = "open") -> dict:

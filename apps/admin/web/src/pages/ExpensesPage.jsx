@@ -106,7 +106,7 @@ export default function ExpensesPage() {
                 : f.value === "flagged" && totals.flagged ? `${f.label} (${totals.flagged})` : f.label,
             }))} value={filter} onChange={setFilter} ariaLabel="Filter expenses" />
             <div style={{ width: 240, maxWidth: "100%" }}>
-              <Select aria-label="Filter by car" options={carFilterOptions} value={carFilter} onChange={setCarFilter} />
+              <Select data-filter aria-label="Filter by car" options={carFilterOptions} value={carFilter} onChange={setCarFilter} />
             </div>
           </div>
           {carFilter && (

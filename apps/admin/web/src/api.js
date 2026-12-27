@@ -4,8 +4,12 @@
 // business in another tab, the server refuses this tab's requests and it reloads.
 let business = "";
 export const setBusiness = (key) => { business = key || ""; };
+// Names this browser tab, so the server can tell it about changes made anywhere but here (see live.jsx).
+const tab = Math.random().toString(36).slice(2, 12);
+// These only work something out; nothing is saved.
+const ONLY_LOOKS = /\/api\/(lookup\/|auth\/|sale-preview|invoices\/(totals|check|draft))/;
 export async function send(url, opts = {}) {
-  const res = await fetch(url, { ...opts, headers: { ...opts.headers, ...(business ? { "X-Business": business } : {}) } });
+  const res = await fetch(url, { ...opts, headers: { ...opts.headers, "X-Tab": tab, ...(business ? { "X-Business": business } : {}) } });
   if (res.status === 409) {
     const now = (await res.clone().json().catch(() => null))?.business;
     if (now && now !== business) window.dispatchEvent(new Event("business-changed"));
@@ -46,6 +50,7 @@ async function request(method, url, body) {
     const detail = data && data.detail;
     throw new Error(typeof detail === "string" ? detail : `Request failed (${res.status})`);
   }
+  if (method !== "GET" && !ONLY_LOOKS.test(url)) window.dispatchEvent(new Event("saved"));
   return data;
 }
 

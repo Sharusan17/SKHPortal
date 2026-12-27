@@ -214,7 +214,7 @@ USER_PAGES = ["home", "stock", "invoices", "expenses", "flags", "reports",
 
 # Reads a user may make. Everything else under /api/ is refused for users.
 _USER_READS = [
-    r"/api/auth/.*", r"/api/version", r"/api/meta", r"/api/business", r"/api/logo", r"/api/periods",
+    r"/api/auth/.*", r"/api/version", r"/api/live", r"/api/meta", r"/api/business", r"/api/logo", r"/api/periods",
     r"/api/quarters", r"/api/home", r"/api/reminders", r"/api/stock", r"/api/cars(/.*)?",
     r"/api/vehicle-lookup", r"/api/documents/\d+/file", r"/api/photos/\d+/(full|thumb)", r"/api/expenses(/\d+)?",
     r"/api/transactions/\d+/receipts", r"/api/receipts/\d+/file", r"/api/invoices(/.*)?",
@@ -262,6 +262,11 @@ _USER_ASKS = [
 
 # Admin-only, whatever the method.
 _ADMIN_ONLY = [r"/api/users(/.*)?", r"/api/settings/.*", r"/api/approvals/\d+/(approve|reject)"]
+
+
+def is_lookup(method: str, path: str) -> bool:
+    """A POST that only works something out: nothing was saved."""
+    return method == "POST" and (_match(_USER_LOOKUPS, path) or path.startswith("/api/lookup/"))
 
 
 def _match(patterns, path) -> bool:

@@ -4,14 +4,18 @@ import { api } from "../api.js";
 import { useApp } from "../context.js";
 import { IconButton, useLoad } from "./ui.jsx";
 import { navigate } from "../router.js";
+import { LiveItem } from "../live.jsx";
 
-// The bell in the top bar: a count of what needs attention, opening the list from /api/reminders.
+// The bell in the top bar: what's new since it was last opened (live.jsx), then what needs attention (/api/reminders).
 export default function Reminders() {
-  const { version } = useApp();
+  const { version, live } = useApp();
   const { data } = useLoad(() => api.get("/admin/api/reminders"), [version]);
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const items = data || [];
+  const [shown, setShown] = useState([]); // what was new when the bell was opened
+  const fresh = live.unseen;
+  const count = items.length + fresh.length;
   const overdue = items.filter((r) => r.level === "overdue").length;
 
   useEffect(() => {
@@ -23,17 +27,36 @@ export default function Reminders() {
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
 
+  // Anything arriving while the list is open joins it; being on the list counts as seen.
+  useEffect(() => {
+    if (!open || !fresh.length) return;
+    setShown((s) => [...fresh.filter((f) => !s.some((x) => x.id === f.id)), ...s]);
+    live.markSeen(fresh.map((f) => f.id));
+    fresh.forEach((f) => live.closePopup(f.id));
+  }, [open, fresh, live]);
+  const toggle = () => { if (!open) setShown([]); setOpen((o) => !o); };
+
   const go = (link) => { setOpen(false); navigate(link); };
 
   return (
     <div className="reminders" ref={box}>
-      <IconButton icon={Bell} label={items.length ? `Reminders: ${items.length}` : "Reminders"}
-        aria-expanded={open} onClick={() => setOpen((o) => !o)} />
-      {items.length > 0 && (
-        <span className={`reminders-count ${overdue ? "is-overdue" : ""}`} aria-hidden="true">{items.length}</span>
+      <IconButton icon={Bell} label={fresh.length ? `Notifications: ${fresh.length} new` : items.length ? `Reminders: ${items.length}` : "Notifications"}
+        aria-expanded={open} onClick={toggle} />
+      {count > 0 && (
+        <span className={`reminders-count ${overdue || fresh.length ? "is-overdue" : ""}`} aria-hidden="true">{count}</span>
       )}
       {open && (
-        <div className="reminders-panel" role="dialog" aria-label="Reminders">
+        <div className="reminders-panel" role="dialog" aria-label="Notifications and reminders">
+          {shown.length > 0 && (
+            <>
+              <div className="reminders-head"><strong>New</strong></div>
+              <ul className="live-list">
+                {shown.map((f) => (
+                  <li key={f.id}><button type="button" onClick={() => { setOpen(false); live.open(f); }}><LiveItem item={f} /></button></li>
+                ))}
+              </ul>
+            </>
+          )}
           <div className="reminders-head">
             <strong>Reminders</strong>
             <span className="small muted">{items.length ? `${overdue} overdue · ${items.length - overdue} coming up` : ""}</span>
@@ -53,6 +76,15 @@ export default function Reminders() {
                 </li>
               ))}
             </ul>
+          )}
+          {live.desktop && (
+            <div className="live-switch">
+              {live.desktop === "blocked"
+                ? "Computer notifications are blocked. Allow them for this site in your browser's settings."
+                : live.desktop === "on"
+                  ? <>Computer notifications are on. <button type="button" className="link-btn" onClick={live.switchDesktop}>Turn off</button></>
+                  : <button type="button" className="link-btn" onClick={live.switchDesktop}>Turn on computer notifications</button>}
+            </div>
           )}
         </div>
       )}

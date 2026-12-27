@@ -24,7 +24,7 @@ function formFrom(l) {
 // `startAt` ({ at: "price" | "description" }) goes straight to that box: ACE's Edit vehicle menu.
 export default function CarListing({ car, onPhotos, startAt }) {
   const { version, refresh, meta } = useApp();
-  const load = useLoad(() => api.get(`/admin/api/dealer/listings/${car.id}`), [car.id, version]);
+  const load = useLoad(() => api.get(`/admin/api/dealer/listings/${car.id}`), [car.id, version], { quiet: false });
   // This car's website numbers (views, enquiries, days in stock). Optional: the car page works without them.
   const stats = useLoad(() => api.get("/admin/api/dealer/listings/stats").catch(() => null), [car.id, version]);
   const [form, setForm] = useState(null);
