@@ -47,14 +47,14 @@ function Prices({ values }) {
 }
 
 export default function Valuation({ reg, mileage }) {
-  const { meta, isAdmin } = useApp();
+  const { meta } = useApp();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const key = `${(reg || "").replace(/\s/g, "").toUpperCase()}|${mileage || ""}`;
   useEffect(() => { setResult(null); setError(""); }, [key]);
 
-  if (!meta.lookups?.vdg || !isAdmin) return null;
+  if (!meta.lookups?.vdg) return null;
   const price = meta.lookups.vdg_prices?.valuation || "paid";
   const ready = (reg || "").trim() && String(mileage || "").trim();
 

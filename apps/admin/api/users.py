@@ -4,8 +4,9 @@ changes a user makes that wait for an admin to approve.
 Roles
   admin  everything, and their changes apply straight away. The owner (ADMIN_EMAIL) is always
          an admin and can't be removed, so the business can never be locked out.
-  user   Home, Stock Book, Invoices and Expenses only. Never the bank, the VAT return, the
-         business settings or other users. Whatever they save waits for an admin (see `queue`).
+  user   everything on the Dealer side, saved straight away, and Home, Expenses, Flags and Reports.
+         Never the bank, the VAT return, the investments, the business settings or other users.
+         Expenses and receipts they save wait for an admin (see `queue`).
 
 Admins switch areas on or off for users on the Users page (`PERMISSIONS`, all on by default).
 """
@@ -27,7 +28,7 @@ PERMISSIONS = {
     "stock": "Add and edit vehicles in the stock book",
     "expenses": "Add and edit expenses",
     "documents": "Attach and remove documents and receipts",
-    "dealer": "Dealer: cars to buy, deliveries, bookings, call backs, MOT reminders and the website inbox",
+    "dealer": "Dealer: cars to buy, deliveries, services, customers and the website",
 }
 
 SCHEMA = """
@@ -227,22 +228,36 @@ _USER_LOOKUPS = [r"/api/sale-preview", r"/api/invoices/totals", r"/api/invoices/
                  r"/api/invoices/draft\.png", r"/api/invoices/draft\.pdf", r"/api/auth/.*",
                  r"/api/me/password"]
 
-# Changes a user may ask for, by area: (method, path pattern, area).
+# Paid car and address lookups, and the checks behind the business profiles: used all over the Dealer
+# side, so open while any of its areas is on.
+_USER_CHECKS = [("GET", r"/api/vehicle-(spec|valuation|everything|history|tyres|battery)"), ("GET", r"/api/buying-check"),
+                ("GET", r"/api/address-lookup"), ("GET", r"/api/vrn-check"),
+                ("POST", r"/api/lookup/(companies-house|hmrc)")]
+_DEALER_AREAS = ("dealer", "stock", "invoices")
+
+# Changes a user makes on the Dealer side, saved straight away: (method, path pattern, area).
 _USER_WRITES = [
     ("POST", r"/api/cars", "stock"), ("PATCH", r"/api/cars/\d+", "stock"),
+    ("PUT", r"/api/cars", "stock"), ("PUT", r"/api/cars/\d+/vehicle-details", "stock"),
     ("POST", r"/api/cars/\d+/sale", "stock"), ("POST", r"/api/cars/\d+/check", "stock"),
     ("POST", r"/api/cars/\d+/documents", "documents"), ("PATCH", r"/api/documents/\d+", "documents"),
     ("DELETE", r"/api/documents/\d+", "documents"),
     ("POST", r"/api/cars/\d+/photos", "documents"), ("PATCH", r"/api/photos/\d+", "documents"),
     ("DELETE", r"/api/photos/\d+", "documents"),
-    ("POST", r"/api/expenses", "expenses"), ("PATCH", r"/api/expenses/\d+", "expenses"),
-    ("DELETE", r"/api/expenses/\d+", "expenses"),
-    ("POST", r"/api/transactions/\d+/receipts", "documents"), ("DELETE", r"/api/receipts/\d+", "documents"),
     ("POST", r"/api/invoices", "invoices"), ("PUT", r"/api/invoices/\d+", "invoices"),
     ("POST", r"/api/invoices/\d+/(regenerate|void|payments|credit-notes|refunds)", "invoices"),
     ("DELETE", r"/api/payments/\d+", "invoices"),
     ("POST", r"/api/dealer/.*", "dealer"), ("PATCH", r"/api/dealer/.*", "dealer"),
     ("DELETE", r"/api/dealer/.*", "dealer"), ("PUT", r"/api/dealer/website/settings", "dealer"),
+    ("GET", r"/api/business-profiles(/.*)?", "dealer"), ("POST", r"/api/business-profiles(/\d+/logo)?", "dealer"),
+    ("PATCH", r"/api/business-profiles/\d+", "dealer"), ("DELETE", r"/api/business-profiles/\d+(/logo)?", "dealer"),
+]
+
+# Changes that wait for an admin: the ones to the accounts.
+_USER_ASKS = [
+    ("POST", r"/api/expenses", "expenses"), ("PATCH", r"/api/expenses/\d+", "expenses"),
+    ("DELETE", r"/api/expenses/\d+", "expenses"),
+    ("POST", r"/api/transactions/\d+/receipts", "documents"), ("DELETE", r"/api/receipts/\d+", "documents"),
 ]
 
 # Admin-only, whatever the method.
@@ -259,32 +274,22 @@ def decide(person: dict, method: str, path: str, perms: dict[str, bool]) -> tupl
         return "allow", ""
     if _match(_ADMIN_ONLY, path):
         return "deny", "Only an admin can do that."
+    off = "deny", "Your admin has switched that off for users."
+    if any(m == method and re.fullmatch(p, path) for m, p in _USER_CHECKS):
+        return ("allow", "") if any(perms.get(a, True) for a in _DEALER_AREAS) else off
+    for table, action in ((_USER_WRITES, "allow"), (_USER_ASKS, "queue")):
+        for m, pattern, area in table:
+            if m == method and re.fullmatch(pattern, path):
+                return (action, area if action == "queue" else "") if perms.get(area, True) else off
     if method in ("GET", "HEAD"):
         if _match(_USER_READS, path) and not _match(_USER_READS_BLOCKED, path):
             return "allow", ""
         return "deny", "That part of the app is for admins."
     if method == "POST" and _match(_USER_LOOKUPS, path):
         return "allow", ""
-    # Marking a website message handled, or confirming a reservation, is a reply to a customer,
-    # not a change to the books: no approval, but only with the dealer area switched on.
-    if method == "POST" and re.fullmatch(r"/api/dealer/inbox/(enquiry|reservation)/[\w-]+/state", path):
-        if not perms.get("dealer", True):
-            return "deny", "Your admin has switched that off for users."
-        return "allow", ""
-    # Ticking off a job, a comment, a lead or a note is day-to-day work, not a change to the books: no
-    # approval either. Deleting one still needs it.
-    if method in ("POST", "PATCH") and re.fullmatch(r"/api/dealer/(jobs|checks|leads|notes|people)(/.*)?", path):
-        if not perms.get("dealer", True):
-            return "deny", "Your admin has switched that off for users."
-        return "allow", ""
     # Questions and answers on flags are a conversation, not a change to the books: no approval.
     if method == "POST" and re.fullmatch(r"/api/flags/\d+/(comments|state)", path):
         return "allow", ""
-    for m, pattern, area in _USER_WRITES:
-        if m == method and re.fullmatch(pattern, path):
-            if not perms.get(area, True):
-                return "deny", "Your admin has switched that off for users."
-            return "queue", area
     return "deny", "Only an admin can do that."
 
 

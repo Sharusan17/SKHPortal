@@ -110,7 +110,7 @@ def test_routes_and_who_can_use_them():
         assert p in paths, p
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     assert users.decide(user, "GET", "/api/dealer/service-invoices", perms) == ("allow", "")
-    assert users.decide(user, "POST", "/api/dealer/service-invoices", perms)[0] == "queue"
+    assert users.decide(user, "POST", "/api/dealer/service-invoices", perms) == ("allow", "")
     assert users.decide(user, "GET", "/api/service-invoices/bank-links", perms)[0] == "deny"
     assert users.decide(user, "POST", "/api/service-invoices/1/bank/2", perms)[0] == "deny"
 
@@ -227,7 +227,8 @@ def test_business_profile_routes_are_admin_only():
     for method, path in (("GET", "/api/business-profiles"), ("POST", "/api/business-profiles"),
                          ("PATCH", "/api/business-profiles/2"), ("POST", "/api/business-profiles/2/logo"),
                          ("GET", "/api/business-profiles/2/preview")):
-        assert users.decide(user, method, path, perms)[0] == "deny", path
+        assert users.decide(user, method, path, perms) == ("allow", ""), path
+        assert users.decide(user, method, path, {**perms, "dealer": False})[0] == "deny", path
 
 
 def test_template_is_kept_and_previewable_by_users():

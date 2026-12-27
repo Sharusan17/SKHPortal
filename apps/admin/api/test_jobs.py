@@ -45,7 +45,7 @@ def _reserve(conn, rid="r1", vid="v1", name="Ann Sample", email="ann@x.test", ph
 
 # ---------------------------------------------------------------- who may do what
 
-def test_day_to_day_work_needs_no_approval_but_deleting_does():
+def test_work_on_jobs_needs_no_approval():
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     for method, path in (("POST", "jobs"), ("PATCH", "jobs/3"), ("POST", "jobs/3/costs"), ("POST", "jobs/3/files"),
                          ("POST", "jobs/3/parts"), ("PATCH", "jobs/3/parts/4"), ("PATCH", "jobs/3/costs/4"), ("POST", "jobs/3/time"), ("PATCH", "checks/3/pdi"),
@@ -53,9 +53,8 @@ def test_day_to_day_work_needs_no_approval_but_deleting_does():
         assert users.decide(user, method, f"/api/dealer/{path}", perms) == ("allow", ""), path
         assert users.decide(user, method, f"/api/dealer/{path}", {**perms, "dealer": False})[0] == "deny", path
     for path in ("jobs/3", "jobs/3/costs/4", "jobs/3/parts/4", "jobs/3/time/4", "jobs/files/3", "leads/3", "notes/3"):
-        assert users.decide(user, "DELETE", f"/api/dealer/{path}", perms) == ("queue", "dealer"), path
-    assert users.decide(user, "POST", "/api/dealer/buy", perms)[0] == "queue"  # the rest is as it was
-    assert users.decide(user, "POST", "/api/dealer/jobsheet", perms)[0] == "queue"
+        assert users.decide(user, "DELETE", f"/api/dealer/{path}", perms) == ("allow", ""), path
+    assert users.decide(user, "POST", "/api/dealer/buy", perms) == ("allow", "")
     assert "jobs" in users.USER_PAGES
 
 
