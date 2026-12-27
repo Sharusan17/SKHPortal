@@ -584,7 +584,8 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
   .list-row { flex-wrap: wrap; }
   .topbar .icon-square { width: 36px; height: 36px; }
 }
-html, body { overflow-x: hidden; }
+/* clip, not hidden: hidden makes body a scroll box, which stops the side menu and other sticky parts from sticking */
+html, body { overflow-x: clip; }
 @media (max-width: 600px) {
   /* Summary boxes: two to a row and compact, so the page's main content is reachable quickly */
   .grid-3:has(> .stat-card), .grid-4:has(> .stat-card) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
