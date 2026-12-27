@@ -213,12 +213,14 @@ export function useLive(me) {
     setDevice(await turnOn(who, alerts.public_key));
   }, [who, alerts?.public_key]);
 
+  // Something was changed from a pop-up: the page shows it, once nothing typed on it is unsaved.
+  const changed = useCallback(() => { held.current = true; hushed.current = false; settle(); }, [settle]);
   const hush = useCallback(() => { hushed.current = true; setWaiting(false); }, []);
   const closePopup = useCallback((id) => setPopups((now) => now.filter((p) => p.id !== id)), []);
   const open = useCallback((item) => { markSeen([item.id]); closePopup(item.id); if (item.link) navigate(item.link); }, [markSeen, closePopup]);
   const unseen = useMemo(() => items.filter((i) => !seen.includes(i.id)), [items, seen]);
 
-  return { unseen, markSeen, open, popups, closePopup, waiting, hush, refreshNow, prefs: alerts?.prefs, setPref, device, switchDevice,
+  return { unseen, markSeen, open, popups, closePopup, waiting, hush, changed, refreshNow, prefs: alerts?.prefs, setPref, device, switchDevice,
     replyName: me?.site?.reply_name, canAnswer: me?.role === "admin" || me?.permissions?.dealer !== false };
 }
 
@@ -256,9 +258,9 @@ export function QuickButtons({ item, live, onDone }) {
   const mark = async (status) => {
     setBusy(true);
     try {
-      const out = await api.post(`/admin/api/dealer/inbox/${m.type}/${m.id}/state`, { status });
+      const out = await api.aside(`/admin/api/dealer/inbox/${m.type}/${m.id}/state`, { status });
       window.dispatchEvent(new Event("inbox-changed"));
-      window.dispatchEvent(new Event("live-refresh"));
+      live.changed();
       return out;
     } catch (e) {
       toast("error", e.message);
