@@ -15,7 +15,11 @@
 @media (max-width: 700px) {
   .ts-panel { left: 0; right: 0; width: auto; }
   /* SKH's box is narrow on a phone, so the results take the width of the whole bar. */
-  .topbar { position: relative; z-index: 60; }
+  .topbar { position: relative; }
   .topbar .top-search { position: static; }
   .topbar .ts-panel { left: 16px; right: 16px; }
+  /* The bell's list too: it used to run off the left of the screen. */
+  .topbar .reminders { position: static; }
+  .topbar .reminders > button { position: relative; }
+  .topbar .reminders-panel { left: 16px; right: 16px; width: auto; }
 }
