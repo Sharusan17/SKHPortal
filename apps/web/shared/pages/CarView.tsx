@@ -5,7 +5,7 @@ import Link from "next/link";
 import FinanceCalc from "@/shared/components/FinanceCalc";
 import SentPanel from "@/shared/components/SentPanel";
 import CarCard from "@/shared/components/CarCard";
-import PlaceholderPhoto from "@/shared/components/PlaceholderPhoto";
+import ComingSoon from "@/shared/components/ComingSoon";
 import { fmt, fmtMiles, isExample, isJustArrived, priceCut, stockQuery, type Vehicle } from "@/shared/lib/cars";
 import { photoProps, sized } from "@/shared/lib/photo";
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
@@ -168,7 +168,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   // eslint-disable-next-line @next/next/no-img-element
                   <img {...photoProps(images[active].url, "(max-width: 1000px) 100vw, 62vw", [800, 1200, 1600])} alt={images[active].alt ?? car.name} fetchPriority={active === 0 ? "high" : undefined} />
                 ) : (
-                  <PlaceholderPhoto label={car.name} />
+                  <ComingSoon car={car} />
                 )}
                 {images.length > 1 && (
                   <>

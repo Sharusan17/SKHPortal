@@ -91,7 +91,6 @@
 .ph-card-photo { position:relative; aspect-ratio: 16 / 10; overflow:hidden; background: #111; }
 .ph-card-photo img { width:100%; height:100%; object-fit:cover; display:block; transition: transform .5s ease; }
 .ph-card:hover .ph-card-photo img { transform: scale(1.03); }
-.ph-card-blank { width:100%; height:100%; display:grid; place-items:center; opacity:.5; }
 .ph-badge { position:absolute; left:12px; top:12px; background: var(--ph-accent); color: var(--ph-on-accent); font-family: var(--font-logo); text-transform:uppercase; letter-spacing:.12em; font-size:.78rem; font-weight:700; padding: 4px 10px; }
 .ph-card-body { padding: 24px 22px 22px; text-align:center; display:flex; flex-direction:column; align-items:center; gap: 10px; flex:1; }
 .ph-card-name { font-size: 1.45rem; line-height: 1.05; margin:0; }
