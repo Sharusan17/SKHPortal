@@ -3,8 +3,9 @@ import { Check, ClipboardCheck, Eye, Pencil, X } from "lucide-react";
 import { Alert, Badge, Button, Card, PageHeader, Segmented, useAction, useLoad } from "../components/ui.jsx";
 import { api, send } from "../api.js";
 import { useApp } from "../context.js";
-import { plural } from "../format.js";
+import { money, plural, ukDate } from "../format.js";
 import { navigate } from "../router.js";
+import "../ace/approvals.css";
 
 const FILTERS = [
   { value: "pending", label: "Waiting" },
@@ -30,10 +31,31 @@ const invoiceOf = (r) => {
 // "buyer_name" -> "Buyer name"
 const nice = (k) => String(k).replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
-// The fields a user sent, as a readable list instead of JSON.
-function Fields({ details }) {
-  let data = null;
-  try { data = JSON.parse(details); } catch { /* not JSON: shown as it is */ }
+const parse = (details) => {
+  try { return JSON.parse(details); } catch { return null; /* not JSON: shown as it is */ }
+};
+
+// ACE's cards start with the few values that matter most, and open up to everything.
+const FIRST = 4;
+const neat = (k, v) => {
+  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return ukDate(v);
+  return typeof v === "number" && /(^|_)(amount|price|vat)$/.test(k) ? money(v) : v;
+};
+const firstOf = (details) => {
+  const data = parse(details);
+  if (!data || typeof data !== "object") return { data: null, more: false };
+  const plain = data.pricing && data.buyer
+    ? { buyer: data.buyer.name, car: [data.vehicle?.make, data.vehicle?.model].filter(Boolean).join(" "),
+      invoice_date: data.invoice_date, selling_price: data.pricing.selling_price }
+    : data.refund ? { refund: true, ...data } : data; // a refund says so first
+  const rows = Object.entries(plain)
+    .filter(([k, v]) => v !== "" && v !== null && v !== undefined && typeof v !== "object" && !k.endsWith("_id")).slice(0, FIRST);
+  return { data: Object.fromEntries(rows.map(([k, v]) => [k, neat(k, v)])), more: rows.length < Object.keys(data).length };
+};
+
+// The fields a user sent, as a readable list instead of JSON. `first`: just these ones.
+function Fields({ details, first = null }) {
+  const data = first || parse(details);
   if (!data || typeof data !== "object") return <p className="small approval-text">{details}</p>;
   const show = (v) => {
     if (v === null || v === undefined || v === "") return <span className="muted">-</span>;
@@ -100,7 +122,7 @@ function InvoicePreview({ r, inv }) {
 
 // Admins: every user's held changes, to approve, amend or reject. Users: their own requests.
 export default function ApprovalsPage() {
-  const { me, refresh, version } = useApp();
+  const { me, refresh, version, site } = useApp();
   const isAdmin = me.role === "admin";
   const [status, setStatus] = useState("pending");
   const load = useLoad(() => api.get("/admin/api/approvals", status ? { status } : undefined), [status, version]);
@@ -118,6 +140,77 @@ export default function ApprovalsPage() {
   };
 
   const list = load.data || [];
+  if (site?.business === "ace") {
+    return (
+      <div className="apv">
+        <PageHeader title={isAdmin ? "Approvals" : "My requests"}
+          subtitle={isAdmin ? "Changes made by users wait here until an admin approves them"
+            : "What you've saved waits here until an admin approves it"} />
+        <div className="apv-tabs" role="tablist" aria-label="Which requests">
+          {FILTERS.map((f) => (
+            <button key={f.value} type="button" role="tab" aria-selected={status === f.value}
+              className={`apv-tab ${status === f.value ? "on" : ""}`} onClick={() => setStatus(f.value)}>
+              {f.label}{f.value === "pending" && me.pending_requests > 0 && <b>{me.pending_requests}</b>}
+            </button>
+          ))}
+        </div>
+        {load.error && <Alert tone="error">{load.error.message}</Alert>}
+        {load.data && list.length === 0 && (
+          <p className="card apv-none">{status === "pending" ? "Nothing waiting." : "Nothing here."}</p>
+        )}
+        {list.map((r) => {
+          const inv = invoiceOf(r);
+          const deciding = isAdmin && r.status === "pending";
+          const { data: first, more } = firstOf(r.details);
+          const all = open === r.id;
+          return (
+            <article key={r.id} className="card apv-card">
+              <header className="apv-head">
+                <div>
+                  <h2>{r.summary}</h2>
+                  <p>
+                    {isAdmin ? `${r.user_name} · ` : ""}{when(r.created_at)}
+                    {r.decided_at ? ` · ${WORD[r.status]} by ${r.decided_by} ${when(r.decided_at)}` : ""}
+                  </p>
+                  {r.status === "rejected" && r.note && <p className="apv-reason">Reason: {r.note}</p>}
+                  {r.status === "approved" && r.note?.startsWith("Amended") && <p>Amended before approving</p>}
+                </div>
+                <Badge tone={TONE[r.status]}>{WORD[r.status]}</Badge>
+              </header>
+              {r.details && (all || !first || Object.keys(first).length > 0) && <Fields details={r.details} first={all ? null : first} />}
+              {preview === r.id && <InvoicePreview r={r} inv={inv} />}
+              {(deciding || more) && (
+                <footer className="apv-foot">
+                  <div className="apv-links">
+                    {deciding && inv && (
+                      <button type="button" className="link-btn" onClick={() => setPreview(preview === r.id ? null : r.id)}>
+                        <Eye size={15} /> {preview === r.id ? "Hide invoice" : "View invoice"}
+                      </button>
+                    )}
+                    {more && (
+                      <button type="button" className="link-btn" aria-expanded={all} onClick={() => setOpen(all ? null : r.id)}>
+                        {all ? "Hide details" : "Show details"}
+                      </button>
+                    )}
+                  </div>
+                  {deciding && (
+                    <div className="apv-acts">
+                      <Button size="sm" icon={X} disabled={busy} onClick={() => reject(r)}>Reject</Button>
+                      {inv && (
+                        <Button size="sm" icon={Pencil} disabled={busy}
+                          onClick={() => navigate(`/admin/invoices?approval=${r.id}`)}>Amend</Button>
+                      )}
+                      <Button size="sm" variant="primary" icon={Check} busy={busy} onClick={() => approve(r)}>Approve</Button>
+                    </div>
+                  )}
+                </footer>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div className="stack">
       <PageHeader title={isAdmin ? "Approvals" : "My requests"}
