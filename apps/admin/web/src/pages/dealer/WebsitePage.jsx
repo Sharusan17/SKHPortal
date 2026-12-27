@@ -212,7 +212,8 @@ function Preview({ version, draft }) {
 }
 
 export default function WebsitePage() {
-  const { website_home: home = "/prestige", reply_name: name = "ACE Prestige Motors" } = useApp().site || {};
+  const { website_home: home = "/prestige", reply_name: name = "ACE Prestige Motors", business } = useApp().site || {};
+  const ace = business === "ace"; // ACE: social links sit inside Contact details
   const load = useLoad(() => api.get("/admin/api/dealer/website/settings"), []);
   const [form, setForm] = useState(null);
   const [announcementOn, setAnnouncementOn] = useState(false);
@@ -262,6 +263,13 @@ export default function WebsitePage() {
       setVersion((v) => v + 1);
     }
   };
+
+  const social = SOCIAL.map((f) => (
+    <Field key={f.key} label={f.label} hint="A full link starting https://. Blank hides the icon.">
+      <Input value={form[f.key]} placeholder="https://" onChange={(e) => set(f.key, e.target.value)} disabled={!d.ready} />
+      <ResetLink field={f.key} form={form} defaults={defaults} set={set} />
+    </Field>
+  ));
 
   return (
     <div className="stack">
@@ -398,6 +406,7 @@ export default function WebsitePage() {
                   <ResetLink field={f.key} form={form} defaults={defaults} set={set} />
                 </Field>
               ))}
+              {ace && social}
             </div>
           </Card>
 
@@ -436,16 +445,11 @@ export default function WebsitePage() {
             </div>
           </Card>
 
-          <Card title="Social links" icon={Share2}>
-            <div className="web-grid">
-              {SOCIAL.map((f) => (
-                <Field key={f.key} label={f.label} hint="A full link starting https://. Blank hides the icon.">
-                  <Input value={form[f.key]} placeholder="https://" onChange={(e) => set(f.key, e.target.value)} disabled={!d.ready} />
-                  <ResetLink field={f.key} form={form} defaults={defaults} set={set} />
-                </Field>
-              ))}
-            </div>
-          </Card>
+          {!ace && (
+            <Card title="Social links" icon={Share2}>
+              <div className="web-grid">{social}</div>
+            </Card>
+          )}
         </div>
 
         <div className="web-side">
