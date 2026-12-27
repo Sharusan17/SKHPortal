@@ -89,9 +89,6 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 // Example listings show off the badges real cars get, so the site looks how it will with stock in it.
 // Matched by slug prefix (copies of an example get -1, -2 on the end).
 const EXAMPLE_SHOWCASE: { prefix: string; arrived?: true; cut?: number }[] = [
-  { prefix: "example-land-rover-defender-octa", arrived: true },
-  { prefix: "example-vw-golf-r", arrived: true },
-  { prefix: "example-porsche-macan", cut: 2500 },
   { prefix: "example-range-rover-sport", cut: 3000 },
 ];
 const showcase = (v: { slug: string }) => EXAMPLE_SHOWCASE.find((s) => v.slug.startsWith(s.prefix));
