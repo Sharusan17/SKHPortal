@@ -692,11 +692,14 @@ def _desc_key(description: str) -> str:
 
 def _category_history(conn) -> dict[str, str]:
     history = {}
-    for r in conn.execute("SELECT description, category FROM transactions WHERE category NOT IN "
+    for r in conn.execute("SELECT description, category, expense_type FROM transactions WHERE category NOT IN "
                           "(?, ?, ?) ORDER BY date, id", (UNCATEGORISED, CAR_SALE, CAR_PURCHASE)):
         key = _desc_key(r["description"])
         if key:
-            history[key] = r["category"]
+            # VAT typed on a cost that normally has none (see typed_vat_category) was a one-off: the
+            # same payee's next bill goes back to the type's usual no VAT.
+            usual = EXPENSE_TYPES.get(r["expense_type"]) if r["category"] == EXPENSE_VAT else None
+            history[key] = usual or r["category"]
     return history
 
 
@@ -1288,6 +1291,9 @@ def calculate_return(conn, quarter: Quarter) -> VatReturn:
                          f"{'are' if n != 1 else 'is'} left out: no VAT is due on {'them' if n != 1 else 'it'}.")
 
     warns.extend(invoice_extras_warnings(conn, quarter))
+    import service_invoices  # it imports this module, so only when it's needed
+    warns.extend(service_invoices.vat_return_warnings(
+        conn, quarter.start, quarter.end, business.get("accounting_scheme") == ACCOUNTING_SCHEMES[1]))
 
     uncategorised = 0
     for t in _txn_rows(conn, quarter):
@@ -2988,6 +2994,12 @@ _TYPE_HINTS = [("shell", "Fuel"), ("esso", "Fuel"), ("texaco", "Fuel"), ("bp ", 
                ("manheim", "Auction fees"), ("aston barclay", "Auction fees")]
 
 
+def typed_vat_category(category: str, vat) -> str:
+    """A type only says how a cost is usually treated. If VAT was charged and typed in, on an agent's
+    fee for road tax say, it's a cost with VAT: its VAT is reclaimed like any other."""
+    return EXPENSE_VAT if category == EXPENSE_NO_VAT and vat else category
+
+
 def guess_expense_type(description: str) -> str | None:
     d = f" {(description or '').lower()} "
     return next((t for k, t in _TYPE_HINTS if k in d), None)
@@ -3008,6 +3020,7 @@ def set_expense_type(conn, txn_id: int, expense_type: str | None) -> None:
     cat = EXPENSE_TYPES[expense_type]
     amount = dec(t["amount"])
     vat = dec(t["vat"]) if t["vat_manual"] else default_vat(cat, amount)
+    cat = typed_vat_category(cat, vat)
     with conn:
         conn.execute("UPDATE transactions SET expense_type = ?, category = ?, vat = ? WHERE id = ?",
                      (expense_type, cat, money_str(vat), txn_id))
@@ -3030,6 +3043,7 @@ def add_expense(conn, d, description: str, amount, expense_type: str, paid_by: s
     # A refund is money back on a cost: it comes in, and its VAT reduces the VAT reclaimed.
     sign = 1 if refund else -1
     vat = None if vat in (None, "") else -sign * pence(dec(vat))
+    cat = typed_vat_category(cat, vat)
     txn = add_transaction(conn, d, text(description), sign * gross, cat, vat)
     with conn:
         conn.execute("UPDATE transactions SET expense_type = ?, paid_by = ?, car_id = ?, notes = ? WHERE id = ?",
@@ -3134,6 +3148,8 @@ def update_expense(conn, txn_id: int, data: dict) -> None:
             fields["vat"], fields["vat_manual"] = money_str(-v if amount > 0 else v), 1
     elif not cur["vat_manual"]:
         fields["vat"] = money_str(default_vat(cat, amount))
+    if fields.get("vat_manual", cur["vat_manual"]):
+        fields["category"] = typed_vat_category(cat, dec(fields.get("vat", cur["vat"])))
     if "notes" in data:
         fields["notes"] = text(data["notes"])
     if "car_id" in data:

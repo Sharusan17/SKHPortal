@@ -9,6 +9,7 @@ Being paid: a bank line (money in) can be linked to the invoice. The line then b
 sale with the invoice's exact VAT for that payment (its share of the invoice), so the VAT return
 counts it once and right even when a no-VAT MOT fee is mixed in. A payment that never went through
 the bank (cash) can be recorded by hand; it marks the invoice paid but isn't in the VAT return.
+The return lists each invoice whose VAT it doesn't have (vat_return_warnings), and changes no figures.
 
 Routes: reading, creating, changing, voiding and the PDF sit under /api/dealer (users may ask for
 those); linking bank lines sits under /api/service-invoices, which is for admins only.
@@ -312,6 +313,48 @@ def _vat_for(inv: dict, amount: Decimal) -> Decimal:
     if total <= 0 or vat <= 0:
         return ZERO
     return core.pence(min(vat, vat * amount / total))
+
+
+def vat_return_warnings(conn, start: date, end: date, cash_accounting: bool = False) -> list[str]:
+    """Invoices whose VAT isn't in the return for these dates, for the user to check before filing.
+
+    VAT normally falls due by the invoice date, paid or not, but here it only counts once a bank
+    payment is linked, so an unpaid, late-paid or cash-paid invoice is missed. Under cash accounting
+    it falls due when paid, so only payments recorded by hand are missed. Another business's
+    invoices are left out: this return isn't theirs."""
+    table = conn.execute("SELECT to_regclass(?) AS t", (f'"{conn.schema}"."service_invoices"',)).fetchone()
+    if not table["t"]:
+        return []
+    rows = conn.execute("SELECT id, invoice_no, invoice_date, items FROM service_invoices WHERE void = 0 AND "
+                        "(business_id IS NULL OR business_id = (SELECT id FROM business_profiles WHERE is_main = 1)) "
+                        "ORDER BY invoice_date, id").fetchall()
+    if not rows:
+        return []
+    pays: dict[int, list] = {}
+    for p in conn.execute("SELECT p.invoice_id, p.paid_on, p.amount, p.txn_id, t.date, t.category, t.vat "
+                          "FROM service_invoice_payments p LEFT JOIN transactions t ON t.id = p.txn_id"):
+        pays.setdefault(p["invoice_id"], []).append(p)
+    out = []
+    for r in rows:
+        sums = line_values(json.loads(r["items"] or "[]"))
+        inv = {"total": str(sums["total"]), "vat": str(sums["vat"])}
+        mine = pays.get(r["id"], [])
+        if cash_accounting:
+            by_hand = [p for p in mine if not p["txn_id"] and start <= core.to_date(p["paid_on"]) <= end]
+            missing = _vat_for(inv, sum((Decimal(p["amount"]) for p in by_hand), ZERO))
+            why = "because it was paid in cash or by hand, not through the bank."
+        elif start <= core.to_date(r["invoice_date"]) <= end:
+            counted = sum((Decimal(p["vat"]) for p in mine if p["txn_id"] and p["category"] == core.OTHER_SALE_VAT
+                           and core.to_date(p["date"]) <= end), ZERO)
+            missing = sums["vat"] - counted
+            why = ("because no bank payment for it is linked in these dates. VAT is normally due by the invoice "
+                   "date, even if it's unpaid or was paid in cash.")
+        else:
+            continue
+        if missing > Decimal("0.02"):  # shares of a part payment can round a penny or two apart
+            out.append(f"Service invoice {r['invoice_no']}: £{missing:,.2f} VAT isn't in this return, {why} "
+                       "Check with your accountant before filing.")
+    return out
 
 
 def _set_line(conn, txn_id: int, inv: dict, amount: Decimal) -> None:
