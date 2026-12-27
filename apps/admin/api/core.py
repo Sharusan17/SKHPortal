@@ -1352,12 +1352,18 @@ class QuarterProgress:
         return 1.0 if not steps else (self.categorised + self.receipts_attached) / steps
 
 
+def through_bank(t: dict) -> bool:
+    """Whether a line went through the bank. An expense paid by cash or personal card is in the same
+    table, and counts in the costs and the VAT, but the money never left the business's bank."""
+    return (t.get("paid_by") or "Bank") == "Bank"
+
+
 def quarter_progress(conn, quarter: Quarter) -> QuarterProgress:
     rows = _txn_rows(conn, quarter)
     reg = vat_reg_date(conn)
     needing = [t for t in rows if t["category"] == EXPENSE_VAT and dec(t["vat"]) > 0
                and vat_counts(reg, to_date(t["date"]))]
-    amounts = [dec(t["amount"]) for t in rows]
+    amounts = [dec(t["amount"]) for t in rows if through_bank(t)]
     return QuarterProgress(
         total=len(rows),
         categorised=sum(t["category"] != UNCATEGORISED for t in rows),
@@ -2955,7 +2961,7 @@ def period_summary(conn, period: Period, today: date | None = None) -> dict:
     cars = car_overview(conn, today)
     sold = [c for c in cars if period.contains(c["sale_date"])]
     bought = [c for c in cars if period.contains(c["purchase_date"])]
-    amounts = [dec(t["amount"]) for t in _txn_rows(conn) if period.contains(to_date(t["date"]))]
+    amounts = [dec(t["amount"]) for t in _txn_rows(conn) if period.contains(to_date(t["date"])) and through_bank(t)]
     return {
         "period": {"id": period.id, "kind": period.kind, "label": period.label,
                    "start": period.start, "end": period.end},
@@ -3242,7 +3248,7 @@ def report(conn, period, by: str = "month", today: date | None = None) -> dict:
                 running += -amount - vat
             elif t["category"] in (OTHER_SALE_VAT, OTHER_SALE_NO_VAT):
                 other += amount - vat
-            if (t.get("paid_by") or "Bank") == "Bank":
+            if through_bank(t):
                 if amount > 0:
                     money_in += amount
                 else:
