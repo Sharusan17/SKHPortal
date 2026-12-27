@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import PlaceholderPhoto from "@/shared/components/PlaceholderPhoto";
+import ComingSoon from "@/shared/components/ComingSoon";
 import { fmt, fmtMiles, isExample, isJustArrived, priceCut, type Vehicle } from "@/shared/lib/cars";
 import { photoProps } from "@/shared/lib/photo";
 import { useSite } from "@/shared/components/SiteProvider";
@@ -38,7 +38,7 @@ export default function CarCard({ car }: { car: Vehicle }) {
             ))}
           </div>
         ) : (
-          <PlaceholderPhoto label={car.name} />
+          <ComingSoon car={car} />
         )}
         {slides.length > 1 && (
           <>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import ComingSoon from "@/shared/components/ComingSoon";
 import FinanceCalc from "@/shared/components/FinanceCalc";
 import { useRouter } from "next/navigation";
 import Star from "@/shared/components/Star";
@@ -82,7 +83,7 @@ function SpotlightCard({ car }: { car: Vehicle }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img {...photoProps(img, "(max-width: 620px) 78vw, (max-width: 1000px) 46vw, (max-width: 1279px) 32vw, 25vw", [480, 640, 800, 1200])} alt={car.images[0]?.alt ?? car.name} loading="lazy" decoding="async" />
         ) : (
-          <div className="ph-card-blank"><Star variant="silver" size={54} /></div>
+          <ComingSoon car={car} />
         )}
         {car.status === "RESERVED" && <span className="ph-badge">Reserved</span>}
         {car.slug.startsWith("example-") && car.status !== "RESERVED" && <span className="ph-badge">Example</span>}

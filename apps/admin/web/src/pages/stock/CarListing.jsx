@@ -183,7 +183,8 @@ export default function CarListing({ car, onPhotos, startAt }) {
         <p className="small muted" style={{ margin: 0 }}>
           {l.photos
             ? `${l.photos} photo${l.photos === 1 ? "" : "s"} will show, main photo first. `
-            : "No photos yet: the website shows a placeholder. "}
+            : l.sold ? "No photos: the website shows your logo instead. "
+              : "No photos yet: buyers see \"Coming soon\" until you add one. "}
           <button type="button" className="link-button" onClick={onPhotos}>Manage photos</button>
         </p>
 

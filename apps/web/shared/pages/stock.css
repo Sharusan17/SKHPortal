@@ -95,7 +95,6 @@
 .sc:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(20,24,40,0.35); }
 .sc.is-sold { opacity:.8; }
 .sc-photo { position:relative; aspect-ratio: 4/3; overflow:hidden; background: var(--sr-grey-tint); }
-.sc-photo .ph { position:absolute; inset:0; aspect-ratio:auto; border-radius:0; }
 .sc-track { display:flex; height:100%; transition: transform .35s cubic-bezier(.2,.7,.2,1); }
 .sc-track img { flex:0 0 100%; width:100%; height:100%; object-fit:cover; display:block; }
 .sc-arrow { position:absolute; top:50%; z-index:3; width:34px; height:34px; margin-top:-17px; border-radius:50%; border:none; background: rgba(255,255,255,0.92); color: var(--ink); font-size:1.35rem; line-height:1; cursor:pointer; box-shadow: 0 2px 8px rgba(0,0,0,.18); opacity:0; transition: opacity .2s, transform .15s; }
@@ -149,7 +148,6 @@
 .cv-gallery { background:#fff; border:1px solid var(--sr-line); border-radius:14px; overflow:hidden; }
 .cv-stage { position:relative; aspect-ratio: 4/3; background: var(--sr-grey-tint); }
 .cv-stage > img { width:100%; height:100%; object-fit:cover; display:block; }
-.cv-stage .ph { position:absolute; inset:0; aspect-ratio:auto; border-radius:0; }
 .cv-counter { position:absolute; right:10px; bottom:10px; z-index:2; background: rgba(18,19,23,.72); color:#fff; font-size:.74rem; padding:4px 10px; border-radius:6px; }
 .cv-thumbs { display:flex; gap:8px; padding:10px; overflow-x:auto; scrollbar-width: thin; }
 .cv-thumb { flex:0 0 92px; aspect-ratio:4/3; border-radius:8px; overflow:hidden; padding:0; border:2px solid transparent; background: var(--sr-grey-tint); cursor:pointer; opacity:.75; transition: opacity .15s, border-color .15s; }
