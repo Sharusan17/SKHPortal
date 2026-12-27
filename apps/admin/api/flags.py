@@ -45,11 +45,11 @@ def _txn(conn, txn_id: int):
 
 
 def people(conn, owner_email: str = "", owner_name: str = "") -> list[dict]:
-    """Who a question can be put to: the owner and every active user."""
+    """Who a question can be put to: the owner and every active user (a marketer can't see flags)."""
     out = []
     if owner_email:
         out.append({"email": owner_email.lower(), "name": owner_name or "Owner"})
-    for r in conn.execute("SELECT email, first_name, last_name FROM users WHERE active = 1 "
+    for r in conn.execute("SELECT email, first_name, last_name FROM users WHERE active = 1 AND role <> 'marketer' "
                           "ORDER BY first_name, last_name"):
         if r["email"].lower() != owner_email.lower():
             out.append({"email": r["email"].lower(), "name": f"{r['first_name']} {r['last_name']}".strip()})

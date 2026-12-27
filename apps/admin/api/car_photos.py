@@ -4,6 +4,7 @@ Each upload is turned the right way up and saved twice as JPEG: a big copy (up t
 long side) and a thumbnail (up to 400 px), so a phone photo of several MB ends up a few hundred KB.
 Like car documents, the files live in the database's files table (they outlive deploys) with a
 working copy under the data folder. One photo per car is the main one; the first upload is.
+A marketer sees only these routes and photo-cars (see users._MARKETER), and saves straight away.
 
 Routes: list and view sit under /api/cars and /api/photos (users may see them); upload, change and
 delete are user requests that go for approval in the "documents" area, like car documents.
@@ -11,6 +12,7 @@ delete are user requests that go for approval in the "documents" area, like car 
 from __future__ import annotations
 
 import io
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -76,6 +78,20 @@ def main_photos(conn) -> dict[int, int]:
     return {r["car_id"]: r["id"] for r in conn.execute("SELECT car_id, id FROM car_photos WHERE is_main = 1")}
 
 
+def cars_to_photograph(conn) -> list[dict]:
+    """The unsold cars for the marketer's page: a name and its photos, nothing else about the car.
+    The reg is there only to tell apart cars that share a name."""
+    rows = conn.execute(
+        "SELECT c.id, c.reg, c.make_model, COUNT(p.id) AS photos, MAX(CASE WHEN p.is_main = 1 THEN p.id END) AS photo_id "
+        "FROM cars c LEFT JOIN car_photos p ON p.car_id = c.id WHERE COALESCE(c.sale_date, '') = '' "
+        "GROUP BY c.id, c.reg, c.make_model").fetchall()
+    names = [" ".join((r["make_model"] or "").split()) or "Car with no name" for r in rows]
+    seen = Counter(n.lower() for n in names)
+    out = [{"id": r["id"], "name": n, "photos": r["photos"], "photo_id": r["photo_id"],
+            **({"reg": r["reg"] or ""} if seen[n.lower()] > 1 else {})} for r, n in zip(rows, names)]
+    return sorted(out, key=lambda c: (c["name"].lower(), c.get("reg", ""), c["id"]))
+
+
 def _get(conn, photo_id: int) -> dict:
     r = conn.execute("SELECT * FROM car_photos WHERE id = ?", (photo_id,)).fetchone()
     if not r:
@@ -111,11 +127,17 @@ def add(conn, car_id: int, filename: str, data: bytes, label: str | None = None)
     return _get(conn, pid)
 
 
+def _unlabel_old_main(conn, car_id: int) -> None:
+    """Only the main photo is called Main: the one that was goes back to Other."""
+    conn.execute("UPDATE car_photos SET label = 'Other' WHERE car_id = ? AND is_main = 0 AND label = 'Main'", (car_id,))
+
+
 def set_main(conn, photo_id: int) -> dict:
     p = _get(conn, photo_id)
     with conn:
         conn.execute("UPDATE car_photos SET is_main = 0 WHERE car_id = ?", (p["car_id"],))
         conn.execute("UPDATE car_photos SET is_main = 1 WHERE id = ?", (photo_id,))
+        _unlabel_old_main(conn, p["car_id"])
     return _get(conn, photo_id)
 
 
@@ -130,6 +152,22 @@ def update(conn, photo_id: int, data: dict) -> dict:
     if data.get("main") or data.get("label") == "Main":
         set_main(conn, photo_id)
     return _get(conn, p["id"])
+
+
+def reorder(conn, car_id: int, ids: list) -> list[dict]:
+    """Put the car's photos in this order; the first becomes the main one. A photo deleted since is
+    skipped and one added since goes at the end, so an order approved later still works."""
+    have = [p["id"] for p in list_photos(conn, car_id)]
+    if not isinstance(ids, list):
+        raise ValueError("Send the photos in the order you want.")
+    wanted = [i for i in dict.fromkeys(i for i in ids if type(i) is int) if i in have]
+    if not wanted:
+        raise ValueError("Those photos aren't there any more.")
+    with conn:
+        for n, pid in enumerate(wanted + [i for i in have if i not in wanted], start=1):
+            conn.execute("UPDATE car_photos SET position = ?, is_main = ? WHERE id = ?", (n, 1 if n == 1 else 0, pid))
+        _unlabel_old_main(conn, car_id)
+    return list_photos(conn, car_id)
 
 
 def delete(conn, photo_id: int) -> None:
@@ -164,6 +202,17 @@ def register(app, db) -> None:
                 fail(e)
             return {"photos": added, "message": f"Added {len(added)} photo(s); stopped at one: {e}"}
         return {"photos": added, "message": f"Added {len(added)} photo{'s' if len(added) != 1 else ''}."}
+
+    @app.get("/api/photo-cars")
+    def photo_cars(conn=Depends(db)):
+        return {"cars": cars_to_photograph(conn)}
+
+    @app.put("/api/cars/{car_id}/photos/order")
+    def put_order(car_id: int, body: dict, conn=Depends(db)):
+        try:
+            return {"photos": reorder(conn, car_id, body.get("ids")), "message": "Photo order saved."}
+        except ValueError as e:
+            fail(e)
 
     @app.get("/api/photos/{photo_id}/{size}")
     def get_photo(photo_id: int, size: str, conn=Depends(db)):

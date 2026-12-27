@@ -2,6 +2,8 @@
 changes a user makes that wait for an admin to approve.
 
 Roles
+  marketer  one page: the unsold cars by name, and each one's photos. Their photo changes save
+         straight away. Everything else is refused.
   admin  everything, and their changes apply straight away. The owner (ADMIN_EMAIL) is always
          an admin and can't be removed, so the business can never be locked out.
   user   Home, Stock Book, Invoices and Expenses only. Never the bank, the VAT return, the
@@ -18,7 +20,7 @@ from datetime import datetime, timezone
 
 import auth as admin_auth
 
-ROLES = {"admin": "Admin", "user": "User"}
+ROLES = {"admin": "Admin", "user": "User", "marketer": "Marketer"}
 MIN_PASSWORD = 8
 
 # What users may change, each an on/off toggle for admins. Key -> label.
@@ -99,7 +101,7 @@ def create_user(conn, data: dict, owner_email: str) -> dict:
     if email == _clean_email(owner_email):
         raise ValueError("That's the owner's email, which already signs in as an admin.")
     if role not in ROLES:
-        raise ValueError("Pick Admin or User.")
+        raise ValueError("Pick Admin, User or Marketer.")
     _check_password(data.get("password"))
     if get_by_email(conn, email):
         raise ValueError("Someone already uses that email.")
@@ -123,7 +125,7 @@ def update_user(conn, user_id: int, data: dict, acting_email: str) -> dict:
         fields["last_name"] = str(data["last_name"] or "").strip()
     if "role" in data:
         if data["role"] not in ROLES:
-            raise ValueError("Pick Admin or User.")
+            raise ValueError("Pick Admin, User or Marketer.")
         fields["role"] = data["role"]
     if "active" in data:
         fields["active"] = 1 if data["active"] else 0
@@ -211,6 +213,15 @@ def who(conn, auth: admin_auth.Auth, email: str | None) -> dict | None:
 USER_PAGES = ["home", "stock", "invoices", "expenses", "flags", "reports",
               "dealer", "inbox", "website", "jobs", "buy", "customers", "deliveries", "aftersales"]
 
+# All a marketer may do, whatever is switched on for users: (method, path pattern). Nothing else.
+MARKETER_PAGES = ["photos"]
+_MARKETER = [
+    ("GET", r"/api/photo-cars"), ("GET", r"/api/cars/\d+/photos"), ("GET", r"/api/photos/\d+/(full|thumb)"),
+    ("POST", r"/api/cars/\d+/photos"), ("PUT", r"/api/cars/\d+/photos/order"),
+    ("PATCH", r"/api/photos/\d+"), ("DELETE", r"/api/photos/\d+"),
+    ("POST", r"/api/me/password"),
+]
+
 # Reads a user may make. Everything else under /api/ is refused for users.
 _USER_READS = [
     r"/api/auth/.*", r"/api/version", r"/api/live", r"/api/meta", r"/api/business", r"/api/logo", r"/api/periods",
@@ -229,6 +240,7 @@ _USER_LOOKUPS = [r"/api/sale-preview", r"/api/invoices/totals", r"/api/invoices/
 
 # Changes a user may ask for, by area: (method, path pattern, area).
 _USER_WRITES = [
+    ("PUT", r"/api/cars/\d+/photos/order", "documents"),
     ("POST", r"/api/cars", "stock"), ("PATCH", r"/api/cars/\d+", "stock"),
     ("POST", r"/api/cars/\d+/sale", "stock"), ("POST", r"/api/cars/\d+/check", "stock"),
     ("POST", r"/api/cars/\d+/documents", "documents"), ("PATCH", r"/api/documents/\d+", "documents"),
@@ -262,6 +274,11 @@ def decide(person: dict, method: str, path: str, perms: dict[str, bool]) -> tupl
     """What happens to a request: ("allow", ""), ("queue", area) or ("deny", reason)."""
     if person["role"] == "admin":
         return "allow", ""
+    if person["role"] == "marketer":
+        verb = "GET" if method == "HEAD" else method
+        if any(m == verb and re.fullmatch(p, path) for m, p in _MARKETER):
+            return "allow", ""
+        return "deny", "Your sign-in is for car photos only."
     if _match(_ADMIN_ONLY, path):
         return "deny", "Only an admin can do that."
     if method in ("GET", "HEAD"):
@@ -302,6 +319,7 @@ _WHAT = [  # (method, pattern, words) for a readable summary
     ("DELETE", r"/api/documents/(\d+)", "Delete document"),
     ("POST", r"/api/cars/(\d+)/photos", "Add photos to car"), ("PATCH", r"/api/photos/(\d+)", "Change photo"),
     ("DELETE", r"/api/photos/(\d+)", "Delete photo"),
+    ("PUT", r"/api/cars/(\d+)/photos/order", "Change the photo order of car"),
     ("POST", r"/api/expenses", "Add an expense"), ("PATCH", r"/api/expenses/(\d+)", "Change expense"),
     ("DELETE", r"/api/expenses/(\d+)", "Delete expense"),
     ("POST", r"/api/transactions/(\d+)/receipts", "Attach receipts to expense"),

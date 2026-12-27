@@ -27,6 +27,7 @@ import Reminders from "./components/Reminders.jsx";
 import BusinessPage, { BusinessForm } from "./pages/BusinessPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import UsersPage from "./pages/UsersPage.jsx";
+import MarketerPage from "./pages/MarketerPage.jsx";
 import ApprovalsPage from "./pages/ApprovalsPage.jsx";
 import DealerHomePage from "./pages/dealer/DealerHomePage.jsx";
 import BuyPage from "./pages/dealer/BuyPage.jsx";
@@ -379,6 +380,7 @@ function Dashboard() {
   useEffect(() => {
     const d = meLoad.data;
     if (d && d.user) {
+      if (d.user.role === "marketer") { window.location.reload(); return; } // their role changed: a different app
       setMe({ ...d.user, pages: d.pages, pending_requests: d.pending_requests, permissions: d.permissions, flags: d.flags, site: d.site || {} });
     }
   }, [meLoad.data]);
@@ -561,7 +563,7 @@ export default function App() {
   const check = useCallback(() => {
     fetch("/admin/api/auth/me").then((r) => r.json())
       .then((d) => { showBusiness(d.site?.business); return d; })
-      .then((d) => setState({ signedIn: d.signed_in, notSetUp: d.required && !d.configured, title: d.site?.title, site: d.site }))
+      .then((d) => setState({ signedIn: d.signed_in, notSetUp: d.required && !d.configured, title: d.site?.title, site: d.site, user: d.user }))
       .catch(() => setState((s) => ({ ...s, loading: false, signedIn: false, error: true })));
   }, []);
   useEffect(() => { if (state.title) document.title = state.title; }, [state.title]);
@@ -581,7 +583,9 @@ export default function App() {
   if (state.loading) return <div className="loading-screen"><Loader2 className="spin" /></div>;
   if (!state.signedIn) {
     return <LoginPage notSetUp={state.notSetUp} site={state.site}
-      onSignedIn={(key) => { showBusiness(key); check(); setRound((n) => n + 1); setState((s) => ({ ...s, signedIn: true })); }} />;
+      onSignedIn={(key) => { showBusiness(key); check(); setRound((n) => n + 1); setState((s) => ({ ...s, signedIn: true, user: null })); }} />;
   }
+  if (!state.user) return <div className="loading-screen"><Loader2 className="spin" /></div>; // which app depends on the role
+  if (state.user.role === "marketer") return <MarketerPage key={round} me={state.user} site={state.site || {}}><StaleBanner /></MarketerPage>;
   return <Dashboard key={round} />;
 }
