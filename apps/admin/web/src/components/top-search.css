@@ -19,7 +19,8 @@
   .topbar .top-search { position: static; }
   .topbar .ts-panel { left: 16px; right: 16px; }
   /* The bell's list too: it used to run off the left of the screen. */
-  .topbar .reminders { position: static; }
-  .topbar .reminders > button { position: relative; }
+  .topbar .reminders { position: static; display: grid; }
+  .topbar .reminders > button { grid-area: 1 / 1; }
+  .topbar .reminders-count { position: relative; grid-area: 1 / 1; place-self: start end; pointer-events: none; }
   .topbar .reminders-panel { left: 16px; right: 16px; width: auto; }
 }
