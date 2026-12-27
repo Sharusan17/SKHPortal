@@ -58,9 +58,9 @@ test("both are up and each sees only its own car, with many requests at once", {
   assert.equal((await get("/api/vehicles/same-car-1")).body.price, 1000); // the website before this change
 });
 
-test("SKH's example cars are gone, ACE still has its own", { skip }, async () => {
-  const examples = async (b: string) => (await get(`/api/vehicles?business=${b}`)).body.filter((v: { slug: string }) => v.slug.startsWith("example-")).length;
-  assert.deepEqual([await examples("skh"), await examples("ace")], [0, 6]);
+test("the only example car left is ACE's Range Rover Sport", { skip }, async () => {
+  const examples = async (b: string) => (await get(`/api/vehicles?business=${b}`)).body.map((v: { slug: string }) => v.slug).filter((s: string) => s.startsWith("example-"));
+  assert.deepEqual([await examples("skh"), await examples("ace")], [[], ["example-range-rover-sport"]]);
 });
 
 test("an unknown business gets nothing", { skip }, async () => {

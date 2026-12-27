@@ -102,8 +102,8 @@ Set per service on Railway. Everything not listed is in each app's `.env.example
 
 Where alert emails **go** is set in each admin, on the Website page.
 
-SKH's example cars have been removed. ACE's site still has its own (labelled Example, kept out of Google). Once
-ACE's real cars are in, remove them in the database's Data tab. This also deletes any reservations made on them:
+SKH's example cars have been removed. ACE's site still has one, the Range Rover Sport (labelled Example, kept out of
+Google). Once ACE's real cars are in, remove it in the database's Data tab. This also deletes any reservations made on it:
 
 ```sql
 DELETE FROM ace_site."Vehicle" WHERE slug LIKE 'example-%';

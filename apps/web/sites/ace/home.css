@@ -185,6 +185,9 @@
 .ph-welcome-pic.collage { display:grid; grid-template-columns: 1.4fr 1fr; grid-template-rows: 1fr 1fr; gap:6px; background:#0b0b0c; }
 .ph-welcome-pic.collage img:first-child { grid-row: 1 / span 2; }
 .ph-welcome-pic.collage img:nth-child(n+4) { display:none; }
+/* one or two cars: their pictures fill the box, with no empty corner */
+.ph-welcome-pic.collage img:only-child { grid-column: 1 / -1; }
+.ph-welcome-pic.collage img:nth-child(2):last-child { grid-row: 1 / span 2; }
 .ph-welcome-empty { display:grid; place-items:center; height:100%; font: 700 4rem var(--font-logo); color: var(--ph-accent); }
 
 /* ---------- visit: map, address, Instagram ---------- */
