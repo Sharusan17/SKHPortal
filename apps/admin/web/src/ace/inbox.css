@@ -1,0 +1,12 @@
+/* ACE's Website inbox: the kinds of message are a strip of tabs. */
+:root[data-theme] .ibx-bar { gap: 8px 12px; border-bottom: 1px solid var(--border); }
+:root[data-theme] .ibx-tabs { display: flex; gap: 2px; min-width: 0; flex: 1 1 auto; overflow-x: auto; scrollbar-width: none; }
+:root[data-theme] .ibx-tabs::-webkit-scrollbar { display: none; }
+:root[data-theme] .ibx-tab { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; flex: none;
+  border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted);
+  font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+:root[data-theme] .ibx-tab:hover { color: var(--ink); }
+:root[data-theme] .ibx-tab.on { color: var(--ink); border-bottom-color: var(--cy); }
+:root[data-theme] .ibx-tab:focus-visible { outline: 2px solid var(--cy); outline-offset: -2px; }
+:root[data-theme] .ibx-tab b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--cy);
+  color: var(--on-cy); font-size: 12px; line-height: 20px; text-align: center; }

@@ -3,6 +3,7 @@ import { Car, Check, ExternalLink, Inbox, Mail, MessageCircle, Phone, RotateCcw,
 import { Alert, Button, Empty, Segmented, Select, useLoad, useToast } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
+import "../../ace/inbox.css";
 
 // Website inbox: valuations, aftersale and sourcing requests, car enquiries and £99 reservations sent from the
 // ACE Prestige Motors website. Read from the website's own tables; only their status changes here.
@@ -215,6 +216,7 @@ export default function InboxPage() {
 
   const d = data.data;
   const byKind = d?.counts?.by_kind || {};
+  const ace = useApp().site?.business === "ace"; // ACE: the kinds are tabs, SKH keeps its round buttons
   return (
     <div className="ib">
       <style>{CSS}</style>
@@ -226,12 +228,12 @@ export default function InboxPage() {
         </div>
       </div>
 
-      <div className="ib-bar">
-        <div className="ib-kinds" role="tablist" aria-label="Kind of message">
+      <div className={ace ? "ib-bar ibx-bar" : "ib-bar"}>
+        <div className={ace ? "ibx-tabs" : "ib-kinds"} role="tablist" aria-label="Kind of message">
           {KINDS.map((k) => {
             const n = k.value === "all" ? d?.counts?.open : byKind[k.value];
             return (
-              <button key={k.value} role="tab" aria-selected={kind === k.value} className={`ib-kind ${kind === k.value ? "on" : ""}`}
+              <button key={k.value} role="tab" aria-selected={kind === k.value} className={`${ace ? "ibx-tab" : "ib-kind"} ${kind === k.value ? "on" : ""}`}
                 onClick={() => setKind(k.value)}>
                 {k.label}{n > 0 && <b title="New or waiting">{n}</b>}
               </button>
