@@ -8,6 +8,7 @@ import { createContext, useContext } from "react";
 //   site      which business this is: { business, title, look, website_home, website_preview, reply_name }
 //   version   bumps after any change; pages pass it to useLoad deps so they reload
 //   refresh() call after saving anything that affects figures elsewhere
+//   live      new things and held-back updates (live.jsx)
 //   search    text in the global top-bar search box; setSearch(text) updates it
 export const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);

@@ -102,6 +102,11 @@ Set per service on Railway. Everything not listed is in each app's `.env.example
 
 Where alert emails **go** is set in each admin, on the Website page.
 
+**Live updates.** While the admin is open it asks `GET /api/live` every 10 seconds (`apps/admin/api/live.py`,
+`web/src/live.jsx`). New website messages, reservations, requests to approve and questions on flags pop up and wait
+under the bell until seen (kept per browser). When anything else changes, the open page loads again by itself, but
+not while something on it is typed and unsaved. Changes are counted in memory, so the admin must stay one process.
+
 SKH's example cars have been removed. ACE's site still has one, the Range Rover Sport (labelled Example, kept out of
 Google). Once ACE's real cars are in, remove it in the database's Data tab. This also deletes any reservations made on it:
 

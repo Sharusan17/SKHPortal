@@ -133,7 +133,7 @@ export default function BuyPage() {
   const timer = useRef(null);
 
   useEffect(() => {
-    if (load.data) setItems(load.data.items || []);
+    if (load.data && !Object.keys(pending.current).length) setItems(load.data.items || []); // never over an edit still being sent
   }, [load.data]);
 
   // Saved shows for two seconds, then clears.
