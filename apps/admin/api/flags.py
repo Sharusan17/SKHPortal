@@ -173,6 +173,24 @@ def list_flags(conn, status: str = OPEN, me_email: str = "") -> list[dict]:
     return out
 
 
+def questions_for(conn, me_email: str) -> list[dict]:
+    """The question waiting on this person on each open flag: the last time they were asked."""
+    me = (me_email or "").lower()
+    if not me:
+        return []
+    ids = [r["txn_id"] for r in conn.execute(
+        "SELECT DISTINCT c.txn_id FROM flag_comments c JOIN transactions t ON t.id = c.txn_id "
+        "WHERE t.flag_state = 'open' AND c.ask_email = ?", (me,))]
+    out = []
+    for txn_id, thread in _comments(conn, ids).items():
+        waiting = _waiting_on(thread)
+        if waiting and waiting["email"] == me:
+            c = [c for c in thread if c["ask_email"] == me][-1]
+            out.append({"txn_id": txn_id, "comment_id": c["id"], "author_name": c["author_name"],
+                        "body": c["body"], "created_at": c["created_at"]})
+    return out
+
+
 def counts(conn, me_email: str = "") -> dict:
     """For the sidebar: open flags, and those waiting on this person."""
     rows = conn.execute("SELECT id FROM transactions WHERE flag_state = 'open'").fetchall()

@@ -188,7 +188,7 @@ function Preview({ version, draft }) {
         </div>
       }>
       <div className="stack-sm">
-        <Select value={path} onChange={setPath} aria-label="Page to preview" options={[
+        <Select data-filter value={path} onChange={setPath} aria-label="Page to preview" options={[
           ...(own ? [] : [{ value: base, label: "Home" }]),
           { value: `${base}/stock`, label: "Stock" },
           { value: `${base}/valuation`, label: "Valuation" },
@@ -214,7 +214,7 @@ function Preview({ version, draft }) {
 export default function WebsitePage() {
   const { website_home: home = "/prestige", reply_name: name = "ACE Prestige Motors", business } = useApp().site || {};
   const ace = business === "ace"; // ACE: social links sit inside Contact details
-  const load = useLoad(() => api.get("/admin/api/dealer/website/settings"), []);
+  const load = useLoad(() => api.get("/admin/api/dealer/website/settings"), [], { quiet: false });
   const [form, setForm] = useState(null);
   const [announcementOn, setAnnouncementOn] = useState(false);
   const [newClosed, setNewClosed] = useState({ date: "", note: "" });

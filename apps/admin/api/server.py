@@ -34,6 +34,7 @@ import jobs
 import business_profiles
 import car_photos
 import listings
+import live
 import site_info as site
 import site_settings
 import web_inbox
@@ -202,6 +203,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         seen.clear()
 
     # ---------------------------------------------------------------- sign in
+    changes = live.Changes()
     open_paths = {"/api/auth/login", "/api/auth/me", "/api/auth/logout", "/api/version"}
     OWNER = {"email": "", "first_name": "Owner", "last_name": "", "name": "Owner", "role": "admin", "owner": True}
 
@@ -272,6 +274,16 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             return JSONResponse({"pending": True, "request": req,
                                  "message": f"Sent to an admin for approval: {req['summary']}."}, status_code=202)
         return await call_next(request)
+
+    @app.middleware("http")
+    async def count_changes(request: Request, call_next):
+        """Anything saved is counted, so other open pages know to load again (see live.py)."""
+        response = await call_next(request)
+        path = local_path(request)
+        if (request.method not in ("GET", "HEAD", "OPTIONS") and response.status_code < 400
+                and path.startswith("/api/") and not users.is_lookup(request.method, path)):
+            changes.add(live.tab_of(request))
+        return response
 
     @app.get("/api/auth/me")
     def auth_me(request: Request):
@@ -1420,6 +1432,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     car_photos.register(app, db)
     listings.register(app, db)
     web_inbox.register(app, db)
+    live.register(app, db, me, current_permissions, changes)
     site_settings.register(app, db)
 
     @app.middleware("http")
