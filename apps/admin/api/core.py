@@ -790,13 +790,16 @@ def statement_rows(raw: pd.DataFrame, mapping: dict, account: str = "Tide") -> t
     Each row carries `key`: the SHA1 of its raw values plus how many identical rows came before it
     in the file, so re-importing the same or an overlapping statement is safe while genuine
     same-day duplicates are kept. Rows from an account other than Tide also key on the account, so
-    two banks' identical lines never clash. (Same keys as every import before this one.)"""
+    two banks' identical lines never clash. (Same keys as every import before this one: a PDF
+    statement says how its descriptions used to read, see bank_pdf.read_statement.)"""
     _check_account(account)
     rows: list[dict] = []
     failed: list[str] = []
     seen: dict[str, int] = {}
+    key_descriptions = raw.attrs.get("key_descriptions")
     for i, row in enumerate(raw.to_dict("records"), start=1):
-        raw_key = "\x1f".join(text(row[c]) for c in raw.columns)
+        keyed = {**row, "Description": key_descriptions[i - 1]} if key_descriptions else row
+        raw_key = "\x1f".join(text(keyed[c]) for c in raw.columns)
         if account != BANK_ACCOUNTS[0]:
             raw_key = f"{account}\x1d{raw_key}"
         n = seen.get(raw_key, 0)

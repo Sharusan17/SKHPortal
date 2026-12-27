@@ -5,6 +5,8 @@ Only rows with a money-in or money-out figure are transactions; balances, brough
 forward lines, summary boxes and the legal pages are skipped, so it doesn't matter which pages
 the transactions sit on. Several lines on the same day often print the date only once, so a line
 without a date takes the date above it. A description that wraps onto more lines is joined up.
+Only words inside the table count: the "At a glance" box beside it, "Continued" and the page number
+sit at the same height as some lines but are never part of them.
 """
 from __future__ import annotations
 
@@ -112,9 +114,10 @@ def _header(line: list[dict]) -> dict | None:
         prev = words[i - 1] if i else ""
         nxt = words[i + 1] if i + 1 < len(words) else ""
         if t == "balance":
-            cols["balance"] = w["x1"]
+            cols.setdefault("balance", w["x1"])
         elif t in OUT_WORDS or (t == "out" and prev in ("money", "paid", "payments")):
             cols.setdefault("out", w["x1"])
+            cols.setdefault("desc_end", line[i - 1]["x0"] if prev in ("money", "paid", "payments") else w["x0"])
         elif t in IN_WORDS or (t == "in" and prev in ("money", "paid", "payments")):
             cols.setdefault("in", w["x1"])
         elif t in ("money", "paid") and nxt in ("out", "in"):
@@ -133,56 +136,86 @@ def _column(x1: float, cols: dict) -> str:
     return min(options, key=lambda k: abs(options[k] - x1))
 
 
-def read_statement(data: bytes) -> pd.DataFrame:
-    """Transactions as a table of strings: Date (ISO), Description, Paid out, Paid in."""
+def _table_lines(words: list[dict]) -> list[tuple[dict | None, list[dict]]]:
+    """The printed lines under each heading row, using only the words inside the table. Each heading
+    row comes first with its columns; the lines under it come with None."""
+    heads = [(line[0]["top"], cols, line) for line in _lines(words) if (cols := _header(line))]
+    out: list[tuple[dict | None, list[dict]]] = []
+    for i, (top, cols, line) in enumerate(heads):
+        bottom = heads[i + 1][0] - 3 if i + 1 < len(heads) else float("inf")
+        right = max(cols[k] for k in ("out", "in", "balance") if k in cols) + 5
+        out.append((cols, line))
+        inside = [w for w in words if top + 3 < w["top"] < bottom and w["x0"] <= right]
+        out += [(None, x) for x in _lines(inside)]
+    return out
+
+
+def _read_rows(pages: list[list[dict]], end: date | None, whole_page: bool = False) -> list[dict]:
+    """The transactions on these pages of words. `whole_page` reads straight across the page, as every
+    import did before the table was read on its own: see read_statement."""
     rows: list[dict] = []
+    current: date | None = None
+    for page_no, words in enumerate(pages):
+        cols = None
+        last_top = None
+        pending: str | None = None
+        lines = [(_header(x), x) for x in _lines(words)] if whole_page else _table_lines(words)
+        for head, line in lines:
+            if head:
+                cols, last_top = head, line[0]["top"]
+                continue
+            if not cols:
+                continue
+            tokens = [w["text"] for w in line]
+            n = _date_len(tokens)
+            d = _row_date(tokens, end) if n else None
+            if d:
+                current = d
+            money = [w for w in line[n:] if AMOUNT.match(w["text"])]
+            desc_end = cols["desc_end"] if not whole_page and cols["desc_end"] > cols.get("desc", 0) else float("inf")
+            desc = " ".join(w["text"] for w in line[n:] if w not in money and w["x0"] < desc_end).strip()
+            figures = {_column(w["x1"], cols): _money(w["text"]) for w in money}
+            paid_out, paid_in = figures.get("out"), figures.get("in")
+            gap = line[0]["top"] - last_top if last_top is not None else 0
+            last_top = line[0]["top"]
+            if SKIP.search(desc):
+                pending = None
+                continue
+            if paid_out or paid_in:
+                if current is None or not any(float(v or 0) for v in (paid_out, paid_in)):
+                    pending = None
+                    continue  # no date yet, or a £0.00 line (e.g. no charges this month)
+                full = f"{pending} {desc}".strip() if pending else desc
+                pending = None
+                figure = next(w for w in money if _column(w["x1"], cols) in ("out", "in"))
+                rows.append({"Date": current.isoformat(), "Description": full,
+                             "Paid out": paid_out or "", "Paid in": paid_in or "",
+                             "at": (page_no, figure["x0"], figure["top"])})
+            elif not desc or gap >= 30:
+                pending = None
+            elif d or pending:
+                # A dated line with no figure: its description carries on until the line that has one.
+                pending = f"{pending} {desc}".strip() if pending else desc
+            elif rows and line[0]["x0"] >= cols.get("desc", cols["date"]) - 5:
+                # A description that runs onto the next line belongs to the row above.
+                rows[-1]["Description"] = f'{rows[-1]["Description"]} {desc}'.strip()
+    return rows
+
+
+def read_statement(data: bytes) -> pd.DataFrame:
+    """Transactions as a table of strings: Date (ISO), Description, Paid out, Paid in.
+
+    Imports before the table was read on its own could pick up words from the box beside it, and a
+    line is recognised on a re-import by its description. So attrs["key_descriptions"] carries each
+    line's description as it used to read, and core.statement_rows builds its key from that."""
     with pdfplumber.open(io.BytesIO(data)) as pdf:
         text = "\n".join((p.extract_text() or "") for p in pdf.pages[:2])
         _start, end = _period(text)
-        current: date | None = None
-        for page in pdf.pages:
-            cols = None
-            last_top = None
-            pending: str | None = None
-            for line in _lines(page.extract_words(keep_blank_chars=False, use_text_flow=False)):
-                head = _header(line)
-                if head:
-                    cols, last_top = head, line[0]["top"]
-                    continue
-                if not cols:
-                    continue
-                tokens = [w["text"] for w in line]
-                n = _date_len(tokens)
-                d = _row_date(tokens, end) if n else None
-                if d:
-                    current = d
-                money = [w for w in line[n:] if AMOUNT.match(w["text"])]
-                desc_words = [w["text"] for w in line[n:] if w not in money]
-                desc = " ".join(desc_words).strip()
-                figures = {_column(w["x1"], cols): _money(w["text"]) for w in money}
-                paid_out, paid_in = figures.get("out"), figures.get("in")
-                gap = line[0]["top"] - last_top if last_top is not None else 0
-                last_top = line[0]["top"]
-                if SKIP.search(desc):
-                    pending = None
-                    continue
-                if paid_out or paid_in:
-                    if current is None or not any(float(v or 0) for v in (paid_out, paid_in)):
-                        pending = None
-                        continue  # no date yet, or a £0.00 line (e.g. no charges this month)
-                    full = f"{pending} {desc}".strip() if pending else desc
-                    pending = None
-                    rows.append({"Date": current.isoformat(), "Description": full,
-                                 "Paid out": paid_out or "", "Paid in": paid_in or ""})
-                elif not desc or gap >= 30:
-                    pending = None
-                elif d or pending:
-                    # A dated line with no figure: its description carries on until the line that has one.
-                    pending = f"{pending} {desc}".strip() if pending else desc
-                elif rows and line[0]["x0"] >= cols.get("desc", cols["date"]) - 5:
-                    # A description that runs onto the next line belongs to the row above.
-                    rows[-1]["Description"] = f'{rows[-1]["Description"]} {desc}'.strip()
+        pages = [p.extract_words(keep_blank_chars=False, use_text_flow=False) for p in pdf.pages]
+    rows = _read_rows(pages, end)
+    before = {r["at"]: r["Description"] for r in _read_rows(pages, end, whole_page=True)}
     df = pd.DataFrame(rows, columns=["Date", "Description", "Paid out", "Paid in"])
     if df.empty:
         raise ValueError("No transactions found. Is this a Barclays statement PDF (not a scan)?")
+    df.attrs["key_descriptions"] = [before.get(r["at"], r["Description"]) for r in rows]
     return df
