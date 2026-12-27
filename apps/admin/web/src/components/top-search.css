@@ -1,0 +1,21 @@
+/* The results under the top search box. Colours come from each business's own theme. */
+.top-search { position: relative; }
+.ts-panel { position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; width: max(100%, min(420px, calc(100vw - 32px))); max-height: min(70vh, 560px); overflow-y: auto;
+  padding: 6px; background: var(--surface); color: var(--ink); border: 1px solid var(--border-strong, var(--w-line, #ddd)); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .2); cursor: default; }
+.ts-head { display: flex; justify-content: space-between; gap: 12px; margin: 8px 10px 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.ts-head span { font-weight: 400; }
+.ts-none { margin: 10px; font-size: 14px; color: var(--muted); }
+.ts-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.ts-item:hover, .ts-item.on { background: var(--panel-2); }
+.ts-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ts-text b { display: block; font-weight: 600; }
+.ts-text span { font-size: 13px; color: var(--muted); }
+.ts-plate { flex: none; padding: 1px 7px; border-radius: 6px; background: #FFD23F; color: #111; font-size: 12px; font-weight: 600; letter-spacing: .03em; white-space: nowrap; }
+.ts-tag { flex: none; font-size: 12.5px; color: var(--muted); }
+@media (max-width: 700px) {
+  .ts-panel { left: 0; right: 0; width: auto; }
+  /* SKH's box is narrow on a phone, so the results take the width of the whole bar. */
+  .topbar { position: relative; z-index: 60; }
+  .topbar .top-search { position: static; }
+  .topbar .ts-panel { left: 16px; right: 16px; }
+}

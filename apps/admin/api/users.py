@@ -20,6 +20,7 @@ import auth as admin_auth
 
 ROLES = {"admin": "Admin", "user": "User"}
 MIN_PASSWORD = 8
+MAX_SIGNATURE = 600
 
 # What users may change, each an on/off toggle for admins. Key -> label.
 PERMISSIONS = {
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS change_requests (
     details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
     decided_by TEXT, decided_at TEXT, note TEXT
 );
+CREATE TABLE IF NOT EXISTS email_signatures (email TEXT PRIMARY KEY, signature TEXT NOT NULL);
 """
 
 
@@ -150,6 +152,25 @@ def change_own_password(conn, email: str, current: str, new: str) -> None:
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (admin_auth.hash_password(new), r["id"]))
 
 
+# ---------------------------------------------------------------- email signatures
+
+# Kept by email address, not on `users`: the owner signs in from Railway's settings and has no row there.
+def signature(conn, email) -> str:
+    r = conn.execute("SELECT signature FROM email_signatures WHERE email = ?", (_clean_email(email),)).fetchone()
+    return r["signature"] if r else ""
+
+
+def set_signature(conn, email, value) -> str:
+    """What goes under this person's emails to customers. Blank goes back to the business name."""
+    text = str(value or "").replace("\r\n", "\n").strip()
+    if len(text) > MAX_SIGNATURE:
+        raise ValueError(f"Keep the signature under {MAX_SIGNATURE} characters.")
+    with conn:
+        conn.execute("INSERT INTO email_signatures (email, signature) VALUES (?, ?) "
+                     "ON CONFLICT (email) DO UPDATE SET signature = EXCLUDED.signature", (_clean_email(email), text))
+    return text
+
+
 # ---------------------------------------------------------------- toggles
 
 def permissions(conn) -> dict[str, bool]:
@@ -222,10 +243,10 @@ _USER_READS = [
 ]
 _USER_READS_BLOCKED = [r"/api/cars/\d+/purchase-payment"]
 
-# POSTs that only work something out and change nothing: run them straight away.
+# POSTs that only work something out, or change only the person's own account: run them straight away.
 _USER_LOOKUPS = [r"/api/sale-preview", r"/api/invoices/totals", r"/api/invoices/check",
                  r"/api/invoices/draft\.png", r"/api/invoices/draft\.pdf", r"/api/auth/.*",
-                 r"/api/me/password"]
+                 r"/api/me/password", r"/api/me/signature"]
 
 # Changes a user may ask for, by area: (method, path pattern, area).
 _USER_WRITES = [

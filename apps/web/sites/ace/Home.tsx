@@ -16,6 +16,15 @@ import { fmt, fmtMiles, isJustArrived, priceCut, stockQuery, type Filters, type 
 import { photoProps } from "@/shared/lib/photo";
 
 
+// The Land Rover Defender behind the headline. It stays the same whatever is in stock.
+const HERO = "https://images.unsplash.com/photo-1785845030054-e14928fd7e99?auto=format&fit=crop&w=1600&q=80";
+
+/** ACE's name as it's drawn in the logo, without the line and "Prestige Motors" under it. White, for dark grounds. */
+const AceWord = ({ alt = "" }: { alt?: string }) => (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img className="ph-ace" src="/logos/ace-word.webp" alt={alt} width={343} height={96} decoding="async" />
+);
+
 const photoOf = (v?: Vehicle) => v?.images[0]?.url;
 
 /* ---------- hero: full-bleed picture, search bar across the bottom ---------- */
@@ -27,20 +36,14 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
     () => Array.from(new Set(vehicles.filter((v) => !make || v.brand === make).map((v) => v.name))).sort(),
     [vehicles, make]
   );
-  const lead = vehicles.find((v) => v.featured && photoOf(v)) ?? vehicles.find((v) => photoOf(v));
-  const bg = photoOf(lead);
 
   return (
     <section className="ph-hero" data-enter>
-      {bg ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="ph-hero-img" {...photoProps(bg, "100vw", [800, 1200, 1600, 2000])} alt={lead?.name ?? ""} fetchPriority="high" />
-      ) : (
-        <div className="ph-hero-beams" aria-hidden="true" />
-      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="ph-hero-img" {...photoProps(HERO, "100vw", [800, 1200, 1600, 2000])} alt="Land Rover Defender" fetchPriority="high" />
       <div className="ph-hero-shade" aria-hidden="true" />
       <div className="wrap ph-hero-copy">
-        <p className="ph-kicker"><span className="ph-slash" aria-hidden="true">///</span> ACE Prestige Motors · Ilford</p>
+        <p className="ph-kicker"><AceWord alt="ACE" /> Prestige Motors · Ilford</p>
         <h1 className="ph-title">Prestige cars,<br />prepared properly.</h1>
         <p className="ph-sub">
           Hand-picked used cars, 120-point inspected and detailed before you collect. Reserve any car online for
@@ -100,7 +103,7 @@ function SpotlightCard({ car }: { car: Vehicle }) {
           <li>{car.fuel}</li>
           <li>{car.gearbox}</li>
         </ul>
-        <span className="ph-divider" aria-hidden="true">///</span>
+        <span className="ph-divider" aria-hidden="true"><AceWord /></span>
         <div className="ph-card-foot">
           <strong className="ph-price">{priceCut(car) && <s className="ph-was">{fmt(priceCut(car)!)}</s>}{fmt(car.price)}</strong>
           {car.monthly > 0 ? (

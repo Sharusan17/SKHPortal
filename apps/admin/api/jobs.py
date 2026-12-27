@@ -636,7 +636,7 @@ def keep_web_leads(conn) -> None:
 
 
 # A lead with whether its car has been sold: from then on it's over, whatever its own status says.
-_LEADS = "SELECT l.*, c.sale_date AS car_sold FROM dealer_leads l LEFT JOIN cars c ON c.id = l.car_id"
+_LEADS = "SELECT l.*, c.sale_date AS car_sold, c.reg AS car_reg FROM dealer_leads l LEFT JOIN cars c ON c.id = l.car_id"
 
 
 def reserved_cars(conn, by_hand: bool = False) -> set[int]:
@@ -654,7 +654,7 @@ def _get_lead(conn, lead_id: int):
 
 def _lead_out(r) -> dict:
     over = bool(r["car_sold"]) and r["status"] in LEAD_OPEN
-    return {"id": r["id"], "car_id": r["car_id"], "car_name": r["car_name"], "name": r["name"], "phone": r["phone"],
+    return {"id": r["id"], "car_id": r["car_id"], "car_name": r["car_name"], "car_reg": r["car_reg"] or "", "name": r["name"], "phone": r["phone"],
             "email": r["email"], "source": r["source"], "status": r["status"], "status_label": "Car sold" if over else LEAD_STATUSES[r["status"]],
             "open": r["status"] in LEAD_OPEN and not over, "note": r["note"], "collect_at": r["collect_at"], "amount": r["amount"],
             "web_type": r["web_type"], "web_kind": r["web_kind"], "web_status": r["web_status"], "ref": r["web_ref"],
@@ -892,6 +892,9 @@ def _summary(g: dict) -> dict:
             "invoices": [i for b in g["buyer"] for i in b["invoices"]],
             "spent": _fmt(sum(core.dec(b["spent"]) for b in g["buyer"])), "owed": _fmt(sum(core.dec(b["owed"]) for b in g["buyer"])),
             "next_mot": mots[0] if mots else None, "last_seen": max(dates) if dates else None,
+            # Cars they asked about or reserved but haven't bought, so a search by reg finds them too.
+            "lead_cars": [{"car_id": x["car_id"], "reg": x["car_reg"], "make_model": x["car_name"], "status": x["status_label"], "open": x["open"]}
+                          for x in _in_order(g["lead"]) if (x["car_reg"] or x["car_name"]) and x["car_id"] not in cars],
             "open_leads": sum(x["open"] for x in g["lead"]), "bought": bool(cars)}
 
 
@@ -902,6 +905,56 @@ def people(conn) -> list[dict]:
     for p in out:
         p["cars"] = [{**c, "photo_id": photos.get(c["car_id"])} for c in p["cars"]]
     return sorted(out, key=lambda p: p["last_seen"] or "", reverse=True)
+
+
+FOUND = 6  # how many of each kind the top search shows
+
+
+def search(conn, q) -> dict:
+    """The search box at the top of every page: cars, customers, leads and invoices by reg, name, phone,
+    email or number. `total` counts them all; only the first few of each are sent."""
+    q = " ".join(str(q or "").lower().split())
+    tight = q.replace(" ", "")
+    if len(tight) < 2:
+        return {"groups": []}
+    digits = re.sub(r"\D", "", q) if re.fullmatch(r"[\d\s+()-]+", q) else ""
+    digits = re.sub(r"^(0044|44(?=\d{4}))", "0", digits) if q.startswith(("+", "00")) else digits
+
+    def hit(texts=(), regs=(), phone="") -> bool:
+        texts = [core.text(t).lower() for t in texts]
+        return (any(q in t for t in texts) or any(tight in core.text(r).lower().replace(" ", "") for r in regs)
+                or (len(digits) >= 4 and digits in re.sub(r"^(0044|44)(?=\d{9,10}$)", "0", re.sub(r"\D", "", core.text(phone).replace("(0)", "")))))
+
+    ace = conn.biz.key == "ace"  # only ACE has leads, and a page for each customer
+    groups = []
+
+    def add(key, label, rows):
+        if rows:
+            groups.append({"key": key, "label": label, "total": len(rows), "items": rows[:FOUND]})
+
+    cars = [c for c in reversed(core.list_cars(conn)) if hit((c["make_model"],), (c["reg"],))]
+    cars.sort(key=lambda c: (core.text(c["reg"]).lower().replace(" ", "") != tight, bool(c["sale_date"])))
+    add("cars", "Cars", [{"title": c["make_model"] or "Car", "reg": c["reg"] or "", "sub": "Sold" if c["sale_date"] else "In stock",
+                          "href": f"/admin/car/{c['id']}"} for c in cars])
+    if ace:
+        keep_web_leads(conn)
+        everyone = _groups(conn)
+        who = [(g, [c["reg"] for b in g["buyer"] for c in b["cars"]]) for g in everyone]
+        add("customers", "Customers", [{"title": g["name"] or "No name", "sub": g["phone"] or g["email"], "href": f"/admin/customer/{g['id']}"}
+                                       for g, regs in who if hit((g["name"], g["email"]), regs, g["phone"])])
+        leads = [(x, g) for g in everyone for x in g["lead"] if hit((x["name"], x["email"], x["car_name"]), (x["car_reg"],), x["phone"])]
+        leads.sort(key=lambda y: y[0]["created_at"], reverse=True)
+        leads.sort(key=lambda y: (not y[0]["open"], y[0]["status"] != "reserved"))
+        add("leads", "Leads", [{"title": x["name"] or g["name"] or "No name", "reg": x["car_reg"], "sub": x["car_name"] or x["source"],
+                                "tag": x["status_label"], "href": f"/admin/customer/{g['id']}"} for x, g in leads])
+    else:
+        add("customers", "Customers", [{"title": c["name"], "sub": c["phone"] or c["email"], "href": f"/admin/customers?c={c['id']}"}
+                                       for c in dealer.customer_list(conn)
+                                       if hit((c["name"], c["email"]), [x["reg"] for x in c["cars"]], c["phone"])])
+    add("invoices", "Invoices", [{"title": f"Invoice {i['invoice_no']}", "reg": i["reg"] or "", "sub": i["buyer_name"] or "",
+                                  "tag": "Void" if i["void"] else "", "href": f"/admin/api/invoices/{i['id']}/pdf"}
+                                 for i in core.list_invoices(conn) if hit((i["invoice_no"], i["buyer_name"], i["buyer_email"]), (i["reg"],), i["buyer_phone"])])
+    return {"groups": groups}
 
 
 def _find(conn, person_id: str) -> tuple[dict, list[dict]]:
@@ -1223,6 +1276,10 @@ def register(app, db, me) -> None:
     @_checked
     def delete_note(note_id: int, conn=Depends(db)):
         return note_delete(conn, note_id)
+
+    @app.get("/api/dealer/search")
+    def get_search(q: str = "", conn=Depends(db)):
+        return search(conn, q)
 
     @app.get("/api/dealer/people")
     def get_people(conn=Depends(db)):

@@ -131,8 +131,8 @@
 .pn-strip-in .pn-social:hover { background:var(--c-accent); color:var(--c-ink); }
 /* the strip colours every svg cyan; let the social marks follow the link so they turn dark on the cyan hover */
 .pn-strip-in .pn-social svg { color: inherit; }
-.pn-menu-social { display:flex; gap:12px; margin-top:16px; }
-.pn-menu-social a { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px; height:44px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); color:#fff; font-weight:600; font-size:.92rem; }
+.pn-menu-social { display:flex; flex-wrap:wrap; gap:12px; margin-top:16px; }
+.pn-menu-social a { flex:1 1 40%; display:inline-flex; align-items:center; justify-content:center; gap:8px; height:44px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); color:#fff; font-weight:600; font-size:.92rem; }
 
 /* the WhatsApp bubble would sit over the menu buttons */
 body.pn-menu-open .af-float { display:none; }

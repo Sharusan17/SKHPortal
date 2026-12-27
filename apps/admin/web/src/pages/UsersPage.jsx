@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { KeyRound, LogOut, Pencil, Plus, Save, ShieldCheck, UserRound, Users, X } from "lucide-react";
 import {
-  Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Toggle, useAction, useLoad,
+  Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Textarea, Toggle, useAction, useLoad,
 } from "../components/ui.jsx";
 import { api, signOut } from "../api.js";
 import { useApp } from "../context.js";
@@ -50,6 +50,7 @@ function AccountCard({ me, ace }) {
         </div>
         <Button icon={KeyRound} onClick={() => setPasswordOpen(true)}>Change password</Button>
         <Button icon={LogOut} onClick={signOut}>Sign out</Button>
+        <SignatureForm />
         {passwordOpen && <PasswordDialog me={me} onClose={() => setPasswordOpen(false)} />}
       </Card>
     );
@@ -67,8 +68,29 @@ function AccountCard({ me, ace }) {
           <Button icon={LogOut} onClick={signOut}>Sign out</Button>
         </div>
       </div>
+      <SignatureForm />
       {passwordOpen && <PasswordDialog me={me} onClose={() => setPasswordOpen(false)} />}
     </Card>
+  );
+}
+
+// What goes under this person's own emails to customers.
+function SignatureForm() {
+  const { me, site, refresh } = useApp();
+  const [text, setText] = useState(me.signature || "");
+  const [run, busy] = useAction();
+  const save = async (e) => {
+    e.preventDefault();
+    const res = await run(() => api.post("/admin/api/me/signature", { signature: text }));
+    if (res) { setText(res.signature); refresh(); }
+  };
+  return (
+    <form className="stack account-signature" onSubmit={save}>
+      <Field label="Your email signature" hint={`Goes under the emails you write to customers. Leave it empty to sign off as ${site?.reply_name || "the business"}.`}>
+        <Textarea rows={4} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Your name\nYour role\nYour phone number"} />
+      </Field>
+      <div className="row row-end"><Button type="submit" variant="primary" icon={Save} busy={busy} disabled={text.trim() === (me.signature || "")}>Save signature</Button></div>
+    </form>
   );
 }
 
