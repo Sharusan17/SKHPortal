@@ -282,6 +282,9 @@ def decide(person: dict, method: str, path: str, perms: dict[str, bool]) -> tupl
         if not perms.get("dealer", True):
             return "deny", "Your admin has switched that off for users."
         return "allow", ""
+    # Which alerts someone gets, and on which devices, is their own business.
+    if method in ("POST", "PUT") and re.fullmatch(r"/api/me/alerts(/device(/remove)?|/test)?", path):
+        return "allow", ""
     # Questions and answers on flags are a conversation, not a change to the books: no approval.
     if method == "POST" and re.fullmatch(r"/api/flags/\d+/(comments|state)", path):
         return "allow", ""

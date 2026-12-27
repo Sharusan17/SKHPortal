@@ -166,25 +166,35 @@ def _utc(v) -> str | None:
     return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).isoformat() if v else None
 
 
-def waiting(conn, most: int = 40) -> tuple[list[dict], str]:
+def waiting(conn, most: int = 40, past: bool = False) -> tuple[list[dict], str]:
     """New enquiries and pending reservations as notifications, and a mark that changes when either list
-    does. Light enough to ask for every few seconds."""
+    does. Light enough to ask for every few seconds. `past` gives the latest of each, dealt with or not.
+    `message` is what the reply buttons need, the same as in the inbox."""
     if not ready(conn):
         return [], ""
+    only = lambda status: "" if past else f"WHERE x.status = '{status}'"  # noqa: E731
     out = []
     for r in conn.execute(
-            f'SELECT e.id, e."createdAt" AS at, e.name, e.division, e.message, e."vehicleId" AS vid, v.name AS car '
-            f'FROM {_t(conn, "Enquiry")} e LEFT JOIN {_t(conn, "Vehicle")} v ON v.id = e."vehicleId" '
-            f"WHERE e.status = 'new' ORDER BY e.\"createdAt\" DESC LIMIT ?", (most,)):
-        title = NEW_TITLES.get(_kind(r["division"], r["vid"]), "New website message")
+            f'SELECT x.id, x."createdAt" AS at, x.name, x.phone, x.division, x.message, x.status, x."vehicleId" AS vid, '
+            f'v.name AS car FROM {_t(conn, "Enquiry")} x LEFT JOIN {_t(conn, "Vehicle")} v ON v.id = x."vehicleId" '
+            f'{only("new")} ORDER BY x."createdAt" DESC LIMIT ?', (most,)):
+        kind = _kind(r["division"], r["vid"])
+        title = NEW_TITLES.get(kind, "New website message")
         out.append({"id": f"enquiry:{r['id']}", "kind": "inbox", "title": title + (f": {r['car']}" if r["car"] else ""),
-                    "text": f"{r['name']}: {r['message']}", "link": "/admin/inbox", "at": _utc(r["at"])})
+                    "text": f"{r['name']}: {r['message']}", "link": "/admin/inbox", "at": _utc(r["at"]),
+                    "state": ENQUIRY_LABELS.get(r["status"], r["status"]),
+                    "message": {"type": "enquiry", "id": r["id"], "kind": kind, "name": r["name"], "phone": r["phone"],
+                                "status": r["status"], "vehicle": {"name": r["car"]} if r["car"] else None}})
     for r in conn.execute(
-            f'SELECT r.id, r."createdAt" AS at, r.name, r.amount, r.ref, v.name AS car '
-            f'FROM {_t(conn, "Reservation")} r LEFT JOIN {_t(conn, "Vehicle")} v ON v.id = r."vehicleId" '
-            f"WHERE r.status = 'pending' ORDER BY r.\"createdAt\" DESC LIMIT ?", (most,)):
+            f'SELECT x.id, x."createdAt" AS at, x.name, x.phone, x.amount, x.ref, x.status, v.name AS car '
+            f'FROM {_t(conn, "Reservation")} x LEFT JOIN {_t(conn, "Vehicle")} v ON v.id = x."vehicleId" '
+            f'{only("pending")} ORDER BY x."createdAt" DESC LIMIT ?', (most,)):
         out.append({"id": f"reservation:{r['id']}", "kind": "reservation", "title": f"New reservation: {r['car'] or 'a car'}",
-                    "text": f"{r['name']}, £{r['amount']}, ref {r['ref']}", "link": "/admin/inbox", "at": _utc(r["at"])})
+                    "text": f"{r['name']}, £{r['amount']}, ref {r['ref']}", "link": "/admin/inbox", "at": _utc(r["at"]),
+                    "state": RESERVATION_LABELS.get(r["status"], r["status"]),
+                    "message": {"type": "reservation", "id": r["id"], "kind": "reservation", "name": r["name"],
+                                "phone": r["phone"], "status": r["status"], "ref": r["ref"],
+                                "vehicle": {"name": r["car"]} if r["car"] else None}})
     m = conn.execute(f'SELECT (SELECT count(*) FROM {_t(conn, "Enquiry")}) AS e, '
                      f'(SELECT max("createdAt") FROM {_t(conn, "Enquiry")}) AS el, '
                      f'(SELECT count(*) FROM {_t(conn, "Reservation")}) AS r, '

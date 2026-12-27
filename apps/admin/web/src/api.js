@@ -1,3 +1,5 @@
+import { pauseDevice } from "./push.js";
+
 // Thin wrapper over fetch for the Python API. Errors carry the server's "detail" message.
 
 // Which business this tab is showing, sent with every request. If someone signs in as the other
@@ -67,6 +69,7 @@ export const api = {
 
 // Sign out: the server clears the session cookie, then the app shows the sign-in page.
 export async function signOut() {
+  await pauseDevice();
   await fetch("/admin/api/auth/logout", { method: "POST" }).catch(() => {});
   window.dispatchEvent(new Event("auth-required"));
 }

@@ -3,7 +3,8 @@
   width: min(360px, calc(100vw - 32px)); pointer-events: none; }
 .live-pop { pointer-events: auto; display: flex; align-items: flex-start; background: var(--surface); color: var(--ink);
   border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); animation: live-in .22s ease-out; }
-.live-open { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 14px 4px 14px 14px;
+.live-body { flex: 1; min-width: 0; }
+.live-open { width: 100%; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 14px 4px 14px 14px;
   background: none; border: 0; font: inherit; color: inherit; cursor: pointer; border-radius: inherit; }
 .live-close { flex: none; width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 0; color: var(--muted);
   cursor: pointer; border-radius: 10px; }
@@ -21,8 +22,27 @@
 .live-list button { width: 100%; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 10px; background: none; border: 0;
   border-radius: 10px; font: inherit; color: var(--ink); cursor: pointer; }
 .live-list button:hover { background: var(--panel); }
-.live-switch { border-top: 1px solid var(--border); margin-top: 8px; padding: 10px; font-size: 13px; color: var(--muted); }
-.live-switch .link-btn { font-size: 13px; }
+.live-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px 14px 58px; }
+.live-quick .btn { padding: 0 10px; }
+.live-pop .live-quick { margin-right: -36px; }
+.live-list .live-quick { padding: 0 10px 10px 54px; }
+.live-list .live-quick .btn { width: auto; border-radius: var(--btn-radius, 10px); }
+.live-quick .btn { text-decoration: none; }
+.live-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+.live-tabs button { min-height: 40px; padding: 0 12px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+.live-tabs button:hover { color: var(--ink); }
+.live-tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent, var(--ink)); }
+.live-tabs button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.live-choices { padding: 6px 10px 10px; display: flex; flex-direction: column; }
+.live-choices h3 { margin: 12px 0 4px; font-size: 14px; font-weight: 600; }
+.live-choices h3:first-child { margin-top: 4px; }
+.live-choices .toggle { flex-direction: row-reverse; justify-content: space-between; min-height: 40px; }
+.live-choices p { margin: 0 0 6px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.live-choices ol { margin: 0 0 8px; padding-left: 20px; font-size: 13px; line-height: 1.6; }
+.live-choices .btn { align-self: flex-start; }
 @keyframes live-in { from { opacity: 0; transform: translateY(-8px); } }
+/* On a phone the bell sits mid-row, so its panel takes the width of the screen. */
+@media (max-width: 600px) { .reminders .reminders-panel { position: fixed; top: 60px; left: 16px; right: 16px; width: auto; } }
 @media (max-width: 900px) { .live-pops { top: 72px; right: 16px; } }
 @media (prefers-reduced-motion: reduce) { .live-pop { animation: none; } }

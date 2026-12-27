@@ -20,6 +20,12 @@ export function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
 }
 
+// The name and icon it gets when it's added to a phone's Home Screen.
+function link(rel, href) {
+  const el = document.head.querySelector(`link[rel="${rel}"]`) || document.head.appendChild(Object.assign(document.createElement("link"), { rel }));
+  if (el.getAttribute("href") !== href) el.setAttribute("href", href);
+}
+
 // Put the whole page in one business's colours; none goes back to the neutral ones.
 export function wearBrand(key) {
   const root = document.documentElement;
@@ -28,6 +34,10 @@ export function wearBrand(key) {
   if (key === "ace") root.dataset.theme = currentTheme();
   else delete root.dataset.theme;
   save("admin-brand", BRANDS[key] ? key : "");
+  if (BRANDS[key]) {
+    link("manifest", `/admin/${key}.webmanifest`);
+    link("apple-touch-icon", `/admin/icons/${key}-180.png`);
+  }
 }
 
 // Before the server has said whose admin this is: the last one this browser had, so a dark page

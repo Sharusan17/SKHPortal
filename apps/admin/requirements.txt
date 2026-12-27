@@ -8,3 +8,4 @@ reportlab>=4.0
 pdfplumber>=0.11
 pillow>=10.0
 psycopg[binary]>=3.2
+pywebpush>=2.0,<3
