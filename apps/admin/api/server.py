@@ -302,6 +302,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             pending = users.pending_count(conn, person)
             perms = users.permissions(conn)
             flag_counts = flags.counts(conn, person.get("email") or "")
+            person = {**person, "signature": users.signature(conn, person.get("email"))}
         return {**base, "user": person, "pending_requests": pending, "permissions": perms, "flags": flag_counts,
                 "pages": None if person["role"] == "admin" else users.USER_PAGES}
 
@@ -346,6 +347,16 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         except ValueError as e:
             bad(str(e))
         return {"message": "Password changed."}
+
+    @app.post("/api/me/signature")
+    def change_signature(body: dict, request: Request):
+        person = me(request)
+        try:
+            with lock:
+                text = users.set_signature(conn, person.get("email"), body.get("signature"))
+        except ValueError as e:
+            bad(str(e))
+        return {"message": "Signature saved." if text else "Signature cleared.", "signature": text}
 
     @app.get("/api/users")
     def list_people():

@@ -191,8 +191,9 @@ function WriteBox({ person, what, setWhat, onSaved }) {
 
 // An email or a WhatsApp. Email goes from here once it's set up on Railway; until then it opens their own email app.
 function MessageForm({ how, person, onSaved }) {
-  const us = useApp().site?.reply_name || "";
-  const start = `Hi ${firstName(person.name) || "there"},\n\n${how === "email" ? `\n\n${us}` : ""}`;
+  const { site, me } = useApp();
+  const sign = me?.signature || site?.reply_name || "";
+  const start = `Hi ${firstName(person.name) || "there"},\n\n${how === "email" ? `\n\n${sign}` : ""}`;
   const [subject, setSubject] = useState("");
   const [text, setText] = useState(start);
   const [run, busy] = useAction();
@@ -231,6 +232,7 @@ function MessageForm({ how, person, onSaved }) {
           : person.reply_to ? `Their reply goes to ${person.reply_to}.` : ""}</p>
       {!wa && <Field label="Subject"><Input value={subject} maxLength={200} onChange={change(setSubject)} /></Field>}
       <Field label="Message"><Textarea rows={7} maxLength={4000} value={text} onChange={change(setText)} /></Field>
+      {!wa && <p className="small muted">Your signature is added for you. <a href="/admin/users">Change your signature</a></p>}
       <div className="row" style={{ justifyContent: "flex-end" }}>
         <Button type="submit" variant="primary" icon={wa ? MessageCircle : app ? Mail : Send} busy={busy}
           disabled={!text.trim() || text.trim() === start.trim() || (!wa && !subject.trim())}>{wa ? "Open WhatsApp" : app ? "Open email app" : "Send email"}</Button>

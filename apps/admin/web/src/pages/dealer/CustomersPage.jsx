@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Car, FileText, Loader2, Phone, Plus, Search, Users } from "lucide-react";
 import { api } from "../../api.js";
 import { Alert, Badge, Button, Empty, PageHeader, useAction, useLoad } from "../../components/ui.jsx";
@@ -43,6 +43,8 @@ function invoiceStatus(inv) {
   if (Number(inv.paid) > 0) return { label: "Part paid", tone: "orange" };
   return { label: "Unpaid", tone: "red" };
 }
+
+const linkedId = () => new URLSearchParams(window.location.search).get("c");
 
 const go = (url) => (e) => {
   e.preventDefault();
@@ -148,6 +150,12 @@ export default function CustomersPage() {
     : api.get("/admin/api/dealer/customers")), [version, ace]);
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState(null);
+  const [linked, setLinked] = useState(linkedId); // ?c=<id>: someone picked in the top search
+  useEffect(() => {
+    const on = () => { const id = linkedId(); if (id) { setLinked(id); setPicked(null); setQ(""); } };
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
   const [addCall, busy] = useAction();
   const [callForm, setCallForm] = useState(false); // ACE's add a call back form
   const detailRef = useRef(null);
@@ -167,12 +175,17 @@ export default function CustomersPage() {
   const matches = (c) => {
     if (!needle) return true;
     const texts = [c.name, c.phone, c.email].map((v) => (v || "").toLowerCase());
-    const regs = c.cars.map((car) => compact(car.reg || ""));
+    const regs = [...c.cars, ...(c.lead_cars || [])].map((car) => compact(car.reg || ""));
     return texts.some((t) => t.includes(needle) || compact(t).includes(needleCompact))
       || regs.some((r) => r.includes(needleCompact));
   };
   const shown = customers.filter(matches);
-  const selected = customers.find((c) => c.key === picked) || customers[0];
+  // While searching, whoever is open is someone the search found.
+  const selected = shown.find((c) => c.key === picked) || shown.find((c) => c.id === linked) || shown[0]
+    || customers.find((c) => c.key === picked) || customers[0];
+  // The reserved or enquired-about car a search by reg found someone by.
+  const foundBy = (c) => (needleCompact && !c.cars.some((car) => compact(car.reg || "").includes(needleCompact))
+    && (c.lead_cars || []).find((car) => car.reg && compact(car.reg).includes(needleCompact))) || null;
 
   const callBack = (c) => addCall(async () => {
     await api.post("/admin/api/dealer/calls", {
@@ -232,6 +245,7 @@ export default function CustomersPage() {
                   {shown.map((c) => {
                     const active = c.key === selected.key;
                     const n = c.cars.length;
+                    const lead = foundBy(c);
                     return (
                       <li key={c.key}>
                         <button type="button" className={`ace-cust-item ${active ? "on" : ""}`}
@@ -240,8 +254,9 @@ export default function CustomersPage() {
                           <span className="ace-cust-item-text">
                             <b>{c.name}</b>
                             <span className="ace-cust-line">
-                              {c.cars[0]?.reg && <span className="ace-cust-plate">{c.cars[0].reg}</span>}
-                              <span>{n ? `${n} car${n === 1 ? "" : "s"}` : "No car yet"} · {money(c.spent)}</span>
+                              {(lead || c.cars[0])?.reg && <span className="ace-cust-plate">{(lead || c.cars[0]).reg}</span>}
+                              <span>{lead ? (lead.status === "Reserved" ? "Reserved" : `Lead · ${lead.status}`)
+                                : <>{n ? `${n} car${n === 1 ? "" : "s"}` : "No car yet"} · {money(c.spent)}</>}</span>
                             </span>
                           </span>
                           {motSoon(c.next_mot) && <span className="ace-cust-mot">MOT</span>}
@@ -321,6 +336,27 @@ export default function CustomersPage() {
                         );
                       })}
                     </ul>
+                  )}
+                  {selected.lead_cars.length > 0 && (
+                    <div className="ace-cust-leads">
+                      <h3>Reserved and asked about</h3>
+                      <ul className="ace-cust-rows">
+                        {selected.lead_cars.map((car, i) => {
+                          const inside = (
+                            <span className="ace-cust-row-text">
+                              <b>{car.make_model || "Car"}</b>
+                              {car.reg && <span className="ace-cust-plate">{car.reg}</span>}
+                              <span className="ace-cust-sub">{car.status}</span>
+                            </span>
+                          );
+                          return (
+                            <li key={i}>{car.car_id
+                              ? <a className="ace-cust-row" href={`/admin/car/${car.car_id}`}>{inside}</a>
+                              : <div className="ace-cust-row">{inside}</div>}</li>
+                          );
+                        })}
+                      </ul>
+                    </div>
                   )}
                 </section>
 

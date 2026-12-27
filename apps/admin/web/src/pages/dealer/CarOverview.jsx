@@ -143,7 +143,7 @@ export default function CarOverview({ car, load, money: moneyCard, onTab }) {
         {d && (
           <>
             <Card title="Leads" actions={<Button size="sm" icon={Plus} onClick={() => setOpen({ lead: null })}>Add lead</Button>}>
-              {d.leads.length ? d.leads.map((l) => <LeadRow key={l.id} lead={l} onOpen={(lead) => setOpen({ lead })} />) : <p className="muted">Nobody yet. Website enquiries about this car show here too.</p>}
+              {d.leads.length ? d.leads.map((l) => <LeadRow key={l.id} lead={l} onEdit={(lead) => setOpen({ lead })} />) : <p className="muted">Nobody yet. Website enquiries about this car show here too.</p>}
             </Card>
             <Card title="Inspections">
               {d.checks.map((c) => (

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2, CalendarClock, CalendarCheck, CalendarX, CheckCircle2, Circle, Car, ArrowLeftRight,
   BarChart3, Calculator, ClipboardCheck, Flag, Globe, HandCoins, PoundSterling, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
-  ReceiptPoundSterling, ReceiptText, Search, ClipboardList, ShieldCheck, Truck, Users, Wrench, Inbox,
+  ReceiptPoundSterling, ReceiptText, ClipboardList, ShieldCheck, Truck, Users, Wrench, Inbox,
 } from "lucide-react";
 import { api, setBusiness as showBusiness } from "./api.js";
 import { brandOf, wearBrand } from "./brand.js";
@@ -24,6 +24,7 @@ import ExpensePage from "./pages/ExpensePage.jsx";
 import FlagsPage from "./pages/FlagsPage.jsx";
 import CarPage from "./pages/CarPage.jsx";
 import Reminders from "./components/Reminders.jsx";
+import TopSearch from "./components/TopSearch.jsx";
 import BusinessPage, { BusinessForm } from "./pages/BusinessPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import UsersPage from "./pages/UsersPage.jsx";
@@ -508,11 +509,7 @@ function Dashboard() {
               <Menu size={18} />
             </button>
             <SideSwitch side={side} compact />
-            <label className="search">
-              <Search size={16} aria-hidden="true" />
-              <input type="search" placeholder="Search" value={search}
-                onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
-            </label>
+            <TopSearch value={search} onChange={setSearch} />
             <a href="/admin/flags" className={`icon-square top-link ${page === "flags" ? "active" : ""}`}
               aria-label={me.flags?.waiting ? `Flags, ${me.flags.waiting} waiting on you` : "Flags"}
               title={me.flags?.waiting ? `${me.flags.waiting} waiting on you` : `${me.flags?.open || 0} open flags`}

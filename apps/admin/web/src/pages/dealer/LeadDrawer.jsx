@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, FileText, Save, Trash2, Users } from "lucide-react";
+import { CheckCircle2, FileText, Pencil, Save, Trash2, Users } from "lucide-react";
 import { api } from "../../api.js";
 import Drawer from "../../components/Drawer.jsx";
 import { Badge, Button, Field, Input, Select, Textarea, useAction } from "../../components/ui.jsx";
@@ -10,13 +10,17 @@ import { Avatar, when } from "./jobKit.jsx";
 export const leadTone = (l) => (!l.open && l.status !== "sold" ? "gray" : l.status === "reserved" || l.status === "sold" ? "green" : l.status === "closing" ? "blue" : l.status === "viewing" ? "orange" : "gray");
 export const LeadBadge = ({ lead }) => <Badge tone={leadTone(lead)}>{lead.status_label}</Badge>;
 
-export function LeadRow({ lead, onOpen }) {
+// The row opens their page; Edit opens the lead itself (its status, or confirming a website reservation).
+export function LeadRow({ lead, onEdit }) {
   return (
-    <button type="button" className="ck-line ck-lead" onClick={() => onOpen(lead)}>
-      <Avatar name={lead.name} />
-      <span className="ck-text"><b>{lead.name || "No name"}</b><span className="muted">{lead.source} · {when(lead.created_at)}</span></span>
-      <LeadBadge lead={lead} />
-    </button>
+    <div className="ck-line ck-lead">
+      <a className="ck-leadgo" href={`/admin/customer/${lead.customer_id}`}>
+        <Avatar name={lead.name} />
+        <span className="ck-text"><b>{lead.name || "No name"}</b><span className="muted">{lead.source} · {when(lead.created_at)}</span></span>
+        <LeadBadge lead={lead} />
+      </a>
+      <Button size="sm" icon={Pencil} aria-label={`Edit the lead from ${lead.name || "no name"}`} onClick={() => onEdit(lead)}>Edit</Button>
+    </div>
   );
 }
 

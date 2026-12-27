@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import BrandLogo from "@/shared/components/BrandLogo";
 import FindCarMenu from "@/shared/components/FindCarMenu";
-import { FacebookIcon, InstagramIcon, TikTokIcon } from "@/shared/components/SocialIcons";
+import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon } from "@/shared/components/SocialIcons";
 import "./car-nav.css";
 
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
@@ -47,7 +47,7 @@ export default function CarNav() {
   const links = linksFor(site);
   const directions = directionsTo(brand);
   const info = useSettings();
-  const { phone: PHONE, tel: TEL, facebook: FACEBOOK, instagram: INSTAGRAM, tiktok: TIKTOK } = info;
+  const { phone: PHONE, tel: TEL, facebook: FACEBOOK, instagram: INSTAGRAM, tiktok: TIKTOK, youtube: YOUTUBE } = info;
   const hours = info.hoursLines.join(" · ");
   // "Open now · closes 20:00": worked out in the browser (UK time), refreshed every minute
   const [state, setState] = useState<{ open: boolean; text: string } | null>(null);
@@ -108,6 +108,7 @@ export default function CarNav() {
             {FACEBOOK && <a className="pn-social" href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label={`${brand.name} on Facebook`}><FacebookIcon /></a>}
             {INSTAGRAM && <a className="pn-social" href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label={`${brand.name} on Instagram`}><InstagramIcon /></a>}
             {TIKTOK && <a className="pn-social" href={TIKTOK} target="_blank" rel="noopener noreferrer" aria-label={`${brand.name} on TikTok`}><TikTokIcon /></a>}
+            {YOUTUBE && <a className="pn-social" href={YOUTUBE} target="_blank" rel="noopener noreferrer" aria-label={`${brand.name} on YouTube`}><YouTubeIcon /></a>}
             <a href={TEL}><Phone /> {PHONE}</a>
           </span>
         </div>
@@ -186,6 +187,7 @@ export default function CarNav() {
             {FACEBOOK && <a href={FACEBOOK} target="_blank" rel="noopener noreferrer"><FacebookIcon size={18} /> Facebook</a>}
             {INSTAGRAM && <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer"><InstagramIcon size={18} /> Instagram</a>}
             {TIKTOK && <a href={TIKTOK} target="_blank" rel="noopener noreferrer"><TikTokIcon size={18} /> TikTok</a>}
+            {YOUTUBE && <a href={YOUTUBE} target="_blank" rel="noopener noreferrer"><YouTubeIcon size={18} /> YouTube</a>}
           </div>
           <p className="pn-menu-note">{hours} · {brand.town ?? brand.area}</p>
         </nav>

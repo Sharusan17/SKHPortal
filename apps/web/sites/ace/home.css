@@ -19,7 +19,7 @@
 .ph-fine { color: var(--ph-dim); font-size: .8rem; margin: 18px 0 0; }
 .ph-section { padding: clamp(40px, 5vw, 64px) 0; }
 .ph-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom: 34px; }
-.ph-slash, .ph-divider { color: var(--ph-accent); font-weight:800; letter-spacing:-.12em; font-style: italic; }
+.ph-ace { display:block; height:16px; width:auto; flex:none; }
 
 /* buttons */
 .ph-outline, .ph-solid, .ph-go {
@@ -38,16 +38,6 @@
 .ph-hero { position:relative; min-height: min(88vh, 820px); padding-top: 120px; display:flex; flex-direction:column; justify-content:flex-end; overflow:hidden; padding-bottom: 32px; }
 .ph-hero-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform: scale(1.04);
   filter: saturate(.85) brightness(.8) contrast(1.05); animation: ph-settle 1.4s cubic-bezier(.2,.7,.2,1) forwards; }
-/* no photo yet: near-black with cyan light streaks, from the ACE logo */
-.ph-hero-beams { position:absolute; inset:0;
-  background:
-    linear-gradient(118deg, transparent 0 57%, rgba(44,212,230,0.45) 57% 57.25%, transparent 57.25%),
-    linear-gradient(118deg, transparent 0 63%, rgba(44,212,230,0.22) 63% 63.15%, transparent 63.15%),
-    linear-gradient(118deg, transparent 0 36%, rgba(44,212,230,0.06) 36% 50%, transparent 50%),
-    linear-gradient(118deg, transparent 0 66%, rgba(255,255,255,0.03) 66% 74%, transparent 74%),
-    radial-gradient(900px 520px at 78% 12%, rgba(44,212,230,0.20), transparent 65%),
-    radial-gradient(700px 500px at 10% 100%, rgba(14,116,144,0.18), transparent 70%),
-    #08090b; }
 /* over a photo: darker on the left and bottom so the headline and search read on any picture,
    a soft cyan glow top right, and a fade into the page below */
 .ph-hero-shade { position:absolute; inset:0; background:
@@ -60,7 +50,7 @@
     linear-gradient(180deg, rgba(8,9,11,0.55) 0%, rgba(8,9,11,0.7) 45%, #0b0b0c 100%); }
 }
 .ph-hero-copy { position:relative; margin-bottom: 34px; animation: ph-rise .9s .15s cubic-bezier(.2,.7,.2,1) both; }
-.ph-kicker { font-family: var(--font-logo); text-transform:uppercase; letter-spacing:.2em; font-size:.9rem; color: var(--ph-soft); margin:0 0 14px; }
+.ph-kicker { font-family: var(--font-logo); text-transform:uppercase; letter-spacing:.2em; font-size:.9rem; color: var(--ph-soft); margin:0 0 14px; display:flex; align-items:center; gap:10px; }
 .ph-title { font-size: clamp(2.6rem, 7.4vw, 5.6rem); line-height: .95; margin:0; }
 .ph-sub { max-width: 560px; color: var(--ph-soft); font-size: clamp(1rem, 1.6vw, 1.15rem); margin: 20px 0 0; }
 .ph-search { position:relative; display:grid; grid-template-columns: 1fr 1fr auto; gap: 0; animation: ph-rise .9s .3s cubic-bezier(.2,.7,.2,1) both; }

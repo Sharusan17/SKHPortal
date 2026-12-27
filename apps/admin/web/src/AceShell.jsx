@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Building2, Flag, ListChecks, Moon, Search, Sun, Users } from "lucide-react";
+import { Building2, Flag, ListChecks, Moon, Sun, Users } from "lucide-react";
 import aceMark from "./assets/ace-mark.png";
 import { brandOf, currentTheme, setTheme } from "./brand.js";
 import Reminders from "./components/Reminders.jsx";
+import TopSearch from "./components/TopSearch.jsx";
 import { shortDate } from "./format.js";
 import { navigate } from "./router.js";
 
@@ -56,10 +57,7 @@ export default function AceShell({ page, active, nav, sides, side, business, per
                 onClick={() => { if (side !== key) navigate(s.home); }}>{s.label}</button>
             ))}
           </div>
-          <label className="search">
-            <Search size={16} aria-hidden="true" />
-            <input type="search" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
-          </label>
+          <TopSearch value={search} onChange={setSearch} />
           <div className="ace-period">
             <select value={period.id} onChange={(e) => setPeriodId(e.target.value)} aria-label="Period">
               {kinds.map(([k, label]) => (
