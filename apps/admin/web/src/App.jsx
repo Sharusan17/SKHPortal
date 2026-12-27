@@ -9,6 +9,7 @@ import { brandOf, wearBrand } from "./brand.js";
 import aceMark from "./assets/ace-mark.png";
 import { Badge, Select, useLoad } from "./components/ui.jsx";
 import AceShell from "./AceShell.jsx";
+import { LivePopups, useLive } from "./live.jsx";
 import { AppCtx } from "./context.js";
 import { currentPage, interceptLinks, navigate } from "./router.js";
 import { plural, shortDate } from "./format.js";
@@ -381,6 +382,7 @@ function Dashboard() {
       setMe({ ...d.user, pages: d.pages, pending_requests: d.pending_requests, permissions: d.permissions, flags: d.flags, site: d.site || {} });
     }
   }, [meLoad.data]);
+  const live = useLive(me);
   const biz = useLoad(() => api.get("/admin/api/business"), []);
   const [business, setBusiness] = useState(undefined);
   useEffect(() => { if (biz.data !== undefined) setBusiness(biz.data); }, [biz.data]);
@@ -442,7 +444,7 @@ function Dashboard() {
   }
 
   const ctx = { meta: meta.data, business, setBusiness, quarter, quarters, period, periods, setPeriodId,
-    version, refresh, search, setSearch, me, site: me.site, isAdmin: me.role === "admin" };
+    version, refresh, live, search, setSearch, me, site: me.site, isAdmin: me.role === "admin" };
 
   if (!business) {
     return (
@@ -475,6 +477,7 @@ function Dashboard() {
   const body = (
     <>
       <StaleBanner />
+      <LivePopups live={live} />
       <main className="main">
         {carId ? <CarPage key={page} carId={carId} />
           : customerId ? <CustomerPage key={page} customerId={customerId} />
