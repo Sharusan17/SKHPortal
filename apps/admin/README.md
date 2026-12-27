@@ -47,6 +47,8 @@ Admins add people on the Users page (the people icon at the top): first and last
 they sign in with, a first password (8+ characters) and a role. Everyone can change their own
 password from the sidebar; an admin can set a new one for someone who forgot theirs.
 
+- **Marketer**: one page, Car photos: the unsold cars by name, and each one's photos to add, label,
+  put in order or delete. These save straight away. The server refuses everything else.
 - **Admin**: everything; their changes apply straight away.
 - **User**: everything on the Dealer side, saved straight away and including the paid lookups, plus
   Home, Expenses, Flags and Reports (never the bank, the VAT return, the investments, the business

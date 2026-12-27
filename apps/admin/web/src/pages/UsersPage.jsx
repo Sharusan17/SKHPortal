@@ -257,14 +257,15 @@ function UserForm({ user, roles, minPw, self = false, onCancel, onSaved }) {
 
   return (
     <Card title={user ? `Edit ${user.name}` : "Add a user"}>
-      <div className="stack">
+      <div className="stack" style={{ whiteSpace: "normal" }}>
         <div className="grid-2">
           <Field label="First name"><Input value={f.first_name} onChange={set("first_name")} autoComplete="off" /></Field>
           <Field label="Last name"><Input value={f.last_name} onChange={set("last_name")} autoComplete="off" /></Field>
           <Field label="Email they sign in with" hint={user ? "The email can't be changed; add a new user instead." : undefined}>
             <Input type="email" value={f.email} disabled={!!user} onChange={set("email")} autoComplete="off" />
           </Field>
-          <Field label="Role" hint={self ? "You can't take away your own admin access." : undefined}>
+          <Field label="Role" hint={self ? "You can't take away your own admin access."
+            : f.role === "marketer" ? "Sees only the names of unsold cars and their photos. Photo changes save straight away, without approval." : undefined}>
             <Select options={roles} value={f.role} disabled={self} onChange={set("role")} />
           </Field>
           <Field label={user ? "New password (leave blank to keep theirs)" : "First password"}

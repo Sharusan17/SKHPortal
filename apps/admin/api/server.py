@@ -298,6 +298,8 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
                 return {**base, "site": {"title": site.PORTAL}}
             return {**base, "site": {"title": conn.biz.title, "business": here}}
         base["site"] = site.info(conn.biz)
+        if person["role"] == "marketer":  # only who they are: no counts from the rest of the admin
+            return {**base, "user": person, "pages": users.MARKETER_PAGES}
         with lock:
             pending = users.pending_count(conn, person)
             perms = users.permissions(conn)
