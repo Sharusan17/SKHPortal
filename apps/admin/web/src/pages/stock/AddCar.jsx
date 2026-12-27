@@ -1,17 +1,22 @@
-import { useState } from "react";
-import { AlertTriangle, Plus, Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, ChevronDown, FileText, Pencil, Plus, Search, X } from "lucide-react";
 import { api } from "../../api.js";
 import {
-  Alert, Button, Card, Field, IconButton, Input, MoneyInput, Segmented, Toggle, useAction, useToast,
+  Alert, Button, Card, Field, IconButton, Input, MoneyInput, Toggle,
 } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { confirmPaid, detailRows, Flags, LookupCost, VehicleDetails } from "../../components/VehicleData.jsx";
-import { todayIso, ukDate } from "../../format.js";
+import { money, todayIso, ukDate } from "../../format.js";
+import { navigate } from "../../router.js";
+import "./add-car.css";
 
-const SCHEME_HINT = "Margin: no VAT shown on the purchase. Standard: VAT shown.";
+const FILE_TYPES = ["pdf", "png", "jpg", "jpeg", "heic"];
+const miles = (v) => (/^\d+$/.test(v) ? Number(v).toLocaleString("en-GB") : v);
+const plate = (v) => (v || "").replace(/[^a-z0-9]/gi, "").toUpperCase();
 
-const blankCar = (today, scheme) => ({
-  reg: "", makeModel: "", scheme, date: today, price: "", vat: "",
+// scheme is blank until the VAT question is answered: "Margin" for no VAT, "Standard" for VAT shown.
+const blankCar = (today) => ({
+  reg: "", makeModel: "", scheme: "", date: today, price: "", vat: "", fee: "", feeVat: "",
   invoiceNo: "", seller: "", colour: "", firstReg: "", mileage: "",
 });
 
@@ -77,179 +82,371 @@ function DraftParts({ found, draft, setDraft, ticks, setTicks }) {
   );
 }
 
-// Add-a-car form, opened from the page header. Line fields give the reference look.
+const Step = ({ n, children }) => (
+  <h3 className="ac-step"><span className="step-num">{n}</span>{children}</h3>
+);
+const Fact = ({ label, children }) => (children ? <div><dt>{label}</dt><dd>{children}</dd></div> : null);
+
+// Add a car in three steps: the reg, the car, then what was paid. Opened from the page header.
 export default function AddCar({ onClose }) {
   const { meta, refresh, isAdmin } = useApp();
   const today = meta.today || todayIso();
-  const schemes = meta.car_schemes;
-  const [car, setCar] = useState(() => {
-    const base = blankCar(today, schemes[0]);
-    const h = takeHandoff();
-    if (!h) return base;
-    return {
-      ...base,
-      makeModel: h.title || "",
-      reg: h.reg || "",
-      price: h.buy != null ? String(h.buy) : "",
-      mileage: h.mileage != null ? String(h.mileage) : "",
-      scheme: schemes.includes(h.scheme) ? h.scheme : base.scheme,
-    };
-  });
-  const [add, busy] = useAction();
-  const toast = useToast();
-  const [looking, setLooking] = useState(false);
-  const [found, setFound] = useState(null);
-  const [keep, setKeep] = useState(true); // save the found details with the car
-  const [draft, setDraft] = useState(true); // and fill in its website draft
-  const [ticks, setTicks] = useState([]); // website features for the draft
   // Vehicle Data Global (paid, one lookup) when its key is set, otherwise the free DVLA and DVSA.
   const paidLookUp = !!meta.lookups?.vdg;
   // Admins get it all in one go: details, MOT, features and value.
   const all = paidLookUp && isAdmin;
-  const price = meta.lookups?.vdg_prices?.[all ? "everything" : "check"];
-  const canLookUp = paidLookUp || (meta.lookups && (meta.lookups.dvla || meta.lookups.mot));
+  const cost = meta.lookups?.vdg_prices?.[all ? "everything" : "check"];
+  const canLookUp = !!(paidLookUp || meta.lookups?.dvla || meta.lookups?.mot);
 
-  // Fill the form from the reg; anything already typed is kept.
+  const [start] = useState(takeHandoff);
+  const [car, setCar] = useState(() => {
+    const base = blankCar(today);
+    if (!start) return base;
+    return {
+      ...base,
+      makeModel: start.title || "",
+      reg: start.reg || "",
+      price: start.buy != null ? String(start.buy) : "",
+      fee: Number(start.fees) > 0 ? String(start.fees) : "",
+      mileage: start.mileage != null ? String(start.mileage) : "",
+      scheme: meta.car_schemes.includes(start.scheme) ? start.scheme : "",
+    };
+  });
+  const [open, setOpen] = useState(!!start || !canLookUp); // steps 2 and 3 show once there's a car
+  const [editing, setEditing] = useState(!!start || !canLookUp);
+  const [more, setMore] = useState(false);
+  const [invoice, setInvoice] = useState(null); // the purchase invoice, sent once the car is saved
+  const [done, setDone] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [fileError, setFileError] = useState("");
+  const [looking, setLooking] = useState(false);
+  const [lookError, setLookError] = useState("");
+  const [found, setFound] = useState(null);
+  const [filled, setFilled] = useState({}); // what the lookup typed in, so a new lookup can replace it
+  const [keep, setKeep] = useState(true); // save the found details with the car
+  const [draft, setDraft] = useState(true); // and fill in its website draft
+  const [ticks, setTicks] = useState([]); // website features for the draft
+  const picker = useRef(null);
+
+  const set = (k) => (e) => setCar((c) => ({ ...c, [k]: e.target.value }));
+  const setVal = (k) => (v) => setCar((c) => ({ ...c, [k]: v }));
+  const amount = (k) => Number(car[k]) || 0;
+  const focus = (id) => setTimeout(() => document.getElementById(id)?.focus(), 0);
+  useEffect(() => { focus("ac-reg"); }, []);
+  useEffect(() => { setSaveError(""); }, [car]); // changing something is trying again
+  // The form is long and closes to a short message, so bring that into view.
+  const doneBox = useRef(null);
+  useEffect(() => {
+    if (!done) return;
+    doneBox.current?.focus({ preventScroll: true });
+    doneBox.current?.scrollIntoView({ block: "center" });
+  }, [done]);
+
+  // Only details looked up for the reg that's in the box now count.
+  const match = found && !found.plate_retained && plate(found.reg) === plate(car.reg) ? found : null;
+  const stale = found && !found.plate_retained && !match;
+
+  const byHand = () => { setLookError(""); setOpen(true); setEditing(true); focus(car.reg.trim() ? "ac-make" : "ac-reg"); };
+
+  // Fill the form from the reg; anything typed by hand is kept.
   const lookUp = async () => {
     const reg = car.reg.trim().toUpperCase();
+    if (!reg) { setLookError("Type the reg first."); focus("ac-reg"); return; }
     const what = all ? `Get everything for ${reg}: details, MOT history, features and value?` : `Look up ${reg}?`;
-    if (paidLookUp && !confirmPaid(what, price)) return;
+    if (paidLookUp && !confirmPaid(what, cost)) return;
     setLooking(true);
+    setLookError("");
     try {
+      // A mileage the last lookup filled in isn't today's, and could be another car's.
+      const mileage = car.mileage === filled.mileage ? "" : car.mileage;
       const r = await api.get(`/admin/api/vehicle-${all ? "everything" : "lookup"}`,
-        all ? { reg: car.reg, mileage: car.mileage } : { reg: car.reg });
+        all ? { reg: car.reg, mileage } : { reg: car.reg });
       setFound(r);
       setTicks((r.spec?.standard || []).map((x) => x.key));
-      if (r.plate_retained) return; // another car's details: show the warning, fill nothing in
-      setCar((c) => ({
-        ...c, reg: r.reg || c.reg, makeModel: c.makeModel || r.make_model || "",
-        colour: c.colour || r.colour || "", firstReg: c.firstReg || (r.first_reg || "").slice(0, 10),
-        mileage: c.mileage || (r.last_mot_miles != null ? String(r.last_mot_miles) : ""),
-      }));
-      toast("success", `Found ${r.make_model || r.reg}.`);
+      setOpen(true);
+      if (r.plate_retained) { setEditing(true); return; } // another car's details: fill nothing in
+      const got = {
+        makeModel: r.make_model || "", colour: r.colour || "", firstReg: (r.first_reg || "").slice(0, 10),
+        mileage: r.last_mot_miles != null ? String(r.last_mot_miles) : "",
+      };
+      setCar((c) => {
+        const next = { ...c, reg: r.reg || c.reg };
+        Object.keys(got).forEach((k) => { if (!c[k] || c[k] === filled[k]) next[k] = got[k]; });
+        return next;
+      });
+      setFilled(got);
+      setEditing(!got.makeModel);
     } catch (e) {
-      toast("error", e.message);
+      setLookError(`${e.message} You can still type it in yourself.`);
     } finally {
       setLooking(false);
     }
   };
 
-  const set = (k) => (e) => setCar((c) => ({ ...c, [k]: e.target.value }));
-  const setVal = (k) => (v) => setCar((c) => ({ ...c, [k]: v }));
+  const pickInvoice = (file) => {
+    if (!file) return;
+    if (!FILE_TYPES.includes(file.name.split(".").pop().toLowerCase())) {
+      setFileError("The invoice must be a PDF or a photo (JPG, PNG or HEIC).");
+      return;
+    }
+    setFileError("");
+    setInvoice(file);
+  };
+
+  const vatShown = car.scheme === "Standard";
+  // The first thing still needed, and the box it goes in.
+  const missing = [
+    [!car.reg.trim(), "Add the reg", "ac-reg"],
+    [!car.makeModel.trim(), "Add the make and model", "ac-make"],
+    [!(amount("price") > 0), "Add the price you paid", "ac-price"],
+    [!car.date, "Add the date you bought it", "ac-date"],
+    [amount("feeVat") > amount("fee"), "The fee's VAT can't be more than the fee", "ac-feevat"],
+    [!car.scheme, "Say if the invoice shows VAT", "ac-novat"],
+    [vatShown && !(amount("vat") > 0), "Add the VAT on the invoice", "ac-vat"],
+    [vatShown && amount("vat") >= amount("price"), "The VAT must be less than the price", "ac-vat"],
+  ].find(([is]) => is);
+
+  // The extras go on once the car exists. The car is already saved, so a problem here is only reported.
+  const saveExtras = async (id) => {
+    const problems = [];
+    const tryTo = (what, fn) => fn().catch((e) => problems.push(e.pending ? `${what}: ${e.message}` : `${what} not saved: ${e.message}`));
+    if (invoice) {
+      const fd = new FormData();
+      fd.append("files", invoice);
+      fd.append("kind", "Purchase invoice");
+      await tryTo("Purchase invoice", () => api.post(`/admin/api/cars/${id}/documents`, fd));
+    }
+    if (match) {
+      // Keep the tax and MOT dates and mileage history from the lookup on the new car.
+      await api.post(`/admin/api/cars/${id}/check`).catch(() => {});
+      if (keep && isAdmin && detailRows(match.details).length) {
+        await tryTo("Car details", () => api.put(`/admin/api/cars/${id}/vehicle-details`, match.details));
+      }
+      if (all && draft && (Object.keys(match.listing || {}).length || ticks.length)) {
+        await tryTo("Website draft", () => api.patch(`/admin/api/dealer/listings/${id}`, { ...match.listing, features: ticks }));
+      }
+    }
+    return problems;
+  };
 
   const submit = async () => {
-    const res = await add(() => api.post("/admin/api/cars", {
-      reg: car.reg.trim(), make_model: car.makeModel.trim(), scheme: car.scheme,
-      purchase_date: car.date, purchase_price: Number(car.price),
-      purchase_vat: car.scheme === "Standard" ? Number(car.vat) : null,
-      purchase_invoice_no: car.invoiceNo.trim(), seller_name: car.seller.trim(),
-      colour: car.colour.trim(), first_reg: car.firstReg || null, mileage: car.mileage.trim(),
-    }));
-    if (res) {
-      // Keep the tax and MOT dates and mileage history from the lookup on the new car.
-      if (found && !found.plate_retained && res.id && found.reg === car.reg.replace(/[^a-z0-9]/gi, "").toUpperCase()) {
-        await api.post(`/admin/api/cars/${res.id}/check`).catch(() => {});
-        if (keep && isAdmin && detailRows(found.details).length) {
-          await api.put(`/admin/api/cars/${res.id}/vehicle-details`, found.details)
-            .catch((e) => toast("error", `The car was added, but its details weren't saved: ${e.message}`));
-        }
-        if (all && draft && (Object.keys(found.listing || {}).length || ticks.length)) {
-          await api.patch(`/admin/api/dealer/listings/${res.id}`, { ...found.listing, features: ticks })
-            .catch((e) => toast("error", `The car was added, but its website draft wasn't filled in: ${e.message}`));
-        }
-      }
-      setFound(null);
-      setCar(blankCar(today, schemes[0]));
+    if (missing) {
+      if (missing[2] === "ac-make") setEditing(true);
+      focus(missing[2]);
+      return;
+    }
+    const about = {
+      reg: car.reg.trim().toUpperCase(),
+      text: `${car.makeModel.trim()}, bought for ${money(amount("price"))}${amount("fee") ? ` plus ${money(amount("fee"))} auction fee` : ""}`,
+    };
+    setBusy(true);
+    setSaveError("");
+    try {
+      const res = await api.post("/admin/api/cars", {
+        reg: car.reg.trim(), make_model: car.makeModel.trim(), scheme: car.scheme,
+        purchase_date: car.date, purchase_price: amount("price"),
+        purchase_vat: vatShown ? amount("vat") : null,
+        buyer_fee: amount("fee") || null, buyer_fee_vat: amount("fee") ? amount("feeVat") : null,
+        purchase_invoice_no: car.invoiceNo.trim(), seller_name: car.seller.trim(),
+        colour: car.colour.trim(), first_reg: car.firstReg || null, mileage: car.mileage.trim(),
+      });
+      setDone({ ...about, id: res.id, problems: await saveExtras(res.id) });
       refresh();
-      onClose();
+    } catch (e) {
+      if (e.pending) { // held for an admin: there's no car yet to put the invoice on
+        setDone({ ...about, pending: true,
+          problems: invoice ? ["The invoice wasn't sent. Add it on the car's Documents tab once the car is approved."] : [] });
+      } else setSaveError(e.message);
+    } finally {
+      setBusy(false);
     }
   };
 
+  const another = () => {
+    setCar(blankCar(today));
+    setFound(null); setFilled({}); setTicks([]); setKeep(true); setDraft(true);
+    setInvoice(null); setFileError(""); setMore(false); setDone(null); setLookError("");
+    setOpen(!canLookUp); setEditing(!canLookUp);
+    focus("ac-reg");
+  };
+
+  const close = <IconButton icon={X} label="Close add a car" onClick={onClose} />;
+
+  if (done) {
+    return (
+      <Card title="Add a car" icon={Plus} actions={close}>
+        <div className="ac-done" role="status" tabIndex={-1} ref={doneBox}>
+          <CheckCircle2 size={28} />
+          <b>{done.pending ? `${done.reg} sent to an admin for approval` : `${done.reg} is in stock`}</b>
+          <span className="muted">{done.text}</span>
+          {done.problems.length > 0 && (
+            <Alert tone="warning">{done.problems.map((p) => <div key={p}>{p}</div>)}</Alert>
+          )}
+          <div className="row">
+            {done.id && <Button variant="primary" onClick={() => navigate(`/admin/car/${done.id}`)}>Open the car</Button>}
+            <Button variant={done.id ? "secondary" : "primary"} icon={Plus} onClick={another}>Add another</Button>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
   return (
-    <Card title="Add a car" icon={Plus} actions={<IconButton icon={X} label="Close add a car" onClick={onClose} />}>
-      <div className="stack">
-        <div className="grid-2">
-          <Field variant="line" label="Reg" trailing={canLookUp ? (
-            <Button size="sm" icon={Search} busy={looking} disabled={!car.reg.trim()} onClick={lookUp}
-              title={paidLookUp ? `Vehicle Data Global, ${price || "paid"}` : "Free DVLA and MOT lookup"}>
-              {all ? "Get everything" : "Look up"}
+    <div className="ac">
+      <Card title="Add a car" icon={Plus} actions={close}>
+        <Step n={1}>What's the reg?</Step>
+        <div className="ac-reg">
+          <label className="ac-plate">
+            <span aria-hidden="true">UK</span>
+            <input id="ac-reg" aria-label="Reg" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={10}
+              value={car.reg} aria-describedby="ac-look" onChange={(e) => { setLookError(""); set("reg")(e); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && canLookUp && !looking) lookUp(); }} />
+          </label>
+          {canLookUp && (
+            <Button variant={match ? "secondary" : "primary"} icon={Search} busy={looking} onClick={lookUp}>
+              {match ? "Get the details again" : "Get the car's details"}
             </Button>
-          ) : null} hint={all ? `Details, MOT, features and value, ${price}` : undefined}>
-            <Input value={car.reg} onChange={set("reg")} />
-          </Field>
-          <Field variant="line" label="Make / model">
-            <Input value={car.makeModel} onChange={set("makeModel")} />
-          </Field>
-          <div className="field" style={{ gridColumn: "1 / -1" }}>
-            <span className="field-label">Scheme</span>
-            <Segmented ariaLabel="Scheme" options={schemes} value={car.scheme} onChange={setVal("scheme")} />
-            <span className="field-hint">{SCHEME_HINT}</span>
-          </div>
-          <Field variant="line" label="Purchase date">
-            <Input type="date" value={car.date} onChange={set("date")} />
-          </Field>
-          <Field variant="line" label="Purchase price">
-            <MoneyInput value={car.price} onChange={setVal("price")} />
-          </Field>
-          <Field variant="line" label="Purchase VAT"
-            hint={car.scheme === "Standard" ? "Standard cars only." : "Margin cars have no purchase VAT."}>
-            <MoneyInput value={car.vat} disabled={car.scheme !== "Standard"} onChange={setVal("vat")} />
-          </Field>
-          <Field variant="line" label="Purchase invoice no">
-            <Input value={car.invoiceNo} onChange={set("invoiceNo")} />
-          </Field>
-          <Field variant="line" label="Bought from">
-            <Input value={car.seller} onChange={set("seller")} />
-          </Field>
-          <Field variant="line" label="Colour">
-            <Input value={car.colour} onChange={set("colour")} />
-          </Field>
-          <Field variant="line" label="First registered">
-            <Input type="date" value={car.firstReg} onChange={set("firstReg")} />
-          </Field>
-          <Field variant="line" label="Mileage">
-            <Input inputMode="numeric" value={car.mileage} onChange={set("mileage")} />
-          </Field>
+          )}
         </div>
-        {found && (
-          <div className="stack-sm">
-            {found.warning && <Alert tone="warning">{found.warning}{found.plate_retained && " Nothing has been filled in."}</Alert>}
-            <p className="small muted">
-              {found.plate_retained && `${found.make_model}: `}
-              {[found.fuel, found.engine_cc ? `${found.engine_cc}cc` : null,
-                found.tax_due ? `Tax ${found.tax_status || ""} until ${ukDate(found.tax_due)}` : found.tax_status,
-                found.mot_expiry ? `MOT until ${ukDate(found.mot_expiry)}` : null].filter(Boolean).join(" · ")}
-            </p>
-            {found.mileage_warnings?.length > 0 && (
-              <Alert tone="warning" title="Check the mileage before you buy">
-                {found.mileage_warnings.join(" ")}
-              </Alert>
-            )}
-            {found.advisories?.length > 0 && (
-              <Alert tone="info" title="Advisories at the last MOT">{found.advisories.join(" · ")}</Alert>
-            )}
-            <Flags flags={found.plate_retained ? [] : found.record_flags} />
-            {!found.plate_retained && detailRows(found.details).length > 0 && (
-              <>
-                <VehicleDetails details={found.details} />
-                {isAdmin && <Toggle checked={keep} onChange={setKeep} label="Save these details with the car" />}
-              </>
-            )}
-            {found.valuation && <FoundValue v={found.valuation} atMot={found.valued_at_mot} />}
-            {all && !found.plate_retained && (
-              <DraftParts found={found} draft={draft} setDraft={setDraft} ticks={ticks} setTicks={setTicks} />
-            )}
-            {found.errors?.length > 0 && <p className="small muted">{found.errors.join(" ")}</p>}
-            <LookupCost billing={found.billing} />
-          </div>
+        <div id="ac-look" aria-live="polite">
+          {lookError && <p className="field-error">{lookError}</p>}
+          {stale && <p className="field-error">The reg has changed. Get this car's details, or check the ones below by hand.</p>}
+        </div>
+        {canLookUp && (
+          <p className="small muted ac-under">
+            {all ? "Details, MOT history, features and value" : "Make, colour, tax and MOT"}
+            {paidLookUp ? `, ${cost || "paid"}. You're asked before it's charged.` : ", free."}
+            {!open && <> <button type="button" className="link-btn" onClick={byHand}>Type it in myself</button></>}
+          </p>
         )}
-        <p className="small muted">The margin scheme needs these for every car; the stock number is given automatically.</p>
-        <div className="row">
-          <Button variant="primary" icon={Plus} busy={busy} disabled={!car.date} onClick={submit}>
-            Add to stock
-          </Button>
-        </div>
-      </div>
-    </Card>
+      </Card>
+
+      {open && (
+        <>
+          <Card>
+            <Step n={2}>The car</Step>
+            <div className="stack-sm">
+              {found?.plate_retained && <Alert tone="warning">{found.warning} Nothing has been filled in.</Alert>}
+              {match && (
+                <>
+                  {match.warning && <Alert tone="warning">{match.warning}</Alert>}
+                  {match.mileage_warnings?.length > 0 && (
+                    <Alert tone="warning" title="Check the mileage">{match.mileage_warnings.join(" ")}</Alert>
+                  )}
+                  <Flags flags={match.record_flags} />
+                  {match.advisories?.length > 0 && (
+                    <Alert tone="info" title="Advisories at the last MOT">{match.advisories.join(" · ")}</Alert>
+                  )}
+                </>
+              )}
+              {!editing && (
+                <>
+                  <div className="ac-name">
+                    <b>{car.makeModel}</b>
+                    <Button size="sm" icon={Pencil} onClick={() => { setEditing(true); focus("ac-make"); }}>Change</Button>
+                  </div>
+                  <dl className="ac-facts">
+                    <Fact label="Colour">{car.colour}</Fact>
+                    <Fact label={match && car.mileage === filled.mileage ? "Mileage, from the last MOT" : "Mileage"}>{miles(car.mileage)}</Fact>
+                    <Fact label="First registered">{car.firstReg && ukDate(car.firstReg)}</Fact>
+                    <Fact label="Fuel">{match && [match.fuel, match.engine_cc ? `${match.engine_cc}cc` : null].filter(Boolean).join(", ")}</Fact>
+                    <Fact label="MOT until">{match?.mot_expiry && ukDate(match.mot_expiry)}</Fact>
+                    <Fact label="Tax">{match && (match.tax_due ? `${match.tax_status || ""} until ${ukDate(match.tax_due)}`.trim() : match.tax_status)}</Fact>
+                  </dl>
+                </>
+              )}
+              {editing && (
+                <div className="grid-2">
+                  <Field label="Make and model"><Input id="ac-make" value={car.makeModel} onChange={set("makeModel")} /></Field>
+                  <Field label="Colour"><Input value={car.colour} onChange={set("colour")} /></Field>
+                  <Field label="Mileage"><Input inputMode="numeric" value={car.mileage} onChange={set("mileage")} /></Field>
+                  <Field label="First registered"><Input type="date" value={car.firstReg} onChange={set("firstReg")} /></Field>
+                </div>
+              )}
+              {match?.valuation && <FoundValue v={match.valuation} atMot={match.valued_at_mot} />}
+              {match?.errors?.length > 0 && <p className="small muted">{match.errors.join(" ")}</p>}
+              {found && <LookupCost billing={found.billing} />}
+            </div>
+          </Card>
+
+          <Card>
+            <Step n={3}>What did you pay?</Step>
+            <div className="stack">
+              <div className="grid-2">
+                <Field label="Price you paid"><MoneyInput id="ac-price" value={car.price} onChange={setVal("price")} /></Field>
+                <Field label="Date you bought it"><Input id="ac-date" type="date" value={car.date} onChange={set("date")} /></Field>
+                <Field label="Bought from"><Input value={car.seller} placeholder="Person, dealer or auction" onChange={set("seller")} /></Field>
+                <Field label="Auction fee, if any" hint="On top of the price"><MoneyInput value={car.fee} onChange={setVal("fee")} /></Field>
+                {amount("fee") > 0 && (
+                  <Field label="VAT shown on the auction fee" hint="Leave blank if the bill shows no VAT on the fee">
+                    <MoneyInput id="ac-feevat" value={car.feeVat} onChange={setVal("feeVat")} />
+                  </Field>
+                )}
+              </div>
+              <div role="group" aria-labelledby="ac-vatq" className="stack-sm">
+                <b id="ac-vatq" className="ac-q">Does the invoice show VAT on the car's price?</b>
+                <div className="ac-choice">
+                  <button id="ac-novat" type="button" aria-pressed={car.scheme === "Margin"} onClick={() => setVal("scheme")("Margin")}>
+                    No, or it was a private seller
+                  </button>
+                  <button type="button" aria-pressed={vatShown} onClick={() => { setVal("scheme")("Standard"); focus("ac-vat"); }}>
+                    Yes, it shows VAT
+                  </button>
+                </div>
+                <p className="small muted" aria-live="polite">
+                  {!car.scheme ? "Check the purchase invoice if you're not sure."
+                    : vatShown ? "Saved as a Standard car: you claim this VAT back, and charge VAT on the full sale price."
+                      : "Saved as a Margin car: you only pay VAT on your profit."}
+                </p>
+                {vatShown && (
+                  <div className="ac-vat">
+                    <Field label="VAT on the invoice"><MoneyInput id="ac-vat" value={car.vat} onChange={setVal("vat")} /></Field>
+                  </div>
+                )}
+              </div>
+              <div className="ac-file" onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); pickInvoice(e.dataTransfer.files[0]); }}>
+                <FileText size={20} />
+                <span>{invoice ? invoice.name : "Purchase invoice, photo or PDF"}</span>
+                <input ref={picker} type="file" hidden accept={FILE_TYPES.map((x) => `.${x}`).join(",")}
+                  onChange={(e) => { pickInvoice(e.target.files[0]); e.target.value = ""; }} />
+                {invoice ? <Button size="sm" onClick={() => setInvoice(null)}>Remove</Button>
+                  : <Button size="sm" onClick={() => picker.current.click()}>Add it</Button>}
+              </div>
+              {fileError && <p className="field-error" role="alert">{fileError}</p>}
+            </div>
+          </Card>
+
+          <Card>
+            <button type="button" className={`ac-more ${more ? "is-open" : ""}`} aria-expanded={more} onClick={() => setMore(!more)}>
+              More details <ChevronDown size={18} />
+            </button>
+            {more && (
+              <div className="stack" style={{ marginTop: 14 }}>
+                <div className="grid-2">
+                  <Field label="Purchase invoice number"><Input value={car.invoiceNo} onChange={set("invoiceNo")} /></Field>
+                </div>
+                {match && all && <DraftParts found={match} draft={draft} setDraft={setDraft} ticks={ticks} setTicks={setTicks} />}
+                {match && detailRows(match.details).length > 0 && (
+                  <div className="stack-sm">
+                    <VehicleDetails details={match.details} />
+                    {isAdmin && <Toggle checked={keep} onChange={setKeep} label="Save these details with the car" />}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+
+          <div className="ac-bar">
+            <span className={saveError ? "is-bad" : missing ? "is-todo" : "is-ready"} aria-live="polite">
+              {saveError || missing ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+              {saveError ? `Not added: ${saveError}` : missing ? missing[1] : `Ready: ${car.reg.trim().toUpperCase()}, ${money(amount("price"))}`}
+            </span>
+            <Button variant="primary" icon={Plus} busy={busy} onClick={submit}>Add to stock</Button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
