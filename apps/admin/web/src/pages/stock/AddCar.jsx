@@ -4,6 +4,7 @@ import { api } from "../../api.js";
 import {
   Alert, Button, Card, Field, IconButton, Input, MoneyInput, Toggle,
 } from "../../components/ui.jsx";
+import CarHistory from "../../components/CarHistory.jsx";
 import { useApp } from "../../context.js";
 import { detailRows, Flags, LookupCost, PaidButton, pence, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
 import { money, todayIso, ukDate } from "../../format.js";
@@ -49,7 +50,7 @@ const savedChoice = () => {
 };
 const digits = (v) => String(v ?? "").replace(/\D/g, "");
 
-function LookupChoices({ want, have, price, onToggle }) {
+function LookupChoices({ want, have, price, checking, onToggle }) {
   return (
     <div className="ac-looks" role="group" aria-label="What to look up">
       {LOOKUPS.map(({ key, name, hint, icon: Icon }) => {
@@ -60,7 +61,7 @@ function LookupChoices({ want, have, price, onToggle }) {
             <span className="ac-look-tick" aria-hidden="true">{on && <Check size={14} />}</span>
             <span className="ac-look-name"><Icon size={16} aria-hidden="true" />{name}</span>
             <small>{hint}</small>
-            <b>{got ? "Found" : price(key) ? pence(price(key)) : "Saved, free"}</b>
+            <b>{got ? "Found" : checking ? "Checking…" : price(key) ? pence(price(key)) : "Saved, free"}</b>
           </button>
         );
       })}
@@ -190,7 +191,7 @@ export default function AddCar({ onClose }) {
     match.valuation && (!typedMiles || typedMiles === match.valued_for) && "valuation",
   ].filter(Boolean);
   const toBuy = ALL.filter((k) => want.includes(k) && !have.includes(k));
-  const saved = useSaved(car.reg, typedMiles); // what's in the database for this reg already is free
+  const saved = useSaved(car.reg, typedMiles, found); // what's in the database for this reg already is free
   const price = (k) => saved[k]?.pence ?? prices[LOOKUPS.find((x) => x.key === k).cost] ?? 0;
   const total = toBuy.reduce((sum, k) => sum + price(k), 0);
   const toggleWant = (k) => {
@@ -207,7 +208,8 @@ export default function AddCar({ onClose }) {
     const reg = car.reg.trim().toUpperCase();
     if (!reg) { setLookError("Type the reg first."); focus("ac-reg"); return; }
     // Without the details there's no MOT mileage to value it at.
-    const miles = typedMiles || (match?.last_mot_miles != null ? String(match.last_mot_miles) : "");
+    const atMot = match?.last_mot_miles ?? (toBuy.includes("details") ? null : saved.mot_miles);
+    const miles = typedMiles || (atMot != null ? String(atMot) : "");
     if (all && toBuy.includes("valuation") && !toBuy.includes("details") && !miles) {
       setLookError("Type today's mileage first: the value depends on it.");
       focus("ac-miles");
@@ -218,6 +220,7 @@ export default function AddCar({ onClose }) {
     try {
       const r = await api.get(`/admin/api/vehicle-${all ? "everything" : "lookup"}`,
         all ? { reg: car.reg, mileage: miles, parts: toBuy.join(",") } : { reg: car.reg });
+      if (r.valuation) r.valued_at_mot = !typedMiles;
       r.valued_for = typedMiles; // the mileage asked for: the reply's own can be rounded
       setOpen(true);
       if (r.spec || !match) setTicks((r.spec?.standard || []).map((x) => x.key));
@@ -369,6 +372,13 @@ export default function AddCar({ onClose }) {
             <Button variant={done.id ? "secondary" : "primary"} icon={Plus} onClick={another}>Add another</Button>
           </div>
         </div>
+        {done.id && (
+          <div className="ac-history">
+            <h2>Now add its MOTs, services and road tax</h2>
+            <p className="muted">You can also do this later on the car's page, which reminds you what's missing.</p>
+            <CarHistory carId={done.id} />
+          </div>
+        )}
       </Card>
     );
   }
@@ -392,14 +402,14 @@ export default function AddCar({ onClose }) {
         </div>
         {all && (
           <>
-            <LookupChoices want={want} have={have} price={price} onToggle={toggleWant} />
+            <LookupChoices want={want} have={have} price={price} checking={saved.checking} onToggle={toggleWant} />
             <div className="ac-go">
               {want.includes("valuation") && (
                 <Field label="Today's mileage" hint="For the value. Leave blank to use the last MOT's">
                   <Input id="ac-miles" inputMode="numeric" value={car.mileage} onChange={(e) => { setLookError(""); set("mileage")(e); }} />
                 </Field>
               )}
-              <PaidButton id="ac-go" size="md" variant="primary" icon={Search} cost={total} free={toBuy.length > 0 && total === 0} busy={looking} disabled={!toBuy.length} onClick={lookUp}>
+              <PaidButton id="ac-go" size="md" variant="primary" icon={Search} cost={total} free={toBuy.length > 0 && total === 0} checking={toBuy.length > 0 && saved.checking} busy={looking} disabled={!toBuy.length} onClick={lookUp}>
                 {toBuy.length ? (match ? "Look up the rest" : "Look up") : have.length ? "All found" : "Pick what to look up"}
               </PaidButton>
             </div>

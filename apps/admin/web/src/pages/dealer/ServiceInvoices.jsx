@@ -45,6 +45,12 @@ export function invoiceFromBooking(b) {
   };
 }
 
+// From a car's page: the car and the kind of work are filled in, dated today.
+export const invoiceForCar = (car, kind) => ({
+  ...blankInvoice(), kind, car_id: car.id, reg: car.reg || "", make_model: car.make_model || "",
+  mileage: car.mileage ? String(car.mileage) : "", items: kind === "mot" ? [{ ...MOT_LINE }] : [blankLine({ desc: "Full service" })],
+});
+
 export const blankInvoice = () => ({
   kind: "service", invoice_date: todayIso(), customer_name: "", customer_phone: "", customer_email: "",
   customer_address: "", reg: "", make_model: "", mileage: "", notes: "", booking_id: null, items: [blankLine()],
@@ -98,7 +104,9 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
 
   const save = async (e) => {
     e.preventDefault();
-    const body = { ...f, business_id: from?.id ?? null, style: template,
+    // Kept with our own car. Its link stays on an old invoice after the car is sold, unless the reg changes.
+    const car_id = picked?.id ?? (plate(f.reg) === plate(start.reg) ? start.car_id ?? null : null);
+    const body = { ...f, car_id, business_id: from?.id ?? null, style: template,
       items: f.items.map((l) => ({ ...l, qty: n(l.qty), price: n(l.price).toFixed(2) })) };
     const res = await run(() => (editing
       ? api.patch(`/admin/api/dealer/service-invoices/${editing}`, body)

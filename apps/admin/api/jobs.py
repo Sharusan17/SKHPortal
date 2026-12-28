@@ -1247,13 +1247,16 @@ def _checked(fn):
     return run
 
 
-def register(app, db, me) -> None:
-    """Add the routes. `db` is the request connection dependency; `me(request)` is who is signed in."""
+def register(app, db, me, no_history=lambda conn: []) -> None:
+    """Add the routes. `db` is the request connection dependency; `me(request)` is who is signed in;
+    `no_history(conn)` is the cars with MOTs, services or tax missing."""
 
     @app.get("/api/dealer/jobs")
     @_checked
     def get_jobs(show: str = "open", conn=Depends(db)):
-        return job_board(conn, show)
+        board, cars = job_board(conn, show), no_history(conn)
+        board["todo"]["history"] = {"count": len(cars), "cars": cars}
+        return board
 
     @app.get("/api/dealer/jobs/count")
     def get_count(conn=Depends(db)):

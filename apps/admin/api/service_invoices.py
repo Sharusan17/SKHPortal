@@ -68,6 +68,8 @@ def ensure(conn) -> None:
     conn.execute("ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS business_id INTEGER")
     # The template picked for this invoice; blank = the business's default template.
     conn.execute("ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS style TEXT")
+    # The stock car it was made for, so it shows with the car (car_history).
+    conn.execute("ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS car_id INTEGER REFERENCES cars(id) ON DELETE SET NULL")
     _unlink_bank_lines(conn)
 
 
@@ -195,6 +197,14 @@ def _businesses(conn) -> dict:
     return out
 
 
+def _stock_car(conn, car_id) -> int | None:
+    """The car's id if it's still in the stock book."""
+    if type(car_id) is not int:
+        return None
+    r = conn.execute("SELECT id FROM cars WHERE id = ?", (car_id,)).fetchone()
+    return r["id"] if r else None
+
+
 def _vat_check(items_json: str, business: dict) -> None:
     if not business["vat_registered"] and any(it.get("vat") for it in json.loads(items_json)):
         raise ValueError(f"{business['name']} has no VAT number, so it can't charge VAT. Set every line to No VAT.")
@@ -223,7 +233,7 @@ def _out(conn, r, businesses: dict | None = None) -> dict:
         "reg": r["reg"] or "", "make_model": r["make_model"] or "", "mileage": r["mileage"] or "",
         "vin": r["vin"] or "", "engine_no": r["engine_no"] or "", "job_no": r["job_no"] or "",
         "customer_ref": r["customer_ref"] or "", **split_values(items),
-        "items": items, "notes": r["notes"] or "", "booking_id": r["booking_id"], "void": bool(r["void"]),
+        "items": items, "notes": r["notes"] or "", "booking_id": r["booking_id"], "car_id": r["car_id"], "void": bool(r["void"]),
         "total": _fmt(sums["total"]), "vat": _fmt(sums["vat"]), "net": _fmt(sums["net"]),
         "paid": _fmt(paid), "owed": _fmt(max(owed, ZERO)), "status": status, "payments": pays,
         "business_id": biz["id"], "business_name": biz["name"], "main_business": biz["is_main"],
@@ -256,6 +266,7 @@ def create(conn, data: dict) -> dict:
         raise ValueError(str(e)) from None
     _vat_check(row["items"], business)
     row["business_id"] = business["id"]
+    row["car_id"] = _stock_car(conn, data.get("car_id"))
     row["invoice_no"] = _next_no(conn, business["prefix"])
     row["created_at"] = _stamp()
     cols = list(row)
@@ -270,6 +281,7 @@ def update(conn, invoice_id: int, data: dict) -> dict:
         raise ValueError(f"Invoice {inv['invoice_no']} is void.")
     row = _clean({**inv, **data})
     _vat_check(row["items"], _businesses(conn)[inv["business_id"]])
+    row["car_id"] = _stock_car(conn, {**inv, **data}["car_id"])
     row["updated_at"] = _stamp()
     conn.execute(f"UPDATE service_invoices SET {', '.join(f'{c} = ?' for c in row)} WHERE id = ?",
                  (*row.values(), invoice_id))

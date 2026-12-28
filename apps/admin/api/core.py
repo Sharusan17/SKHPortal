@@ -166,6 +166,9 @@ CREATE TABLE IF NOT EXISTS car_listings (
 );
 """
 
+# Documents about a car's past (car_history), which never stand in for its purchase invoice.
+HISTORY_KINDS = ("MOT certificate", "Service record")
+
 # Stock-book records the margin scheme needs for every car (VAT Notice 718).
 CAR_MARGIN_FIELDS = {"purchase_invoice_no": "purchase invoice no", "seller_name": "seller",
                      "colour": "colour", "first_reg": "first registered", "mileage": "mileage",
@@ -2593,7 +2596,7 @@ def car_overview(conn, today: date | None = None) -> list[dict]:
         if not inv["void"] and inv["id"] not in returned:
             invoices.setdefault(inv["vehicle_id"], inv)
     docs = {r["car_id"]: r["n"] for r in conn.execute(
-        "SELECT car_id, COUNT(*) AS n FROM car_documents GROUP BY car_id")}
+        "SELECT car_id, COUNT(*) AS n FROM car_documents WHERE kind NOT IN (?, ?) GROUP BY car_id", HISTORY_KINDS)}
     main_photo = {r["car_id"]: r["id"] for r in conn.execute("SELECT car_id, id FROM car_photos WHERE is_main = 1")}
     on_website = {r["car_id"] for r in conn.execute("SELECT car_id FROM car_listings WHERE published = 1")}
     out = []
@@ -2737,7 +2740,7 @@ def home_summary(conn, today: date | None = None, period: "Period | None" = None
         if c["stage"] == "in_prep" and (c["days_in_stage"] or 0) > PREP_DAYS_WARN:
             actions.append({"kind": "prep", "car_id": c["id"],
                             "text": f"{c['reg']}: in prep for {c['days_in_stage']} days"})
-        if c.get("scheme") == MARGIN and not list_car_documents(conn, c["id"]):
+        if c.get("scheme") == MARGIN and not c["documents"]:
             actions.append({"kind": "document", "car_id": c["id"],
                             "text": f"{c['reg']}: no purchase invoice kept"})
     for c in cars:
@@ -2816,7 +2819,8 @@ def apply_vehicle_check(conn, car_id: int, result: dict) -> dict:
     parts = result.get("parts") or {}
     checked = lambda part: parts.get(part, "ok") == "ok"  # noqa: E731
     sets = {"checked_at": iso(result.get("looked_up_on")) or date.today().isoformat()}  # it may be a saved lookup
-    if checked("tax"):
+    # A check that doesn't cover road tax leaves the date someone typed.
+    if checked("tax") and (result.get("tax_due") or result.get("tax_status")):
         sets["tax_due"] = iso(result.get("tax_due"))
     if checked("mot"):
         sets["mileage_history"] = json.dumps(result.get("mileage_history") or [])
