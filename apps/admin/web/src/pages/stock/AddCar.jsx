@@ -5,7 +5,7 @@ import {
   Alert, Button, Card, Field, IconButton, Input, MoneyInput, Toggle,
 } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
-import { detailRows, Flags, LookupCost, PaidButton, pence, VehicleDetails } from "../../components/VehicleData.jsx";
+import { detailRows, Flags, LookupCost, PaidButton, pence, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
 import { money, todayIso, ukDate } from "../../format.js";
 import { navigate } from "../../router.js";
 import "./add-car.css";
@@ -49,10 +49,10 @@ const savedChoice = () => {
 };
 const digits = (v) => String(v ?? "").replace(/\D/g, "");
 
-function LookupChoices({ want, have, prices, onToggle }) {
+function LookupChoices({ want, have, price, onToggle }) {
   return (
     <div className="ac-looks" role="group" aria-label="What to look up">
-      {LOOKUPS.map(({ key, cost, name, hint, icon: Icon }) => {
+      {LOOKUPS.map(({ key, name, hint, icon: Icon }) => {
         const got = have.includes(key);
         const on = got || want.includes(key);
         return (
@@ -60,7 +60,7 @@ function LookupChoices({ want, have, prices, onToggle }) {
             <span className="ac-look-tick" aria-hidden="true">{on && <Check size={14} />}</span>
             <span className="ac-look-name"><Icon size={16} aria-hidden="true" />{name}</span>
             <small>{hint}</small>
-            <b>{got ? "Found" : pence(prices[cost] ?? 0)}</b>
+            <b>{got ? "Found" : price(key) ? pence(price(key)) : "Saved, free"}</b>
           </button>
         );
       })}
@@ -68,7 +68,7 @@ function LookupChoices({ want, have, prices, onToggle }) {
   );
 }
 
-// Today's value: for the dealer only, never saved or sent to the website.
+// The car's value: for the dealer only, never sent to the website.
 function FoundValue({ v, atMot }) {
   return (
     <div className="stack-sm">
@@ -77,7 +77,7 @@ function FoundValue({ v, atMot }) {
         {v.values.map((x) => <div key={x.key}><dt>{x.label}</dt><dd>£{x.value.toLocaleString("en-GB")}</dd></div>)}
       </dl>
       <p className="small muted">
-        A guide for you only. It isn't saved or shown on the website.
+        A guide for you only. It's kept on the car's Vehicle tab, and never shown on the website.
         {atMot && " For a closer value, type today's mileage in step 1 and look up the value again."}
       </p>
     </div>
@@ -190,7 +190,9 @@ export default function AddCar({ onClose }) {
     match.valuation && (!typedMiles || typedMiles === match.valued_for) && "valuation",
   ].filter(Boolean);
   const toBuy = ALL.filter((k) => want.includes(k) && !have.includes(k));
-  const total = LOOKUPS.filter((x) => toBuy.includes(x.key)).reduce((sum, x) => sum + (prices[x.cost] || 0), 0);
+  const saved = useSaved(car.reg, typedMiles); // what's in the database for this reg already is free
+  const price = (k) => saved[k]?.pence ?? prices[LOOKUPS.find((x) => x.key === k).cost] ?? 0;
+  const total = toBuy.reduce((sum, k) => sum + price(k), 0);
   const toggleWant = (k) => {
     setLookError("");
     const next = want.includes(k) ? want.filter((x) => x !== k) : [...want, k];
@@ -294,10 +296,10 @@ export default function AddCar({ onClose }) {
       await tryTo("Purchase invoice", () => api.post(`/admin/api/cars/${id}/documents`, fd));
     }
     if (match) {
-      // Keep the MOT dates and mileage history from the lookup on the new car. "today" never pays again.
+      // Keep the MOT dates and mileage history from the lookup on the new car. "saved" never pays again.
       if (!all) await api.post(`/admin/api/cars/${id}/check`).catch(() => {});
       else if (match.parts?.details === "ok") {
-        await tryTo("MOT and mileage history", () => api.post(`/admin/api/cars/${id}/check?only=today`));
+        await tryTo("MOT and mileage history", () => api.post(`/admin/api/cars/${id}/check?only=saved`));
       }
       if (keep && detailRows(match.details).length) {
         await tryTo("Car details", () => api.put(`/admin/api/cars/${id}/vehicle-details`, match.details));
@@ -390,14 +392,14 @@ export default function AddCar({ onClose }) {
         </div>
         {all && (
           <>
-            <LookupChoices want={want} have={have} prices={prices} onToggle={toggleWant} />
+            <LookupChoices want={want} have={have} price={price} onToggle={toggleWant} />
             <div className="ac-go">
               {want.includes("valuation") && (
                 <Field label="Today's mileage" hint="For the value. Leave blank to use the last MOT's">
                   <Input id="ac-miles" inputMode="numeric" value={car.mileage} onChange={(e) => { setLookError(""); set("mileage")(e); }} />
                 </Field>
               )}
-              <PaidButton id="ac-go" size="md" variant="primary" icon={Search} cost={total} busy={looking} disabled={!toBuy.length} onClick={lookUp}>
+              <PaidButton id="ac-go" size="md" variant="primary" icon={Search} cost={total} free={toBuy.length > 0 && total === 0} busy={looking} disabled={!toBuy.length} onClick={lookUp}>
                 {toBuy.length ? (match ? "Look up the rest" : "Look up") : have.length ? "All found" : "Pick what to look up"}
               </PaidButton>
             </div>
@@ -409,7 +411,7 @@ export default function AddCar({ onClose }) {
         </div>
         {canLookUp && (
           <p className="small muted ac-under">
-            {all ? "Prices are about right and before VAT. A repeat the same day is free. The full history check is on the car's Vehicle tab."
+            {all ? "Prices are about right and before VAT. Anything already saved for the reg is free. The full history check is on the car's Vehicle tab."
               : "Make, colour, tax and MOT, free."}
             {!open && <> <button type="button" className="link-btn" onClick={byHand}>Type it in myself</button></>}
           </p>

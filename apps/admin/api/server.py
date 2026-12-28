@@ -185,7 +185,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     investments.ensure(conn)
     business_profiles.ensure(conn)
     service_invoices.ensure(conn)
-    day_store = lookup_store.Store(conn)
+    saved_lookups = lookup_store.Store(conn)
     # Page requests each borrow one of a few connections, so they run side by side.
     pool = dbconn.Pool(conn, size=max(1, int(os.environ.get("ADMIN_DB_POOL", "4"))))
 
@@ -837,12 +837,15 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             bad(str(e))
         return {"message": f"{car['reg']} saved."}
 
-    def look_up(request: Request, find, *args):
-        """Run a paid lookup, remembering the answer for today and who asked for the cost record."""
-        with lookup_store.asking(day_store, me(request)["name"]):
+    def look_up(request: Request, find, *args, again: bool = False, saved: bool = False):
+        """Run a lookup: what's saved is used if it's still good, otherwise it's paid for and saved. `again`
+        pays for an update; `saved` only shows what's saved (None if there's nothing) and never pays."""
+        with lookup_store.asking(saved_lookups, me(request)["name"], "saved" if saved else "new" if again else ""):
             try:
                 return find(*args)
             except lookups.LookupFailed as e:
+                if saved:
+                    return None
                 bad(str(e))
 
     @app.get("/api/vehicle-lookup")
@@ -852,12 +855,18 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     # Vehicle Data Global (paid per lookup): model equipment for the listing's feature ticks, and values.
     @app.get("/api/vehicle-spec")
-    def vehicle_spec(request: Request, reg: str):
-        return jsonable_encoder(look_up(request, lookups.vdg_spec, reg))
+    def vehicle_spec(request: Request, reg: str, again: bool = False):
+        return jsonable_encoder(look_up(request, lookups.vdg_spec, reg, again=again))
 
     @app.get("/api/vehicle-valuation")
-    def vehicle_valuation(request: Request, reg: str, mileage: str = ""):
-        return jsonable_encoder(look_up(request, lookups.vdg_valuation, reg, mileage))
+    def vehicle_valuation(request: Request, reg: str, mileage: str = "", again: bool = False, saved: bool = False):
+        find = lookups.saved_valuation if saved else lookups.vdg_valuation
+        return jsonable_encoder(look_up(request, find, reg, mileage, again=again, saved=saved))
+
+    @app.get("/api/vehicle-saved")
+    def vehicle_saved(request: Request, reg: str, mileage: str = ""):
+        """What each lookup would cost for this reg now, given what's already saved. Free."""
+        return jsonable_encoder(look_up(request, lookups.saved_parts, reg, mileage))
 
     # Add a car: the parts picked (details, spec, valuation), in one go (paid).
     @app.get("/api/vehicle-everything")
@@ -868,12 +877,12 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     # Both of these are paid.
     @app.get("/api/vehicle-history")
-    def vehicle_history(request: Request, reg: str):
-        return jsonable_encoder(look_up(request, lookups.vdg_history, reg))
+    def vehicle_history(request: Request, reg: str, again: bool = False, saved: bool = False):
+        return jsonable_encoder(look_up(request, lookups.vdg_history, reg, again=again, saved=saved))
 
     @app.get("/api/buying-check")
-    def buying_check(request: Request, reg: str, mileage: str = ""):
-        return jsonable_encoder(look_up(request, lookups.buying_check, reg, mileage))
+    def buying_check(request: Request, reg: str, mileage: str = "", again: bool = False, saved: bool = False):
+        return jsonable_encoder(look_up(request, lookups.buying_check, reg, mileage, again=again, saved=saved))
 
     @app.get("/api/vehicle-tyres")
     def vehicle_tyres(request: Request, reg: str):
@@ -902,13 +911,16 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         return {"message": f"Details saved on {car['reg'] or 'the car'}."}
 
     @app.post("/api/cars/{car_id}/check")
-    def check_car(car_id: int, request: Request, only: str = "", conn=Depends(db)):
-        """only=mot buys just the MOT history (the car's details don't change); only=today saves what was
-        already paid for today and never buys anything."""
+    def check_car(car_id: int, request: Request, only: str = "", again: bool = False, conn=Depends(db)):
+        """only=mot buys just today's MOT history (the car's details don't change); only=saved puts a saved lookup
+        on the car and never buys anything. Otherwise a saved lookup is used first, unless again=true."""
         car = stock_car(conn, car_id)
         reg = car["reg"] or ""
-        result = look_up(request, lookups.vdg_mot_check, reg) if only == "mot" else \
-            look_up(request, lookups.vehicle_lookup, reg, only != "today")
+        saved = only in ("saved", "today")  # "today": a page opened before the update
+        result = look_up(request, lookups.vdg_mot_check, reg, again=True) if only == "mot" else \
+            look_up(request, lookups.vehicle_lookup, reg, again=again, saved=saved)
+        if result is None:
+            bad("Nothing is saved for that reg yet.")
         try:
             if result.get("plate_retained"):
                 return jsonable_encoder({"message": "Nothing saved: that plate is on retention.",
@@ -925,7 +937,22 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     @app.get("/api/reminders")
     def reminders(conn=Depends(db)):
-        return jsonable_encoder(core.reminders(conn))
+        return jsonable_encoder(core.reminders(conn) + old_values(conn))
+
+    def old_values(conn) -> list[dict]:
+        """Cars in stock whose value is over 30 days old. It's only looked up again if someone presses Update."""
+        if not lookups.vdg_available():
+            return []
+        valued, out = lookup_store.valued(conn), []
+        for car in conn.execute("SELECT id, reg, mileage FROM cars WHERE sale_date IS NULL").fetchall():
+            miles = re.sub(r"\D", "", str(car["mileage"] or ""))
+            on = next((day for day, at in valued.get(lookups.normalise_reg(car["reg"] or ""), [])
+                       if lookups.near_miles(int(miles) if miles else None, at)), None)
+            days = lookup_store.days_old(on) if on else 0
+            if days > lookups.SAVED_DAYS:
+                out.append({"kind": "value", "level": "soon", "text": f"{car['reg']}: value is {days} days old",
+                            "link": f"#/car/{car['id']}", "date": None})
+        return out
 
     @app.get("/api/cars/{car_id}/paperwork")
     def car_paperwork(car_id: int, conn=Depends(db)):
