@@ -24,7 +24,7 @@
 .ch-tax { flex-wrap: wrap; margin-top: 8px; }
 .ch-tax .ch-text { flex-basis: 180px; }
 .ch-tax .input { width: 150px; }
-.ac-history { text-align: left; }
+.ac-history > p { margin: 4px 0 18px; }
 @media (max-width: 560px) {
   .ch-row { flex-wrap: wrap; }
   .ch-row .ch-acts { flex: 1 0 100%; justify-content: flex-start; padding-left: 30px; }

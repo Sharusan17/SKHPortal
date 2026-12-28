@@ -81,7 +81,7 @@ def _year(kind: str, year: int, car: dict, first: date | None, has: dict, today:
         if year == today.year and expiry and expiry >= today:
             return says("ok", f"MOT runs until {_uk(expiry)}")
     elif invoices:
-        return says("ok", f"Invoice {invoices[-1]['invoice_no']}")
+        return says("ok", "Serviced here")
     if (kind, year) in has["marks"]:
         return says("none", "No record")
     if year == today.year and first and _birthday(first, year) > today and not (
