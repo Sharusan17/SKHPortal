@@ -45,7 +45,7 @@ export default function MarketerPage({ me, site, children }) {
       <style>{CSS}</style>
       <header className="mk-top">
         <a href="/admin/photos" className="mk-logo" aria-label="Car photos">
-          {logo ? <img src={logo.logo} alt="" width={logo.width} height={logo.height} /> : <strong>{site.title}</strong>}
+          {logo ? <img src={(theme === "light" && logo.logoLight) || logo.logo} alt="" width={logo.width} height={logo.height} /> : <strong>{site.title}</strong>}
         </a>
         <span className="mk-me">{me.name}</span>
         {site.business === "ace" && (
@@ -114,7 +114,6 @@ const CSS = `
   [data-theme] .mk-top { padding-inline: 24px; }
   .mk-logo { margin-right: auto; display: flex; color: inherit; border-radius: 8px; }
   .mk-logo img { height: 40px; width: auto; display: block; }
-  [data-theme="light"] .mk-logo { background: #0A0B0D; padding: 4px 10px; }
   .mk-me { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mk-main { margin: 0 auto; }
   .mk-cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
