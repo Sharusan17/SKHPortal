@@ -3,6 +3,7 @@
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import RecentlySold from "@/shared/components/RecentlySold";
 import CarCard from "@/shared/components/CarCard";
 import Star from "@/shared/components/Star";
 import {
@@ -344,6 +345,8 @@ export default function Inventory({
                 <button disabled={page === pages} onClick={() => goPage(page + 1)}>Next ›</button>
               </nav>
             )}
+
+            {!showSold && <RecentlySold cars={vehicles} onAll={() => { setShowSold(true); goPage(1); }} />}
 
             <p className="car-disclaimer">*Monthly figures shown on cards are illustrative examples only and not a financial promotion.</p>
           </div>

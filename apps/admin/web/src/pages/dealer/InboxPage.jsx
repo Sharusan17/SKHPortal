@@ -151,7 +151,7 @@ function Message({ m, onState, onReply, busy }) {
         )}
         {m.vehicle && (
           <a className="ib-car" href={m.vehicle.url} target="_blank" rel="noopener noreferrer">
-            <Car size={14} /> {m.vehicle.name} · £{Number(m.vehicle.price).toLocaleString("en-GB")} <ExternalLink size={12} />
+            <Car size={14} /> {m.vehicle.name}{m.vehicle.price > 0 && ` · £${Number(m.vehicle.price).toLocaleString("en-GB")}`} <ExternalLink size={12} />
           </a>
         )}
         <div className="ib-contact">
