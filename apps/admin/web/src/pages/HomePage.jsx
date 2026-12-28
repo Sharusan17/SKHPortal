@@ -68,7 +68,7 @@ function ProfitAndLoss({ pnl, href }) {
     ["Sales (before VAT)", pnl.sales_ex_vat, `${plural(pnl.cars_sold, "car")} · ${money(pnl.takings)} taken`],
     ["Profit on cars", pnl.car_profit, "After purchase, fees, prep and VAT"],
     ["Running costs", -Number(pnl.running_costs), "Not linked to a car, before VAT"],
-    ["Other income", pnl.other_income, "Before VAT"],
+    ["Other income", pnl.other_income, "With delivery and accessories, before VAT"],
   ];
   return (
     <Panel title={`Profit and loss · ${pnl.label}`}>

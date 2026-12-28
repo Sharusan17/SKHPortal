@@ -30,7 +30,7 @@ const SECTIONS = [
       ["car_expenses", "Expenses on those cars", "minus"],
       ["car_profit", "Profit on cars", "total"],
       ["running_costs", "Running costs (not tied to a car)", "minus"],
-      ["other_income", "Other income"],
+      ["other_income", "Other income, delivery and accessories"],
       ["net_profit", "Net profit before tax", "total"],
     ],
   },

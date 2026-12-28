@@ -1244,7 +1244,18 @@ def calculate_return(conn, quarter: Quarter) -> VatReturn:
                 cars_sold.append(line)
         car_lines.append(line)
 
-    for cn in list_credit_notes(conn):
+    credits = list_credit_notes(conn)
+    # Delivery and accessories charged on the car's invoice: normal 20% VAT sales, whatever the car's scheme.
+    extras = [x for x in invoice_extras(conn, credits) if quarter.contains(x["date"])]
+    for x in extras:
+        add(1, x["vat"], "car", x["car_id"], x["label"])
+        add(6, x["gross"] - x["vat"], "car", x["car_id"], x["label"])
+    if extras and any(t["category"] == OTHER_SALE_VAT for t in _txn_rows(conn, quarter)):
+        warns.append(f"Delivery and accessories on car invoices are counted for you ({_fmt(sum((x['vat'] for x in extras), ZERO))} "
+                     "VAT here). If you also added any as an 'Other sale - 20% VAT' line, mark that line "
+                     "Exclude so it isn't counted twice.")
+
+    for cn in credits:
         reg_no = cn["reg"] or f"Car #{cn['car_id']}"
         if cn["kind"] == "return" and quarter.contains(cn["sale_date"]) and vat_counts(vat_reg, cn["sale_date"]):
             # The sale happened (and may be filed); the credit note reverses it in its own quarter.
@@ -1291,9 +1302,6 @@ def calculate_return(conn, quarter: Quarter) -> VatReturn:
                          f"{'are' if n != 1 else 'is'} left out: no VAT is due on {'them' if n != 1 else 'it'}.")
 
     warns.extend(invoice_extras_warnings(conn, quarter))
-    import service_invoices  # it imports this module, so only when it's needed
-    warns.extend(service_invoices.vat_return_warnings(
-        conn, quarter.start, quarter.end, business.get("accounting_scheme") == ACCOUNTING_SCHEMES[1]))
 
     uncategorised = 0
     for t in _txn_rows(conn, quarter):
@@ -1485,8 +1493,8 @@ INVOICE_VEHICLE = ["make", "model", "colour", "first_reg", "mileage", "engine_no
                    "mfr_date", "wheel_nut", "immobiliser", "warranty_no", "radio_code", "order_no", "keys"]
 MARGIN_SCHEME_TEXT = "Margin scheme - second-hand goods. VAT is not shown separately."
 _INVOICE_LIMITS = {"items": 9, "warranty_lines": 5, "special_instructions": 5}  # rows the layout fits
-_EXTRA_CHARGES = {"delivery": "delivery", "accessories": "accessories", "warranty": "warranty",
-                  "warranty_ipt": "warranty IPT"}
+_VAT_EXTRAS = {"delivery": "delivery", "accessories": "accessories"}  # counted for you, at 20% VAT
+_CHECK_EXTRAS = {"warranty": "warranty", "warranty_ipt": "warranty IPT"}  # VAT depends on how it's sold
 
 
 def invoices_dir(conn) -> Path:
@@ -2121,19 +2129,45 @@ def draft_png(conn, data: dict, current: dict | None = None, resolution: int = P
         return _pdf_png(out, resolution)
 
 
+def invoice_extras(conn, credits: list[dict] | None = None) -> list[dict]:
+    """Delivery and accessories charged on car invoices, VAT included, each on its invoice date. They
+    aren't in the car's sale price, so they're counted on their own. A returned car takes them back on
+    the credit note's date, like the car itself. Before VAT registration they carry no VAT."""
+    credits = credits if credits is not None else list_credit_notes(conn)
+    returns = {cn["invoice_id"]: cn for cn in credits if cn["kind"] == "return"}
+    reg = vat_reg_date(conn)
+    out = []
+    for r in conn.execute("SELECT i.id, i.invoice_no, i.invoice_date, i.vehicle_id, i.pricing, c.reg FROM invoices i "
+                          "LEFT JOIN cars c ON c.id = i.vehicle_id WHERE i.void = 0 ORDER BY i.invoice_date, i.id"):
+        p, day = json.loads(r["pricing"] or "{}"), to_date(r["invoice_date"])
+        back = returns.get(r["id"])
+        for key, name in _VAT_EXTRAS.items():
+            gross = pence(dec(p.get(key)) or ZERO)
+            if not gross:
+                continue
+            vat = gross - _ex_vat(gross) if vat_counts(reg, day) else ZERO
+            x = {"date": day, "car_id": r["vehicle_id"], "gross": gross, "vat": vat,
+                 "label": f"{r['reg'] or 'Car'} {name} (invoice {r['invoice_no']})"}
+            out.append(x)
+            if back:
+                out.append({**x, "date": back["credit_date"], "gross": -gross, "vat": -vat,
+                            "label": f"{back['credit_no']} {r['reg'] or 'Car'} {name} returned"})
+    return out
+
+
 def invoice_extras_warnings(conn, quarter: Quarter) -> list[str]:
-    """Charges on an invoice besides the car aren't in the stock book, so would be missed."""
+    """Warranty on a car invoice isn't counted, as its VAT depends on how it's sold."""
     out = []
     for r in conn.execute("SELECT i.invoice_no, i.pricing, c.reg FROM invoices i "
                           "LEFT JOIN cars c ON c.id = i.vehicle_id WHERE i.void = 0 AND "
                           "i.invoice_date BETWEEN ? AND ? ORDER BY CAST(i.invoice_no AS INTEGER)",
                           (quarter.start.isoformat(), quarter.end.isoformat())):
         p = json.loads(r["pricing"] or "{}")
-        extras = [f"{label} {_fmt(Decimal(str(p[k])))}" for k, label in _EXTRA_CHARGES.items() if p.get(k)]
+        extras = [f"{label} {_fmt(Decimal(str(p[k])))}" for k, label in _CHECK_EXTRAS.items() if p.get(k)]
         if extras:
-            out.append(f"Invoice {r['invoice_no']} ({r['reg']}) also charges {', '.join(extras)}. Only the "
-                       "car is counted here: add VAT on delivery and accessories as an 'Other sale - 20% "
-                       "VAT' line (warranty sold as insurance is usually exempt).")
+            out.append(f"Invoice {r['invoice_no']} ({r['reg']}) also charges {', '.join(extras)}, which "
+                       "isn't counted here. Warranty sold as insurance is usually exempt; if yours has VAT, add it "
+                       "as an 'Other sale - 20% VAT' line.")
     return out
 
 
@@ -2644,6 +2678,7 @@ def profit_and_loss(conn, period, cars: list[dict] | None = None) -> dict:
             running += -amount - vat
         elif t["category"] in (OTHER_SALE_VAT, OTHER_SALE_NO_VAT):
             other += amount - vat
+    other += sum((x["gross"] - x["vat"] for x in invoice_extras(conn) if period.contains(x["date"])), ZERO)
     car_profit = sum((c["profit"] or ZERO for c in sold), ZERO)
     takings = sum((c["takings"] or ZERO for c in sold), ZERO)
     vat_on_sales = sum((c["vat_due"] or ZERO for c in sold), ZERO)
@@ -2994,7 +3029,7 @@ EXPENSE_TYPES = {
     "Office and other": EXPENSE_VAT, "Other (no VAT)": EXPENSE_NO_VAT,
 }
 PAID_BY = ["Bank", "Cash", "Personal card"]
-_TYPE_HINTS = [("shell", "Fuel"), ("esso", "Fuel"), ("texaco", "Fuel"), ("bp ", "Fuel"),
+_TYPE_HINTS = [("shell", "Fuel"), ("esso", "Fuel"), ("texaco", "Fuel"), ("bp", "Fuel"),
                ("autotrader", "Advertising"), ("auto trader", "Advertising"), ("insurance", "Insurance"),
                ("dvla", "Road tax and DVLA"), ("valet", "Valeting"), ("mot", "MOT"), ("bca", "Auction fees"),
                ("manheim", "Auction fees"), ("aston barclay", "Auction fees")]
@@ -3006,9 +3041,14 @@ def typed_vat_category(category: str, vat) -> str:
     return EXPENSE_VAT if category == EXPENSE_NO_VAT and vat else category
 
 
+# Short hints only count as whole words: "motor parts" isn't an MOT, "accessories" isn't Esso.
+_WHOLE_WORDS = {"mot", "esso", "bp", "bca"}
+
+
 def guess_expense_type(description: str) -> str | None:
-    d = f" {(description or '').lower()} "
-    return next((t for k, t in _TYPE_HINTS if k in d), None)
+    d = (description or "").lower()
+    words = set(re.findall(r"[a-z]+", d))
+    return next((t for k, t in _TYPE_HINTS if (k in words if k in _WHOLE_WORDS else k in d)), None)
 
 
 def set_expense_type(conn, txn_id: int, expense_type: str | None) -> None:
@@ -3244,6 +3284,7 @@ def report(conn, period, by: str = "month", today: date | None = None) -> dict:
     cars = car_overview(conn, today)
     reg = vat_reg_date(conn)
     txns = _txn_rows(conn, Quarter(start, end))
+    extras = invoice_extras(conn)
 
     def col(c: Quarter) -> dict:
         sold = [x for x in cars if c.contains(x["sale_date"])]
@@ -3271,6 +3312,7 @@ def report(conn, period, by: str = "month", today: date | None = None) -> dict:
                     money_out += -amount
                 if amount < 0 and t["category"] == EXCLUDE and any(w in (t["description"] or "").lower() for w in HMRC_WORDS):
                     hmrc += -amount
+        other += sum((x["gross"] - x["vat"] for x in extras if c.contains(x["date"])), ZERO)
         r = calculate_return(conn, c) if not reg or c.end >= reg else None
         vat_out = r.boxes[1] if r else ZERO
         vat_in = r.boxes[4] if r else ZERO
