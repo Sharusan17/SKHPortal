@@ -198,6 +198,20 @@ def test_a_value_at_another_mileage_never_hides_the_cars_own(fresh, vdg, monkeyp
 
 
 @needs_db
+def test_a_saved_value_is_free_before_a_mileage_is_typed(fresh, vdg):  # noqa: F811
+    _, skh, _, _ = fresh
+    parts = lambda **q: skh.get("/admin/api/vehicle-saved", params={**REG, **q}).json()  # noqa: E731
+    assert parts()["valuation"]["pence"] == 20 and parts()["mot_miles"] is None  # nothing saved, no MOT mileage
+    r = skh.get("/admin/api/vehicle-everything", params={**REG, "parts": "details,valuation"}).json()
+    paid = len(vdg.seen)
+    assert r["valued_at_mot"] and parts()["mot_miles"] == r["last_mot_miles"]
+    assert parts()["valuation"]["pence"] == 0 and parts()["details"]["pence"] == 0 and parts()["spec"]["pence"] == 20
+    assert parts(mileage="90000")["valuation"]["pence"] == 20  # another mileage is another value
+    again = skh.get("/admin/api/vehicle-everything", params={**REG, "parts": "details,valuation"}).json()
+    assert again["billing"]["cached"] and len(vdg.seen) == paid
+
+
+@needs_db
 def test_an_update_pays_once_a_day(fresh, vdg, monkeypatch):  # noqa: F811
     _, skh, _, _ = fresh
     on(monkeypatch, "2026-03-01")

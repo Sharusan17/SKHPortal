@@ -17,7 +17,7 @@ export const pence = (p) => (p >= 100 ? `£${(p / 100).toFixed(p % 100 ? 2 : 0)}
 // A button for a paid lookup, with its price on it, so nobody pays without seeing what it costs. A dear one
 // (`ask`) is asked about first. `cost` is a key of meta.lookups.vdg_pence, or a number of pence.
 // `free` says the answer is already saved, so the click costs nothing.
-export function PaidButton({ cost, ask: question, free, onClick, children, ...rest }) {
+export function PaidButton({ cost, ask: question, free, checking, onClick, children, ...rest }) {
   const { meta } = useApp();
   const [asking, setAsking] = useState(false);
   const p = typeof cost === "number" ? cost : meta.lookups?.vdg_pence?.[cost];
@@ -36,13 +36,13 @@ export function PaidButton({ cost, ask: question, free, onClick, children, ...re
   }
   return (
     <Button size="sm" type="button" className="vd-pay" {...rest} onClick={ask ? () => setAsking(true) : onClick}>
-      {children}{free ? <span className="vd-price">Saved, free</span> : p > 0 && <span className="vd-price">{pence(p)} + VAT</span>}
+      {children}{checking ? <span className="vd-price">Checking…</span> : free ? <span className="vd-price">Saved, free</span> : p > 0 && <span className="vd-price">{pence(p)} + VAT</span>}
     </Button>
   );
 }
 
 // What each lookup would cost for this reg now: { details: { pence, saved_on }, spec, valuation, history }.
-// pence 0 means it's already saved. Empty until it's known.
+// pence 0 means it's already saved. Only { checking: true } until it's known.
 export function useSaved(reg, mileage, again) {
   const { meta, version } = useApp();
   const on = !!meta.lookups?.vdg;
@@ -52,12 +52,13 @@ export function useSaved(reg, mileage, again) {
     if (!on || plate(reg).length < 2) return undefined;
     let live = true;
     const t = setTimeout(() => {
-      api.get("/admin/api/vehicle-saved", { reg, mileage: mileage ?? "" }).then((r) => live && setSaved({ key, r })).catch(() => {});
+      api.get("/admin/api/vehicle-saved", { reg, mileage: mileage ?? "" }).then((r) => live && setSaved({ key, r })).catch(() => live && setSaved({ key, r: {} }));
     }, 300);
     return () => { live = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, key, version, again]);
-  return saved.key === key ? saved.r : {};
+  if (saved.key === key) return saved.r;
+  return on && plate(reg).length >= 2 ? { checking: true } : {};
 }
 
 // What the lookup really cost and what's left on the account.
