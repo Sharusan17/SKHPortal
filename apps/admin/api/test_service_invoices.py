@@ -71,14 +71,6 @@ def test_clean_needs_a_name_and_a_kind():
             si._clean(bad)
 
 
-def test_vat_for_a_payment_is_its_share():
-    inv = {"total": "259.85", "vat": "34.17"}
-    assert si._vat_for(inv, Decimal("259.85")) == Decimal("34.17")
-    assert si._vat_for(inv, Decimal("100")) == Decimal("13.15")
-    assert si._vat_for(inv, Decimal("500")) == Decimal("34.17")  # never more than the invoice's VAT
-    assert si._vat_for({"total": "54.85", "vat": "0.00"}, Decimal("54.85")) == 0
-
-
 @pytest.mark.parametrize("style", service_invoice_pdf.STYLES)
 def test_pdf_builds_in_every_style(style):
     items = si._clean_items(_lines())
@@ -104,9 +96,9 @@ def test_routes_and_who_can_use_them():
     si.register(app, fake_db)
     paths = {r.path for r in app.routes}
     for p in ("/api/dealer/service-invoices", "/api/dealer/service-invoices/{invoice_id}",
-              "/api/dealer/service-invoices/{invoice_id}/pdf", "/api/service-invoices/bank-links",
-              "/api/service-invoices/{invoice_id}/bank/{txn_id}", "/api/service-invoices/bank/{txn_id}"):
+              "/api/dealer/service-invoices/{invoice_id}/pdf"):
         assert p in paths, p
+    assert not any(p.startswith("/api/service-invoices") for p in paths)  # no link to the bank
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     assert users.decide(user, "GET", "/api/dealer/service-invoices", perms) == ("allow", "")
     assert users.decide(user, "POST", "/api/dealer/service-invoices", perms) == ("allow", "")
