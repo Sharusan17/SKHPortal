@@ -9,6 +9,7 @@ import router, { rangeFrom, readReply } from "../src/routes/instantValuation";
 const reply = (code: number, results: unknown = null) => ({ ResponseInformation: { StatusCode: code }, Results: results });
 const valued = (figures: unknown, code = 0) =>
   reply(0, { ValuationDetails: { StatusCode: code, ValuationFigures: figures } });
+const ENDS = { figure: "PartExchange", lows: ["Auction", "TradeAverage"] };
 const GOOD = valued({ PartExchange: 9876 });
 
 let next: { status: number; body: unknown } = { status: 200, body: GOOD };
@@ -86,7 +87,7 @@ test("the car's make and model come with the price, or without one, but never fo
 test("the customer gets a range, lowest first, and one price when there is only one", async () => {
   next = { status: 200, body: valued({ PartExchange: 13609, TradeAverage: 13255 }) };
   assert.deepEqual(await ask("JK12AAA", "g"), [200, { reg: "JK12AAA", mileage: 42000, low: 13250, offer: 13600, car: null }]);
-  const range = (figures: unknown, less = 0) => rangeFrom({ ValuationFigures: figures }, ["PartExchange", "TradeAverage"], less);
+  const range = (figures: unknown, less = 0) => rangeFrom({ ValuationFigures: figures }, ENDS, less);
   assert.deepEqual(range({ PartExchange: 9000, TradeAverage: 9500 }), { low: 9000, offer: 9500 }); // the other way round
   assert.deepEqual(range({ TradeAverage: 9500 }), { low: null, offer: 9500 });
   assert.deepEqual(range({ PartExchange: 9001, TradeAverage: 9004 }), { low: null, offer: 9000 }); // the same once rounded
@@ -94,8 +95,23 @@ test("the customer gets a range, lowest first, and one price when there is only 
   assert.equal(range({ PartExchange: 0 }), null);
 });
 
+test("the range starts from the auction price only when it is below trade average", async () => {
+  const see = async (reg: string, figures: unknown) => {
+    next = { status: 200, body: valued(figures) };
+    const [, a] = await ask(reg, reg);
+    return [a.low, a.offer];
+  };
+  assert.deepEqual(await see("LM12AAA", { PartExchange: 13600, TradeAverage: 13250, Auction: 13100 }), [13100, 13600]);
+  assert.deepEqual(await see("LM13AAA", { PartExchange: 13600, TradeAverage: 13250, Auction: 13400 }), [13250, 13600]);
+  assert.deepEqual(await see("LM14AAA", { PartExchange: 13600, TradeAverage: 13250 }), [13250, 13600]);
+  assert.deepEqual(await see("LM15AAA", { PartExchange: 13600, Auction: 13100 }), [13100, 13600]);
+  process.env.INSTANT_VALUE_LOW = "TradePoor"; // the setting still wins
+  assert.deepEqual(await see("LM16AAA", { PartExchange: 13600, TradeAverage: 13250, Auction: 13100, TradePoor: 12100 }), [12100, 13600]);
+  delete process.env.INSTANT_VALUE_LOW;
+});
+
 test("what each reply means", () => {
-  const kind = (status: number, body: unknown) => readReply(status, body, ["PartExchange", "TradeAverage"], 0).kind;
+  const kind = (status: number, body: unknown) => readReply(status, body, ENDS, 0).kind;
   assert.equal(kind(402, reply(3)), "failed");
   assert.equal(kind(404, reply(8)), "failed"); // wrong package name, not "no value"
   assert.equal(kind(404, reply(2)), "none");

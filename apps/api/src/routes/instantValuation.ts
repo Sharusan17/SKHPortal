@@ -6,7 +6,7 @@ import { cleanReg } from "./vehicleLookup";
 //
 // Settings (Railway, all optional apart from the key):
 //   INSTANT_VALUE_FIGURE   one end of the range the customer sees (default PartExchange)
-//   INSTANT_VALUE_LOW      the other end (default TradeAverage; e.g. TradePoor for a wider range)
+//   INSTANT_VALUE_LOW      the other end (default "Auction,TradeAverage": whichever is lower)
 //   INSTANT_VALUE_DEDUCT   pounds taken off both (default 0)
 //   INSTANT_VALUE_DAILY_CAP  most paid lookups a day across all visitors (default 100)
 //   VDG_API_URL, VDG_VALUATION_PACKAGE, VDG_MILEAGE_PARAM  as in the dealer kit
@@ -19,7 +19,7 @@ const DEFAULT_URL = "https://uk.api.vehicledataglobal.com/r2/lookup";
 const env = (k: string) => process.env[k]?.trim() || "";
 const key = () => env("VDG_API_KEY");
 const figureKey = () => env("INSTANT_VALUE_FIGURE") || "PartExchange";
-const lowKey = () => env("INSTANT_VALUE_LOW") || "TradeAverage";
+const lowKeys = () => (env("INSTANT_VALUE_LOW") || "Auction,TradeAverage").split(",").map((k) => k.trim()).filter(Boolean);
 const deduct = () => Math.max(0, Number(env("INSTANT_VALUE_DEDUCT")) || 0);
 const dailyCap = () => Math.max(0, Number(env("INSTANT_VALUE_DAILY_CAP")) || 100);
 
@@ -74,9 +74,12 @@ export function offerFrom(body: unknown, figure: string, less: number): number |
   return offer > 0 ? offer : null;
 }
 
+export type Ends = { figure: string; lows: string[] }; // one end of the range, and what the other end is the lowest of
+
 /** Both ends of the customer's range, lowest first whichever figure that is; low is null with only one price to show. */
-export function rangeFrom(body: unknown, figures: [string, string], less: number): { offer: number; low: number | null } | null {
-  const got = figures.map((f) => offerFrom(body, f, less)).filter((v): v is number => v !== null);
+export function rangeFrom(body: unknown, { figure, lows }: Ends, less: number): { offer: number; low: number | null } | null {
+  const prices = (names: string[]) => names.map((f) => offerFrom(body, f, less)).filter((v): v is number => v !== null);
+  const got = [...prices([figure]), ...prices(lows).sort((a, b) => a - b).slice(0, 1)];
   if (!got.length) return null;
   const offer = Math.max(...got), low = Math.min(...got);
   return { offer, low: low < offer ? low : null };
@@ -97,7 +100,7 @@ export const NO_PAYMENT = 3; // the account is out of credit
  * What a VDG reply means (exported for tests): a price; "none", a real "no value" worth remembering for
  * the day; or "failed" (no credit, a key or supplier problem), which must be tried again next time.
  */
-export function readReply(status: number, body: unknown, figures: [string, string], less: number):
+export function readReply(status: number, body: unknown, ends: Ends, less: number):
   { kind: "offer"; offer: number; low: number | null; car: string | null } | { kind: "none"; car: string | null } | { kind: "failed"; code: number | null } {
   const code = (o: unknown) => {
     const c = o && typeof o === "object" ? (o as Record<string, unknown>).StatusCode : undefined;
@@ -118,7 +121,7 @@ export function readReply(status: number, body: unknown, figures: [string, strin
   const inner = code(doc);
   if (inner !== null && NONE_CODES.includes(inner)) return { kind: "none", car: carFrom(doc) };
   if (!doc || (inner !== null && !OK_CODES.includes(inner))) return { kind: "failed", code: inner };
-  const range = rangeFrom(doc, figures, less);
+  const range = rangeFrom(doc, ends, less);
   const car = carFrom(doc);
   return range ? { kind: "offer", ...range, car } : { kind: "none", car };
 }
@@ -177,7 +180,7 @@ router.post("/", async (req, res) => {
     url.searchParams.set(env("VDG_MILEAGE_PARAM") || "Mileage", String(miles));
     spentToday++;
     const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
-    const reply = readReply(r.status, await r.json().catch(() => null), [figureKey(), lowKey()], deduct());
+    const reply = readReply(r.status, await r.json().catch(() => null), { figure: figureKey(), lows: lowKeys() }, deduct());
     if (reply.kind === "failed") {
       // Not remembered: the same car gets its price as soon as the problem is fixed.
       if (reply.code === NO_PAYMENT) spentToday = Math.max(0, spentToday - 1); // nothing was charged
