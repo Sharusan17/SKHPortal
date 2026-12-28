@@ -67,6 +67,11 @@ const CSS = `
   .ib-side { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 170px; }
   .ib-side a.btn { text-decoration: none; }
   .ib-side .ib-status { width: 100%; }
+  @media (max-width: 700px) {
+    .ib-side { flex-flow: row wrap; gap: 8px; }
+    .ib-side > * { flex: 1 1 auto; }
+    .ib-side .ib-status { flex: 1 1 130px; width: auto; min-width: 0; }
+  }
 `;
 
 const when = (iso) => {

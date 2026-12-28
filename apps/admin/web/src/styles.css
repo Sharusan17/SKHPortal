@@ -48,6 +48,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
+/* Installed on a phone, the page runs under the notch and the bar at the bottom: keep clear of both. */
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 h1, h2, h3, h4 { margin: 0; line-height: 1.25; letter-spacing: -.01em; color: var(--ink); }
 h1 { font-size: 24px; font-weight: 500; }
 h2 { font-size: 18px; font-weight: 500; }
@@ -133,24 +135,28 @@ a { color: var(--ink); }
 .page-actions .btn-secondary { background: var(--surface); border-color: var(--border-strong); }
 .mobile-bar { display: none; }
 /* Phones and small tablets: the sidebar becomes a drawer opened from the top bar's menu button. */
-.menu-btn, .drawer-close { display: none; }
+.menu-btn, .drawer-close, .nav-more { display: none; }
 @media (max-width: 900px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar {
     position: fixed; top: 0; left: 0; bottom: 0; z-index: 60; width: min(300px, 86vw); height: 100dvh;
     overflow-y: auto; transform: translateX(-105%); transition: transform .22s ease; box-shadow: none;
-    padding: 18px 16px 24px; gap: 18px;
+    padding: calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); gap: 18px;
   }
   .sidebar.open { transform: none; box-shadow: 0 0 40px rgba(17, 17, 17, .25); }
   .drawer-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(17, 17, 17, .35); }
-  .drawer-close { display: grid; position: absolute; top: 14px; right: 14px; }
-  .menu-btn { display: grid; margin-right: auto; }
+  .drawer-close { display: grid; position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; }
+  .menu-btn { display: grid; margin-right: 0; }
+  .nav-more { display: flex; padding-top: 14px; border-top: 1px solid var(--border); }
+  .topbar > .top-link { display: none; }
+  .topbar .icon-square { width: 44px; height: 44px; }
   .sidebar .icon-square:hover { background: var(--brand-line); }
   .side-logo img { max-height: 64px; width: auto; max-width: calc(100% - 48px); }
   .nav a { height: 44px; }
   .topbar { padding: 12px 16px 0; gap: 8px; }
-  .search { flex: 1; width: auto; min-width: 0; }
-  .main { padding: 18px 16px 48px; }
+  .search { flex: 1; width: auto; min-width: 0; height: 44px; }
+  .search input { font-size: 16px; text-overflow: ellipsis; }
+  .main { padding: 18px 16px calc(48px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------------------------------------------------------------- cards and metrics */
@@ -577,13 +583,12 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
   .page-actions { width: 100%; }
   .input, select.input, textarea.input, .search input { font-size: 16px; }
   .btn { min-height: 40px; }
-  .btn-sm { min-height: 34px; }
+  .btn-sm { min-height: 40px; }
   .card, .panel { padding: 16px; }
   .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 16px; }
   .segmented { max-width: 100%; overflow-x: auto; }
   .row { flex-wrap: wrap; }
   .list-row { flex-wrap: wrap; }
-  .topbar .icon-square { width: 36px; height: 36px; }
 }
 /* clip, not hidden: hidden makes body a scroll box, which stops the side menu and other sticky parts from sticking */
 html, body { overflow-x: clip; }
@@ -623,3 +628,22 @@ html, body { overflow-x: clip; }
 .ace-top img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .15s ease; }
 .ace-top:hover, .ace-top.active { background: #000; border-color: #000; box-shadow: none; }
 .ace-top:hover img { transform: scale(1.06); }
+
+@media (max-width: 860px) {
+  .login-screen { margin-top: calc(-1 * env(safe-area-inset-top)); }
+  .toasts { bottom: calc(20px + env(safe-area-inset-bottom)); }
+  /* Buttons and tabs big enough for a thumb. Boxes are 16px: with anything smaller an iPhone zooms in when you tap one. */
+  :is(.segmented, .tabs) button { min-height: 40px; }
+  .table td .input { height: 40px; font-size: 16px; }
+  .link-btn, .th-sort { min-height: 40px; }
+  .panel-head .link-btn { margin-block: -10px; }
+  .icon-btn { min-width: 36px; min-height: 36px; }
+  button:is(.ib-kind, .dk-home-btn) { min-height: 40px; }
+  button.dk-sinv-x { min-width: 40px; min-height: 40px; }
+  :root .dk-cust-search input, :root input.dk-del-date { font-size: 16px; }
+  /* A car's reg is at the start of these lines, but what to do is at the end. */
+  .list-title, .list-sub { white-space: normal; overflow-wrap: anywhere; }
+  .list-text { min-width: min(150px, 100%); }
+  /* The second to fourth lines of an address have a blank name, which left a gap above each. */
+  .field-line:has([placeholder^="Address line"]:not([placeholder$="1"])) .field-line-label { display: none; }
+}

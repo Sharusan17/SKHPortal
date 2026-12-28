@@ -100,6 +100,7 @@ const CSS = `
   .web-swatch.on { border-color: var(--ink); }
   .web-preview { padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; text-align: center; }
   .web-reset { background: none; border: 0; padding: 0; color: var(--muted); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+  @media (max-width: 860px) { .web-reset { min-height: 40px; } }
   .web-reset:hover { color: var(--ink); }
   .web-icon-btn { background: none; border: 0; padding: 6px; border-radius: 8px; color: var(--muted); cursor: pointer; display: inline-grid; place-items: center; }
   .web-icon-btn:hover { background: #eaeaea; color: #c0392b; }
@@ -107,6 +108,8 @@ const CSS = `
   .web-savebar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 12px 16px; border-radius: 14px; background: #121317; color: #fff; box-shadow: 0 12px 30px rgba(0,0,0,.22); }
   .web-savebar .muted { color: #9aa3ab; }
+  :root .web-savebar .btn-secondary { background: transparent; border-color: rgba(255, 255, 255, .45); color: #fff; }
+  @media (max-width: 860px) { .web-savebar { flex-wrap: wrap; } .web-savebar .row { flex: 1 1 100%; flex-wrap: nowrap; } .web-savebar .btn { flex: 1; padding: 0 8px; } }
   .web-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2CD4E6; margin-right: 8px; }
 `;
 

@@ -43,6 +43,6 @@
 .live-choices .btn { align-self: flex-start; }
 @keyframes live-in { from { opacity: 0; transform: translateY(-8px); } }
 /* On a phone the bell sits mid-row, so its panel takes the width of the screen. */
-@media (max-width: 600px) { .reminders .reminders-panel { position: fixed; top: 60px; left: 16px; right: 16px; width: auto; } }
-@media (max-width: 900px) { .live-pops { top: 72px; right: 16px; } }
+@media (max-width: 600px) { .reminders .reminders-panel { position: fixed; top: calc(60px + env(safe-area-inset-top)); left: 16px; right: 16px; width: auto; } }
+@media (max-width: 900px) { .live-pops { top: calc(72px + env(safe-area-inset-top)); right: 16px; } }
 @media (prefers-reduced-motion: reduce) { .live-pop { animation: none; } }
