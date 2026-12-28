@@ -2,6 +2,8 @@
 import io
 import sqlite3
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -713,3 +715,88 @@ def test_two_names_on_one_email_are_deleted_apart_from_the_list(conn):
     ann = next(c for c in dealer.customer_list(conn) if c["name"] == "Ann Sample")
     jobs.person_delete(conn, ann["id"])
     assert [c["name"] for c in dealer.customer_list(conn)] == ["Al Sample"]
+
+
+# ---------------------------------------------------------------- MOT jobs
+
+def _ace(conn, key="ace"):
+    conn.biz = replace(conn.biz, key=key)
+    return conn
+
+
+def _mot(conn, car_id, day):
+    conn.execute("UPDATE cars SET mot_expiry = ? WHERE id = ?", (day, car_id))
+    jobs.keep_mot_jobs(conn, TODAY)
+    return [dict(r) for r in conn.execute("SELECT * FROM dealer_jobs WHERE car_id = ? ORDER BY id", (car_id,))]
+
+
+def test_an_mot_job_is_added_once_and_finished_by_a_new_date(conn):
+    _ace(conn)
+    car = _car(conn, sold=False)
+    assert _mot(conn, car, None) == [] and _mot(conn, car, "2027-01-03") == []  # no date, then 31 days
+    (j,) = _mot(conn, car, "2027-01-02")  # 30 days
+    assert (j["kind"], j["status"], j["due_on"], j["created_by"]) == ("MOT", "todo", "2027-01-02", jobs.AUTO)
+    assert len(_mot(conn, car, "2027-01-02")) == 1 and jobs.mot_jobs(conn, TODAY) == {car: j["id"]}
+    (same,) = _mot(conn, car, "2026-12-28")  # a corrected date moves it
+    assert same["id"] == j["id"] and same["due_on"] == "2026-12-28"
+    jobs.job_update(conn, j["id"], {"due_on": "2026-12-10"}, JO)
+    assert _mot(conn, car, "2026-12-29")[0]["due_on"] == "2026-12-10"  # their own due date stays
+    (done,) = _mot(conn, car, "2027-12-20")
+    assert done["status"] == "done" and "new MOT date" in done["done_by"] and jobs.mot_jobs(conn, TODAY) == {}
+    jobs.keep_mot_jobs(conn, date(2027, 12, 1))  # next year's
+    assert conn.execute("SELECT COUNT(*) AS n FROM dealer_jobs").fetchone()["n"] == 2
+
+
+def test_an_mot_job_deleted_or_done_stays_that_way(conn):
+    _ace(conn)
+    car, other = _car(conn, sold=False), _car(conn, reg="CD34EFG", sold=False)
+    (j,) = _mot(conn, car, "2026-11-01")  # already ran out
+    jobs.job_delete(conn, j["id"])
+    assert _mot(conn, car, "2026-11-01") == []
+    (j,) = _mot(conn, other, "2026-12-20")
+    jobs.job_update(conn, j["id"], {"status": "done"}, JO)
+    (j,) = _mot(conn, other, "2026-12-20")
+    assert j["status"] == "done" and j["done_by"] == "Jo"
+    assert _mot(conn, other, "2027-12-20")[0]["done_by"] == "Jo"
+
+
+def test_mot_jobs_leave_your_own_job_and_sold_cars_alone(conn):
+    _ace(conn)
+    mine, sold = _car(conn, sold=False), _car(conn, reg="CD34EFG")
+    j = jobs.job_create(conn, {"car_id": mine, "title": "MOT at Smith's", "kind": "MOT"}, JO)
+    assert [x["id"] for x in _mot(conn, mine, "2026-12-20")] == [j["id"]] and jobs.mot_jobs(conn, TODAY) == {mine: j["id"]}
+    assert _mot(conn, mine, "2027-12-20")[0]["status"] == "todo"
+    assert _mot(conn, sold, "2026-12-20") == []
+    going = _car(conn, reg="EF56GHJ", sold=False)
+    assert _mot(conn, going, "2026-12-20")[0]["status"] == "todo"
+    core.record_sale(conn, going, date(2026, 12, 2), 7000)
+    (j,) = _mot(conn, going, "2026-12-20")
+    assert j["status"] == "done" and "sold" in j["done_by"]
+
+
+def test_mot_jobs_are_ace_only_and_show_on_the_reminders(conn):
+    car = _car(conn, sold=False, mot="2026-10-01")
+    sold = _car(conn, reg="CD34EFG", mot="2026-10-01")
+    _ace(conn, "skh")
+    assert _mot(conn, car, "2026-10-01") == [] and jobs.mot_jobs(conn, TODAY) == {}
+    _ace(conn)
+    of = jobs.mot_jobs(conn, TODAY)
+    (m,) = dealer.mot_list(conn, 60, TODAY, of)  # long expired: unsold cars stay, sold ones go
+    assert m["car_id"] == car != sold and m["job_id"] == of[car] and m["days"] == -63
+    s = dealer.dealer_summary(conn, None, TODAY, of)["mots"]
+    assert (s["due"], s["not_reminded"], s["on_jobs"], [x["car_id"] for x in s["stock"]]) == (1, 0, 1, [car])
+
+
+def test_two_pages_loading_at_once_add_one_mot_job(conn):
+    _ace(conn)
+    car = _car(conn, sold=False, mot="2026-12-20")
+    two = [conn.clone() for _ in range(3)]
+    try:
+        for c in two:
+            c.biz = conn.biz
+        with ThreadPoolExecutor(3) as pool:
+            list(pool.map(lambda c: jobs.keep_mot_jobs(c, TODAY), two))
+    finally:
+        for c in two:
+            c.close()
+    assert conn.execute("SELECT COUNT(*) AS n FROM dealer_jobs WHERE car_id = ?", (car,)).fetchone()["n"] == 1

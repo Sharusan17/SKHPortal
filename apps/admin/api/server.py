@@ -1452,7 +1452,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     # ---------------------------------------------------------------- dealer
 
-    dealer.register(app, db, biz, period)
+    dealer.register(app, db, biz, period, jobs.mot_jobs)
     jobs.register(app, db, me)
     investments.register(app, db, period)
     business_profiles.register(app, db)

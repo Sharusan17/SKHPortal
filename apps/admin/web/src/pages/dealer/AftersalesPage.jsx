@@ -205,13 +205,15 @@ function MotsColumn({ load, onRemind }) {
                     <span className="dk-aft-plate">{m.reg}</span> · {m.make_model}
                   </div>
                   <div className={`dk-aft-sub ${m.days < 0 ? "dk-aft-late" : ""}`}>
-                    runs out {shortDate(m.mot_expiry)}
+                    {m.days < 0 ? "ran out" : "runs out"} {shortDate(m.mot_expiry)}
                   </div>
                   {!stock && m.buyer_phone && (
                     <div className="dk-aft-sub"><span className="dk-aft-phone">{m.buyer_phone}</span></div>
                   )}
                 </div>
-                {m.reminded_at ? (
+                {m.job_id ? (
+                  <a className="btn btn-secondary btn-sm" href={`/admin/jobs?job=${m.job_id}`}>Open job</a>
+                ) : m.reminded_at ? (
                   <span className="dk-aft-sent">Reminded {shortDate(m.reminded_at)}</span>
                 ) : (
                   <Button size="sm" onClick={() => onRemind(m)}>Mark reminded</Button>
@@ -287,7 +289,8 @@ function AceMots({ load, onRemind }) {
                   <Badge tone={m.days < 14 ? "red" : m.days < 31 ? "orange" : "gray"}>{shortDate(m.mot_expiry)}</Badge>
                   <small>{m.days < 0 ? "expired" : m.days === 1 ? "1 day left" : `${m.days} days left`}</small>
                 </td>
-                <td>{m.reminded_at ? <Badge tone="green">Reminded {shortDate(m.reminded_at)}</Badge>
+                <td>{m.job_id ? <a className="btn btn-secondary btn-sm" href={`/admin/jobs?job=${m.job_id}`}>Open job</a>
+                  : m.reminded_at ? <Badge tone="green">Reminded {shortDate(m.reminded_at)}</Badge>
                   : <Button size="sm" icon={Check} onClick={() => onRemind(m)}>Mark reminded</Button>}</td>
               </tr>
             ))}
