@@ -712,15 +712,26 @@ def saved_valuation(reg: str, mileage="") -> dict | None:
                                   "values": {v["key"]: v["value"] for v in before[3]}}}
 
 
+def _saved_mot_miles(check: dict | None, mot: dict | None) -> int | None:
+    """The last MOT's mileage from what's saved, as everything() uses when no mileage is typed. None for a
+    plate on retention: that car isn't valued."""
+    if not mot or any(r and (isinstance(r["reply"], str) or r["reply"]["retained"]) for r in (check, mot)):
+        return None
+    tests = facts.mot_facts(facts.doc(mot["reply"]["results"], "MotHistoryDetails") or {})["tests"]
+    return next((t["miles"] for t in reversed(tests) if t["miles"] is not None), None)
+
+
 def saved_parts(reg: str, mileage="") -> dict:
-    """What each lookup would cost for this reg now, in pence, given what's saved: 0 is free."""
+    """What each lookup would cost for this reg now, in pence, given what's saved: 0 is free. Without a
+    mileage, the value is at the last MOT's (`mot_miles`), if that's saved."""
     try:
         vrm = _vdg_reg(reg)
     except LookupFailed:
         return {}
     have = {k: _have(k, vrm) for k in ("check", "mot", "spec", "history")}
+    at_mot = _saved_mot_miles(have["check"], have["mot"])
     try:
-        have["valuation"] = _have("valuation", vrm, _miles_param(_miles(mileage)))
+        have["valuation"] = _have("valuation", vrm, _miles_param(_miles(str(mileage or "").strip() or at_mot)))
     except LookupFailed:
         have["valuation"] = None
 
@@ -729,7 +740,8 @@ def saved_parts(reg: str, mileage="") -> dict:
         return {"pence": sum(VDG_PENCE[p] for k, p in needs if not have[k]),
                 "saved_on": min(got) if len(got) == len(needs) else None}
     return {"details": part(("check", "details"), ("mot", "mot")), "spec": part(("spec", "spec")),
-            "valuation": part(("valuation", "valuation")), "history": part(("history", "history"))}
+            "valuation": part(("valuation", "valuation")), "history": part(("history", "history")),
+            "mot_miles": at_mot}
 
 
 def _check_from(vrm: str, results: dict, mot_doc: dict | None, today=None) -> dict:
