@@ -38,7 +38,7 @@ export default function Reminders() {
   }, [open, fresh, live]);
   const toggle = () => { if (!open) { setShown([]); setTab("now"); } setOpen((o) => !o); };
 
-  const go = (link) => { setOpen(false); navigate(link); };
+  const go = (link) => { setOpen(false); navigate(link.replace(/^#/, "/admin")); };
 
   return (
     <div className="reminders" ref={box}>

@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { PoundSterling } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Clock, PoundSterling, RefreshCw } from "lucide-react";
 import { api } from "../api.js";
 import { useApp } from "../context.js";
+import { ukDate } from "../format.js";
 import { LookupCost, PaidButton } from "./VehicleData.jsx";
 
-// Vehicle Data Global valuation for a reg at a mileage. Each lookup is paid (about 20p), so it only
-// runs on a click; the same reg and mileage again that day comes from the server's cache for free.
-// Values stay in the dealer kit: they're never sent to the website.
+// A car's value at a mileage, from Vehicle Data Global. The last one is saved and shows as soon as the page opens.
+// It's never looked up again by itself: after 30 days it's flagged, and Update says what it costs.
+// Values stay in the dealer kit: they're never sent to the website as they are.
 const MAIN = [["DealerForecourt", "Sell for", "Dealer forecourt"], ["PartExchange", "Part exchange", "To take it in"],
   ["TradeAverage", "Trade average", "To buy from the trade"]];
 const GROUPS = [
@@ -16,8 +17,9 @@ const GROUPS = [
 ];
 
 // All the prices that came back: the three used most, then the rest in groups. Missing ones are left out.
-function Prices({ values }) {
+function Prices({ values, before }) {
   const price = Object.fromEntries(values.map((v) => [v.key, `£${v.value.toLocaleString("en-GB")}`]));
+  const was = (k) => before?.values[k] && `was £${before.values[k].toLocaleString("en-GB")} on ${ukDate(before.saved_on)}`;
   const main = MAIN.filter(([k]) => price[k]);
   const groups = GROUPS.map(([name, rows]) => [name, rows.filter(([k]) => price[k])]).filter(([, rows]) => rows.length);
   return (
@@ -26,7 +28,7 @@ function Prices({ values }) {
         <dl className="dk-val-main">
           {main.map(([k, label, hint]) => (
             <div key={k} className={k === "DealerForecourt" ? "is-first" : ""}>
-              <dt>{label}</dt><dd>{price[k]}<small>{hint}</small></dd>
+              <dt>{label}</dt><dd>{price[k]}<small>{was(k) || hint}</small></dd>
             </div>
           ))}
         </dl>
@@ -45,51 +47,100 @@ function Prices({ values }) {
   );
 }
 
-export default function Valuation({ reg, mileage }) {
-  const { meta } = useApp();
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState("");
+// The saved value for a car, and a way to look it up (paid only if there's none that's still good).
+function useValue(reg, mileage) {
+  const { meta, version } = useApp();
+  const on = !!meta.lookups?.vdg;
   const key = `${(reg || "").replace(/\s/g, "").toUpperCase()}|${mileage || ""}`;
-  useEffect(() => { setResult(null); setError(""); }, [key]);
-
-  if (!meta.lookups?.vdg) return null;
-  const ready = (reg || "").trim() && String(mileage || "").trim();
-
-  const run = async () => {
-    setBusy(true);
-    setError("");
+  const now = useRef(key);
+  now.current = key;
+  const [state, setState] = useState({});
+  const mine = state.key === key ? state : {};
+  const load = async () => (reg || "").trim().length > 1 && api.get("/admin/api/vehicle-valuation", { reg, mileage: mileage || "", saved: true });
+  useEffect(() => {
+    if (!on) return undefined;
+    const t = setTimeout(async () => {
+      const value = await load().catch(() => null);
+      if (now.current === key) setState((s) => (s.key === key && s.busy ? s : { ...(s.key === key ? s : {}), key, value }));
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, key, version]);
+  const update = async () => {
+    const { value } = mine;
+    setState({ key, value, busy: true });
     try {
-      setResult(await api.get("/admin/api/vehicle-valuation", { reg, mileage }));
+      const again = !!value && !value.old && !value.far; // still good, but a new one was asked for
+      const found = await api.get("/admin/api/vehicle-valuation", { reg, mileage, ...(again ? { again: true } : {}) });
+      const next = (await load().catch(() => null)) || found;
+      if (now.current === key) setState({ key, value: next, billing: found.billing });
+      return true;
     } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
+      if (now.current === key) setState({ key, value, error: e.message });
+      return false;
     }
   };
+  return { on, ...mine, update };
+}
 
+const outOfDate = (value, mileage) => (value?.old ? `This value is ${value.days} days old`
+  : value?.far ? `This value was for ${Number(value.mileage).toLocaleString("en-GB")} miles, not ${Number(mileage).toLocaleString("en-GB")}` : "");
+
+// The flag: says why the value needs updating, with the button to do it.
+function Flag({ text, hint, busy, disabled, onUpdate, error }) {
+  return (
+    <div className="vd-stale" role="status">
+      <Clock size={18} aria-hidden="true" />
+      <span><b>{text}</b>{hint && <small>{hint}</small>}{error && <small className="is-error">{error}</small>}</span>
+      <PaidButton variant="primary" icon={RefreshCw} cost="valuation" busy={busy} disabled={disabled} onClick={onUpdate}>Update</PaidButton>
+    </div>
+  );
+}
+
+// For the top of a car's page: nothing at all while its value is up to date (or it has none).
+export function ValueFlag({ reg, mileage }) {
+  const { refresh } = useApp();
+  const { on, value, busy, error, update } = useValue(reg, mileage);
+  const why = outOfDate(value, mileage);
+  if (!on || !why) return null;
+  const retail = value.values.find((v) => v.key === "DealerForecourt");
+  return (
+    <Flag text={why} hint={retail && `Dealer forecourt £${retail.value.toLocaleString("en-GB")} on ${ukDate(value.saved_on)}`}
+      busy={busy} disabled={!String(mileage || "").trim()} error={error} onUpdate={async () => { if (await update()) refresh(); }} />
+  );
+}
+
+export default function Valuation({ reg, mileage }) {
+  const { on, value, billing, busy, error, update } = useValue(reg, mileage);
+  if (!on) return null;
+  const ready = (reg || "").trim() && String(mileage || "").trim();
+  const why = outOfDate(value, mileage);
   return (
     <div className="dk-val">
+      {why && <Flag text={why} hint="It's only looked up again if you press Update." busy={busy} disabled={!ready} onUpdate={update} />}
       <div className="dk-val-head">
-        {result && (
+        {value && (
           <div className="dk-val-car">
-            <b>{result.description || reg.trim().toUpperCase()}</b>
-            <span className="small muted">at {Number(result.mileage).toLocaleString("en-GB")} miles</span>
+            <b>{value.description || reg.trim().toUpperCase()}</b>
+            <span className="small muted">at {Number(value.mileage).toLocaleString("en-GB")} miles
+              {value.saved_on && `, valued on ${ukDate(value.saved_on)}`}</span>
           </div>
         )}
-        <PaidButton icon={PoundSterling} cost="valuation" busy={busy} disabled={!ready} onClick={run}>
-          {result ? "Value again" : "Get valuation"}
-        </PaidButton>
-        {!result && !ready && <span className="small muted">Add the reg and mileage to get a valuation</span>}
+        {!why && (
+          <PaidButton icon={value ? RefreshCw : PoundSterling} cost="valuation" busy={busy} disabled={!ready} onClick={update}>
+            {value ? "Update" : "Get valuation"}
+          </PaidButton>
+        )}
+        {!value && !ready && <span className="small muted">Add the reg and mileage to get a valuation</span>}
       </div>
       {error && <p className="small" style={{ color: "var(--red, #b42318)", margin: 0 }}>{error}</p>}
-      {result && (
+      {value && (
         <>
-          {result.warning && <p className="small" style={{ margin: 0 }}><b>{result.warning}</b></p>}
-          <Prices values={result.values} />
+          {value.warning && <p className="small" style={{ margin: 0 }}><b>{value.warning}</b></p>}
+          <Prices values={value.values} before={value.before} />
           <div className="dk-val-foot">
             <p className="small muted">A guide for your own use. Not shown on the website.</p>
-            <LookupCost billing={result.billing} />
+            <LookupCost billing={billing} />
           </div>
         </>
       )}

@@ -47,3 +47,9 @@
 .vd-ask > span { flex: 1 1 240px; }
 .vd-spend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
 .vd-spend b { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vd-stale { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-sm);
+  background: var(--warn-bg, #FDF1E0); border: 1px solid color-mix(in srgb, var(--warn, #C2410C) 28%, transparent); font-size: 14px; }
+.vd-stale > svg { flex: none; color: var(--warn, #C2410C); }
+.vd-stale > span { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.vd-stale small { font-size: 13px; color: var(--muted); }
+.vd-stale small.is-error { color: var(--red); }

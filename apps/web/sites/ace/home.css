@@ -111,8 +111,6 @@
 .ph-stat-l { font-size: clamp(1.05rem, 2vw, 1.5rem); max-width: 360px; }
 .ph-stat-pic { position:relative; overflow:hidden; background: #121214; }
 .ph-stat-pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter: saturate(.85) brightness(.8); }
-.ph-stat-mark { position:absolute; inset:0; display:grid; place-items:center; opacity:.35;
-  background: linear-gradient(118deg, transparent 0 40%, rgba(255,255,255,0.04) 40% 55%, transparent 55%); }
 @media (max-width: 720px) {
   .ph-stat-row { grid-template-columns: 1fr; min-height: 0; }
   .ph-stat-row.flip .ph-stat { order: 0; }
@@ -239,7 +237,7 @@
 .ph-ig-tile:focus-visible { outline:2px solid #2CD4E6; outline-offset:-2px; }
 .ph-ig-multi { position:absolute; top:9px; right:9px; width:16px; height:16px; border:2px solid #fff; border-radius:3px;
   box-shadow: 3px -3px 0 -1px rgba(255,255,255,.85); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
-/* hover: caption and our logo over a dark fade */
+/* hover: caption and our name over a dark fade */
 .ph-ig-hover { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:flex-end; gap:10px; padding:14px;
   background: linear-gradient(to top, rgba(5,6,8,.92) 0%, rgba(5,6,8,.55) 45%, rgba(5,6,8,0) 75%);
   opacity:0; transition: opacity .3s ease; }
@@ -248,7 +246,7 @@
   transform: translateY(6px); transition: transform .3s ease; }
 .ph-ig-tile:hover .ph-ig-cap { transform:none; }
 .ph-ig-by { display:flex; align-items:center; gap:8px; font-size:.74rem; font-weight:700; letter-spacing:.02em; color:rgba(255,255,255,.92); }
-.ph-ig-by > span:nth-child(2) { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ph-ig-by > span { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ph-ig-by svg { color:#fff; flex:none; }
 .ig-avatar { flex:none; display:grid; place-items:center; border-radius:50%; background:#0a0b0d; box-shadow: 0 0 0 1.5px #2CD4E6; }
 .ig-avatar img { width:76%; height:auto; }

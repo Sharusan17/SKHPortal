@@ -6,7 +6,7 @@ import {
 } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { ukDate } from "../../format.js";
-import { LookupCost, PaidButton } from "../../components/VehicleData.jsx";
+import { LookupCost, PaidButton, useSaved } from "../../components/VehicleData.jsx";
 import FeatureTicks from "./FeatureTicks.jsx";
 import { ListingChips } from "./ListingChips.jsx";
 
@@ -193,6 +193,7 @@ function FillFromCar({ carId, reg, suggest, form, setForm }) {
   const [run, busy] = useAction();
   const [found, setFound] = useState(null); // the reply to a check run from here
   const paid = !!meta.lookups?.vdg;
+  const saved = useSaved(reg, "");
   const canCheck = paid || meta.lookups?.dvla || meta.lookups?.mot;
   const known = { ...suggest, ...(found?.plate_retained ? {} : found?.listing) };
   const electric = (form.fuel || known.fuel) === "Electric"; // no engine size or MPG to find
@@ -235,7 +236,7 @@ function FillFromCar({ carId, reg, suggest, form, setForm }) {
       )}
       {missing.length > 0 && !found && (
         <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          {canCheck && (paid ? <PaidButton cost="check" busy={busy} disabled={!reg} onClick={check}>Check the reg</PaidButton>
+          {canCheck && (paid ? <PaidButton cost="check" free={saved.details?.pence === 0} busy={busy} disabled={!reg} onClick={check}>Check the reg</PaidButton>
             : <Button size="sm" busy={busy} disabled={!reg} onClick={check}>Check the reg</Button>)}
           <span className="small muted">
             {!reg ? "Add a reg to the car first, then the reg check can fill these in"
@@ -260,6 +261,7 @@ const FIELD_NAMES = { title: "Title", brand: "Make", year: "Year" };
 function SpecSuggest({ reg, form, setForm }) {
   const [busy, setBusy] = useState(false);
   const [spec, setSpec] = useState(null);
+  const saved = useSaved(reg, "");
   const [error, setError] = useState("");
   useEffect(() => { setSpec(null); setError(""); }, [reg]);
 
@@ -267,7 +269,7 @@ function SpecSuggest({ reg, form, setForm }) {
     setBusy(true);
     setError("");
     try {
-      setSpec(await api.get("/admin/api/vehicle-spec", { reg }));
+      setSpec(await api.get("/admin/api/vehicle-spec", { reg, ...(spec ? { again: true } : {}) }));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -300,7 +302,7 @@ function SpecSuggest({ reg, form, setForm }) {
   return (
     <div className="ss">
       <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <PaidButton icon={Sparkles} cost="spec" busy={busy} disabled={!reg} onClick={run}>
+        <PaidButton icon={Sparkles} cost="spec" free={!spec && saved.spec?.pence === 0} busy={busy} disabled={!reg} onClick={run}>
           {spec ? "Look up again" : "Suggest features from the reg"}
         </PaidButton>
         <span className="small muted">

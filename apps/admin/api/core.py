@@ -1447,7 +1447,7 @@ def backup_zip(conn) -> bytes:
         copy = Path(tmp) / "vat.db"
         dst = sqlite3.connect(copy)
         tables = [r["table_name"] for r in conn.execute(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_name NOT IN ('files', 'lookup_day') "
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_name <> 'files' "
             "ORDER BY table_name", (conn.schema,))]
         for t in tables:
             cur = conn.execute(f"SELECT * FROM {t}")
@@ -2815,7 +2815,7 @@ def apply_vehicle_check(conn, car_id: int, result: dict) -> dict:
         raise ValueError("That plate isn't on this car any more, so nothing was saved.")
     parts = result.get("parts") or {}
     checked = lambda part: parts.get(part, "ok") == "ok"  # noqa: E731
-    sets = {"checked_at": date.today().isoformat()}
+    sets = {"checked_at": iso(result.get("looked_up_on")) or date.today().isoformat()}  # it may be a saved lookup
     if checked("tax"):
         sets["tax_due"] = iso(result.get("tax_due"))
     if checked("mot"):

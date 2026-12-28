@@ -21,7 +21,7 @@ apps/admin/
     users.py         other users, roles (admin / user), what users may do, the approvals queue
     invoice_pdf.py   invoice layout (do not change coordinates, fonts or layout)
     credit_note_pdf.py, lookups.py (Companies House, HMRC VAT check, Vehicle Data Global, DVLA/DVSA),
-    lookup_store.py (remembers paid lookups until midnight, and what they cost)
+    lookup_store.py (keeps paid lookups so they aren't paid for twice, and what each cost)
   web/         React page (pages at /admin, /admin/stock, /admin/invoices, /admin/car/12 ...)
   data/        local working copy of stored files (gitignored; rebuilt from Postgres on start)
   Dockerfile   builds the page and runs the API (Railway)

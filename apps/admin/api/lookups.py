@@ -289,12 +289,12 @@ def mileage_warnings(tests: list[dict]) -> list[str]:
     return out
 
 
-def vehicle_lookup(reg: str, buy: bool = True) -> dict:
+def vehicle_lookup(reg: str) -> dict:
     """Everything known about a reg: from Vehicle Data Global when its key is set (paid), otherwise from
     the free DVLA and DVSA services. Any part may be missing: `parts` says which were really checked
     (ok, none or not_checked) so nothing saved earlier is wiped by a part that failed."""
     if vdg_available():
-        return vdg_vehicle_check(reg, buy)
+        return vdg_vehicle_check(reg)
     vrm = normalise_reg(reg)
     if not (dvla_available() or mot_available()):
         raise LookupFailed("Vehicle lookup isn't set up. Add DVLA_API_KEY (and the DVSA MOT_* keys) to .env.")
@@ -341,9 +341,9 @@ def vehicle_lookup(reg: str, buy: bool = True) -> dict:
 #   history   VDICheck: finance, write-off, stolen and mileage check.
 #   tyres     TyreDetails, battery BatteryDetails: for the workshop.
 #   address   AddressDetails: searched by postcode, not reg.
-# Their terms allow keeping lookup data only until midnight the same day (s.7.1), so replies are remembered
-# for the day only, in memory and in lookup_store (so a restart doesn't mean paying again); what the dealer
-# accepts into a car or listing is the dealer's own record. VIN and engine numbers are never passed on (s.7.3).
+# Every reply is kept in the database (lookup_store) and used again before paying: see _still_good for how
+# long each lasts. The owner has checked that keeping them is allowed. VIN and engine numbers are never
+# saved or passed on (terms s.7.3).
 # The URL, package names and mileage parameter can be changed from the environment.
 
 VDG_DEFAULT_URL = "https://uk.api.vehicledataglobal.com/r2/lookup"
@@ -354,6 +354,9 @@ VDG_PACKAGES = {"check": "VehicleDetails", "mot": "MotHistoryDetails", "spec": "
 VDG_PENCE = {"details": 15, "mot": 6, "check": 21, "spec": 20, "valuation": 20, "buying": 41, "history": 300,
              "tyres": 9, "battery": 8, "address": 5, "everything": 61}
 VDG_PRICES = {k: f"about {f'£{p // 100}' if p >= 100 else f'{p}p'} + VAT" for k, p in VDG_PENCE.items()}
+
+SAVED_DAYS = 30     # a value older than this is looked up again
+MILES_NEAR = 1000   # a value is used again for a mileage this near to the one it was for
 
 VDG_OK = (0, 1, 21, 24, 25)  # there may be data, perhaps with a warning
 VDG_EMPTY = (2, 14, 26)      # looked, nothing on record
@@ -460,9 +463,11 @@ def _bill(*replies) -> dict:
     """One bill for the lookups behind a screen: total cost, latest balance, and whether it's running low."""
     paid = [r["billing"] for r in replies if r and not r["billing"]["cached"]]
     costs = [b["cost"] for b in paid]
+    saved = [r["billing"]["saved_on"] for r in replies if r and r["billing"].get("saved_on")]  # when it was paid for
     balance = next((b["balance"] for b in reversed(paid) if b["balance"] is not None), None)
     return {"cached": not paid, "cost": round(sum(costs), 4) if costs and None not in costs else None,
-            "balance": balance, "low": balance is not None and balance < _low_balance()}
+            "balance": balance, "low": balance is not None and balance < _low_balance(),
+            **({"saved_on": min(saved)} if saved else {})}
 
 
 def _merge_bills(bills: list[dict]) -> dict:
@@ -477,48 +482,72 @@ def _vdg_key(kind: str, term: str, extra: dict | None = None) -> str:
     return "|".join([kind, _package(kind), term, *(f"{k}={v}" for k, v in sorted((extra or {}).items()))])
 
 
-def _known(key: str):
-    """Today's reply if we already have it, from memory or from before a restart."""
+def _whole(answer):
+    """A saved answer with everything the rest needs: one the website saved has only the results."""
+    if isinstance(answer, str) or "warning" in answer:
+        return answer
+    warning = PLATE_WARNING if answer.get("retained") else DATA_WARNING if answer.get("doubt") else ""
+    return {**answer, "retained": bool(answer.get("retained")), "warning": warning}
+
+
+def _still_good(kind: str, row: dict) -> bool:
+    """Whether a saved answer can be used without paying again. A car's details, features and MOT history are
+    kept until someone asks for an update; a value goes out of date, and nothing on record (or a plate that
+    was on retention) is worth asking again after a while."""
+    if store.mode() == "saved":
+        return True
+    age, answer = store.days_old(row["at"]), row["reply"]
+    if store.mode() == "new":
+        return age <= 0
+    return age <= SAVED_DAYS if kind == "valuation" or isinstance(answer, str) or answer.get("retained") else True
+
+
+def _newest(kind: str, term: str, extra: dict | None = None) -> dict | None:
+    """The newest answer we have, from the database, or today's from memory if that has none."""
+    miles = next(iter((extra or {}).values()), None)
+    row = next(iter(store.find(kind, term, miles, 0 if store.mode() == "new" else MILES_NEAR)), None)
+    if row:
+        return {**row, "reply": _whole(row["reply"])}
     today = store.today()
     for k in [k for k, (d, _) in list(_vdg_cache.items()) if d != today]:
         _vdg_cache.pop(k, None)
-    if key not in _vdg_cache:
-        saved = store.recall(key)
-        if saved is None:
-            return None
-        _vdg_cache[key] = (today, saved)
-    return _vdg_cache[key][1]
-
-
-def _from_history(kind: str, term: str):
-    """The full history check already holds the car's details and MOT history, so they aren't bought again."""
-    wanted = {"check": ("VehicleDetails", "ModelDetails"), "mot": ("MotHistoryDetails",)}.get(kind)
-    if not wanted:
+    hit = _vdg_cache.get(_vdg_key(kind, term, extra))
+    if not hit or store.mode() == "saved":
         return None
-    reply = _known(_vdg_key("history", term))
-    return reply if isinstance(reply, dict) and any(facts.doc(reply["results"], n) for n in wanted) else None
+    store.remember(kind, term, miles, hit[1])
+    return {"at": hit[0], "miles": miles, "reply": hit[1]}
 
 
-def _vdg_call(kind: str, term: str, extra: dict | None = None, by: str = "Vrm", buy: bool = True) -> dict:
-    """One paid lookup: {"results", "retained", "warning", "billing"}. Raises NoRecord when there is nothing on
-    record, LookupFailed for anything else. Only real answers are remembered; a failure can be tried again.
-    With buy=False it only looks at what was already paid for today, and never charges."""
+def _have(kind: str, term: str, extra: dict | None = None) -> dict | None:
+    """What can be used for this lookup without paying: {"at", "miles", "reply"}. The full history check
+    already holds the car's details and MOT history, so whichever is newer is used."""
+    rows = [r for r in [_newest(kind, term, extra)] if r and _still_good(kind, r)]
+    wanted = {"check": ("VehicleDetails", "ModelDetails"), "mot": ("MotHistoryDetails",)}.get(kind)
+    history = _newest("history", term) if wanted else None
+    if history and _still_good(kind, history) and isinstance(history["reply"], dict) \
+            and any(facts.doc(history["reply"]["results"], n) for n in wanted):
+        rows.append(history)
+    return max(rows, key=lambda r: r["at"][:10]) if rows else None
+
+
+def _vdg_call(kind: str, term: str, extra: dict | None = None, by: str = "Vrm") -> dict:
+    """One lookup, paid for only if there's no saved answer to use: {"results", "retained", "warning",
+    "billing"}. Raises NoRecord when there is nothing on record, LookupFailed for anything else. Only real
+    answers are saved; a failure can be tried again. In "saved" mode it never pays (lookup_store._asking)."""
     api_key = os.environ.get("VDG_API_KEY", "").strip()
     if not api_key:
         raise LookupFailed("Vehicle Data Global isn't set up. Add VDG_API_KEY to the dealer kit's settings.")
     key = _vdg_key(kind, term, extra)
     with _vdg_locks[hash(key) % len(_vdg_locks)]:  # a second click waits for the first, then shares its answer
-        hit = _known(key)
-        if hit is None:
-            hit = _from_history(kind, term)
-        if hit is not None:
-            if buy:
+        row = _have(kind, term, extra)
+        if row:
+            if store.mode() != "saved":
                 store.record(kind, term, 0, reused=True)
-            if isinstance(hit, str):
-                raise NoRecord(hit)
-            return {**hit, "billing": {"cost": 0, "balance": None, "cached": True}}
-        if not buy:
-            raise LookupFailed("It hasn't been looked up today.")
+            if isinstance(row["reply"], str):
+                raise NoRecord(row["reply"])
+            return {**row["reply"], "billing": {"cost": 0, "balance": None, "cached": True, "saved_on": row["at"][:10]}}
+        if store.mode() == "saved":
+            raise LookupFailed("It hasn't been looked up yet.")
         return _vdg_buy(kind, term, extra, by, api_key, key)
 
 
@@ -527,7 +556,7 @@ def _vdg_buy(kind: str, term: str, extra: dict | None, by: str, api_key: str, ke
 
     def keep(answer):
         _vdg_cache[key] = (today, answer)
-        store.remember(key, today, answer)
+        store.remember(kind, term, next(iter((extra or {}).values()), None), answer)
 
     url = os.environ.get("VDG_API_URL", "").strip() or VDG_DEFAULT_URL
     resp = _get(url, "Vehicle Data Global", headers={"Accept": "application/json"},
@@ -618,30 +647,89 @@ VALUATION_LABELS = [  # Vehicle Data Global's figure -> what the dealer kit call
 ]
 
 
-def vdg_valuation(reg: str, mileage) -> dict:
-    """Today's values for a reg at a mileage. Shown in the dealer kit only, never on the website."""
-    vrm = _vdg_reg(reg)
+def _miles(mileage) -> int:
     try:
         miles = int(str(mileage).replace(",", "").strip())
     except (TypeError, ValueError):
         raise LookupFailed("Enter the car's mileage first: the valuation depends on it.") from None
     if not 0 <= miles <= 500_000:
         raise LookupFailed("That mileage doesn't look right.")
-    param = os.environ.get("VDG_MILEAGE_PARAM", "").strip() or "Mileage"
-    reply = _vdg_call("valuation", vrm, {param: miles})
+    return miles
+
+
+def _miles_param(miles: int) -> dict:
+    return {os.environ.get("VDG_MILEAGE_PARAM", "").strip() or "Mileage": miles}
+
+
+def _values(reply: dict) -> tuple[dict, list[dict]]:
     val = facts.doc(reply["results"], "ValuationDetails") or {}
     figs = val.get("ValuationFigures")
-    values = []
-    for k, label in VALUATION_LABELS:
-        v = facts.number(facts.node(figs, k))
-        if v and v > 0:
-            values.append({"key": k, "label": label, "value": round(v)})
+    found = ((k, label, facts.number(facts.node(figs, k))) for k, label in VALUATION_LABELS)
+    return val, [{"key": k, "label": label, "value": round(v)} for k, label, v in found if v and v > 0]
+
+
+def vdg_valuation(reg: str, mileage) -> dict:
+    """The values for a reg at a mileage. Shown in the dealer kit only, never on the website."""
+    vrm, miles = _vdg_reg(reg), _miles(mileage)
+    reply = _vdg_call("valuation", vrm, _miles_param(miles))
+    val, values = _values(reply)
     if not values:
         why = facts.node(reply["results"], "ValuationDetails", "StatusMessage") if not val else ""
         raise LookupFailed(f"Vehicle Data Global has no valuation for {vrm}{_sentence(why)}.")
     return {"reg": vrm, "mileage": facts.number(val.get("ValuationMileage")) or miles,
             "description": val.get("VehicleDescription") or "", "valued_at": val.get("ValuationTime") or "",
             "values": values, "plate_retained": reply["retained"], "warning": reply["warning"], "billing": _bill(reply)}
+
+
+def near_miles(a, b) -> bool:
+    """Whether a value at one mileage will do for the other. Not knowing one of them is no reason to say no."""
+    return a is None or b is None or abs(a - b) <= MILES_NEAR
+
+
+def saved_valuation(reg: str, mileage="") -> dict | None:
+    """The last value we have for a reg at about this mileage, however old, and the one before it. Free.
+    `old` says it's out of date; `far` that there's only one for a different mileage."""
+    vrm = _vdg_reg(reg)
+    typed = str(mileage or "").replace(",", "").strip()
+    typed = int(typed) if typed.isdigit() else None
+    rows = []
+    for row in store.find("valuation", vrm, limit=50):
+        reply = _whole(row["reply"])
+        if isinstance(reply, dict) and not reply["retained"]:
+            val, values = _values(reply)
+            if values:
+                rows.append((row["at"][:10], row["miles"], val, values, reply))
+    if not rows:
+        return None
+    pick = next((i for i, r in enumerate(rows) if near_miles(typed, r[1])), 0)
+    day, miles, val, values, reply = rows[pick]
+    before = next((r for r in rows[pick + 1:] if r[0] != day and near_miles(miles, r[1])), None)
+    return {"reg": vrm, "mileage": miles, "description": val.get("VehicleDescription") or "", "values": values,
+            "warning": reply["warning"], "plate_retained": False, "saved_on": day, "days": store.days_old(day),
+            "old": store.days_old(day) > SAVED_DAYS,
+            "far": not near_miles(typed, miles),
+            "before": before and {"saved_on": before[0], "mileage": before[1],
+                                  "values": {v["key"]: v["value"] for v in before[3]}}}
+
+
+def saved_parts(reg: str, mileage="") -> dict:
+    """What each lookup would cost for this reg now, in pence, given what's saved: 0 is free."""
+    try:
+        vrm = _vdg_reg(reg)
+    except LookupFailed:
+        return {}
+    have = {k: _have(k, vrm) for k in ("check", "mot", "spec", "history")}
+    try:
+        have["valuation"] = _have("valuation", vrm, _miles_param(_miles(mileage)))
+    except LookupFailed:
+        have["valuation"] = None
+
+    def part(*needs):
+        got = [have[k]["at"][:10] for k, _ in needs if have[k]]
+        return {"pence": sum(VDG_PENCE[p] for k, p in needs if not have[k]),
+                "saved_on": min(got) if len(got) == len(needs) else None}
+    return {"details": part(("check", "details"), ("mot", "mot")), "spec": part(("spec", "spec")),
+            "valuation": part(("valuation", "valuation")), "history": part(("history", "history"))}
 
 
 def _check_from(vrm: str, results: dict, mot_doc: dict | None, today=None) -> dict:
@@ -668,13 +756,13 @@ def _check_from(vrm: str, results: dict, mot_doc: dict | None, today=None) -> di
     }
 
 
-def _mot_part(vrm: str, parts: dict, errors: list, results: dict | None = None, buy: bool = True):
+def _mot_part(vrm: str, parts: dict, errors: list, results: dict | None = None):
     """(MOT document or None, the reply that was paid for or None); says in parts and errors what happened."""
     reply = None
     try:
         if facts.node(results, "MotHistoryDetails", "StatusCode") in facts.DOC_EMPTY:
             raise NoRecord("")
-        reply = _vdg_call("mot", vrm, buy=buy)
+        reply = _vdg_call("mot", vrm)
         mot = facts.doc(reply["results"], "MotHistoryDetails")
         if not mot and facts.node(reply["results"], "MotHistoryDetails", "StatusCode") in facts.DOC_EMPTY:
             raise NoRecord("")
@@ -712,8 +800,8 @@ def vehicle_name(reg: str) -> dict:
         return vehicle_lookup(reg)
     vrm = _vdg_reg(reg)
     bills = []
-    have = _known(_vdg_key("check", vrm))
-    for kind in ("check",) if isinstance(have, dict) else ("mot", "check"):
+    have = _have("check", vrm)
+    for kind in ("check",) if have and isinstance(have["reply"], dict) else ("mot", "check"):
         try:
             reply = _vdg_call(kind, vrm)
         except LookupFailed:
@@ -729,12 +817,11 @@ def vehicle_name(reg: str) -> dict:
             "warning": reply["warning"], "billing": _merge_bills(bills)}
 
 
-def vdg_vehicle_check(reg: str, buy: bool = True) -> dict:
+def vdg_vehicle_check(reg: str) -> dict:
     """The DVLA record and model details, then the MOT history (its own package, about 6p), then the tax
-    status from the DVLA's free service if its key is set. A part that fails is listed, not guessed.
-    With buy=False only what was already paid for today is used."""
+    status from the DVLA's free service if its key is set. A part that fails is listed, not guessed."""
     vrm = _vdg_reg(reg)
-    reply = _vdg_call("check", vrm, buy=buy)
+    reply = _vdg_call("check", vrm)
     results = reply["results"]
     if not (facts.doc(results, "VehicleDetails") or facts.doc(results, "ModelDetails")):
         raise LookupFailed(f"Vehicle Data Global has no details for {vrm}"
@@ -747,7 +834,7 @@ def vdg_vehicle_check(reg: str, buy: bool = True) -> dict:
     # the history check, or a custom package, may already include it
     mot = facts.doc(results, "MotHistoryDetails")
     if not mot:
-        mot, mot_reply = _mot_part(vrm, parts, errors, results, buy)
+        mot, mot_reply = _mot_part(vrm, parts, errors, results)
     if mot:
         parts["mot"] = "ok"
     out = _check_from(vrm, results, mot)
@@ -760,11 +847,11 @@ def vdg_vehicle_check(reg: str, buy: bool = True) -> dict:
         except LookupFailed as e:
             errors.append(f"Road tax wasn't checked: {e}")
     return {**out, "parts": parts, "plate_retained": False, "warning": reply["warning"], "errors": errors,
-            "billing": _bill(reply, mot_reply)}
+            "billing": _bill(reply, mot_reply), "looked_up_on": _bill(reply, mot_reply).get("saved_on")}
 
 
 def vdg_history(reg: str) -> dict:
-    """The full history check: finance, write-off, stolen, mileage. Shown, never saved (terms s.7.1)."""
+    """The full history check: finance, write-off, stolen, mileage."""
     vrm = _vdg_reg(reg)
     reply = _vdg_call("history", vrm)
     results = reply["results"]
