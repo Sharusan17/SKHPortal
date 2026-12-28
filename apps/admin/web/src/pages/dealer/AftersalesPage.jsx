@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Check, FileText, Play, Plus, ReceiptText, RotateCcw, Trash2, Wrench } from "lucide-react";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
@@ -6,7 +6,7 @@ import { api } from "../../api.js";
 import { shortDate, todayIso } from "../../format.js";
 import { AFT_CSS, ColumnState, phoneError, useSaver } from "./CallBacks.jsx";
 import BusinessProfiles from "./BusinessProfiles.jsx";
-import { InvoiceForm, InvoiceList, SINV_CSS, blankInvoice, invoiceFromBooking } from "./ServiceInvoices.jsx";
+import { InvoiceForm, InvoiceList, SINV_CSS, blankInvoice, invoiceForCar, invoiceFromBooking } from "./ServiceInvoices.jsx";
 import Drawer from "../../components/Drawer.jsx";
 import "../../ace/services.css";
 
@@ -319,6 +319,20 @@ export default function AftersalesPage() {
     setForm({ start, editing });
     setTimeout(() => document.getElementById("dk-sinv")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
   };
+
+  // "Create invoice" on a car's page: ?car=12&kind=service opens the form with that car filled in.
+  useEffect(() => {
+    const ask = new URLSearchParams(window.location.search);
+    const id = Number(ask.get("car"));
+    if (!id) return;
+    window.history.replaceState({}, "", window.location.pathname);
+    save(async () => {
+      const car = (await api.get("/admin/api/stock")).find((c) => c.id === id);
+      if (!car) throw new Error("That car isn't in the stock book any more.");
+      openForm(invoiceForCar(car, ask.get("kind") === "mot" ? "mot" : "service"));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const moveBooking = (b, to, label) =>
     save(() => api.patch(`/admin/api/dealer/bookings/${b.id}`, { status: to }), `${label}: ${b.customer_name}`);

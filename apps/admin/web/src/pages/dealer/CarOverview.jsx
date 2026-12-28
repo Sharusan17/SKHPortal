@@ -3,6 +3,7 @@ import {
   Camera, Car, Eye, FileText, Globe, Handshake, Pencil, Plus, PoundSterling, Printer, ReceiptPoundSterling, Save, ShoppingCart, Text, Wallet,
 } from "lucide-react";
 import { api } from "../../api.js";
+import CarHistory, { missingText } from "../../components/CarHistory.jsx";
 import Drawer from "../../components/Drawer.jsx";
 import { Alert, Badge, Button, Card, Field, Segmented, Textarea, useAction, useLoad } from "../../components/ui.jsx";
 import { detailRows } from "../../components/VehicleData.jsx";
@@ -119,7 +120,11 @@ function CheckDrawer({ carId, list, onClose, onChanged }) {
 const checkText = (c) => (c.complete ? `Done ${shortDate(c.done_at)}${c.by ? ` by ${c.by}` : ""}${c.issues ? `, ${plural(c.issues, "problem")}` : ""}`
   : c.done ? `${c.done} of ${c.total} checked${c.issues ? `, ${plural(c.issues, "problem")}` : ""}` : "Not started");
 
-export default function CarOverview({ car, load, money: moneyCard, onTab }) {
+export function HistoryDrawer({ car, onClose }) {
+  return <Drawer title="MOT, services and tax" onClose={onClose}><CarHistory carId={car.id} sold={!!car.sale_date} /></Drawer>;
+}
+
+export default function CarOverview({ car, load, money: moneyCard, onTab, history, onHistory }) {
   const [open, setOpen] = useState(null); // { job } | { lead } | { check }
   const [printing, setPrinting] = useState(false);
   const d = load.data;
@@ -146,6 +151,12 @@ export default function CarOverview({ car, load, money: moneyCard, onTab }) {
               {d.leads.length ? d.leads.map((l) => <LeadRow key={l.id} lead={l} onEdit={(lead) => setOpen({ lead })} />) : <p className="muted">Nobody yet. Website enquiries about this car show here too.</p>}
             </Card>
             <Card title="Inspections">
+              {history && (
+                <div className="ck-line"><StateIcon ok={!!history.first_reg && !history.missing} />
+                  <span className="ck-text"><b>MOT, services and tax</b><span className="muted">{missingText(history)}</span></span>
+                  <Button size="sm" onClick={onHistory}>{history.missing || !history.first_reg ? "Add them" : "View"}</Button>
+                </div>
+              )}
               {d.checks.map((c) => (
                 <div key={c.kind} className="ck-line"><StateIcon ok={c.complete && !c.issues} />
                   <span className="ck-text"><b>{c.label}</b><span className="muted">{checkText(c)}</span></span>

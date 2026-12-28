@@ -13,7 +13,8 @@ import Valuation, { ValueFlag } from "../../components/Valuation.jsx";
 import { detailRows, Flags, HistoryCheck, LookupCost, PaidButton, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
-import CarOverview, { CarPrice, EditMenu, ReservedBar } from "../dealer/CarOverview.jsx";
+import CarHistory, { useHistory } from "../../components/CarHistory.jsx";
+import CarOverview, { CarPrice, EditMenu, HistoryDrawer, ReservedBar } from "../dealer/CarOverview.jsx";
 
 const TABS = [
   { id: "purchase", label: "Purchase" },
@@ -82,6 +83,8 @@ export default function CarPanel({ car, onClose, page = false }) {
   const [form, setForm] = useState(() => formFrom(car));
   const [stageTo, setStageTo] = useState(car.status || "bought");
   const [save, saving] = useAction();
+  const history = useHistory(car.id).data; // its MOTs, services and road tax
+  const [showHistory, setShowHistory] = useState(false);
 
   // A different car: reset the form and the tab. The same car reloading keeps what is typed.
   useEffect(() => {
@@ -127,6 +130,14 @@ export default function CarPanel({ car, onClose, page = false }) {
 
         {ace && <ReservedBar extra={extra.data} onChanged={extra.reload} />}
 
+        {!car.sale_date && history && (history.missing > 0 || !history.first_reg) && (ace || tab !== "documents") && (
+          <Alert tone="warning" title={history.first_reg ? `${plural(history.missing, "MOT, service or tax record")} missing or out of date` : "MOT, services and tax: needs the first registered date"}>
+            {history.first_reg ? "Make sure they're here and up to date." : "Add it on the Vehicle tab to see which years this car needs."}{" "}
+            <Button size="sm" onClick={() => (!history.first_reg ? setTab("vehicle") : ace ? setShowHistory(true) : setTab("documents"))}>{history.first_reg ? "Add them" : "Add the date"}</Button>
+          </Alert>
+        )}
+        {showHistory && <HistoryDrawer car={car} onClose={() => setShowHistory(false)} />}
+
         {!car.sale_date && (
           <div className="row" style={{ gap: 8 }}>
             <div style={{ width: 200, maxWidth: "100%" }}>
@@ -144,7 +155,8 @@ export default function CarPanel({ car, onClose, page = false }) {
         <Tabs tabs={ace ? [OVERVIEW, ...TABS] : TABS} value={tab} onChange={(id) => setTab(id)} />
 
         {ace && tab === "overview" && (
-          <CarOverview car={car} load={extra} money={<CarSummary car={car} form={form} />} onTab={(id) => setTab(id)} />
+          <CarOverview car={car} load={extra} money={<CarSummary car={car} form={form} />} onTab={(id) => setTab(id)}
+            history={history} onHistory={() => setShowHistory(true)} />
         )}
 
         {tab === "purchase" && (
@@ -657,6 +669,7 @@ function DocumentsSection({ car }) {
 
   return (
     <div className="stack">
+    <Card title="MOT, services and tax"><CarHistory carId={car.id} sold={!!car.sale_date} /></Card>
     <Card title="Uploaded documents" icon={FileText}>
       <div className="stack">
         <div className="row" style={{ alignItems: "flex-end" }}>
@@ -683,7 +696,7 @@ function DocumentsSection({ car }) {
             <span className="list-icon"><FileText size={16} /></span>
             <span className="list-text">
               <span className="list-title">{d.filename}</span>
-              <span className="list-sub">{d.kind}</span>
+              <span className="list-sub">{d.kind}{d.year ? `, ${d.year}` : ""}</span>
             </span>
             <Button size="sm" onClick={() => window.open(`/admin/api/documents/${d.id}/file`, "_blank")}>Open</Button>
             <Button size="sm" busy={renaming} onClick={() => renameDoc(d)}>Rename</Button>

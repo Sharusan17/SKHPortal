@@ -4,6 +4,7 @@ import { api } from "../../api.js";
 import {
   Alert, Button, Card, Field, IconButton, Input, MoneyInput, Toggle,
 } from "../../components/ui.jsx";
+import CarHistory from "../../components/CarHistory.jsx";
 import { useApp } from "../../context.js";
 import { detailRows, Flags, LookupCost, PaidButton, pence, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
 import { money, todayIso, ukDate } from "../../format.js";
@@ -369,6 +370,13 @@ export default function AddCar({ onClose }) {
             <Button variant={done.id ? "secondary" : "primary"} icon={Plus} onClick={another}>Add another</Button>
           </div>
         </div>
+        {done.id && (
+          <div className="ac-history">
+            <h2>Now add its MOTs, services and road tax</h2>
+            <p className="muted">You can also do this later on the car's page, which reminds you what's missing.</p>
+            <CarHistory carId={done.id} />
+          </div>
+        )}
       </Card>
     );
   }
