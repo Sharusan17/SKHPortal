@@ -166,6 +166,7 @@
 .sc-offer > p { margin:0; color: var(--tx-soft); }
 .sc-price { display:inline-block; margin:14px 0 8px; padding:10px 28px; border-radius:999px; background:var(--c-deep); color:#fff; font-size:2.1rem; font-weight:800; letter-spacing:.01em; }
 .sc-expiry { display:block; font-size:.78rem; font-weight:700; color:#B45309; }
+.sc-price.is-range { padding:10px clamp(16px, 5vw, 28px); font-size:clamp(1.25rem, 5.6vw, 2rem); white-space:nowrap; }
 .sc-offer .sc-small { max-width:440px; margin:14px auto 0; font-size:.86rem; line-height:1.5; }
 .sc-offer-actions { justify-content:center; }
 .sc-offer-actions .ap-btn { min-width:200px; }

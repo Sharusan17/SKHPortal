@@ -17,6 +17,7 @@ const STATUS = {
 const n = (v) => Number(v) || 0;
 const blankLine = (over = {}) => ({ desc: "", qty: "1", price: "", vat: true, type: "labour", ...over });
 const MOT_LINE = { desc: "MOT test", qty: "1", price: "54.85", vat: false, type: "labour" };
+const plate = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const VEHICLE_BLANK = { vin: "", engine_no: "", job_no: "", customer_ref: "" };
 
 // Totals as the server works them out: VAT is 1/6 of the 20% lines.
@@ -71,6 +72,27 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
   }, [noVat, f.items]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const setLine = (i, patch) => setF({ ...f, items: f.items.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+  // Our own cars: picking one fills in the vehicle. The list follows the reg, so a stock car booked in shows as picked.
+  const stock = useLoad(() => api.get("/admin/api/stock"), []);
+  const cars = (stock.data || []).filter((c) => !c.sale_date && plate(c.reg));
+  const picked = plate(f.reg) ? cars.find((c) => plate(c.reg) === plate(f.reg)) : undefined;
+  const milesOf = (c) => (c?.mileage ? String(c.mileage) : "");
+  const pickCar = (id) => {
+    const c = cars.find((x) => String(x.id) === id);
+    setF({ ...f, reg: c?.reg || "", make_model: c?.make_model || "", mileage: milesOf(c), vin: "", engine_no: "" });
+  };
+  // Typing another reg takes out what came from the stock car, so its details can't stay on someone else's invoice.
+  const typeReg = (e) => {
+    const reg = e.target.value;
+    const left = picked && plate(reg) !== plate(picked.reg);
+    setF({ ...f, reg,
+      make_model: left && f.make_model === picked.make_model ? "" : f.make_model,
+      mileage: left && f.mileage === milesOf(picked) ? "" : f.mileage });
+  };
+  // A new invoice that starts with a stock car's reg (from a booking) gets its mileage too.
+  useEffect(() => {
+    if (picked && !editing) setF((x) => (x.mileage ? x : { ...x, mileage: milesOf(picked) }));
+  }, [picked?.id]);
   const t = sums(f.items);
   const ok = f.customer_name.trim() && f.items.length && f.items.every((l) => l.desc.trim() && n(l.qty) > 0 && l.price !== "");
 
@@ -120,8 +142,13 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
         <Field label="Job sheet no" hint="Optional"><Input value={f.job_no} onChange={set("job_no")} /></Field>
       </div>
       <div className="dk-sinv-sub">Vehicle details</div>
+      <Field label="Car from stock" hint="For a customer's own car, leave this and type the reg below."
+        error={stock.error ? "Couldn't load your stock. You can still type the reg." : ""}>
+        <Select value={picked ? String(picked.id) : ""} onChange={pickCar} options={[{ value: "", label: "Not a stock car" },
+          ...cars.map((c) => ({ value: String(c.id), label: [c.reg, c.make_model].filter(Boolean).join(" · ") }))]} />
+      </Field>
       <div className="dk-sinv-grid">
-        <Field label="Reg"><Input value={f.reg} onChange={set("reg")} style={{ textTransform: "uppercase" }} /></Field>
+        <Field label="Reg"><Input value={f.reg} onChange={typeReg} style={{ textTransform: "uppercase" }} /></Field>
         <Field label="Make and model"><Input value={f.make_model} onChange={set("make_model")} /></Field>
         <Field label="Mileage"><Input inputMode="numeric" value={f.mileage} onChange={set("mileage")} /></Field>
         <Field label="Chassis no (VIN)" hint="Optional"><Input value={f.vin} onChange={set("vin")} style={{ textTransform: "uppercase" }} /></Field>
