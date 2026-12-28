@@ -7,7 +7,8 @@ anywhere; the website's own table needs a number, so it gets 0, and the website 
 sold car.
 
 Showing one copies it into the website's Vehicle and VehicleImage tables as SOLD, as listings.push does
-for a stock car. Its routes sit under /api/dealer (open to users), plus the open photo route under
+for a stock car. A car already in the stock book can be swapped for one of these (swap): its photos and
+main details are copied, then it's deleted from the stock book. Its routes sit under /api/dealer (open to users), plus the open photo route under
 /api/public, which only serves photos of cars that are showing.
 """
 from __future__ import annotations
@@ -172,7 +173,84 @@ def push(conn, sold_id: int) -> None:
                      "VALUES (?, ?, ?, ?, ?, now())", (str(uuid.uuid4()), vid, listings.photo_url(conn, f"sold/{p}"), r["title"], i))
 
 
+# ---------------------------------------------------------------- from a car in the stock book
+
+def why_not(conn, car_id: int) -> list[str]:
+    """What stops a stock car being swapped for a display-only one: anything that counts elsewhere."""
+    car = listings._car(conn, car_id)
+    has = lambda sql, *args: conn.execute(f"SELECT 1 FROM {sql} LIMIT 1", args or (car_id,)).fetchone()  # noqa: E731
+    out = []
+    if car["sale_date"]:
+        out.append("It's recorded as sold.")
+    if has("invoices WHERE vehicle_id = ?") or has("credit_notes WHERE car_id = ?") or has("service_invoices WHERE car_id = ?"):
+        out.append("It has an invoice.")
+    if has("transactions WHERE car_id = ?"):
+        out.append("It has a bank payment or cost linked to it.")
+    if car["px_for"]:
+        out.append("It was taken in part exchange, so it's part of another car's sale.")
+    if has("dealer_jobs WHERE car_id = ?"):
+        out.append("It has jobs on it.")
+    filed = core._filed_quarter_for(conn, core.to_date(car["purchase_date"]))
+    if filed:
+        out.append(f"It was bought in {filed}, which is filed with HMRC.")
+    listing = listings._row(conn, car_id)
+    vid = listing["vehicle_id"] if listing else None
+    if has("dealer_leads WHERE car_id = ? AND status = 'reserved'") or (
+            vid and listings.website_ready(conn) and has(f'{listings._t(conn, "Reservation")} WHERE "vehicleId" = ?', vid)):
+        out.append("It has a reservation.")
+    return out
+
+
+def from_car(conn, car_id: int) -> dict:
+    """The form filled in from a stock car: its website listing, then what was looked up for it."""
+    d = listings.get(conn, car_id)
+    return {**{k: d.get(k) or d["suggest"].get(k) for k in (*TEXTS, *NUMBERS)}, "features": d["features"], "reg": d["reg"],
+            "photos": [p["id"] for p in car_photos.list_photos(conn, car_id)], "why_not": why_not(conn, car_id)}
+
+
+def copy_from(conn, data: dict) -> dict:
+    """A new car, still hidden, with the picked photos of stock car `from_car` copied in their order."""
+    car_id, wanted = int(data["from_car"]), data.get("photos") or []
+    mine = {p["id"] for p in car_photos.list_photos(conn, car_id)}
+    new = save(conn, data)["id"]
+    for i, pid in enumerate(p for p in wanted if p in mine):
+        with conn:
+            photo_id = conn.execute("INSERT INTO sold_car_photos (sold_car_id, position) VALUES (?, ?)", (new, i + 1)).lastrowid
+        _store(conn, new, photo_id, {size: car_photos._path(conn, car_id, pid, size).read_bytes() for size in SIZES})
+    return get(conn, new)
+
+
+def swap(conn, car_id: int, sold_id: int) -> dict:
+    """Show the display-only car and delete the stock car it was copied from, together or not at all."""
+    reasons = why_not(conn, car_id)
+    if reasons:
+        raise ValueError("This car has to stay in your stock. " + " ".join(reasons))
+    if _row(conn, sold_id)["showing"]:
+        raise ValueError("That car is already on the website.")
+    files = [car_photos._path(conn, car_id, p["id"], size) for p in car_photos.list_photos(conn, car_id) for size in SIZES]
+    files += [core.documents_dir(conn) / d["path"] for d in core.list_car_documents(conn, car_id)]
+    with conn:
+        listing = listings._row(conn, car_id)
+        if listing:
+            listings._take_down(conn, listing)
+            conn.execute("DELETE FROM car_listings WHERE car_id = ?", (car_id,))
+        core.save_cars(conn, [], shown_ids={car_id})
+        out = show(conn, sold_id)
+    for path in files:
+        core.drop_file(conn, path)
+    core.match_car_payments(conn)
+    return out
+
+
 # ---------------------------------------------------------------- photos
+
+def _store(conn, sold_id: int, photo_id: int, sized: dict[str, bytes]) -> None:
+    for size, blob in sized.items():
+        target = _path(conn, sold_id, photo_id, size)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(blob)
+        core.store_file(conn, target)
+
 
 def photo_add(conn, sold_id: int, filename: str, data: bytes) -> None:
     _row(conn, sold_id)
@@ -185,11 +263,7 @@ def photo_add(conn, sold_id: int, filename: str, data: bytes) -> None:
         photo_id = conn.execute(
             "INSERT INTO sold_car_photos (sold_car_id, position) VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 "
             "FROM sold_car_photos WHERE sold_car_id = ?))", (sold_id, sold_id)).lastrowid
-    for size, blob in sized.items():
-        target = _path(conn, sold_id, photo_id, size)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(blob)
-        core.store_file(conn, target)
+    _store(conn, sold_id, photo_id, sized)
     with conn:
         push(conn, sold_id)
 
@@ -252,7 +326,16 @@ def register(app, db) -> None:
 
     @app.post("/api/dealer/sold-cars")
     def post_car(body: dict, conn=Depends(db)):
-        return run(save, conn, body)
+        return run(copy_from if body.get("from_car") else save, conn, body)
+
+    @app.get("/api/dealer/sold-cars/from/{car_id}")
+    def get_from(car_id: int, conn=Depends(db)):
+        return run(from_car, conn, car_id)
+
+    # Under /api/cars, so it needs the Stock permission: it deletes a car from the stock book.
+    @app.post("/api/cars/{car_id}/display-as-sold/{sold_id}")
+    def post_swap(car_id: int, sold_id: int, conn=Depends(db)):
+        return {**run(swap, conn, car_id, sold_id), "message": "Out of your stock, and on the website as sold."}
 
     @app.patch("/api/dealer/sold-cars/{sold_id}")
     def patch_car(sold_id: int, body: dict, conn=Depends(db)):

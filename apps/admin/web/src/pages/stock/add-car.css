@@ -30,6 +30,7 @@
 .ac-choice button[aria-pressed="true"] { border-color: var(--accent, var(--ink)); background: var(--accent-soft, var(--panel-2));
   box-shadow: inset 0 0 0 1px var(--accent, var(--ink)); }
 .ac-choice button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ac-kind { margin-bottom: 18px; }
 .ac-vat { max-width: 280px; }
 .ac-file { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); }
 .ac-file > svg, .ac-file .btn { flex: none; }

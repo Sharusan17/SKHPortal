@@ -115,3 +115,85 @@ def test_nothing_that_counts_ever_changes(conn):
     after = everything()
     for k in before:
         assert after[k] == before[k], k
+
+
+def _counts(conn):
+    skip = {"files", "sold_cars", "sold_car_photos"}
+    names = [r["t"] for r in conn.execute("SELECT table_name AS t FROM information_schema.tables WHERE table_schema = ?",
+                                          (conn.schema,)) if r["t"] not in skip]
+    return {t: conn.execute(f'SELECT COUNT(*) AS n FROM "{t}"').fetchone()["n"] for t in names}
+
+
+def test_swapping_a_stock_car(conn):
+    core.save_business(conn, BIZ)
+    before, home = _counts(conn), core.home_summary(conn, today=date(2026, 12, 3))
+    car = core.add_car(conn, "AA11 AAA", "Audi RS Q8", core.STANDARD, date(2026, 11, 1), "60000", "10000")
+    a, b, c = (cp.add(conn, car, f"{n}.jpg", _jpeg(colour=n))["id"] for n in ("red", "blue", "green"))
+    core.add_car_document(conn, car, "Purchase invoice", "bill.pdf", b"%PDF-1.4 bill")
+    ls.publish(conn, car, FULL)
+
+    d = sc.from_car(conn, car)
+    assert d["why_not"] == [] and d["photos"] == [a, b, c] and "price" not in d
+    assert (d["title"], d["mileage"], d["features"]) == (FULL["title"], ls.get(conn, car)["mileage"], ls.get(conn, car)["features"])
+    new = sc.copy_from(conn, {**d, "photos": [c, a, 999], "from_car": car})
+    assert not new["showing"] and len(new["photos"]) == 2
+    assert sc._path(conn, new["id"], new["photos"][0], "full").read_bytes() == cp._path(conn, car, c, "full").read_bytes()
+    assert len(_site(conn, "Vehicle")) == 1 and core._car(conn, car)  # nothing has moved yet
+
+    # Something missing: nothing changes at all.
+    empty = sc.copy_from(conn, {"title": "No photos", "from_car": car, "photos": []})
+    with pytest.raises(ValueError, match="at least one photo"):
+        sc.swap(conn, car, empty["id"])
+    assert core._car(conn, car) and _site(conn, "Vehicle")[0]["status"] == "AVAILABLE"
+    sc.delete(conn, empty["id"])
+
+    assert sc.swap(conn, car, new["id"])["showing"]
+    v = _site(conn, "Vehicle")
+    assert len(v) == 1 and (v[0]["status"], v[0]["price"], v[0]["reg"]) == ("SOLD", 0, None)
+    assert core._car(conn, car) is None and _counts(conn) == before
+    assert core.home_summary(conn, today=date(2026, 12, 3)) == home  # as if it had never been bought
+    kept = [r["path"] for r in conn.execute("SELECT path FROM files")]
+    assert len(kept) == 4 and all(p.startswith("sold-photos/") for p in kept)
+    with pytest.raises(LookupError):
+        sc.from_car(conn, car)
+
+
+def test_a_car_that_counts_elsewhere_stays_in_stock(conn):
+    core.save_business(conn, BIZ)
+
+    def refused(words, setup, reg):
+        car = core.add_car(conn, reg, "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="60000")
+        cp.add(conn, car, "a.jpg", _jpeg())
+        ls.publish(conn, car, FULL)
+        setup(car)
+        new = sc.copy_from(conn, {**CAR, "from_car": car, "photos": sc.from_car(conn, car)["photos"]})
+        with pytest.raises(ValueError, match=words):
+            sc.swap(conn, car, new["id"])
+        assert core._car(conn, car) and not sc.get(conn, new["id"])["showing"]
+        assert sc.why_not(conn, car)
+
+    def bank(car):
+        conn.execute("INSERT INTO transactions (row_hash, date, amount, car_id) VALUES ('x', '2026-11-02', '-50.00', ?)", (car,))
+
+    def reserved(car):
+        vid = conn.execute("SELECT vehicle_id FROM car_listings WHERE car_id = ?", (car,)).fetchone()["vehicle_id"]
+        conn.execute(f'INSERT INTO "{conn.biz.site_schema}"."Reservation" (id, ref, name, email, "vehicleId") VALUES (?, ?, ?, ?, ?)', ("r1", "SKH-1", "Sam", "sam@test.local", vid))
+
+    now = "2026-12-01T09:00:00"
+    refused("recorded as sold", lambda c: core.record_sale(conn, c, date(2026, 11, 20), "70000"), "AA11 AAA")
+    refused("bank payment", bank, "BB22 BBB")
+    refused("jobs on it", lambda c: conn.execute("INSERT INTO dealer_jobs (car_id, title, kind, created_at, updated_at) "
+                                                 "VALUES (?, 'Valet', 'other', ?, ?)", (c, now, now)), "CC33 CCC")
+    refused("reservation", lambda c: conn.execute("INSERT INTO dealer_leads (car_id, status, created_at, updated_at) "
+                                                  "VALUES (?, 'reserved', ?, ?)", (c, now, now)), "DD44 DDD")
+    refused("part exchange", lambda c: conn.execute("UPDATE cars SET px_for = 1 WHERE id = ?", (c,)), "EE55 EEE")
+    refused("reservation", reserved, "FF66 FFF")
+    refused("filed with HMRC", lambda c: conn.execute("INSERT INTO filings VALUES ('2026-10-01', '2026-12-31', '2026-12-31', '{}')"), "GG77 GGG")
+
+
+def test_taking_a_car_out_of_stock_needs_the_stock_permission():
+    perms = {k: True for k in users.PERMISSIONS}
+    path = "/api/cars/3/display-as-sold/9"
+    assert users.decide({"role": "user"}, "POST", path, perms) == ("allow", "")
+    assert users.decide({"role": "user"}, "POST", path, {**perms, "stock": False})[0] == "deny"
+    assert users.decide({"role": "marketer"}, "POST", path, perms)[0] == "deny"

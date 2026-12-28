@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Calculator, CheckCircle2, FileText, Link2, Paperclip, Pencil, Receipt, Save, Trash2, X } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Calculator, CheckCircle2, FileText, Link2, Paperclip, Pencil, Receipt, Save, Trash2, X } from "lucide-react";
 import { api } from "../../api.js";
 import {
   Alert, Badge, Button, Card, Field, IconButton, Input, MoneyInput, Segmented, Select, Tabs, Textarea,
@@ -14,6 +14,7 @@ import { detailRows, Flags, HistoryCheck, LookupCost, PaidButton, useSaved, Vehi
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
 import CarHistory, { useHistory } from "../../components/CarHistory.jsx";
+import { DisplayAsSold } from "../dealer/SoldCars.jsx";
 import CarOverview, { CarPrice, EditMenu, HistoryDrawer, ReservedBar } from "../dealer/CarOverview.jsx";
 
 const TABS = [
@@ -85,12 +86,14 @@ export default function CarPanel({ car, onClose, page = false }) {
   const [save, saving] = useAction();
   const history = useHistory(car.id).data; // its MOTs, services and road tax
   const [showHistory, setShowHistory] = useState(false);
+  const [asSold, setAsSold] = useState(false); // swapping it for a display-only car: everything else goes
 
   // A different car: reset the form and the tab. The same car reloading keeps what is typed.
   useEffect(() => {
     setForm(formFrom(car));
     setStageTo(car.status || "bought");
     setTab(firstTab);
+    setAsSold(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [car.id]);
 
@@ -125,7 +128,11 @@ export default function CarPanel({ car, onClose, page = false }) {
     if (res) { refresh(); onClose(); }
   };
 
-  const sections = (
+  const sections = asSold ? (
+    <Card title="Display as sold" icon={BadgeCheck}>
+      <DisplayAsSold carId={car.id} onClose={() => setAsSold(false)} onDone={() => { onClose(); refresh(); }} />
+    </Card>
+  ) : (
     <>
 
         {ace && <ReservedBar extra={extra.data} onChanged={extra.reload} />}
@@ -147,6 +154,7 @@ export default function CarPanel({ car, onClose, page = false }) {
             <Button size="sm" busy={saving} disabled={stageTo === car.status} onClick={moveStage}>
               Move to this stage
             </Button>
+            {(!ace || tab === "overview") && <Button size="sm" icon={BadgeCheck} onClick={() => setAsSold(true)}>Display as sold</Button>}
           </div>
         )}
 
@@ -273,7 +281,7 @@ export default function CarPanel({ car, onClose, page = false }) {
           </div>
           </div>
           {ace && <CarPrice car={car} extra={extra.data} />}
-          {(ace || !car.invoice) && (
+          {!asSold && (ace || !car.invoice) && (
             <div className="page-actions">
               {ace && <Button icon={Pencil} onClick={() => setEditing(true)}>Edit vehicle</Button>}
               {!car.invoice && <Button variant="danger" icon={Trash2} busy={saving} onClick={deleteCar}>Delete car</Button>}
@@ -281,9 +289,9 @@ export default function CarPanel({ car, onClose, page = false }) {
           )}
           {editing && <EditMenu onClose={() => setEditing(false)} onPick={(id, at) => { setEditing(false); setTab(id, at); }} />}
         </div>
-        <div className={`car-page ${tab === "overview" ? "is-overview" : ""}`}>
+        <div className={`car-page ${tab === "overview" || asSold ? "is-overview" : ""}`}>
           <div className="stack" style={{ minWidth: 0 }}>{sections}</div>
-          {tab !== "overview" && <CarSummary car={car} form={form} />}
+          {tab !== "overview" && !asSold && <CarSummary car={car} form={form} />}
         </div>
         <style>{`
           .car-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }

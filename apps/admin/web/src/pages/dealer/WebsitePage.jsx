@@ -4,7 +4,6 @@ import {
 } from "lucide-react";
 import { api } from "../../api.js";
 import { useApp } from "../../context.js";
-import SoldCars from "./SoldCars.jsx";
 import {
   Alert, Button, Card, Field, Input, PageHeader, Segmented, Select, Textarea, Toggle, useAction, useLoad,
 } from "../../components/ui.jsx";
@@ -289,8 +288,6 @@ export default function WebsitePage() {
           The website shows the standard details until it is.
         </Alert>
       )}
-
-      <SoldCars />
 
       <div className="web-layout">
         <div className="stack">

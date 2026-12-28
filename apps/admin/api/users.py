@@ -274,7 +274,7 @@ _USER_WRITES = [
     ("POST", r"/api/photos/\d+/turn", "documents"),
     ("POST", r"/api/cars", "stock"), ("PATCH", r"/api/cars/\d+", "stock"),
     ("PUT", r"/api/cars", "stock"), ("PUT", r"/api/cars/\d+/vehicle-details", "stock"),
-    ("POST", r"/api/cars/\d+/sale", "stock"), ("POST", r"/api/cars/\d+/check", "stock"),
+    ("POST", r"/api/cars/\d+/display-as-sold/\d+", "stock"), ("POST", r"/api/cars/\d+/sale", "stock"), ("POST", r"/api/cars/\d+/check", "stock"),
     ("POST", r"/api/cars/\d+/documents", "documents"), ("PATCH", r"/api/documents/\d+", "documents"),
     ("DELETE", r"/api/documents/\d+", "documents"),
     ("POST", r"/api/cars/\d+/photos", "documents"), ("PATCH", r"/api/photos/\d+", "documents"),
@@ -345,6 +345,7 @@ def decide(person: dict, method: str, path: str, perms: dict[str, bool]) -> tupl
 
 _WHAT = [  # (method, pattern, words) for a readable summary
     ("POST", r"/api/cars", "Add a car to the stock book"), ("PATCH", r"/api/cars/(\d+)", "Change car"),
+    ("POST", r"/api/cars/(\d+)/display-as-sold/\d+", "Take out of stock and display as sold: car"),
     ("POST", r"/api/cars/(\d+)/sale", "Record a sale for car"), ("POST", r"/api/cars/(\d+)/check", "Check car details for"),
     ("POST", r"/api/cars/(\d+)/documents", "Add documents to car"), ("PATCH", r"/api/documents/(\d+)", "Rename document"),
     ("DELETE", r"/api/documents/(\d+)", "Delete document"),
