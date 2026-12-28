@@ -11,6 +11,7 @@ import AceBoard, { AceStockBar } from "./stock/AceBoard.jsx";
 import StockBoard from "./stock/StockBoard.jsx";
 import StockList from "./stock/StockList.jsx";
 import { matchesSearch } from "./stock/stockShared.js";
+import SoldCars from "./dealer/SoldCars.jsx";
 import { navigate } from "../router.js";
 
 const VIEWS = [{ value: "board", label: "Board" }, { value: "list", label: "List" }];
@@ -100,6 +101,8 @@ export default function StockPage() {
           <StockList cars={shown} stats={stats} onOpen={openCar} />
         </Card>
       )}
+
+      <SoldCars />
 
       {recData && (
         <Collapsible title={`Bank matching, ${quarter.label} · ${toCheck ? `${plural(toCheck, "item")} to look at` : "all matched"}`}

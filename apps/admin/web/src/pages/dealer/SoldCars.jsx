@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, ExternalLink, Eye, EyeOff, ImagePlus, Pencil, Plus, Save, Send, Star, Trash2 } from "lucide-react";
+import { BadgeCheck, ExternalLink, Eye, EyeOff, ImagePlus, Pencil, Save, Send, Star, Trash2 } from "lucide-react";
 import { api } from "../../api.js";
 import { Alert, Badge, Button, Card, Field, Input, Select, Textarea, useAction, useLoad, useToast } from "../../components/ui.jsx";
+import { useApp } from "../../context.js";
 import { plural } from "../../format.js";
 import FeatureTicks from "../stock/FeatureTicks.jsx";
 
@@ -9,12 +10,15 @@ const URL_ = "/admin/api/dealer/sold-cars";
 const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "colour", "engine_cc", "mpg", "seats", "description"];
 const formOf = (car) => ({ ...Object.fromEntries(KEYS.map((k) => [k, car?.[k] == null ? "" : String(car[k])])), features: [...(car?.features || [])] });
 const photo = (id) => `${URL_}/photos/${id}/thumb`;
+const stockPhoto = (id) => `/admin/api/photos/${id}/thumb`;
 
 // Cars shown on the website as sold and nowhere else: they're kept apart from the Stock Book, so they
 // never count in stock, sales, profit, VAT, jobs or reminders. There's no price to fill in.
+// This list is at the bottom of the Stock page; new ones come from Add a car or a car's own page.
 export default function SoldCars() {
-  const load = useLoad(() => api.get(URL_), []);
-  const [open, setOpen] = useState(null); // the car being changed, or {} for a new one
+  const { version } = useApp();
+  const load = useLoad(() => api.get(URL_), [version]);
+  const [open, setOpen] = useState(null); // the car being changed
   const [act, busy] = useAction();
   const d = load.data;
   const cars = d?.cars || [];
@@ -25,18 +29,18 @@ export default function SoldCars() {
     done(await act(() => api.del(`${URL_}/${c.id}`)));
   };
 
+  if (!cars.length && !load.error) return null;
   return (
-    <Card title="Sold cars on display" icon={BadgeCheck}
-      actions={!open && <Button size="sm" variant="primary" icon={Plus} disabled={!d} onClick={() => setOpen({})}>Display a car as sold</Button>}>
+    <Card title="Sold cars on display" icon={BadgeCheck}>
       <div className="stack">
         <p className="small muted" style={{ margin: 0 }}>
-          For cars you've sold that aren't in the Stock Book. They only show on the website, and never count in your stock,
-          sales, VAT, jobs or MOT reminders. Cars sold from the Stock Book show as sold by themselves.
+          These only show on the website, and never count in your stock, sales, VAT, jobs or MOT reminders. To add one, use
+          Add a car and pick Display as sold.
         </p>
         {load.error && <Alert tone="error">{load.error.message}</Alert>}
         {d && !d.ready && <Alert tone="warning">The website's stock tables aren't in this database, so cars can be saved here but not shown.</Alert>}
         {open ? (
-          <SoldCarForm key={open.id || "new"} start={open} data={d} onChanged={load.reload} onClose={() => { setOpen(null); load.reload(); }} />
+          <SoldCarForm key={open.id} start={open} data={d} onChanged={load.reload} onClose={() => { setOpen(null); load.reload(); }} />
         ) : cars.length > 0 && (
           <ul className="sd-list">
             {cars.map((c) => (
@@ -65,9 +69,36 @@ export default function SoldCars() {
   );
 }
 
-function SoldCarForm({ start, data, onChanged, onClose }) {
+// The short form on its own: a new car, or one swapped out of the stock book (carId), filled in from it.
+export function DisplayAsSold({ carId, onClose, onDone }) {
+  const load = useLoad(() => Promise.all([api.get(URL_), carId ? api.get(`${URL_}/from/${carId}`) : {}]), [carId]);
+  if (load.error) return <Alert tone="error">{load.error.message}</Alert>;
+  if (!load.data) return <p className="muted">Loading</p>;
+  const [data, from] = load.data;
+  if (from.why_not?.length) {
+    return (
+      <div className="stack">
+        <Alert tone="warning" title="This car has to stay in your stock">
+          {from.why_not.map((w) => <div key={w}>{w}</div>)}
+          <div>If you've sold it, record the sale and the website shows it as sold by itself.</div>
+        </Alert>
+        <div className="row"><Button onClick={onClose}>Back to the car</Button></div>
+      </div>
+    );
+  }
+  return (
+    <>
+      {!data.ready && <Alert tone="warning">The website's stock tables aren't in this database, so it can't be shown.</Alert>}
+      <SoldCarForm start={{ ...from, photos: [] }} carId={carId} stockPhotos={from.photos || []} data={data} onChanged={() => {}} onClose={onClose} onDone={onDone} />
+      <style>{CSS}</style>
+    </>
+  );
+}
+
+function SoldCarForm({ start, carId, stockPhotos = [], data, onChanged, onClose, onDone = onClose }) {
   const [car, setCar] = useState(start.id ? start : null); // as saved; null until a new one is first saved
   const [form, setForm] = useState(() => formOf(start));
+  const [taken, setTaken] = useState(stockPhotos); // the stock car's photos to copy over
   const [waiting, setWaiting] = useState([]); // photos picked and not sent yet: { file, url }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -75,7 +106,7 @@ function SoldCarForm({ start, data, onChanged, onClose }) {
   const top = useRef(null);
   const urls = useRef([]);
   useEffect(() => {
-    top.current?.scrollIntoView({ block: "nearest" });
+    if (start.id) top.current?.scrollIntoView({ block: "nearest" }); // opened from the list
     const made = urls.current;
     return () => made.forEach((u) => URL.revokeObjectURL(u));
   }, []);
@@ -97,8 +128,10 @@ function SoldCarForm({ start, data, onChanged, onClose }) {
   };
   // The words first, then each photo, then on to the website. What has been saved stays saved if a later step fails.
   const save = (show) => go(async () => {
-    let now = await (car ? api.patch(`${URL_}/${car.id}`, form) : api.post(URL_, form));
+    if (carId && !window.confirm(`Take ${start.reg || "this car"} out of your stock and show it on the website as sold? Its purchase details, documents and history are deleted, and its cost comes out of your books. This can't be undone.`)) return;
+    let now = await (car ? api.patch(`${URL_}/${car.id}`, form) : api.post(URL_, carId ? { ...form, from_car: carId, photos: taken } : form));
     setCar(now);
+    setTaken([]);
     for (const w of waiting) {
       const fd = new FormData();
       fd.append("file", w.file);
@@ -106,15 +139,26 @@ function SoldCarForm({ start, data, onChanged, onClose }) {
       setCar(now);
       setWaiting((all) => all.filter((x) => x !== w));
     }
-    if (show && !now.showing) now = await api.post(`${URL_}/${now.id}/show`, {});
+    if (show && !now.showing) now = await api.post(carId ? `/admin/api/cars/${carId}/display-as-sold/${now.id}` : `${URL_}/${now.id}/show`, {});
     toast("success", now.showing ? "On the website, shown as sold." : "Saved. It isn't on the website yet.");
-    onClose();
+    onDone();
   });
+  // Backing out of a swap that didn't finish: the copy goes, the stock car was never touched.
+  const cancel = async () => {
+    if (carId && car && !car.showing) await api.del(`${URL_}/${car.id}`).catch(() => {});
+    onClose();
+  };
   const photoWork = (work) => go(async () => { setCar(await work()); onChanged(); });
 
   return (
     <div className="stack sd-form" ref={top}>
-      <h3>{start.id ? start.title : "Display a car as sold"}</h3>
+      {start.id && <h3>{start.title}</h3>}
+      {!start.id && (
+        <p className="small muted" style={{ margin: 0 }}>
+          {carId ? "This takes the car out of your stock and keeps only what's below, for the website. If you really bought and sold it, record the sale instead."
+            : "For a car you've sold that isn't in your stock. It only shows on the website, and never counts in your stock, sales, VAT or jobs."}
+        </p>
+      )}
       <div className="grid-2">
         <Field label="Title" hint="As customers see it, e.g. Audi RS3 Sportback"><Input {...inp("title")} /></Field>
         <Field label="Make"><Input {...inp("brand")} /></Field>
@@ -142,6 +186,14 @@ function SoldCarForm({ start, data, onChanged, onClose }) {
                 onClick={() => window.confirm("Delete this photo?") && photoWork(() => api.del(`${URL_}/photos/${id}`))}><Trash2 size={16} /></button>
             </figure>
           ))}
+          {taken.map((id, i) => (
+            <figure key={`s${id}`}>
+              <img src={stockPhoto(id)} alt={`Photo ${i + 1}`} />
+              {i === 0 ? <figcaption>Main</figcaption>
+                : <button type="button" disabled={busy} aria-label={`Make photo ${i + 1} the main one`} title="Make main" onClick={() => setTaken((all) => [id, ...all.filter((x) => x !== id)])}><Star size={16} /></button>}
+              <button type="button" className="sd-del" disabled={busy} aria-label={`Leave out photo ${i + 1}`} title="Leave out" onClick={() => setTaken((all) => all.filter((x) => x !== id))}><Trash2 size={16} /></button>
+            </figure>
+          ))}
           {waiting.map((w) => (
             <figure key={w.url} className="is-new">
               <img src={w.url} alt={w.file.name} />
@@ -163,8 +215,8 @@ function SoldCarForm({ start, data, onChanged, onClose }) {
 
       {error && <Alert tone="error">{error}</Alert>}
       <div className="row" style={{ justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-        <Button variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
-        <Button icon={Save} disabled={busy} onClick={() => save(false)}>{car?.showing ? "Save and update website" : "Save for later"}</Button>
+        <Button variant="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
+        {!carId && <Button icon={Save} disabled={busy} onClick={() => save(false)}>{car?.showing ? "Save and update website" : "Save for later"}</Button>}
         {!car?.showing && <Button variant="primary" icon={Send} busy={busy} disabled={!data.ready} onClick={() => save(true)}>Display as sold</Button>}
       </div>
     </div>

@@ -5,6 +5,7 @@ import {
   Alert, Button, Card, Field, IconButton, Input, MoneyInput, Toggle,
 } from "../../components/ui.jsx";
 import CarHistory from "../../components/CarHistory.jsx";
+import { DisplayAsSold } from "../dealer/SoldCars.jsx";
 import { useApp } from "../../context.js";
 import { detailRows, Flags, LookupCost, PaidButton, pence, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
 import { money, todayIso, ukDate } from "../../format.js";
@@ -136,6 +137,7 @@ export default function AddCar({ onClose }) {
   const canLookUp = !!(paidLookUp || meta.lookups?.dvla || meta.lookups?.mot);
 
   const [start] = useState(takeHandoff);
+  const [sold, setSold] = useState(false); // only to be shown on the website as sold: none of the steps below
   const [car, setCar] = useState(() => {
     const base = blankCar(today);
     if (!start) return base;
@@ -383,9 +385,26 @@ export default function AddCar({ onClose }) {
     );
   }
 
+  const kind = !start && (
+    <div className="ac-choice ac-kind" role="group" aria-label="What to add">
+      <button type="button" aria-pressed={!sold} onClick={() => setSold(false)}>Add to stock</button>
+      <button type="button" aria-pressed={sold} onClick={() => setSold(true)}>Display as sold</button>
+    </div>
+  );
+
+  if (sold) {
+    return (
+      <Card title="Add a car" icon={Plus} actions={close}>
+        {kind}
+        <DisplayAsSold onClose={() => setSold(false)} onDone={() => { refresh(); onClose(); }} />
+      </Card>
+    );
+  }
+
   return (
     <div className="ac">
       <Card title="Add a car" icon={Plus} actions={close}>
+        {kind}
         <Step n={1}>What's the reg?</Step>
         <div className="ac-reg">
           <label className="ac-plate">
