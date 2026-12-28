@@ -20,7 +20,7 @@ export default function AceHomePage({ hello, today, quick, website, error, quart
           <h1>{hello}</h1>
           <p className="muted">{today}</p>
         </div>
-        <div className="page-actions">
+        <div className="page-actions ah-quick">
           {website && (
             <a className="btn btn-secondary" href={website} target="_blank" rel="noopener noreferrer"><Globe size={16} />View website</a>
           )}

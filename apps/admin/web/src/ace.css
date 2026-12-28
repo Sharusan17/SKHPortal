@@ -107,29 +107,60 @@
   :root[data-theme] .search { order: 2; flex: 1 1 260px; }
   .ace-period { order: 3; }
 }
+.ace-nav button { all: unset; box-sizing: border-box; cursor: pointer; }
 @media (max-width: 860px) {
-  .ace-shell { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-  .ace-rail { position: fixed; inset: auto 0 0; z-index: 35; height: auto; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border: 0;
-    border-top: 1px solid rgba(255, 255, 255, .18); overflow-x: auto; overflow-y: hidden; background: #0D0F12; }
+  .ace-shell { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .ace-rail { position: fixed; inset: auto 0 0; z-index: 35; height: auto; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border: 0;
+    border-top: 1px solid rgba(255, 255, 255, .18); overflow: visible; background: #0D0F12; }
   .ace-logo { display: none; }
-  .ace-nav { flex-direction: row; }
-  .ace-nav a { flex: none; width: 78px; align-content: start; min-height: 62px; }
-  .ace-top-bar { padding: 12px; gap: 12px; }
-  .ace-tools { order: 0; flex: 1 0 100%; justify-content: space-between; }
-  :root[data-theme] .ace-tools .icon-square, :root[data-theme] .ace-tools .ace-top { width: 44px; height: 44px; }
-  :root[data-theme] .search { order: 1; flex: 1 0 100%; }
-  .ace-side { order: 2; flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
-  .ace-side button { height: 40px; }
-  .ace-period { flex: 1 0 100%; }
-  .ace-period select { flex: 1; max-width: none; height: 44px; font-size: 16px; }
-  :root[data-theme] .main { padding: 18px 12px 40px; }
+  .ace-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .ace-nav > :is(a, button) { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 52px; padding: 4px 2px;
+    border-radius: 10px; font-size: 12px; line-height: 1.15; text-align: center; color: inherit; }
+  .ace-nav > button.active { background: #2CD4E6; color: #06171A; font-weight: 700; }
+  .ace-nav > button:focus-visible { outline: 2px solid #2CD4E6; outline-offset: 2px; }
+  .ace-nav .n { top: 1px; right: calc(50% - 26px); }
+  /* Two rows: the logo, search and the bell; then the side and the dates. */
+  .ace-top-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; position: relative;
+    margin-top: calc(-1 * env(safe-area-inset-top)); padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+  .ace-top-bar .top-search { position: static; }
+  .ace-top-bar .ts-panel { top: calc(58px + env(safe-area-inset-top)); left: 12px; right: 12px; width: auto; }
+  .ace-phone-logo { display: grid; align-items: center; width: 76px; height: 44px; border-radius: 8px; }
+  .ace-phone-logo img { display: block; width: 100%; height: auto; }
+  .ace-phone-logo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ace-tools { order: 0; grid-area: 1 / 3; }
+  :root[data-theme] .ace-tools .icon-square { width: 44px; height: 44px; }
+  :root[data-theme] .search { order: 0; grid-area: 1 / 2; width: auto; height: 44px; min-width: 0; }
+  :root[data-theme] .search input { font-size: 16px; text-overflow: ellipsis; }
+  .ace-side { order: 0; grid-area: 2 / 1 / auto / span 3; display: grid; grid-template-columns: 1fr 1fr; width: calc(44% - 4px); margin: 0; }
+  .ace-side button { height: 38px; padding: 0 2px; font-size: 14.5px; }
+  .ace-period { order: 0; grid-area: 2 / 1 / auto / span 3; justify-self: end; width: calc(56% - 4px); }
+  .ace-period select { flex: 1; min-width: 0; max-width: none; height: 44px; padding: 0 4px 0 10px; font-size: 16px; }
+  .ace-period .icon-square { width: 44px !important; height: 44px !important; }
+  .ace-info { position: absolute; }
+  :root[data-theme] .main { padding: 18px 12px 32px; }
   :root[data-theme] .stale-banner { margin: 12px 12px 0; }
-  :root[data-theme] .toasts { bottom: calc(88px + env(safe-area-inset-bottom)); }
-  :root[data-theme] .reminders { position: static; }
-  :root[data-theme] .reminders .icon-square + .reminders-count { position: static; margin: -5px -5px 0 -13px; align-self: flex-start; z-index: 1; }
-  :root[data-theme] .reminders { display: flex; }
-  :root[data-theme] .reminders-panel { left: 12px; right: 12px; top: 64px; width: auto; }
+  :root[data-theme] .toasts { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  :root[data-theme] .reminders-panel { position: fixed; left: 12px; right: 12px; top: calc(60px + env(safe-area-inset-top)); width: auto; max-height: calc(100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; }
 }
+
+/* ---------------------------------------------------------------- phone: the panels behind More and Settings */
+.ace-sheet { position: fixed; inset: auto 0 0; z-index: 71; max-height: 85dvh; overflow-y: auto; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); background: var(--surface); color: var(--ink);
+  border-top: 1px solid var(--border-strong); border-radius: 18px 18px 0 0; outline: 0; animation: ace-up .22s cubic-bezier(.2, .8, .3, 1); }
+.ace-sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ace-sheet h2 { font: 700 26px/1 var(--cap); text-transform: uppercase; }
+.ace-sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ace-sheet-grid a { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 84px; padding: 10px 6px; border-radius: 12px; background: var(--panel);
+  color: var(--ink); font-size: 14px; line-height: 1.2; text-align: center; text-decoration: none; }
+.ace-sheet-list { display: flex; flex-direction: column; }
+.ace-sheet-list > :is(a, button) { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 16px; text-align: left; text-decoration: none; cursor: pointer; }
+.ace-sheet-list > * + * { box-shadow: 0 -1px 0 var(--border); }
+.ace-sheet :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ace-sheet .active { background: var(--cy); color: var(--on-cy); font-weight: 700; }
+.ace-sheet .n { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #D92D3A; color: #fff; font: 700 12px/20px "Hanken Grotesk Variable", sans-serif; text-align: center; }
+.ace-sheet-list .n { margin-left: auto; }
+.ace-sheet-grid .n { position: absolute; top: 8px; right: 8px; }
+@keyframes ace-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .ace-sheet { animation: none; } }
 
 /* ---------------------------------------------------------------- cards, buttons, fields */
 :root[data-theme] :is(.card, .panel, .stat-card) { border: 1px solid var(--border); border-radius: 14px; box-shadow: none; }
@@ -225,7 +256,7 @@
 .drawer-back { position: fixed; inset: 0; z-index: 70; background: rgba(5, 6, 8, .6); animation: ace-fade .18s; }
 .drawer-panel { position: fixed; inset: 0 0 0 auto; z-index: 71; width: min(480px, 100%); display: flex; flex-direction: column;
   background: var(--surface); color: var(--ink); border-left: 1px solid var(--border-strong); animation: ace-slide .24s cubic-bezier(.2, .8, .3, 1); }
-.drawer-panel > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.drawer-panel > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: calc(16px + env(safe-area-inset-top)) 20px 16px; border-bottom: 1px solid var(--border); }
 .drawer-panel > header h2 { font: 700 30px/1 var(--cap); text-transform: uppercase; }
 .drawer-panel > .drawer-in { flex: 1; overflow-y: auto; padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); }
 .drawer-panel .grid-3 { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -321,6 +352,8 @@
   .ace-hero-in { padding: 28px 16px 0; }
   .ace-hero .up { font-size: 15px; }
   .ace-hero-acts > * { flex: 1; }
+  .page-head .ah-quick { display: grid; grid-template-columns: 1fr 1fr; }
+  :root[data-theme] .ah-quick .btn { padding: 0 8px; }
   .ace-hero-stats { grid-template-columns: 1fr 1fr; padding: 16px; }
   .ad-tile { padding: 14px; }
   :root[data-theme] .ad-price .btn { white-space: normal; height: auto; padding: 8px 12px; line-height: 1.2; }
@@ -368,7 +401,7 @@
 :root[data-theme] .dk-val-main .is-first { background: var(--cy); color: var(--on-cy); }
 :root[data-theme] .dk-val-main .is-first small { color: inherit; }
 @media (max-width: 860px) {
-  :root[data-theme] .web-savebar { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  :root[data-theme] .web-savebar { bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 :root[data-theme] .row-link + .muted { margin-left: 8px; }
 :root[data-theme] .tabs { width: fit-content; }
@@ -382,48 +415,48 @@
 :root[data-theme] .dk-inv-big { font: 700 44px/1.1 var(--cap); }
 :root[data-theme] .dk-inv-bank-t b { font: 700 30px/1 var(--cap); }
 :root[data-theme] .dk-inv-bank { background: var(--surface); border: 1px solid var(--border); }
-/* On a phone each expense or bank line is a card: its label on the left, its box on the right. */
+/* On a phone each expense or bank line is a card: its label on the left, its box on the right. Both businesses. */
 @media (max-width: 860px) {
   :root[data-theme] .dk-cust-actions { padding-top: 0; }
-  :root[data-theme] .by-card, :root[data-theme] .by-card :is(tbody, tr, td) { display: block; }
-  :root[data-theme] .by-card thead th { display: none; }
-  :root[data-theme] .by-card.is-bank thead, :root[data-theme] .by-card.is-bank thead tr { display: flex; gap: 18px; }
-  :root[data-theme] .by-card.is-bank thead th:has(.th-sort) { display: block; padding: 8px 0; border: 0; }
-  :root[data-theme] .by-card tbody tr { padding: 10px 0; border-bottom: 1px solid var(--border-strong); }
-  :root[data-theme] .by-card tbody tr:hover { background: none; }
-  :root[data-theme] .by-card tbody tr.dirty { background: rgba(44, 212, 230, .1); padding-left: 10px; padding-right: 8px; }
-  :root[data-theme] .by-card tbody tr.is-flagged { box-shadow: inset 3px 0 0 var(--bad); padding-left: 12px; }
-  :root[data-theme] .by-card tr.is-flagged td:first-child { box-shadow: none; }
-  :root[data-theme] .by-card td { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 12px; height: auto; min-height: 44px; min-width: 0 !important; padding: 4px 0; border: 0; text-align: right; }
-  :root[data-theme] .by-card td:hover { background: none; }
-  :root[data-theme] .by-card td::before { margin-right: auto; color: var(--muted); font-weight: 400; }
-  :root[data-theme] .by-card td > :is(select, input, textarea, .money-input, .select-wrap) { width: 62%; min-width: 0; }
-  :root[data-theme] .by-card td[colspan], :root[data-theme] .by-card tr.month-row td { justify-content: flex-start; text-align: left; }
-  :root[data-theme] .by-card tr.month-row { border: 0; padding: 12px 0 0; }
-  :root[data-theme] .by-card tr.month-row td { min-height: 0; padding: 8px 12px; border-radius: 8px; background: var(--track); }
-  :root[data-theme] .by-card tr:not(.month-row) td:not([colspan]):nth-child(1)::before { content: "Date"; }
-  :root[data-theme] .by-card tr:not(.month-row) td:not([colspan]):nth-child(2)::before { content: "Description"; }
-  :root[data-theme] .is-exp td:nth-child(3)::before { content: "Type"; }
-  :root[data-theme] .is-exp td:nth-child(4)::before { content: "Car"; }
-  :root[data-theme] .is-exp td:nth-child(5)::before { content: "Amount"; }
-  :root[data-theme] .is-exp td:nth-child(6)::before { content: "VAT"; }
-  :root[data-theme] .is-exp td:nth-child(7)::before { content: "Receipt"; }
-  :root[data-theme] .is-bank td:nth-child(3)::before { content: "Amount"; }
-  :root[data-theme] .is-bank td:nth-child(4)::before { content: "Category"; }
-  :root[data-theme] .is-bank td:nth-child(5)::before { content: "VAT"; }
-  :root[data-theme] .is-bank td:nth-child(6)::before { content: "Notes"; }
-  :root[data-theme] .is-bank td:nth-child(7)::before { content: "Linked to"; }
-  :root[data-theme] .is-exp .icon-btn { width: 40px; height: 40px; }
+  :root[data-business] .by-card, :root[data-business] .by-card :is(tbody, tr, td) { display: block; }
+  :root[data-business] .by-card thead th { display: none; }
+  :root[data-business] .by-card.is-bank thead, :root[data-business] .by-card.is-bank thead tr { display: flex; gap: 18px; }
+  :root[data-business] .by-card.is-bank thead th:has(.th-sort) { display: block; padding: 8px 0; border: 0; }
+  :root[data-business] .by-card tbody tr { padding: 10px 0; border-bottom: 1px solid var(--border-strong); }
+  :root[data-business] .by-card tbody tr:hover { background: none; }
+  :root[data-business] .by-card tbody tr.dirty { background: rgba(44, 212, 230, .1); padding-left: 10px; padding-right: 8px; }
+  :root[data-business] .by-card tbody tr.is-flagged { box-shadow: inset 3px 0 0 var(--bad); padding-left: 12px; }
+  :root[data-business] .by-card tr.is-flagged td:first-child { box-shadow: none; }
+  :root[data-business] .by-card td { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 12px; height: auto; min-height: 44px; min-width: 0 !important; padding: 4px 0; border: 0; text-align: right; }
+  :root[data-business] .by-card td:hover { background: none; }
+  :root[data-business] .by-card td::before { margin-right: auto; color: var(--muted); font-weight: 400; }
+  :root[data-business] .by-card td > :is(select, input, textarea, .money-input, .select-wrap) { width: 62%; min-width: 0; }
+  :root[data-business] .by-card td[colspan], :root[data-business] .by-card tr.month-row td { justify-content: flex-start; text-align: left; }
+  :root[data-business] .by-card tr.month-row { border: 0; padding: 12px 0 0; }
+  :root[data-business] .by-card tr.month-row td { min-height: 0; padding: 8px 12px; border-radius: 8px; background: var(--track, var(--panel-2)); }
+  :root[data-business] .by-card tr:not(.month-row) td:not([colspan]):nth-child(1)::before { content: "Date"; }
+  :root[data-business] .by-card tr:not(.month-row) td:not([colspan]):nth-child(2)::before { content: "Description"; }
+  :root[data-business] .is-exp td:nth-child(3)::before { content: "Type"; }
+  :root[data-business] .is-exp td:nth-child(4)::before { content: "Car"; }
+  :root[data-business] .is-exp td:nth-child(5)::before { content: "Amount"; }
+  :root[data-business] .is-exp td:nth-child(6)::before { content: "VAT"; }
+  :root[data-business] .is-exp td:nth-child(7)::before { content: "Receipt"; }
+  :root[data-business] .is-bank td:nth-child(3)::before { content: "Amount"; }
+  :root[data-business] .is-bank td:nth-child(4)::before { content: "Category"; }
+  :root[data-business] .is-bank td:nth-child(5)::before { content: "VAT"; }
+  :root[data-business] .is-bank td:nth-child(6)::before { content: "Notes"; }
+  :root[data-business] .is-bank td:nth-child(7)::before { content: "Linked to"; }
+  :root[data-business] .is-exp .icon-btn { width: 40px; height: 40px; }
 }
 :root[data-theme] .btn > span { display: inline-flex; align-items: center; gap: 6px; }
-@media (max-width: 860px) { :root[data-theme] .by-card td { width: auto !important; white-space: normal; } }
+@media (max-width: 860px) { :root[data-business] .by-card td { width: auto !important; white-space: normal; } }
 @media (max-width: 860px) {
-  :root[data-theme] .row-end[style*="sticky"], :root[data-theme] .web-savebar { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+  :root[data-theme] .row-end[style*="sticky"], :root[data-theme] .web-savebar { bottom: calc(60px + env(safe-area-inset-bottom)) !important; }
   :root[data-theme] .row-end[style*="sticky"] { position: fixed !important; left: 0; right: 0; z-index: 34 !important; padding: 10px 12px !important; }
 }
 :root[data-theme] a.pnl-net { text-decoration: none; } :root[data-theme] a.pnl-net:hover { filter: brightness(1.12); }
 /* Messages show over the side panel, clear of its buttons. */
-:root[data-theme]:has(.drawer-panel) .toasts { z-index: 90; bottom: calc(92px + env(safe-area-inset-bottom)); }
+:root[data-theme]:has(.drawer-panel) .toasts { z-index: 90; bottom: calc(76px + env(safe-area-inset-bottom)); }
 .ace-mode { position: sticky; bottom: -14px; z-index: 1; display: grid; flex: none; justify-items: center; gap: 5px; margin-top: auto; padding: 10px 2px; border: 0; border-radius: 10px; background: #0A0B0D; color: inherit;
   font: inherit; font-size: 12px; line-height: 1.15; cursor: pointer; transition: background .15s, color .15s; }
 .ace-mode:hover { background: #1B1E22; color: #fff; }
@@ -633,4 +666,13 @@ a.ck-text { color: var(--ink); }
   :root[data-theme] .ace-people td { display: block; height: auto; padding: 0; border: 0; }
   .ace-people td:first-child { font-weight: 600; }
   .ace-people td:nth-child(-n + 2), .ace-people td[colspan] { flex: 1 0 100%; overflow-wrap: anywhere; }
+}
+/* Buttons and tabs big enough for a thumb. Boxes are 16px: with anything smaller an iPhone zooms in when you tap one. */
+@media (max-width: 860px) {
+  :root[data-theme] .btn-sm, :root[data-theme] :is(.segmented, .tabs) button { min-height: 40px; }
+  :root[data-theme] :is(.table td .input, input.input, select.input, textarea.input) { font-size: 16px; }
+  :root[data-theme] .table td .input { height: 42px; }
+  :root[data-theme] :is(.ace-cust-search input, input.ace-del-date) { font-size: 16px; }
+  :root[data-theme] .ib-kind { min-height: 40px; }
+  :root[data-business] .by-card.is-bank .icon-btn { width: 40px; height: 40px; }
 }

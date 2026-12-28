@@ -270,6 +270,17 @@ function Sidebar({ page, side, business, quarter, period, periods, setPeriodId, 
         ))}
       </nav>
 
+      {/* On a phone the top bar has room for search and the bell only, so its other pages are here. */}
+      <nav className="nav nav-more" aria-label="Settings and more">
+        {[["flags", "Flags", Flag], ["users", isAdmin ? "Users and your account" : "Your account", Users],
+          ...(isAdmin ? [["business", "Business", Building2]] : []), ...(allowed(me, "website") ? [["website", "Website", Globe]] : [])].map(([id, label, Icon]) => (
+          <a key={id} href={`/admin/${id}`} className={page === id ? "active" : ""} aria-current={page === id ? "page" : undefined}>
+            <Icon size={18} /><span>{label}</span>
+            {id === "flags" && me.flags?.waiting > 0 && <span className="nav-count" aria-label={`${me.flags.waiting} waiting on you`}>{me.flags.waiting}</span>}
+          </a>
+        ))}
+      </nav>
+
       <div className="side-block">
         <div className="side-section">
           <span className="side-label">Period</span>

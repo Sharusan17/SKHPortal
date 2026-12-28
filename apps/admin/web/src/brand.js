@@ -19,12 +19,27 @@ export const currentTheme = () => (read("admin-theme") === "light" ? "light" : "
 export function setTheme(theme) {
   save("admin-theme", theme);
   document.documentElement.dataset.theme = theme;
+  colourPhoneBar("ace");
 }
 
-// The name and icon it gets when it's added to a phone's Home Screen.
 function link(rel, href) {
   const el = document.head.querySelector(`link[rel="${rel}"]`) || document.head.appendChild(Object.assign(document.createElement("link"), { rel }));
   if (el.getAttribute("href") !== href) el.setAttribute("href", href);
+}
+
+// The browser tab, the Home Screen icon and its name. Kept after signing out, so the app added from the
+// sign-in page still gets the right ones.
+function wearIcons(key) {
+  link("icon", `/admin/icons/${key}-tab.png`);
+  link("apple-touch-icon", `/admin/icons/${key}-180.png`);
+  link("manifest", `/admin/${key}.webmanifest`);
+  save("admin-icon", key);
+}
+
+// The strip round the phone's clock, the same colour as the top of the page.
+function colourPhoneBar(key) {
+  const colour = key === "skh" ? "#EEF0F6" : key === "ace" && currentTheme() === "light" ? "#FFFFFF" : "#08090B"; // signing in is dark
+  document.head.querySelector('meta[name="theme-color"]')?.setAttribute("content", colour);
 }
 
 // Put the whole page in one business's colours; none goes back to the neutral ones.
@@ -35,14 +50,14 @@ export function wearBrand(key) {
   if (key === "ace") root.dataset.theme = currentTheme();
   else delete root.dataset.theme;
   save("admin-brand", BRANDS[key] ? key : "");
-  if (BRANDS[key]) {
-    link("manifest", `/admin/${key}.webmanifest`);
-    link("apple-touch-icon", `/admin/icons/${key}-180.png`);
-  }
+  if (BRANDS[key]) wearIcons(key);
+  colourPhoneBar(key);
 }
 
 // Before the server has said whose admin this is: the last one this browser had, so a dark page
 // doesn't flash white while it loads.
 export function wearLastBrand() {
+  const icon = read("admin-icon");
+  if (BRANDS[icon]) wearIcons(icon);
   if (read("admin-brand") === "ace") wearBrand("ace");
 }

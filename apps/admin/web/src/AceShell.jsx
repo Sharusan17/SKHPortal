@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Building2, Flag, ListChecks, Moon, Sun, Users } from "lucide-react";
+import { Building2, Ellipsis, Flag, Globe, ListChecks, Moon, Settings2, Sun, Users, X } from "lucide-react";
 import aceMark from "./assets/ace-mark.png";
 import { brandOf, currentTheme, setTheme } from "./brand.js";
 import Reminders from "./components/Reminders.jsx";
@@ -7,7 +7,29 @@ import TopSearch from "./components/TopSearch.jsx";
 import { shortDate } from "./format.js";
 import { navigate } from "./router.js";
 
-// ACE's own frame round every page: an icon menu on the left (a sliding bar along the bottom on a
+const PHONE = "(max-width: 860px)"; // as in ace.css
+function usePhone() {
+  const [on, setOn] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const m = window.matchMedia(PHONE);
+    const change = () => setOn(m.matches);
+    m.addEventListener("change", change);
+    return () => m.removeEventListener("change", change);
+  }, []);
+  return on;
+}
+
+// The four pages kept in the bar along the bottom of a phone, with names short enough to fit. The rest
+// are under More; someone who can't open one of these gets the next page they can.
+const PHONE_FIRST = ["dealer", "inbox", "stock", "jobs", "home", "expenses", "bank", "return"];
+const PHONE_LABEL = { inbox: "Inbox", expenses: "Expenses", stock: "Stock" };
+function phoneNav(nav) {
+  if (nav.length <= 5) return [nav, []];
+  const first = [...nav.filter((p) => PHONE_FIRST.includes(p.id)), ...nav.filter((p) => !PHONE_FIRST.includes(p.id))].slice(0, 4);
+  return [first, nav.filter((p) => !first.includes(p))];
+}
+
+// ACE's own frame round every page: an icon menu on the left (a bar along the bottom on a
 // phone) and a top bar with everything the other sidebar holds. App.jsx decides what may be shown.
 //   nav       the pages in the menu: [{ id, label, icon, count, countLabel }]
 //   sides     { key: { label, home } }, side: the one showing
@@ -17,14 +39,12 @@ export default function AceShell({ page, active, nav, sides, side, business, per
   me, isAdmin, showWebsite, search, setSearch, children }) {
   const name = business.trading_name || business.company_name;
   const logo = brandOf("ace");
-  const rail = useRef(null);
+  const phone = usePhone();
+  const [sheet, setSheet] = useState(null); // on a phone: "pages" (More) or "tools"
+  const [bar, rest] = phone ? phoneNav(nav) : [nav, []];
+  useEffect(() => { setSheet(null); }, [page, phone]);
   const [theme, setMode] = useState(currentTheme);
   const swap = () => { const next = theme === "dark" ? "light" : "dark"; setTheme(next); setMode(next); };
-  // The bottom bar on a phone slides sideways: bring the page you're on into view.
-  useEffect(() => {
-    const el = rail.current, on = el?.querySelector(".active");
-    if (on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
-  }, [active, side]);
   const top = (id, label, title, Icon, extra) => (
     <a href={`/admin/${id}`} className={`icon-square top-link ${page === id ? "active" : ""}`} aria-label={label} title={title}
       aria-current={page === id ? "page" : undefined}>
@@ -32,25 +52,43 @@ export default function AceShell({ page, active, nav, sides, side, business, per
     </a>
   );
   const flags = me.flags || {};
+  const link = (p, label = p.label) => (
+    <a key={p.id} href={`/admin/${p.id}`} className={active === p.id ? "active" : ""} aria-current={active === p.id ? "page" : undefined}
+      onClick={() => setSheet(null)}>
+      <p.icon size={20} aria-hidden="true" />
+      <span>{label}</span>
+      {p.count > 0 && <span className="n" aria-label={p.countLabel}>{p.count}</span>}
+    </a>
+  );
+  const waiting = rest.reduce((n, p) => n + (p.count || 0), 0);
+  const underMore = rest.some((p) => p.id === active);
+  const tools = [
+    { id: "flags", label: "Flags", icon: Flag, count: flags.waiting, countLabel: `${flags.waiting} waiting on you` },
+    { id: "users", label: isAdmin ? "Users and your account" : "Your account", icon: Users },
+    ...(isAdmin ? [{ id: "business", label: "Business", icon: Building2 }] : []),
+    ...(showWebsite ? [{ id: "website", label: "Website", icon: Globe }] : []),
+  ].map((t) => ({ ...t, active: page === t.id }));
   return (
     <div className="ace-shell">
-      <aside className="ace-rail" ref={rail}>
+      <aside className="ace-rail">
         <a href={sides[side].home} className="ace-logo" aria-label={`${name}, home`}>
           <img src={logo.logo} alt="" width={logo.width} height={logo.height} />
         </a>
         <nav className="ace-nav" aria-label="Main">
-          {nav.map((p) => (
-            <a key={p.id} href={`/admin/${p.id}`} className={active === p.id ? "active" : ""} aria-current={active === p.id ? "page" : undefined}>
-              <p.icon size={20} aria-hidden="true" />
-              <span>{p.label}</span>
-              {p.count > 0 && <span className="n" aria-label={p.countLabel}>{p.count}</span>}
-            </a>
-          ))}
+          {bar.map((p) => link(p, phone ? PHONE_LABEL[p.id] : undefined))}
+          {rest.length > 0 && (
+            <button type="button" className={underMore ? "active" : ""} aria-haspopup="dialog" aria-expanded={sheet === "pages"} onClick={() => setSheet("pages")}>
+              <Ellipsis size={20} aria-hidden="true" />
+              <span>More</span>
+              {waiting > 0 && <span className="n" aria-label={`${waiting} waiting`}>{waiting}</span>}
+            </button>
+          )}
         </nav>
         <ThemeButton theme={theme} onClick={swap} className="ace-mode" text />
       </aside>
       <div className="ace-body">
         <div className="ace-top-bar">
+          {phone && <a href={sides[side].home} className="ace-phone-logo" aria-label={`${name}, home`}><img src={(theme === "light" && logo.logoLight) || logo.logo} alt="" width={logo.width} height={logo.height} /></a>}
           <div className="ace-side" role="group" aria-label="Choose side">
             {Object.entries(sides).map(([key, s]) => (
               <button key={key} type="button" className={side === key ? "active" : ""} aria-pressed={side === key}
@@ -69,16 +107,22 @@ export default function AceShell({ page, active, nav, sides, side, business, per
             <PeriodInfo business={business} name={name} period={period} status={status} checklist={checklist} />
           </div>
           <div className="ace-tools">
-            <ThemeButton theme={theme} onClick={swap} className="icon-square ace-mode-top" />
-            {top("flags", flags.waiting ? `Flags, ${flags.waiting} waiting on you` : "Flags",
+            {!phone && top("flags", flags.waiting ? `Flags, ${flags.waiting} waiting on you` : "Flags",
               flags.waiting ? `${flags.waiting} waiting on you` : `${flags.open || 0} open flags`, Flag,
               (flags.waiting > 0 || flags.open > 0) && (
                 <span className={`top-count ${flags.waiting > 0 ? "" : "top-count-quiet"}`}>{flags.waiting > 0 ? flags.waiting : flags.open}</span>
               ))}
             <Reminders />
-            {top("users", isAdmin ? "Users and your account" : "Your account", isAdmin ? "Users and your account" : "Your account", Users)}
-            {isAdmin && top("business", "Business", "Business", Building2)}
-            {showWebsite && (
+            {phone && (
+              <button type="button" className={`icon-square top-link ${tools.some((t) => t.active) ? "active" : ""}`} aria-haspopup="dialog" aria-expanded={sheet === "tools"}
+                aria-label={flags.waiting ? `Settings and more, ${flags.waiting} flags waiting on you` : "Settings and more"} onClick={() => setSheet("tools")}>
+                <Settings2 size={18} />
+                {flags.waiting > 0 && <span className="top-count">{flags.waiting}</span>}
+              </button>
+            )}
+            {!phone && top("users", isAdmin ? "Users and your account" : "Your account", isAdmin ? "Users and your account" : "Your account", Users)}
+            {!phone && isAdmin && top("business", "Business", "Business", Building2)}
+            {!phone && showWebsite && (
               <a href="/admin/website" className={`icon-square top-link ace-top ${page === "website" ? "active" : ""}`}
                 aria-label="Website" title="Website: settings and preview" aria-current={page === "website" ? "page" : undefined}>
                 <img src={aceMark} alt="" width={42} height={42} />
@@ -88,11 +132,56 @@ export default function AceShell({ page, active, nav, sides, side, business, per
         </div>
         {children}
       </div>
+      {sheet && (
+        <Sheet title={sheet === "pages" ? `More in ${sides[side].label}` : "Settings and more"} onClose={() => setSheet(null)}>
+          {sheet === "pages" ? <nav className="ace-sheet-grid" aria-label="More pages">{rest.map((p) => link(p))}</nav> : (
+            <div className="ace-sheet-list">
+              {tools.map((t) => (
+                <a key={t.id} href={`/admin/${t.id}`} className={t.active ? "active" : ""} aria-current={t.active ? "page" : undefined} onClick={() => setSheet(null)}>
+                  <t.icon size={20} aria-hidden="true" /><span>{t.label}</span>{t.count > 0 && <span className="n" aria-label={t.countLabel}>{t.count}</span>}
+                </a>
+              ))}
+              <ThemeButton theme={theme} onClick={swap} text />
+            </div>
+          )}
+        </Sheet>
+      )}
     </div>
   );
 }
 
-// Dark or light. At the foot of the menu on a computer; in the top bar on a phone, where the menu slides.
+// A panel that comes up from the bottom of a phone. Escape, the X, a tap outside and picking a page close it.
+function Sheet({ title, onClose, children }) {
+  const box = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const before = document.activeElement;
+    box.current.focus();
+    const key = (e) => {
+      if (e.key === "Escape") close.current();
+      if (e.key !== "Tab") return;
+      const all = [...box.current.querySelectorAll("a[href], button")], last = all[all.length - 1];
+      if (e.shiftKey && (document.activeElement === all[0] || document.activeElement === box.current)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); all[0].focus(); }
+    };
+    const scroll = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("keydown", key); document.body.style.overflow = scroll; before?.focus?.(); };
+  }, []);
+  return (
+    <>
+      <div className="drawer-back" onClick={onClose} aria-hidden="true" />
+      <section className="ace-sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}>
+        <header><h2>{title}</h2><button type="button" className="icon-square" aria-label="Close" onClick={onClose}><X size={18} /></button></header>
+        {children}
+      </section>
+    </>
+  );
+}
+
+// Dark or light. At the foot of the menu on a computer; under Settings and more on a phone.
 function ThemeButton({ theme, onClick, className, text }) {
   const next = theme === "dark" ? "light" : "dark";
   const label = `Switch to ${next} mode`;

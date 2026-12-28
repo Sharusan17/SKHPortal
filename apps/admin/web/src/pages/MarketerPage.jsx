@@ -112,6 +112,8 @@ export default function MarketerPage({ me, site, children }) {
 const CSS = `
   .mk-top { display: flex; align-items: center; gap: 10px; padding: 12px 32px; background: var(--surface, #fff); border-bottom: 1px solid var(--border); }
   [data-theme] .mk-top { padding-inline: 24px; }
+  [data-business="skh"] .mk-top { background: #111; border-color: #111; } /* its logo is silver and white, drawn for black */
+  [data-business="skh"] .mk-me { color: #B8BCC2; }
   .mk-logo { margin-right: auto; display: flex; color: inherit; border-radius: 8px; }
   .mk-logo img { height: 40px; width: auto; display: block; }
   .mk-me { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
