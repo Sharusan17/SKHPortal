@@ -126,6 +126,7 @@ export default function BuyPage() {
   const [save, setSave] = useState("idle"); // idle | saving | saved | error
   const [confirming, setConfirming] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const titleRef = useRef(null);
 
   // Edits waiting to be sent, by item id, and the debounce timer.
@@ -223,6 +224,29 @@ export default function BuyPage() {
     setConfirming(false);
     if (ok) toast("info", "Moved to Dropped.");
   };
+
+  // For good, and only from the Dropped tab. Waiting edits are sent first, so none reach a deleted car.
+  const deleteCar = async () => {
+    const { id } = current;
+    clearTimeout(timer.current);
+    setDeleting(true);
+    try {
+      if (!(await sendPending())) return;
+      await api.del(`/admin/api/dealer/buy/${id}`);
+      delete pending.current[id];
+      setItems((list) => list.filter((i) => i.id !== id));
+      setConfirming(false);
+      toast("success", "Car deleted.");
+    } catch (e) {
+      toast("error", e.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+  const dropped = current?.status === "dropped";
+  const askText = dropped ? `Delete ${current.title || "this car"} for good? This can't be undone.`
+    : `Remove ${current?.title || "this car"} from your list? It moves to Dropped, where you can still see it.`;
+  const sayYes = <Button variant="danger" busy={deleting || (dropped && save === "saving")} onClick={dropped ? deleteCar : removeCar}>{dropped ? "Yes, delete it" : "Yes, remove it"}</Button>;
 
   // Sends the car to the Stock Book's Add a car form, pre-filled from this item.
   const markBought = async () => {
@@ -408,16 +432,16 @@ export default function BuyPage() {
                     </div>
 
                     <div className="ace-buy-actions">
-                      <Button size="sm" variant="danger" icon={X} onClick={() => setConfirming(true)}>Remove</Button>
+                      <Button size="sm" variant="danger" icon={dropped ? Trash2 : X} onClick={() => setConfirming(true)}>{dropped ? "Delete for good" : "Remove"}</Button>
                       <Button size="sm" icon={Check} onClick={() => setStatus("offered")}>Mark as offered</Button>
                       <Button variant="primary" icon={Check} onClick={markBought}>Mark as bought</Button>
                     </div>
 
                     {confirming && (
                       <div className="ace-buy-confirm" role="alert">
-                        <p>Remove {current.title || "this car"} from your list? It moves to Dropped, where you can still see it.</p>
+                        <p>{askText}</p>
                         <div>
-                          <Button variant="danger" onClick={removeCar}>Yes, remove it</Button>
+                          {sayYes}
                           <Button onClick={() => setConfirming(false)}>Keep it</Button>
                         </div>
                       </div>
@@ -677,14 +701,14 @@ export default function BuyPage() {
                 <div className="dk-buy-actions">
                   <Button variant="primary" icon={Check} onClick={markBought}>Mark as bought</Button>
                   <Button onClick={() => setStatus("offered")}>Mark as offered</Button>
-                  <Button variant="danger" icon={Trash2} onClick={() => setConfirming(true)}>Remove</Button>
+                  <Button variant="danger" icon={Trash2} onClick={() => setConfirming(true)}>{dropped ? "Delete for good" : "Remove"}</Button>
                 </div>
 
                 {confirming && (
                   <div className="dk-buy-confirm" role="alert">
-                    <p>Remove {current.title || "this car"} from your list? It moves to Dropped, where you can still see it.</p>
+                    <p>{askText}</p>
                     <div>
-                      <Button variant="danger" onClick={removeCar}>Yes, remove it</Button>
+                      {sayYes}
                       <Button onClick={() => setConfirming(false)}>Keep it</Button>
                     </div>
                   </div>

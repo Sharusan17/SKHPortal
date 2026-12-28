@@ -605,6 +605,11 @@ _FROM_RESERVATION = "CASE {0} WHEN 'cancelled' THEN 'lost' ELSE 'reserved' END"
 _WHEN = """to_char({0}."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/London', 'YYYY-MM-DD"T"HH24:MI:SS')"""
 
 
+# A deleted customer's website messages aren't copied again, unless their reservation is taken up again.
+_NOT_GONE = "NOT EXISTS (SELECT 1 FROM dealer_gone g WHERE g.kind = '{0}' AND g.ref = w.id{1})"
+_STILL = " AND (w.status = g.was OR w.status = 'cancelled')"
+
+
 def _made(conn) -> bool:
     return bool(conn.execute("SELECT to_regclass(?) AS t", (f'"{conn.schema}"."dealer_leads"',)).fetchone()["t"])
 
@@ -628,11 +633,11 @@ def keep_web_leads(conn) -> None:
         conn.execute(cols + f"SELECT c.id, COALESCE(v.name, ''), w.name, COALESCE(w.phone, ''), w.email, ?, "
                      f"{_FROM_ENQUIRY.format('w.status')}, w.message, NULL::int, 'enquiry', w.id, "
                      f"COALESCE(w.division, 'general'), w.status, NULL::text, {when}, {when} "
-                     f'FROM {t("Enquiry")} w {join} WHERE TRUE {done}', (WEBSITE,))
+                     f'FROM {t("Enquiry")} w {join} WHERE {_NOT_GONE.format("enquiry", "")} {done}', (WEBSITE,))
         conn.execute(cols + f"SELECT c.id, COALESCE(v.name, ''), w.name, COALESCE(w.phone, ''), w.email, ?, "
                      f"{_FROM_RESERVATION.format('w.status')}, '', w.amount, 'reservation', w.id, "
                      f"'reservation', w.status, w.ref, {when}, {when} "
-                     f'FROM {t("Reservation")} w {join} WHERE TRUE {done}', (WEBSITE,))
+                     f'FROM {t("Reservation")} w {join} WHERE {_NOT_GONE.format("reservation", _STILL)} {done}', (WEBSITE,))
 
 
 # A lead with whether its car has been sold: from then on it's over, whatever its own status says.
@@ -847,7 +852,7 @@ def _groups(conn) -> list[dict]:
     phone number is one person."""
     records = [("details", [r["customer_id"], *(_ids("", r["email"], r["phone"]) if r["email"] or _phone(r["phone"]) else [])], dict(r))
                for r in conn.execute("SELECT * FROM dealer_people ORDER BY updated_at")]
-    records += [("buyer", _ids(c["name"], c["email"], c["phone"]), c) for c in dealer.customer_list(conn)]
+    records += [("buyer", _ids(c["name"], c["email"], c["phone"]), c) for c in dealer.customer_list(conn, everyone=True)]
     records += [("lead", _ids(r["name"], r["email"], r["phone"]), _lead_out(r))
                 for r in conn.execute(f"{_LEADS} ORDER BY l.created_at DESC, l.id DESC")]
     parent: dict[str, str] = {}
@@ -871,8 +876,8 @@ def _groups(conn) -> list[dict]:
     out = []
     for g in groups.values():
         seen = g["buyer"] + g["lead"]
-        if not seen:
-            continue  # details of someone whose invoice or lead has since gone
+        if not g["lead"] and all(b["gone"] for b in g["buyer"]):
+            continue  # deleted, or details of someone whose invoice or lead has since gone
         typed = g["details"] or {}
         first = lambda k: typed.get(k) or next((x[k] for x in seen if x.get(k)), "")  # noqa: E731
         info = {k: first(k) for k in ("name", "email", "phone", "address")}
@@ -965,6 +970,15 @@ def _find(conn, person_id: str) -> tuple[dict, list[dict]]:
     return g, groups
 
 
+def _calls(conn, g: dict, groups: list[dict]) -> list:
+    """A call back belongs to the customer with its phone number, or failing that the only one by its name."""
+    name = g["name"].lower()
+    alone = bool(name) and sum(x["name"].lower() == name for x in groups) == 1
+    return [c for c in conn.execute("SELECT * FROM dealer_calls ORDER BY due_at")
+            if (set(_ids("", "", c["phone"])) & set(g["ids"]) if _phone(c["phone"])
+                else alone and core.text(c["name"]).lower() == name)]
+
+
 def person(conn, person_id: str) -> dict:
     """One customer's page: details, leads, money, cars, and what is planned and has happened."""
     keep_web_leads(conn)
@@ -1001,14 +1015,7 @@ def person(conn, person_id: str) -> dict:
         else:
             history.append({"kind": "diary" if n["due_at"] else "note", "id": n["id"],
                             "at": n["done_at"] or n["created_at"], "title": n["body"], "by": n["author"]})
-    same_name = [x for x in groups if x["name"].lower() == out["name"].lower()]
-    for c in conn.execute("SELECT * FROM dealer_calls ORDER BY due_at"):
-        # A call back belongs to the customer with its phone number, or failing that the only one by its name.
-        if _phone(c["phone"]):
-            if not set(_ids("", "", c["phone"])) & set(g["ids"]):
-                continue
-        elif core.text(c["name"]).lower() != out["name"].lower() or len(same_name) != 1:
-            continue
+    for c in _calls(conn, g, groups):
         row = {"kind": "call", "id": c["id"], "title": c["reason"] or "Call back", "by": ""}
         (history if c["done"] else planned).append({**row, "at": (c["done_at"] if c["done"] else None) or c["due_at"]})
     for x in leads:
@@ -1077,6 +1084,45 @@ def person_update(conn, person_id: str, data: dict) -> dict:
                      "phone = EXCLUDED.phone, email = EXCLUDED.email, address = EXCLUDED.address, "
                      "best_time = EXCLUDED.best_time, updated_at = EXCLUDED.updated_at", (key, *row.values(), _stamp()))
     return person(conn, key)
+
+
+def person_delete(conn, person_id: str) -> dict:
+    """Take a customer off the list for good, with their details, leads, notes, messages and call backs.
+    Invoices and sold cars are records we must keep, so those stay and only stop making a customer.
+    `person_id` is a customer's page (ACE), or an entry in dealer.customer_list (SKH, which has no pages)."""
+    keep_web_leads(conn)
+    groups = _groups(conn)
+    g = next((g for g in groups if person_id in g["ids"] or any(b["id"] == person_id and not b["gone"] for b in g["buyer"])), None)
+    if g is None:
+        raise Missing("That customer isn't there any more.")
+    # SKH lists two names with one email or phone apart: delete only the one picked, not what they share.
+    one = next((b for b in g["buyer"] if b["id"] == person_id and person_id not in g["ids"]), None)
+    shared = one is not None and any(b is not one and not b["gone"] for b in g["buyer"])
+    buyers = [one] if shared else g["buyer"]
+    if any(core.dec(i["owed"]) > 0 for b in buyers for i in b["invoices"]):
+        raise ValueError("They still owe you money. Record the payment or void the invoice first.")
+    if not shared and any(x["open"] and x["status"] == "reserved" for x in g["lead"]):
+        raise ValueError("They have a car reserved. Cancel the reservation first.")
+    if shared:
+        calls = [c for c in _calls(conn, g, groups) if core.text(c["name"]).lower() == one["name"].lower()]
+    else:
+        calls = _calls(conn, g, groups)
+    gone = [("invoice", str(i["id"]), "") for b in buyers for i in b["invoices"]]
+    with conn:
+        for c in calls:
+            conn.execute("DELETE FROM dealer_calls WHERE id = ?", (c["id"],))
+        if not shared:
+            gone += [(x["web_type"], r["web_id"], r["web_status"] or "") for x in g["lead"] if x["web_type"]
+                     for r in [_row(conn, "dealer_leads", x["id"])]]
+            for x in g["lead"]:
+                conn.execute("DELETE FROM dealer_leads WHERE id = ?", (x["id"],))
+            for i in g["ids"]:
+                conn.execute("DELETE FROM dealer_notes WHERE customer_id = ?", (i,))
+                conn.execute("DELETE FROM dealer_people WHERE customer_id = ?", (i,))
+        for row in gone:
+            conn.execute("INSERT INTO dealer_gone (kind, ref, was) VALUES (?, ?, ?) "
+                         "ON CONFLICT (kind, ref) DO UPDATE SET was = EXCLUDED.was", row)
+    return {"message": "Customer deleted." + (" Their invoices are kept." if any(b["invoices"] for b in buyers) else "")}
 
 
 # ---------------------------------------------------------------- one car
@@ -1300,3 +1346,8 @@ def register(app, db, me) -> None:
     @_checked
     def patch_person(person_id: str, body: dict, conn=Depends(db)):
         return {**person_update(conn, person_id, body), "message": "Contact details saved."}
+
+    @app.delete("/api/dealer/people/{person_id}")
+    @_checked
+    def delete_person(person_id: str, conn=Depends(db)):
+        return person_delete(conn, person_id)

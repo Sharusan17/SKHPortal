@@ -76,6 +76,10 @@ CREATE TABLE IF NOT EXISTS mot_reminders (
     reminded_at TEXT NOT NULL,
     PRIMARY KEY (car_id, mot_expiry)
 );
+CREATE TABLE IF NOT EXISTS dealer_gone (
+    kind TEXT NOT NULL, ref TEXT NOT NULL, was TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (kind, ref)
+);
 """
 
 
@@ -211,8 +215,11 @@ def _live_invoices_by_car(conn) -> dict[int, dict]:
 
 # ---------------------------------------------------------------- customers
 
-def customer_list(conn, today: date | None = None) -> list[dict]:
-    """Buyers built from invoices: one entry per name plus email (or phone), newest first."""
+def customer_list(conn, today: date | None = None, everyone: bool = False) -> list[dict]:
+    """Buyers built from invoices: one entry per name plus email (or phone), newest first. Someone whose
+    invoices are all in dealer_gone was deleted, and is left out (everyone: kept, with `gone` set) until
+    they buy again or owe money again."""
+    hidden = {r["ref"] for r in conn.execute("SELECT ref FROM dealer_gone WHERE kind = 'invoice'")}
     today = today or _today()
     cars = {c["id"]: c for c in core.list_cars(conn)}
     credits: dict[int, list] = {}
@@ -258,12 +265,15 @@ def customer_list(conn, today: date | None = None) -> list[dict]:
 
     out = []
     for g in groups.values():
+        gone = g["_owed"] <= 0 and all(str(i["id"]) in hidden for i in g["invoices"])
+        if gone and not everyone:
+            continue
         upcoming = [c["mot_expiry"] for c in g["cars"].values()
                     if c["mot_expiry"] and date.fromisoformat(c["mot_expiry"]) >= today]
         out.append({"key": g["key"], "id": hashlib.sha256(g["key"].encode()).hexdigest()[:16], "name": g["name"], "email": g["email"], "phone": g["phone"],
                     "address": g["address"], "cars": list(g["cars"].values()), "invoices": g["invoices"],
                     "spent": str(core.pence(g["_spent"])), "owed": str(core.pence(g["_owed"])),
-                    "next_mot": min(upcoming) if upcoming else None, "last_seen": g["last_seen"]})
+                    "next_mot": min(upcoming) if upcoming else None, "last_seen": g["last_seen"], "gone": gone})
     out.sort(key=lambda c: c["last_seen"] or "", reverse=True)
     return out
 
