@@ -93,7 +93,6 @@ export default function DealerHomePage() {
   const toHand = deliveries.open || 0;
   const deliveriesLate = deliveries.late || 0;
   const onTimePct = toHand ? Math.round(((toHand - deliveriesLate) / toHand) * 100) : 100;
-  const monthName = new Date().toLocaleDateString("en-GB", { month: "long" });
 
   const recent = (
     <Panel title="Recent invoices" action="All invoices" onAction={() => go("/admin/invoices")}>
@@ -116,15 +115,30 @@ export default function DealerHomePage() {
     </Panel>
   );
 
+  // Unsold cars whose MOT runs out within 30 days, or has run out.
+  const stockMots = (mots.stock || []).length > 0 && (
+    <Panel title="MOTs running out" action="All MOT reminders" onAction={() => go("/admin/aftersales")}>
+      {mots.stock.slice(0, 6).map((m) => (
+        <ListRow key={m.car_id} icon={ShieldCheck}
+          title={`${m.reg || "No reg"} · ${m.make_model}`}
+          sub={`${m.days < 0 ? "Ran out" : "Runs out"} ${shortDate(m.mot_expiry)}${m.job_id ? " · MOT job open" : ""}`}
+          value={<Badge tone={m.days < 14 ? "red" : "orange"}>{m.days < 0 ? "Expired" : m.days === 0 ? "Last day" : `${plural(m.days, "day")} left`}</Badge>}
+          onClick={() => go(m.job_id ? `/admin/jobs?job=${m.job_id}` : `/admin/car/${m.car_id}`)} />
+      ))}
+      {mots.stock.length > 6 && <p className="muted small">And {mots.stock.length - 6} more</p>}
+    </Panel>
+  );
+  const motsDone = mots.on_jobs ? "All reminded or on a job" : "All reminded";
+
   if (site?.business === "ace") {
     return (
-      <AceDealerHome sub={sub} error={load.error} trend={d.trend} kit={KIT} invoices={recent}
+      <AceDealerHome sub={sub} error={load.error} trend={d.trend} kit={KIT} invoices={recent} mots={stockMots}
         tiles={[
           { label: "Deliveries to hand over", href: "/admin/deliveries", count: toHand, pct: onTimePct, tone: deliveriesLate ? "bad" : "good",
             text: deliveriesLate ? `${deliveriesLate} past ${deliveriesLate === 1 ? "its" : "their"} date` : "All on time" },
-          { label: `MOTs due in ${monthName}`, href: "/admin/aftersales", count: mots.due || 0,
+          { label: "MOTs due in 30 days", href: "/admin/aftersales", count: mots.due || 0,
             pct: mots.due ? Math.round(((mots.due - (mots.not_reminded || 0)) / mots.due) * 100) : 100, tone: mots.not_reminded ? "warn" : "good",
-            text: mots.not_reminded ? `${mots.not_reminded} not reminded yet` : "All reminded" },
+            text: mots.not_reminded ? `${mots.not_reminded} not reminded yet` : motsDone },
         ]}
         calls={{ open: callsOpen, late: callsLate, next: calls.next || [] }}
         customers={customers} buyCount={buy.count || 0} helpers={{ navigate, callTime, initials, compact }} />
@@ -186,10 +200,10 @@ export default function DealerHomePage() {
         <button type="button" className="dk-home-tile dk-home-side" onClick={() => go("/admin/aftersales")}>
           <span className="dk-home-mot"><ShieldCheck size={26} /></span>
           <span className="dk-home-text">
-            <span className="dk-home-label"><span>MOTs due in {monthName}</span></span>
+            <span className="dk-home-label"><span>MOTs due in 30 days</span></span>
             <strong className="dk-home-big num">{mots.due || 0}</strong>
             <span className={`dk-home-sub ${mots.not_reminded ? "is-orange" : "is-green"}`}>
-              {mots.not_reminded ? `${mots.not_reminded} not reminded yet` : "All reminded"}
+              {mots.not_reminded ? `${mots.not_reminded} not reminded yet` : motsDone}
             </span>
           </span>
         </button>
@@ -211,6 +225,8 @@ export default function DealerHomePage() {
           </span>
         </button>
       </div>
+
+      {stockMots}
 
       <div className="dk-home-kit-head">Dealer</div>
       <div className="dk-home-kit">

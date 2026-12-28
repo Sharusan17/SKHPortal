@@ -15,7 +15,8 @@ export default function JobsPage() {
   const [kind, setKind] = useState("");
   const [show, setShow] = useState("open");
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState(null); // a job's id, or "new"
+  // a job's id, or "new". ?job=12 opens that one, from an MOT reminder
+  const [open, setOpen] = useState(() => Number(new URLSearchParams(window.location.search).get("job")) || null);
   const [printing, setPrinting] = useState(false);
   const load = useLoad(() => api.get("/admin/api/dealer/jobs", { show: view === "list" ? show : "open" }), [version, view, show]);
   const d = load.data;

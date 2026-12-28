@@ -526,8 +526,9 @@ def call_delete(conn, call_id: int) -> dict:
 
 # ---------------------------------------------------------------- MOT reminders
 
-def mot_list(conn, days: int = 60, today: date | None = None) -> list[dict]:
-    """Cars whose MOT runs out within `days`, or ran out in the last 30 days."""
+def mot_list(conn, days: int = 60, today: date | None = None, jobs: dict | None = None) -> list[dict]:
+    """Cars whose MOT runs out within `days`, or ran out: sold ones in the last 30 days, unsold ones
+    until a new date is saved. `jobs` is each car's open MOT job (jobs.mot_jobs)."""
     today = today or _today()
     lo, hi = today - timedelta(days=MOT_PAST_DAYS), today + timedelta(days=days)
     reminded = {(r["car_id"], r["mot_expiry"]): r["reminded_at"]
@@ -536,9 +537,9 @@ def mot_list(conn, days: int = 60, today: date | None = None) -> list[dict]:
     out = []
     for c in core.list_cars(conn):
         exp = c["mot_expiry"]
-        if exp is None or not lo <= exp <= hi:
-            continue
         sold = bool(c["sale_date"])
+        if exp is None or exp > hi or (sold and exp < lo):
+            continue
         inv = invoices.get(c["id"]) if sold else None
         out.append({
             "car_id": c["id"], "reg": c["reg"] or "", "make_model": c["make_model"] or "",
@@ -547,6 +548,7 @@ def mot_list(conn, days: int = 60, today: date | None = None) -> list[dict]:
             "buyer_name": (c["buyer_name"] or (inv["buyer_name"] if inv else None)) if sold else None,
             "buyer_phone": (inv["buyer_phone"] or None) if inv else None,
             "reminded_at": reminded.get((c["id"], exp.isoformat())),
+            "job_id": None if sold else (jobs or {}).get(c["id"]),
         })
     out.sort(key=lambda m: (m["mot_expiry"], m["car_id"]))
     return out
@@ -609,14 +611,14 @@ def customer_summary(customers: list[dict], today: date) -> dict:
     return {"count": len(customers), "new_this_month": new, "recent": [c["name"] for c in customers[:4]]}
 
 
-def dealer_summary(conn, period: core.Period | None = None, today: date | None = None) -> dict:
+def dealer_summary(conn, period: core.Period | None = None, today: date | None = None, jobs: dict | None = None) -> dict:
     """Dealer home: stock and sales (from home_summary), and what needs doing next."""
     today = today or _today()
     home = core.home_summary(conn, today=today, period=period)
     deliveries = delivery_list(conn, today)["cars"]
     calls = call_list(conn)
     open_calls = [c for c in calls if not c["done"]]
-    due_mots = mot_list(conn, 30, today)
+    due_mots = mot_list(conn, 30, today, jobs)
     active = [b for b in buy_list(conn) if b["status"] in BUY_ACTIVE]
     return {
         "trend": profit_trend(conn, today),
@@ -627,7 +629,9 @@ def dealer_summary(conn, period: core.Period | None = None, today: date | None =
                   "next": [{"name": c["name"], "due_at": c["due_at"], "late": c["late"]} for c in open_calls[:2]],
                   "first_late": next((c["name"] for c in open_calls if c["late"]), None)},
         "customers": customer_summary(customer_list(conn, today), today),
-        "mots": {"due": len(due_mots), "not_reminded": sum(1 for m in due_mots if not m["reminded_at"])},
+        "mots": {"due": len(due_mots), "not_reminded": sum(1 for m in due_mots if not m["reminded_at"] and not m["job_id"]),
+                 "on_jobs": sum(1 for m in due_mots if m["job_id"]),
+                 "stock": [m for m in due_mots if m["owner"] == "stock"]},
         "deliveries": {"open": sum(1 for r in deliveries if r["step"] < HANDED_OVER),
                        "late": sum(1 for r in deliveries if r["late"])},
         "buy": {"count": len(active), "best": active},
@@ -653,10 +657,11 @@ def _checked(fn):
     return run
 
 
-def register(app, db, biz, period_of) -> None:
+def register(app, db, biz, period_of, mot_jobs=lambda conn: {}) -> None:
     """Add the /api/dealer routes to the app. Call before the front-end catch-all route.
     `db` is the request connection dependency, `biz(conn)` checks the business is set up and
-    `period_of(conn, p)` reads the period picker, both from server.create_app."""
+    `period_of(conn, p)` reads the period picker, both from server.create_app. `mot_jobs(conn)` is each
+    car's open MOT job."""
 
     @app.get("/api/dealer/customers")
     def get_customers(conn=Depends(db)):
@@ -743,7 +748,7 @@ def register(app, db, biz, period_of) -> None:
 
     @app.get("/api/dealer/mots")
     def get_mots(days: int = Query(60, ge=1, le=365), conn=Depends(db)):
-        return {"mots": mot_list(conn, days)}
+        return {"mots": mot_list(conn, days, jobs=mot_jobs(conn))}
 
     @app.post("/api/dealer/mots/{car_id}/reminded")
     @_checked
@@ -755,4 +760,4 @@ def register(app, db, biz, period_of) -> None:
     @_checked
     def get_summary(p: str = "", conn=Depends(db)):
         biz(conn)
-        return dealer_summary(conn, period_of(conn, p) if p else None)
+        return dealer_summary(conn, period_of(conn, p) if p else None, jobs=mot_jobs(conn))

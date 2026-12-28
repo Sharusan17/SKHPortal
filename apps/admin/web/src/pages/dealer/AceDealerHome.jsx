@@ -4,7 +4,7 @@ import { money, plural, shortDate } from "../../format.js";
 
 // ACE's Dealer home: the last 30 days' profit over the car, then what needs doing. DealerHomePage
 // loads the figures and passes them in.
-export default function AceDealerHome({ sub, error, trend, tiles, calls, customers, buyCount, kit, invoices, helpers }) {
+export default function AceDealerHome({ sub, error, trend, tiles, calls, customers, buyCount, kit, invoices, mots, helpers }) {
   const { navigate, callTime, initials, compact } = helpers;
   return (
     <div className="stack">
@@ -35,6 +35,8 @@ export default function AceDealerHome({ sub, error, trend, tiles, calls, custome
           <a href="/admin/buy" className="btn btn-primary">{plural(buyCount, "car")} on your buy list <ArrowRight size={16} /></a>
         </section>
       </div>
+
+      {mots}
 
       <div className="ah-cols">
         {invoices}
