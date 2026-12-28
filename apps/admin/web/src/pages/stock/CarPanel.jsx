@@ -9,8 +9,8 @@ import { useApp } from "../../context.js";
 import { money, plural, shortCategory, todayIso, ukDate } from "../../format.js";
 import { dateOnly, numOrNull, STATUS_OPTIONS } from "./stockShared.js";
 import { navigate } from "../../router.js";
-import Valuation from "../../components/Valuation.jsx";
-import { detailRows, Flags, HistoryCheck, LookupCost, PaidButton, VehicleDetails } from "../../components/VehicleData.jsx";
+import Valuation, { ValueFlag } from "../../components/Valuation.jsx";
+import { detailRows, Flags, HistoryCheck, LookupCost, PaidButton, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
 import CarOverview, { CarPrice, EditMenu, ReservedBar } from "../dealer/CarOverview.jsx";
@@ -138,6 +138,8 @@ export default function CarPanel({ car, onClose, page = false }) {
             </Button>
           </div>
         )}
+
+        {!car.sale_date && tab !== "vehicle" && <ValueFlag reg={car.reg} mileage={car.mileage} />}
 
         <Tabs tabs={ace ? [OVERVIEW, ...TABS] : TABS} value={tab} onChange={(id) => setTab(id)} />
 
@@ -318,6 +320,7 @@ function VehicleCheck({ car }) {
   const [found, setFound] = useState(null); // the reply to the check just run
   useEffect(() => { setFound(null); }, [car.id, car.reg]);
   const paid = !!meta.lookups?.vdg;
+  const already = useSaved(car.reg, "");
   const enabled = paid || (meta.lookups && (meta.lookups.dvla || meta.lookups.mot));
   const history = car.mileage_history || [];
   const drops = [];
@@ -326,8 +329,8 @@ function VehicleCheck({ car }) {
     if (last && t.miles < last.miles) drops.push(`${last.miles.toLocaleString("en-GB")} on ${ukDate(last.date)} → ${t.miles.toLocaleString("en-GB")} on ${ukDate(t.date)}`);
     return t;
   }, null);
-  const check = async (only) => {
-    const res = await run(() => api.post(`/admin/api/cars/${car.id}/check${only ? `?only=${only}` : ""}`));
+  const check = async (how) => { // "only=mot": just today's MOT; "again=true": pay for all of it again
+    const res = await run(() => api.post(`/admin/api/cars/${car.id}/check${how ? `?${how}` : ""}`));
     if (res) {
       setFound(res.result || null);
       refresh();
@@ -365,11 +368,12 @@ function VehicleCheck({ car }) {
         {paid && (
           <div className="vd-head">
             {known && (
-              <PaidButton variant="primary" cost="mot" busy={busy} disabled={!car.reg} onClick={() => check("mot")}>
+              <PaidButton variant="primary" cost="mot" busy={busy} disabled={!car.reg} onClick={() => check("only=mot")}>
                 Update the MOT
               </PaidButton>
             )}
-            <PaidButton variant={known ? "secondary" : "primary"} cost="check" busy={busy} disabled={!car.reg} onClick={() => check()}>
+            <PaidButton variant={known ? "secondary" : "primary"} cost="check" free={!car.checked_at && already.details?.pence === 0} busy={busy}
+              disabled={!car.reg} onClick={() => check(car.checked_at ? "again=true" : "")}>
               {car.checked_at ? "Get all the details again" : "Check the reg"}
             </PaidButton>
             {known && <span className="small muted">The car's details are saved, so usually only the MOT needs updating.</span>}

@@ -47,7 +47,7 @@ export default function LookupCosts() {
             <p className="vd-spend">
               <b>{money(data.cost)}</b>
               <span className="muted">+ VAT for {data.paid} paid lookup{data.paid === 1 ? "" : "s"}
-                {data.reused > 0 && `. Used again for free ${times(data.reused)}`}
+                {data.reused > 0 && `. Saved answers used for free ${times(data.reused)}`}
                 {data.unpriced > 0 && `. ${data.unpriced} had no price given`}</span>
             </p>
             {data.latest.length > 0 && (
@@ -81,7 +81,7 @@ export default function LookupCosts() {
             )}
           </>
         )}
-        <p className="small muted">Counted from when this was added. Website valuations (Sell your car) aren't included.</p>
+        <p className="small muted">Counted from when this was added. Sell your car lookups show as Website.</p>
       </div>
     </Card>
   );

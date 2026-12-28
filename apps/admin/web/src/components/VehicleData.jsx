@@ -6,8 +6,8 @@ import { money, ukDate } from "../format.js";
 import { Alert, Button } from "./ui.jsx";
 import "./vehicle-data.css";
 
-// Shared pieces for the paid Vehicle Data Global lookups. Results are only shown: their terms allow
-// keeping a reply for the day, which the server does, so a repeat the same day is free.
+// Shared pieces for the paid Vehicle Data Global lookups. The server keeps every answer and uses it again
+// before paying, so a saved one shows as soon as the page opens. Updating it is always a click, with its price.
 
 const plate = (reg) => (reg || "").replace(/\s/g, "").toUpperCase();
 const pounds = (v) => `£${Number(v).toLocaleString("en-GB")}`;
@@ -16,10 +16,12 @@ export const pence = (p) => (p >= 100 ? `£${(p / 100).toFixed(p % 100 ? 2 : 0)}
 
 // A button for a paid lookup, with its price on it, so nobody pays without seeing what it costs. A dear one
 // (`ask`) is asked about first. `cost` is a key of meta.lookups.vdg_pence, or a number of pence.
-export function PaidButton({ cost, ask, onClick, children, ...rest }) {
+// `free` says the answer is already saved, so the click costs nothing.
+export function PaidButton({ cost, ask: question, free, onClick, children, ...rest }) {
   const { meta } = useApp();
   const [asking, setAsking] = useState(false);
   const p = typeof cost === "number" ? cost : meta.lookups?.vdg_pence?.[cost];
+  const ask = free ? null : question;
   useEffect(() => { setAsking(false); }, [ask]);
   if (asking) {
     return (
@@ -34,16 +36,37 @@ export function PaidButton({ cost, ask, onClick, children, ...rest }) {
   }
   return (
     <Button size="sm" type="button" className="vd-pay" {...rest} onClick={ask ? () => setAsking(true) : onClick}>
-      {children}{p > 0 && <span className="vd-price">{pence(p)} + VAT</span>}
+      {children}{free ? <span className="vd-price">Saved, free</span> : p > 0 && <span className="vd-price">{pence(p)} + VAT</span>}
     </Button>
   );
 }
 
+// What each lookup would cost for this reg now: { details: { pence, saved_on }, spec, valuation, history }.
+// pence 0 means it's already saved. Empty until it's known.
+export function useSaved(reg, mileage, again) {
+  const { meta, version } = useApp();
+  const on = !!meta.lookups?.vdg;
+  const key = `${plate(reg)}|${mileage ?? ""}`;
+  const [saved, setSaved] = useState({});
+  useEffect(() => {
+    if (!on || plate(reg).length < 2) return undefined;
+    let live = true;
+    const t = setTimeout(() => {
+      api.get("/admin/api/vehicle-saved", { reg, mileage: mileage ?? "" }).then((r) => live && setSaved({ key, r })).catch(() => {});
+    }, 300);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, key, version, again]);
+  return saved.key === key ? saved.r : {};
+}
+
 // What the lookup really cost and what's left on the account.
 export function LookupCost({ billing }) {
+  const { meta } = useApp();
   if (!billing) return null;
-  const cost = billing.cached ? "No charge: already looked up today."
-    : billing.cost != null ? `Cost ${money(billing.cost)}.` : "Cost not given.";
+  const on = billing.saved_on && billing.saved_on !== String(meta.today).slice(0, 10) ? ukDate(billing.saved_on) : null;
+  const cost = billing.cached ? `No charge: ${on ? `saved from ${on}` : "already looked up today"}.`
+    : `${billing.cost != null ? `Cost ${money(billing.cost)}.` : "Cost not given."}${on ? ` Some of it was saved from ${on}.` : ""}`;
   return (
     <div className="vd-cost">
       <p className="small muted">{cost}{billing.balance != null && ` Balance left ${money(billing.balance)}.`}</p>
@@ -121,19 +144,30 @@ export function Flags({ flags, empty }) {
 }
 
 // Runs a paid lookup for one reg (and mileage). An answer that comes back after the reg changed is
-// dropped, so it can never show against another car.
-function usePaidLookup(url, params, key) {
+// dropped, so it can never show against another car. With `showSaved`, a saved answer shows by itself, free.
+function usePaidLookup(url, params, key, showSaved = false) {
   const [state, setState] = useState({});
   const now = useRef(key);
   now.current = key;
-  useEffect(() => { setState({}); }, [key]);
-  const run = async () => {
-    setState({ busy: true });
+  useEffect(() => {
+    setState({});
+    if (!showSaved) return undefined;
+    const t = setTimeout(async () => {
+      try {
+        const result = await api.get(url, { ...params, saved: true });
+        if (result && now.current === key) setState((s) => (s.busy || s.result || s.error ? s : { result }));
+      } catch { /* the button still works */ }
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, showSaved]);
+  const run = async (again) => {
+    setState((s) => ({ result: s.result, busy: true }));
     try {
-      const result = await api.get(url, params);
+      const result = await api.get(url, again === true ? { ...params, again: true } : params);
       if (now.current === key) setState({ result });
     } catch (e) {
-      if (now.current === key) setState({ error: e.message });
+      if (now.current === key) setState((s) => ({ result: s.result, error: e.message }));
     }
   };
   return [state, run];
@@ -149,13 +183,16 @@ const PART_LOOK = {
 // Finance, write-off, stolen and mileage for a reg.
 export function HistoryCheck({ reg }) {
   const { meta } = useApp();
-  const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/vehicle-history", { reg }, plate(reg));
-  if (!meta.lookups?.vdg) return null;
+  const on = !!meta.lookups?.vdg;
+  const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/vehicle-history", { reg }, plate(reg), on && !!plate(reg));
+  if (!on) return null;
+  const from = result?.billing.saved_on;
+  const older = from && from !== String(meta.today).slice(0, 10);
   return (
     <div className="stack-sm">
       <div className="vd-head">
         <PaidButton icon={ShieldCheck} cost="history" ask={`Run the full history check on ${plate(reg)}?`}
-          busy={busy} disabled={!plate(reg)} onClick={lookUp}>
+          busy={busy} disabled={!plate(reg)} onClick={() => lookUp(!!result)}>
           {result ? "Run history check again" : "Full history check"}
         </PaidButton>
         <span className="small muted">
@@ -166,6 +203,11 @@ export function HistoryCheck({ reg }) {
       {result && (
         <>
           {result.warning && <Alert tone="warning">{result.warning}</Alert>}
+          {older && (
+            <Alert tone="warning" title={`This check is from ${ukDate(from)}`}>
+              Finance, theft and write-off records can change any day. Run it again before you buy the car.
+            </Alert>
+          )}
           <ul className="vd-parts">
             {PARTS.map(([k, label]) => {
               const p = result.parts[k];
@@ -182,9 +224,6 @@ export function HistoryCheck({ reg }) {
             })}
           </ul>
           <Flags flags={result.flags} />
-          <p className="small muted">
-            Results aren't saved: Vehicle Data Global only lets us keep them until midnight. Note anything you need.
-          </p>
           <LookupCost billing={result.billing} />
         </>
       )}
@@ -198,16 +237,21 @@ export function BuyingCheck({ reg, mileage, target, mostToPay, onUse }) {
   const { meta } = useApp();
   const ready = plate(reg) && String(mileage ?? "").trim();
   const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/buying-check", { reg, mileage },
-    `${plate(reg)}|${mileage ?? ""}`);
+    `${plate(reg)}|${mileage ?? ""}`, !!meta.lookups?.vdg && !!ready);
+  const saved = useSaved(reg, mileage, result);
   if (!meta.lookups?.vdg) return null;
+  // Only what's missing or out of date is paid for. Once it's all there, checking again buys all of it.
+  const left = saved.details && saved.valuation ? saved.details.pence + saved.valuation.pence : null;
+  const again = !!result && left === 0;
   const car = result?.check;
   const values = result?.valuation?.values || [];
   const retail = values.find((v) => v.key === "DealerForecourt");
   return (
     <div className="vd-buying">
       <div className="vd-head">
-        <PaidButton variant="primary" icon={ShieldCheck} cost="buying" busy={busy} disabled={!ready} onClick={lookUp}>
-          {result ? "Check again" : "Check this car"}
+        <PaidButton variant={again ? "secondary" : "primary"} icon={ShieldCheck} cost={again || left === null ? "buying" : left}
+          free={!result && left === 0} busy={busy} disabled={!ready} onClick={() => lookUp(again)}>
+          {again ? "Check again" : result ? "Update" : "Check this car"}
         </PaidButton>
         <span className="small muted">
           {ready ? "Details, value and warnings" : "Add the reg and mileage to check it"}

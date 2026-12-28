@@ -1,4 +1,6 @@
 import { Router, type Request } from "express";
+import type { Site } from "../businesses";
+import { findValue, recordCost, saveValue, type Saved } from "../savedLookups";
 import { cleanReg } from "./vehicleLookup";
 
 // Instant price range for "Sell your car", from Vehicle Data Global's valuation (pay as you go, about 20p + VAT
@@ -10,8 +12,8 @@ import { cleanReg } from "./vehicleLookup";
 //   INSTANT_VALUE_DEDUCT   pounds taken off both (default 0)
 //   INSTANT_VALUE_DAILY_CAP  most paid lookups a day across all visitors (default 100)
 //   VDG_API_URL, VDG_VALUATION_PACKAGE, VDG_MILEAGE_PARAM  as in the dealer kit
-// VDG's terms allow keeping lookup data only until midnight, so answers are cached in memory for the
-// day and never stored.
+// A value from the last 30 days at about the same mileage is used again without paying, whether it was looked up
+// here or in the dealer kit (savedLookups.ts). Answers are kept in memory for the day too.
 
 const router = Router();
 
@@ -126,6 +128,29 @@ export function readReply(status: number, body: unknown, ends: Ends, less: numbe
   return range ? { kind: "offer", ...range, car } : { kind: "none", car };
 }
 
+const codeOf = (o: unknown) => (o && typeof o === "object" ? (o as Record<string, unknown>).StatusCode : undefined);
+
+/** A reply as the dealer kit saves it. */
+function toSave(body: unknown, reg: string): Saved {
+  const results = find(body, "Results");
+  if (!results || typeof results !== "object") return `Vehicle Data Global has nothing for ${reg}.`;
+  const codes = [codeOf(find(body, "ResponseInformation")), ...Object.values(results).map(codeOf)];
+  return { results, retained: codes.includes(RETAINED), doubt: codes.includes(24) };
+}
+
+/** A saved reply, back in the shape Vehicle Data Global sends. */
+const asReply = (saved: Saved) => (typeof saved === "string" ? { ResponseInformation: { StatusCode: NONE_CODES[0] } }
+  : { ResponseInformation: { StatusCode: saved.retained ? RETAINED : 0 }, Results: saved.results });
+
+/** What a lookup cost in pounds, less any refund, or null if the reply doesn't say (as _billing in lookups.py). */
+export function costOf(body: unknown): number | null {
+  const b = find(body, "BillingInformation") as Record<string, unknown> | undefined;
+  const cost = typeof b?.TransactionCost === "number" ? b.TransactionCost : null;
+  if (cost === null) return null;
+  if (b?.BillingResult != null && b.BillingResult !== 0 && b.BillingResult !== 50) return 0;
+  return Math.max(0, Math.round((cost - Math.abs(Number(b?.RefundAmount) || 0)) * 1e4) / 1e4);
+}
+
 export function cleanMiles(raw: unknown): number | null {
   const n = Number(String(raw ?? "").replace(/[,\s]/g, ""));
   return Number.isInteger(n) && n >= 0 && n <= 500_000 ? n : null;
@@ -167,6 +192,15 @@ router.post("/", async (req, res) => {
   const ck = `${reg}|${miles}`;
   const send = ({ offer, low, car }: Answer) =>
     offer ? res.json({ reg, mileage: miles, low, offer, car }) : res.status(404).json({ error: "no_value", car });
+  const site = res.locals.site as Site | undefined; // the business's own saved values
+  const ends = { figure: figureKey(), lows: lowKeys() };
+  const answerFrom = (reply: Exclude<ReturnType<typeof readReply>, { kind: "failed" }>): Answer =>
+    reply.kind === "offer" ? { offer: reply.offer, low: reply.low, car: reply.car } : { offer: null, low: null, car: reply.car };
+  const saved = await findValue(site, reg, miles);
+  if (saved !== null) {
+    const reply = readReply(200, asReply(saved), ends, deduct());
+    if (reply.kind !== "failed") return send(answerFrom(reply));
+  }
   const known = cache.get(ck);
   if (known) return send(known);
   if (spentToday >= dailyCap()) return res.status(429).json({ error: "busy" });
@@ -180,7 +214,10 @@ router.post("/", async (req, res) => {
     url.searchParams.set(env("VDG_MILEAGE_PARAM") || "Mileage", String(miles));
     spentToday++;
     const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
-    const reply = readReply(r.status, await r.json().catch(() => null), { figure: figureKey(), lows: lowKeys() }, deduct());
+    const body: unknown = await r.json().catch(() => null);
+    const reply = readReply(r.status, body, ends, deduct());
+    const paid = costOf(body);
+    if (reply.kind !== "failed" || paid) await recordCost(site, reg, paid);
     if (reply.kind === "failed") {
       // Not remembered: the same car gets its price as soon as the problem is fixed.
       if (reply.code === NO_PAYMENT) spentToday = Math.max(0, spentToday - 1); // nothing was charged
@@ -188,8 +225,8 @@ router.post("/", async (req, res) => {
         + (reply.code === NO_PAYMENT ? " (couldn't take payment: top up the account)" : ""));
       return res.status(502).json({ error: "unavailable" });
     }
-    const answer: Answer = reply.kind === "offer"
-      ? { offer: reply.offer, low: reply.low, car: reply.car } : { offer: null, low: null, car: reply.car };
+    const answer = answerFrom(reply);
+    await saveValue(site, reg, miles, toSave(body, reg));
     if (cache.size > 2000) cache.clear();
     cache.set(ck, answer);
     return send(answer);

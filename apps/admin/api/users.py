@@ -263,7 +263,7 @@ _USER_LOOKUPS = [r"/api/sale-preview", r"/api/invoices/totals", r"/api/invoices/
 
 # Paid car and address lookups, and the checks behind the business profiles: used all over the Dealer
 # side, so open while any of its areas is on.
-_USER_CHECKS = [("GET", r"/api/vehicle-(spec|valuation|everything|history|tyres|battery)"), ("GET", r"/api/buying-check"),
+_USER_CHECKS = [("GET", r"/api/vehicle-(spec|valuation|saved|everything|history|tyres|battery)"), ("GET", r"/api/buying-check"),
                 ("GET", r"/api/address-lookup"), ("GET", r"/api/vrn-check"),
                 ("POST", r"/api/lookup/(companies-house|hmrc)")]
 _DEALER_AREAS = ("dealer", "stock", "invoices")
