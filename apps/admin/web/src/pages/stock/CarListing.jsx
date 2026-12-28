@@ -6,7 +6,7 @@ import {
 } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { ukDate } from "../../format.js";
-import { confirmPaid, LookupCost } from "../../components/VehicleData.jsx";
+import { LookupCost, PaidButton } from "../../components/VehicleData.jsx";
 import { ListingChips } from "./ListingChips.jsx";
 
 const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured", "show_reg",
@@ -151,7 +151,7 @@ export default function CarListing({ car, onPhotos, startAt }) {
         </div>
 
         {meta.lookups?.vdg && (
-          <SpecSuggest reg={l.reg} form={form} setForm={setForm} price={meta.lookups.vdg_prices?.spec} />
+          <SpecSuggest reg={l.reg} form={form} setForm={setForm} />
         )}
 
         <Field label="Features & comfort" hint="Tick what the car has. They show as an icon grid on the car page.">
@@ -232,7 +232,6 @@ function FillFromCar({ carId, reg, suggest, form, setForm }) {
 
   // The app isn't refreshed after the check: that would reload this form and lose anything typed.
   const check = async () => {
-    if (paid && !confirmPaid(`Check ${reg}?`, meta.lookups.vdg_prices?.check)) return;
     const res = await run(() => api.post(`/admin/api/cars/${carId}/check`));
     if (res?.result) setFound(res.result);
   };
@@ -265,11 +264,11 @@ function FillFromCar({ carId, reg, suggest, form, setForm }) {
       )}
       {missing.length > 0 && !found && (
         <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          {canCheck && <Button size="sm" busy={busy} disabled={!reg} onClick={check}>Check the reg</Button>}
+          {canCheck && (paid ? <PaidButton cost="check" busy={busy} disabled={!reg} onClick={check}>Check the reg</PaidButton>
+            : <Button size="sm" busy={busy} disabled={!reg} onClick={check}>Check the reg</Button>)}
           <span className="small muted">
             {!reg ? "Add a reg to the car first, then the reg check can fill these in"
               : `${canCheck ? "To find" : "Not known yet"}: ${names(missing)}`}
-            {canCheck && reg ? `. ${paid ? `Vehicle Data Global, ${meta.lookups.vdg_prices?.check || "paid"}` : "Free DVLA and DVSA lookup"}` : ""}
           </span>
         </div>
       )}
@@ -287,14 +286,13 @@ const FIELD_NAMES = { title: "Title", brand: "Make", year: "Year" };
 // Vehicle Data Global's equipment list for this model (paid, about 20p), turned into suggestions for
 // the feature ticks and the empty listing fields. It lists what the MODEL comes with or offers, not
 // what this car has, so nothing is ticked until the dealer says so.
-function SpecSuggest({ reg, form, setForm, price }) {
+function SpecSuggest({ reg, form, setForm }) {
   const [busy, setBusy] = useState(false);
   const [spec, setSpec] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => { setSpec(null); setError(""); }, [reg]);
 
   const run = async () => {
-    if (!confirmPaid(`Look up the equipment for ${reg}?`, price)) return;
     setBusy(true);
     setError("");
     try {
@@ -331,11 +329,12 @@ function SpecSuggest({ reg, form, setForm, price }) {
   return (
     <div className="ss">
       <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <Button size="sm" icon={Sparkles} busy={busy} disabled={!reg} onClick={run}>
+        <PaidButton icon={Sparkles} cost="spec" busy={busy} disabled={!reg} onClick={run}>
           {spec ? "Look up again" : "Suggest features from the reg"}
-        </Button>
+        </PaidButton>
         <span className="small muted">
-          {reg ? `Vehicle Data Global, ${price || "paid"} a lookup` : "Add a reg to the car first"}
+          {!reg ? "Add a reg to the car first"
+            : !spec && form.features.length > 0 ? "This car already has features ticked, so you may not need it" : ""}
         </span>
       </div>
       {error && <p className="small" style={{ color: "var(--red, #b42318)", margin: 0 }}>{error}</p>}

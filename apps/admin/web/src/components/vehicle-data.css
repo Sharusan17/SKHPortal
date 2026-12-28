@@ -39,3 +39,11 @@
 .vd-chip { border: 1px solid var(--border, #d0d5dd); background: transparent; border-radius: 999px; padding: 4px 10px;
   font: inherit; font-size: 13px; cursor: pointer; color: inherit; }
 .vd-chip.on { background: var(--accent-soft, #e6f6f8); border-color: var(--accent, #0ea5b7); }
+.vd-pay > span:last-child { display: inline-flex; align-items: center; gap: 8px; }
+.vd-price { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap;
+  background: color-mix(in srgb, currentColor 14%, transparent); }
+.vd-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: 1 1 100%; padding: 12px 14px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 14px; }
+.vd-ask > span { flex: 1 1 240px; }
+.vd-spend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
+.vd-spend b { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }

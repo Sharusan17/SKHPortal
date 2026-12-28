@@ -1439,7 +1439,7 @@ def backup_zip(conn) -> bytes:
         copy = Path(tmp) / "vat.db"
         dst = sqlite3.connect(copy)
         tables = [r["table_name"] for r in conn.execute(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_name <> 'files' "
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_name NOT IN ('files', 'lookup_day') "
             "ORDER BY table_name", (conn.schema,))]
         for t in tables:
             cur = conn.execute(f"SELECT * FROM {t}")
@@ -2400,6 +2400,9 @@ def update_car(conn, car_id: int, fields: dict) -> dict:
             sets["purchase_vat"] = None
     if "status" in fields and fields["status"] != car.get("status"):
         sets["status_at"] = date.today().isoformat()
+    plain = lambda reg: re.sub(r"[^A-Z0-9]", "", str(reg or "").upper())  # noqa: E731
+    if "reg" in sets and plain(sets["reg"]) != plain(car["reg"]):
+        sets["checked_at"] = None  # that check was for the old reg, so the whole check is offered again
     fee = dec(sets["buyer_fee"]) if "buyer_fee" in sets else car.get("buyer_fee")
     fee_vat = dec(sets["buyer_fee_vat"]) if "buyer_fee_vat" in sets else car.get("buyer_fee_vat")
     if fee_vat and (not fee or fee_vat > fee):
