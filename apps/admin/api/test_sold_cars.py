@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+import car_history
 import car_photos as cp
 import core
 import dealer
@@ -26,7 +27,7 @@ def conn(site_conn):  # noqa: F811
     # the website columns the inbox reads, which test_listings' tables leave out
     site_conn.executescript(f'''ALTER TABLE "{site_conn.biz.site_schema}"."Reservation"
         ADD name TEXT, ADD phone TEXT, ADD email TEXT, ADD amount INTEGER, ADD "createdAt" TIMESTAMP(3) DEFAULT now()''')
-    for m in (dealer, jobs, service_invoices, sc, sc):  # sc twice: safe on every start
+    for m in (dealer, jobs, service_invoices, car_history, sc, sc):  # sc twice: safe on every start
         m.ensure(site_conn)
     return site_conn
 
@@ -101,6 +102,7 @@ def test_nothing_that_counts_ever_changes(conn):
             "stock book": core.car_overview(conn, today), "dealer home": dealer.dealer_summary(conn, None, today),
             "mots": dealer.mot_list(conn, 400, today), "jobs": jobs.job_board(conn, "all", today),
             "reminders": core.reminders(conn, today), "customers": dealer.customer_list(conn, today),
+            "missing history": car_history.missing_cars(conn, today),
             "to photograph": cp.cars_to_photograph(conn), "website numbers": ls.stats(conn, today),
             "every table": {t: conn.execute(f'SELECT COUNT(*) AS n FROM "{t}"').fetchone()["n"] for t in tables},
         }
