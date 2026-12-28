@@ -203,6 +203,7 @@ def get(conn, car_id: int) -> dict:
         base["featured"] = bool(r["featured"])
         base["features"] = _features(_val(r, "features"))
         base["show_reg"] = bool(_val(r, "show_reg"))
+        base["show_sold"] = bool(_val(r, "show_sold"))
     live = bool(r and r["published"])
     return {
         "car_id": car_id, **base, "saved": bool(r), "published": live,
@@ -328,7 +329,31 @@ def unpublish(conn, car_id: int) -> dict:
         raise ValueError("This car isn't on the website.")
     with conn:
         _take_down(conn, r)
-        conn.execute("UPDATE car_listings SET published = 0, vehicle_id = NULL WHERE car_id = ?", (car_id,))
+        conn.execute("UPDATE car_listings SET published = 0, vehicle_id = NULL, show_sold = 0 WHERE car_id = ?", (car_id,))
+    return get(conn, car_id)
+
+
+def show_as_sold(conn, car_id: int, on: bool, data: dict | None = None) -> dict:
+    """Show any car on the website as sold, or stop. Only the website changes: the car stays in the stock
+    book with everything on it. No price is needed, as the website never shows one for a sold car."""
+    with conn:
+        if not on:
+            conn.execute("UPDATE car_listings SET show_sold = 0 WHERE car_id = ?", (car_id,))
+            r = _row(conn, car_id)
+            if r and r["published"] and r["price"] is None:
+                return unpublish(conn, car_id)  # it can't be for sale without a price
+            push(conn, car_id)
+            return get(conn, car_id)
+        listing = save(conn, car_id, {k: v for k, v in (data or {}).items() if k != "price"})
+        missing = _missing({**listing, "price": 0})
+        if missing:
+            raise ValueError("To show it on the website, add " + ", ".join(missing) + ".")
+        if not listing["website_ready"]:
+            raise ValueError("The website's stock tables aren't in this database, so it can't be shown from here.")
+        conn.execute("UPDATE car_listings SET show_sold = 1, published = 1, published_at = COALESCE(published_at, ?), "
+                     "slug = COALESCE(slug, ?) WHERE car_id = ?",
+                     (datetime.now().isoformat(timespec="seconds"), _slug(listing["title"], listing["year"], car_id), car_id))
+        push(conn, car_id)
     return get(conn, car_id)
 
 
@@ -379,7 +404,7 @@ def push(conn, car_id: int) -> None:
     current = conn.execute(f'SELECT {cols} FROM {_t(conn, "Vehicle")} WHERE id = ?', (vid,)).fetchone() if vid else None
     import jobs  # here, not at the top: jobs reads the inbox, which reads this module
     jobs.keep_web_leads(conn)  # a reservation cancelled in the inbox must not hold the car again
-    if car["sale_date"]:
+    if car["sale_date"] or _val(r, "show_sold"):
         status = "SOLD"
     elif car_id in jobs.reserved_cars(conn):
         status = "RESERVED"  # held for someone here, before it went live or since
@@ -388,7 +413,7 @@ def push(conn, car_id: int) -> None:
     else:
         status = "AVAILABLE"
     values = {"slug": r["slug"], "name": r["title"], "brand": r["brand"], "body": r["body"], "fuel": r["fuel"],
-              "gearbox": r["gearbox"], "year": r["year"], "mileage": r["mileage"], "price": r["price"],
+              "gearbox": r["gearbox"], "year": r["year"], "mileage": r["mileage"], "price": r["price"] or 0,
               "monthly": r["monthly"] or 0, "description": r["description"]}
     # The website's "featured" is a real boolean, but the db layer sends Python booleans as 1/0
     # (the admin's own tables keep flags as integers), so it goes in as a literal.
@@ -465,7 +490,7 @@ def stats(conn, today: date | None = None) -> dict:
     """How each live car is doing: views and enquiries from the website, its status, days in stock.
     A car unsold for more than 60 days is marked stale. Missing website tables count as zero."""
     today = today or date.today()
-    live = conn.execute("SELECT l.car_id, l.slug, l.vehicle_id, c.purchase_date, c.sale_date "
+    live = conn.execute("SELECT l.car_id, l.slug, l.vehicle_id, l.show_sold, c.purchase_date, c.sale_date "
                         "FROM car_listings l JOIN cars c ON c.id = l.car_id WHERE l.published = 1").fetchall()
     ready_web = website_ready(conn)
     vehicles: dict = {}
@@ -498,7 +523,7 @@ def stats(conn, today: date | None = None) -> dict:
             "status": v["status"] if v else ("SOLD" if sold else "AVAILABLE"),
             "url": page_url(conn, r["slug"]),
             "days_in_stock": days,
-            "stale": bool(not sold and days is not None and days > STALE_DAYS),
+            "stale": bool(not sold and not r["show_sold"] and days is not None and days > STALE_DAYS),
         }
     return {"cars": out, "ready": ready_web}
 
@@ -540,6 +565,12 @@ def register(app, db) -> None:
     def post_publish(car_id: int, body: dict | None = None, conn=Depends(db)):
         out = run(publish, conn, car_id, body or None)
         return {**out, "message": "On the website, shown as sold." if out["sold"] else "Live on the website."}
+
+    @app.post("/api/dealer/listings/{car_id}/show-as-sold")
+    def post_show_as_sold(car_id: int, body: dict, conn=Depends(db)):
+        out = run(show_as_sold, conn, car_id, bool(body.get("on")), body)
+        return {**out, "message": "On the website, shown as sold. It's still in your stock." if out.get("show_sold")
+                else "For sale on the website again." if out["published"] else "Taken off the website: it has no price to be for sale at."}
 
     @app.post("/api/dealer/listings/{car_id}/unpublish")
     def post_unpublish(car_id: int, conn=Depends(db)):

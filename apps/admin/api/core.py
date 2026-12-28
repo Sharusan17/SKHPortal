@@ -191,6 +191,7 @@ _MIGRATIONS = [
     ("car_listings", "features", "TEXT"),  # JSON list of feature keys (listings.FEATURES)
     ("car_listings", "show_reg", "INTEGER"),  # 1 = show the stock book reg on the website
     ("car_listings", "colour", "TEXT"), ("car_listings", "engine_cc", "INTEGER"),
+    ("car_listings", "show_sold", "INTEGER"),  # 1 = the website shows it as sold; the stock book doesn't change
     ("car_listings", "mpg", "DOUBLE PRECISION"), ("car_listings", "seats", "INTEGER"),
 ]
 BANK_ACCOUNTS = ["Tide", "Barclays"]
@@ -2598,7 +2599,7 @@ def car_overview(conn, today: date | None = None) -> list[dict]:
     docs = {r["car_id"]: r["n"] for r in conn.execute(
         "SELECT car_id, COUNT(*) AS n FROM car_documents WHERE kind NOT IN (?, ?) GROUP BY car_id", HISTORY_KINDS)}
     main_photo = {r["car_id"]: r["id"] for r in conn.execute("SELECT car_id, id FROM car_photos WHERE is_main = 1")}
-    on_website = {r["car_id"] for r in conn.execute("SELECT car_id FROM car_listings WHERE published = 1")}
+    on_website = {r["car_id"]: r["show_sold"] for r in conn.execute("SELECT car_id, show_sold FROM car_listings WHERE published = 1")}
     out = []
     reg = vat_reg_date(conn)
     # Every car's costs, every invoice's payments and credit notes, each in one query rather
@@ -2658,6 +2659,7 @@ def car_overview(conn, today: date | None = None) -> list[dict]:
             "costs": costs, "costs_net": cost_net, "bought_for": bought_for, "vat_due": vat_due,
             "profit": profit, "takings": takings, "paid": paid, "documents": docs.get(c["id"], 0),
             "photo_id": main_photo.get(c["id"]), "on_website": c["id"] in on_website,
+            "show_sold": bool(on_website.get(c["id"])),  # shown there as sold, though it's still in stock
             "purchase_payments": purchase_lines.get(c["id"], []),  # bank lines that paid for the car
             "mileage_history": json.loads(c.get("mileage_history") or "[]"),
             "vehicle_details": json.loads(c.get("vehicle_details") or "{}"),

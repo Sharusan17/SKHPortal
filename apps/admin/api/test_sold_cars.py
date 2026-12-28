@@ -184,11 +184,81 @@ def test_a_car_that_counts_elsewhere_stays_in_stock(conn):
     refused("bank payment", bank, "BB22 BBB")
     refused("jobs on it", lambda c: conn.execute("INSERT INTO dealer_jobs (car_id, title, kind, created_at, updated_at) "
                                                  "VALUES (?, 'Valet', 'other', ?, ?)", (c, now, now)), "CC33 CCC")
-    refused("reservation", lambda c: conn.execute("INSERT INTO dealer_leads (car_id, status, created_at, updated_at) "
+    refused("reserved", lambda c: conn.execute("INSERT INTO dealer_leads (car_id, status, created_at, updated_at) "
                                                   "VALUES (?, 'reserved', ?, ?)", (c, now, now)), "DD44 DDD")
     refused("part exchange", lambda c: conn.execute("UPDATE cars SET px_for = 1 WHERE id = ?", (c,)), "EE55 EEE")
-    refused("reservation", reserved, "FF66 FFF")
+    refused("reserved", reserved, "FF66 FFF")
     refused("filed with HMRC", lambda c: conn.execute("INSERT INTO filings VALUES ('2026-10-01', '2026-12-31', '2026-12-31', '{}')"), "GG77 GGG")
+
+
+def _reserve(conn, car, status="pending"):
+    vid = ls._row(conn, car)["vehicle_id"]
+    conn.execute(f'INSERT INTO "{conn.biz.site_schema}"."Reservation" (id, ref, name, email, status, "vehicleId") '
+                 "VALUES ('r1', 'SKH-1', 'Sam', 'sam@test.local', ?, ?)", (status, vid))
+
+
+def test_an_old_reservation_does_not_hold_the_car(conn):
+    car = core.add_car(conn, "AA11 AAA", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="60000")
+    cp.add(conn, car, "a.jpg", _jpeg())
+    ls.publish(conn, car, FULL)
+    _reserve(conn, car)
+    assert sc.why_not(conn, car) == ["Someone has it reserved."]
+    conn.execute(f'UPDATE "{conn.biz.site_schema}"."Reservation" SET status = \'cancelled\'')
+    assert sc.why_not(conn, car) == []
+    new = sc.copy_from(conn, {**CAR, "from_car": car, "photos": sc.from_car(conn, car)["photos"]})
+    assert sc.swap(conn, car, new["id"])["showing"]
+    assert [v["status"] for v in _site(conn, "Vehicle")] == ["SOLD"]  # once, not twice
+    lead = conn.execute("SELECT name, email, status FROM dealer_leads").fetchall()
+    assert [tuple(dict(x).values()) for x in lead] == [("Sam", "sam@test.local", "lost")]
+
+
+def test_any_car_can_show_as_sold_and_stay_in_stock(conn):
+    core.save_business(conn, BIZ)
+    today = date(2026, 12, 3)
+    car = core.add_car(conn, "AA11 AAA", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="60000")
+    cp.add(conn, car, "a.jpg", _jpeg())
+    ls.publish(conn, car, FULL)
+    now = "2026-12-01T09:00:00"
+    conn.execute("INSERT INTO dealer_jobs (car_id, title, kind, created_at, updated_at) VALUES (?, 'Valet', 'other', ?, ?)", (car, now, now))
+    conn.execute("INSERT INTO transactions (row_hash, date, amount, car_id) VALUES ('x', '2026-11-02', '-50.00', ?)", (car,))
+    _reserve(conn, car)
+    jobs.keep_web_leads(conn)
+    assert len(sc.why_not(conn, car)) == 3
+
+    def books():
+        cars = [{k: v for k, v in c.items() if k != "show_sold"} for c in core.car_overview(conn, today)]
+        return _counts(conn), core.home_summary(conn, today=today), core.calculate_return(conn, core.quarter_for(today, "MAR")), cars
+
+    before, web = books(), _site(conn, "Vehicle")[0]
+    d = ls.show_as_sold(conn, car, True, {**CAR, "title": "Audi RS Q8, sold", "price": 1})
+    assert d["show_sold"] and d["published"] and not d["sold"] and d["price"] == FULL["price"]  # its price is kept for later
+    v = _site(conn, "Vehicle")
+    assert len(v) == 1 and (v[0]["id"], v[0]["status"], v[0]["name"]) == (web["id"], "SOLD", "Audi RS Q8, sold")
+    assert books() == before
+    assert core.car_overview(conn, today)[0]["show_sold"] is True
+    ls.save(conn, car, {"mileage": 32000})  # still sold after a later change to the listing
+    assert _site(conn, "Vehicle")[0]["status"] == "SOLD"
+
+    ls.show_as_sold(conn, car, False)
+    assert _site(conn, "Vehicle")[0]["status"] == "RESERVED"  # as it was: someone still has it reserved
+    assert not core.car_overview(conn, today)[0]["show_sold"]
+
+
+def test_showing_as_sold_a_car_that_was_never_on_the_website(conn):
+    car = core.add_car(conn, "AA11 AAA", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="60000")
+    with pytest.raises(ValueError, match="the body type"):
+        ls.show_as_sold(conn, car, True, {"title": "Audi RS Q8"})
+    assert not _site(conn, "Vehicle")
+    assert ls.show_as_sold(conn, car, True, CAR)["published"]  # no price needed
+    assert [(v["status"], v["price"]) for v in _site(conn, "Vehicle")] == [("SOLD", 0)]
+    out = ls.show_as_sold(conn, car, False)
+    assert not out["published"] and not out["show_sold"] and not _site(conn, "Vehicle")  # no price, so never for sale at nothing
+    ls.publish(conn, car, FULL)
+    assert [(v["status"], v["price"]) for v in _site(conn, "Vehicle")] == [("AVAILABLE", FULL["price"])]
+    ls.show_as_sold(conn, car, True, CAR)
+    ls.unpublish(conn, car)
+    ls.publish(conn, car)  # taken off, then put on again: for sale
+    assert _site(conn, "Vehicle")[0]["status"] == "AVAILABLE"
 
 
 def test_taking_a_car_out_of_stock_needs_the_stock_permission():
@@ -197,3 +267,7 @@ def test_taking_a_car_out_of_stock_needs_the_stock_permission():
     assert users.decide({"role": "user"}, "POST", path, perms) == ("allow", "")
     assert users.decide({"role": "user"}, "POST", path, {**perms, "stock": False})[0] == "deny"
     assert users.decide({"role": "marketer"}, "POST", path, perms)[0] == "deny"
+    for p in (perms, {**perms, "stock": False}):  # showing it as sold is the same right as putting it on the website
+        for role in ("user", "marketer"):
+            assert users.decide({"role": role}, "POST", "/api/dealer/listings/3/show-as-sold", p)[0] == \
+                users.decide({"role": role}, "POST", "/api/dealer/listings/3/publish", p)[0]

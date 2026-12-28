@@ -41,7 +41,7 @@ export default function StockList({ cars, stats = {}, onOpen }) {
                     <span className="sl-stock">{c.stock_no}</span>
                     <CarThumb car={c} size={40} />
                     <div style={{ minWidth: 0 }}>
-                      <div className="sl-reg">{c.reg || "No reg"}{c.on_website && <span className="sl-web">On website</span>}</div>
+                      <div className="sl-reg">{c.reg || "No reg"}{c.on_website && <span className="sl-web">{c.show_sold ? "Shown as sold" : "On website"}</span>}</div>
                       <div className="small muted sl-model">{c.make_model || "No make or model yet"}</div>
                       {stats[c.id] && <div className="sl-chips"><ListingChips stat={stats[c.id]} /></div>}
                     </div>

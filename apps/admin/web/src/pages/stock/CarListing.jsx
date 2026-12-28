@@ -73,7 +73,7 @@ export default function CarListing({ car, onPhotos, startAt }) {
   };
 
   const status = l.published
-    ? (l.sold ? <Badge tone="blue">Shown as sold</Badge> : <Badge tone="green">Live on website</Badge>)
+    ? (l.sold || l.show_sold ? <Badge tone="blue">Shown as sold</Badge> : <Badge tone="green">Live on website</Badge>)
     : <Badge tone="gray">Not on website</Badge>;
 
   return (
@@ -86,6 +86,10 @@ export default function CarListing({ car, onPhotos, startAt }) {
         {l.sold && !l.published && (
           <Alert tone="info">This car is sold. Published, it shows on the website as sold, with no
             price and no way to reserve it.</Alert>
+        )}
+        {l.show_sold && !l.sold && (
+          <Alert tone="info">The website shows this car as sold, with no price, though it's still in your stock. To change
+            it back, use Show as for sale at the top of the car.</Alert>
         )}
         {l.published && (
           <div className="stack-sm">

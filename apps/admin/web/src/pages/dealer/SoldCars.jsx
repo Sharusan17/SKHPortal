@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Card, Field, Input, Select, Textarea, useAction, 
 import { useApp } from "../../context.js";
 import { plural } from "../../format.js";
 import FeatureTicks from "../stock/FeatureTicks.jsx";
+import "../stock/add-car.css";
 
 const URL_ = "/admin/api/dealer/sold-cars";
 const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "colour", "engine_cc", "mpg", "seats", "description"];
@@ -69,33 +70,38 @@ export default function SoldCars() {
   );
 }
 
-// The short form on its own: a new car, or one swapped out of the stock book (carId), filled in from it.
+// The short form on its own: a new car, or one already in stock (carId), filled in from it. A stock car can
+// stay where it is and only show as sold on the website, or be swapped for one that's only on the website.
 export function DisplayAsSold({ carId, onClose, onDone }) {
   const load = useLoad(() => Promise.all([api.get(URL_), carId ? api.get(`${URL_}/from/${carId}`) : {}]), [carId]);
+  const [keep, setKeep] = useState(!!carId);
   if (load.error) return <Alert tone="error">{load.error.message}</Alert>;
   if (!load.data) return <p className="muted">Loading</p>;
   const [data, from] = load.data;
-  if (from.why_not?.length) {
-    return (
-      <div className="stack">
-        <Alert tone="warning" title="This car has to stay in your stock">
-          {from.why_not.map((w) => <div key={w}>{w}</div>)}
-          <div>If you've sold it, record the sale and the website shows it as sold by itself.</div>
-        </Alert>
-        <div className="row"><Button onClick={onClose}>Back to the car</Button></div>
-      </div>
-    );
-  }
+  const stuck = from.why_not || [];
   return (
     <>
       {!data.ready && <Alert tone="warning">The website's stock tables aren't in this database, so it can't be shown.</Alert>}
-      <SoldCarForm start={{ ...from, photos: [] }} carId={carId} stockPhotos={from.photos || []} data={data} onChanged={() => {}} onClose={onClose} onDone={onDone} />
+      {carId && (
+        <div className="stack-sm" style={{ marginBottom: 16 }}>
+          <div className="ac-choice" role="group" aria-label="What happens to your stock">
+            <button type="button" aria-pressed={keep} onClick={() => setKeep(true)}>Keep it in my stock</button>
+            <button type="button" aria-pressed={!keep} disabled={stuck.length > 0} onClick={() => setKeep(false)}>Take it out of my stock</button>
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>
+            {keep ? "Only the website changes: it shows as sold with no price. Your stock, books, jobs and invoices stay the same, and you can switch it back."
+              : "For a car you never really had in stock. Its purchase details, documents and history are deleted, and only what's below is kept for the website."}
+            {stuck.length > 0 && ` It can't be taken out of your stock: ${stuck.join(" ")}`}
+          </p>
+        </div>
+      )}
+      <SoldCarForm start={{ ...from, photos: [] }} carId={carId} keep={keep} stockPhotos={from.photos || []} data={data} onChanged={() => {}} onClose={onClose} onDone={onDone} />
       <style>{CSS}</style>
     </>
   );
 }
 
-function SoldCarForm({ start, carId, stockPhotos = [], data, onChanged, onClose, onDone = onClose }) {
+function SoldCarForm({ start, carId, keep = false, stockPhotos = [], data, onChanged, onClose, onDone = onClose }) {
   const [car, setCar] = useState(start.id ? start : null); // as saved; null until a new one is first saved
   const [form, setForm] = useState(() => formOf(start));
   const [taken, setTaken] = useState(stockPhotos); // the stock car's photos to copy over
@@ -128,6 +134,19 @@ function SoldCarForm({ start, carId, stockPhotos = [], data, onChanged, onClose,
   };
   // The words first, then each photo, then on to the website. What has been saved stays saved if a later step fails.
   const save = (show) => go(async () => {
+    if (keep) {
+      while (waiting.length) { // onto the stock car itself, with its other photos
+        const fd = new FormData();
+        fd.append("files", waiting[0].file);
+        await api.post(`/admin/api/cars/${carId}/photos`, fd);
+        waiting.shift();
+        setWaiting([...waiting]);
+      }
+      const res = await api.post(`/admin/api/dealer/listings/${carId}/show-as-sold`, { ...form, on: true });
+      toast("success", res.message);
+      onDone(true);
+      return;
+    }
     if (carId && !window.confirm(`Take ${start.reg || "this car"} out of your stock and show it on the website as sold? Its purchase details, documents and history are deleted, and its cost comes out of your books. This can't be undone.`)) return;
     let now = await (car ? api.patch(`${URL_}/${car.id}`, form) : api.post(URL_, carId ? { ...form, from_car: carId, photos: taken } : form));
     setCar(now);
@@ -153,10 +172,9 @@ function SoldCarForm({ start, carId, stockPhotos = [], data, onChanged, onClose,
   return (
     <div className="stack sd-form" ref={top}>
       {start.id && <h3>{start.title}</h3>}
-      {!start.id && (
+      {!start.id && !carId && (
         <p className="small muted" style={{ margin: 0 }}>
-          {carId ? "This takes the car out of your stock and keeps only what's below, for the website. If you really bought and sold it, record the sale instead."
-            : "For a car you've sold that isn't in your stock. It only shows on the website, and never counts in your stock, sales, VAT or jobs."}
+          For a car you've sold that isn't in your stock. It only shows on the website, and never counts in your stock, sales, VAT or jobs.
         </p>
       )}
       <div className="grid-2">
@@ -186,12 +204,12 @@ function SoldCarForm({ start, carId, stockPhotos = [], data, onChanged, onClose,
                 onClick={() => window.confirm("Delete this photo?") && photoWork(() => api.del(`${URL_}/photos/${id}`))}><Trash2 size={16} /></button>
             </figure>
           ))}
-          {taken.map((id, i) => (
+          {(keep ? stockPhotos : taken).map((id, i) => (
             <figure key={`s${id}`}>
               <img src={stockPhoto(id)} alt={`Photo ${i + 1}`} />
               {i === 0 ? <figcaption>Main</figcaption>
-                : <button type="button" disabled={busy} aria-label={`Make photo ${i + 1} the main one`} title="Make main" onClick={() => setTaken((all) => [id, ...all.filter((x) => x !== id)])}><Star size={16} /></button>}
-              <button type="button" className="sd-del" disabled={busy} aria-label={`Leave out photo ${i + 1}`} title="Leave out" onClick={() => setTaken((all) => all.filter((x) => x !== id))}><Trash2 size={16} /></button>
+                : !keep && <button type="button" disabled={busy} aria-label={`Make photo ${i + 1} the main one`} title="Make main" onClick={() => setTaken((all) => [id, ...all.filter((x) => x !== id)])}><Star size={16} /></button>}
+              {!keep && <button type="button" className="sd-del" disabled={busy} aria-label={`Leave out photo ${i + 1}`} title="Leave out" onClick={() => setTaken((all) => all.filter((x) => x !== id))}><Trash2 size={16} /></button>}
             </figure>
           ))}
           {waiting.map((w) => (

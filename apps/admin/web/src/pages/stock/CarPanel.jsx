@@ -120,6 +120,10 @@ export default function CarPanel({ car, onClose, page = false }) {
     if (res) refresh();
   };
 
+  const forSale = async () => {
+    if (await save(() => api.post(`/admin/api/dealer/listings/${car.id}/show-as-sold`, { on: false }))) refresh();
+  };
+
   const stageTone = STAGE_TONE[car.stage] || "gray";
 
   const deleteCar = async () => {
@@ -130,7 +134,7 @@ export default function CarPanel({ car, onClose, page = false }) {
 
   const sections = asSold ? (
     <Card title="Display as sold" icon={BadgeCheck}>
-      <DisplayAsSold carId={car.id} onClose={() => setAsSold(false)} onDone={() => { onClose(); refresh(); }} />
+      <DisplayAsSold carId={car.id} onClose={() => setAsSold(false)} onDone={(kept) => { if (kept) setAsSold(false); else onClose(); refresh(); }} />
     </Card>
   ) : (
     <>
@@ -154,7 +158,9 @@ export default function CarPanel({ car, onClose, page = false }) {
             <Button size="sm" busy={saving} disabled={stageTo === car.status} onClick={moveStage}>
               Move to this stage
             </Button>
-            {(!ace || tab === "overview") && <Button size="sm" icon={BadgeCheck} onClick={() => setAsSold(true)}>Display as sold</Button>}
+            {(!ace || tab === "overview") && (car.show_sold
+              ? <Button size="sm" icon={BadgeCheck} busy={saving} onClick={forSale}>Show as for sale</Button>
+              : <Button size="sm" icon={BadgeCheck} onClick={() => setAsSold(true)}>Display as sold</Button>)}
           </div>
         )}
 
@@ -274,7 +280,7 @@ export default function CarPanel({ car, onClose, page = false }) {
             <div className="row" style={{ gap: 8, marginTop: 6 }}>
               <span className="muted">{car.make_model || "No make or model yet"} · {car.stock_no}</span>
               <Badge tone={stageTone}>{car.stage_label}</Badge>
-              {car.on_website && <Badge tone="green">Live on website</Badge>}
+              {car.on_website && (car.show_sold ? <Badge tone="blue">Shown as sold on website</Badge> : <Badge tone="green">Live on website</Badge>)}
               {!car.sale_date && !car.bill_paid && <Badge tone="orange">Bill unpaid</Badge>}
               {ace && extra.data?.reservation && <Badge tone="orange">Reserved</Badge>}
             </div>
@@ -320,7 +326,7 @@ export default function CarPanel({ car, onClose, page = false }) {
             <div className="small muted">{car.make_model || "No make or model yet"} · {car.stock_no}</div>
             <div className="row" style={{ marginTop: 8, gap: 8 }}>
               <Badge tone={stageTone}>{car.stage_label}</Badge>
-              {car.on_website && <Badge tone="green">Live on website</Badge>}
+              {car.on_website && (car.show_sold ? <Badge tone="blue">Shown as sold on website</Badge> : <Badge tone="green">Live on website</Badge>)}
               {car.days_in_stock != null && <span className="small muted">{car.days_in_stock} days in stock</span>}
             </div>
           </div>
