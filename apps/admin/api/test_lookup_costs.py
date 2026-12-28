@@ -181,6 +181,23 @@ def test_a_value_lasts_30_days_and_never_renews_by_itself(fresh, vdg, monkeypatc
 
 
 @needs_db
+def test_a_value_at_another_mileage_never_hides_the_cars_own(fresh, vdg, monkeypatch):  # noqa: F811
+    _, skh, _, _ = fresh
+    skh.post("/admin/api/cars", json={**CAR, "mileage": "42,000"})
+    path = "/admin/api/vehicle-valuation"
+    for day, miles in (("2026-03-01", "42000"), ("2026-03-20", "60000")):
+        on(monkeypatch, day)
+        assert skh.get(path, params={**REG, "mileage": miles}).status_code == 200
+    v = skh.get(path, params={**MILES, "saved": True}).json()
+    assert (v["mileage"], v["far"], v["old"]) == (42000, False, False)
+    on(monkeypatch, "2026-04-05")
+    assert [r["text"] for r in skh.get("/admin/api/reminders").json() if r["kind"] == "value"] == ["AB12 CDE: value is 35 days old"]
+    skh.get(path, params=MILES)
+    v = skh.get(path, params={**MILES, "saved": True}).json()
+    assert v["saved_on"] == "2026-04-05" and v["before"]["mileage"] == 42000 and len(vdg.seen) == 3
+
+
+@needs_db
 def test_an_update_pays_once_a_day(fresh, vdg, monkeypatch):  # noqa: F811
     _, skh, _, _ = fresh
     on(monkeypatch, "2026-03-01")

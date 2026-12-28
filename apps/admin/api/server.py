@@ -944,8 +944,10 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         if not lookups.vdg_available():
             return []
         valued, out = lookup_store.valued(conn), []
-        for car in conn.execute("SELECT id, reg FROM cars WHERE sale_date IS NULL").fetchall():
-            on = valued.get(lookups.normalise_reg(car["reg"] or ""))
+        for car in conn.execute("SELECT id, reg, mileage FROM cars WHERE sale_date IS NULL").fetchall():
+            miles = re.sub(r"\D", "", str(car["mileage"] or ""))
+            on = next((day for day, at in valued.get(lookups.normalise_reg(car["reg"] or ""), [])
+                       if lookups.near_miles(int(miles) if miles else None, at)), None)
             days = lookup_store.days_old(on) if on else 0
             if days > lookups.SAVED_DAYS:
                 out.append({"kind": "value", "level": "soon", "text": f"{car['reg']}: value is {days} days old",

@@ -681,12 +681,19 @@ def vdg_valuation(reg: str, mileage) -> dict:
             "values": values, "plate_retained": reply["retained"], "warning": reply["warning"], "billing": _bill(reply)}
 
 
+def near_miles(a, b) -> bool:
+    """Whether a value at one mileage will do for the other. Not knowing one of them is no reason to say no."""
+    return a is None or b is None or abs(a - b) <= MILES_NEAR
+
+
 def saved_valuation(reg: str, mileage="") -> dict | None:
-    """The last value we have for a reg, however old, and the one before it. Free. `old` says it's out of
-    date, `far` that it was for a different mileage."""
+    """The last value we have for a reg at about this mileage, however old, and the one before it. Free.
+    `old` says it's out of date; `far` that there's only one for a different mileage."""
     vrm = _vdg_reg(reg)
+    typed = str(mileage or "").replace(",", "").strip()
+    typed = int(typed) if typed.isdigit() else None
     rows = []
-    for row in store.find("valuation", vrm, limit=20):
+    for row in store.find("valuation", vrm, limit=50):
         reply = _whole(row["reply"])
         if isinstance(reply, dict) and not reply["retained"]:
             val, values = _values(reply)
@@ -694,13 +701,13 @@ def saved_valuation(reg: str, mileage="") -> dict | None:
                 rows.append((row["at"][:10], row["miles"], val, values, reply))
     if not rows:
         return None
-    day, miles, val, values, reply = rows[0]
-    before = next((r for r in rows[1:] if r[0] != day), None)
-    typed = str(mileage or "").replace(",", "").strip()
+    pick = next((i for i, r in enumerate(rows) if near_miles(typed, r[1])), 0)
+    day, miles, val, values, reply = rows[pick]
+    before = next((r for r in rows[pick + 1:] if r[0] != day and near_miles(miles, r[1])), None)
     return {"reg": vrm, "mileage": miles, "description": val.get("VehicleDescription") or "", "values": values,
             "warning": reply["warning"], "plate_retained": False, "saved_on": day, "days": store.days_old(day),
             "old": store.days_old(day) > SAVED_DAYS,
-            "far": typed.isdigit() and miles is not None and abs(int(typed) - miles) > MILES_NEAR,
+            "far": not near_miles(typed, miles),
             "before": before and {"saved_on": before[0], "mileage": before[1],
                                   "values": {v["key"]: v["value"] for v in before[3]}}}
 

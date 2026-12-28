@@ -164,8 +164,10 @@ def month(conn, which: str = "") -> dict:
             "kinds": sorted(kinds.values(), key=lambda k: -k["cost"]), "latest": rows[:100]}
 
 
-def valued(conn) -> dict[str, str]:
-    """Each reg that has a value, and the day it was last valued."""
-    return {r["term"]: r["at"][:10] for r in conn.execute(
-        "SELECT DISTINCT ON (term) term, at FROM lookup_saved WHERE kind = 'valuation' AND reply LIKE '{%' "
-        "ORDER BY term, id DESC").fetchall()}
+def valued(conn) -> dict[str, list[tuple[str, int | None]]]:
+    """Each reg that has values: the day and mileage of each, newest first."""
+    out: dict[str, list] = {}
+    for r in conn.execute("SELECT term, at, miles FROM lookup_saved WHERE kind = 'valuation' AND reply LIKE '{%' "
+                          "ORDER BY id DESC").fetchall():
+        out.setdefault(r["term"], []).append((r["at"][:10], r["miles"]))
+    return out

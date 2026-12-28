@@ -274,7 +274,8 @@ export function BuyingCheck({ reg, mileage, target, mostToPay, onUse }) {
           {retail && (
             <div className="vd-most">
               <div>
-                <span className="small muted">Selling at {pounds(retail.value)} (dealer forecourt)</span>
+                <span className="small muted">Selling at {pounds(retail.value)} (dealer forecourt
+                  {result.valuation.billing.saved_on && `, valued on ${ukDate(result.valuation.billing.saved_on)}`})</span>
                 <span className="small muted">Most to pay for {money(target)} profit</span>
               </div>
               <b>{money(mostToPay(retail.value))}</b>
