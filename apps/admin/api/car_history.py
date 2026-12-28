@@ -100,8 +100,8 @@ def work_out(car: dict, has: dict, today: date) -> dict:
         out[kind] = [_year(kind, y, car, first, has, today) for y in sorted(years, reverse=True)]
     due = core.to_date(car.get("tax_due"))
     out["tax"] = {"due": due.isoformat() if due else None,
-                  "state": "none" if ("tax", 0) in has["marks"] else "missing" if not due else "expired" if due < today else "ok"}
-    out["missing"] = sum(r["state"] == "missing" for k in FIRST_DUE for r in out[k]) + (out["tax"]["state"] == "missing")
+                  "state": ("expired" if due < today else "ok") if due else "none" if ("tax", 0) in has["marks"] else "missing"}
+    out["missing"] = sum(r["state"] == "missing" for k in FIRST_DUE for r in out[k]) + (out["tax"]["state"] in ("missing", "expired"))
     return out
 
 
@@ -202,8 +202,8 @@ def set_tax(conn, car_id: int, data: dict, today: date | None = None) -> dict:
         raise ValueError("Enter the date the road tax runs out.")
     with conn:
         _set_mark(conn, car_id, "tax", 0, none)
-        if due:
-            conn.execute("UPDATE cars SET tax_due = ? WHERE id = ?", (due.isoformat(), car_id))
+        if none or due:  # no date while it isn't taxed, so a date found later counts again
+            conn.execute("UPDATE cars SET tax_due = ? WHERE id = ?", (None if none else due.isoformat(), car_id))
     return get(conn, car_id, today)
 
 

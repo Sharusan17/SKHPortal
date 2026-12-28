@@ -130,10 +130,10 @@ export default function CarPanel({ car, onClose, page = false }) {
 
         {ace && <ReservedBar extra={extra.data} onChanged={extra.reload} />}
 
-        {!car.sale_date && history?.missing > 0 && (ace || tab !== "documents") && (
-          <Alert tone="warning" title={`${plural(history.missing, "MOT, service or tax record")} missing`}>
-            Make sure they're here and up to date.{" "}
-            <Button size="sm" onClick={() => (ace ? setShowHistory(true) : setTab("documents"))}>Add them</Button>
+        {!car.sale_date && history && (history.missing > 0 || !history.first_reg) && (ace || tab !== "documents") && (
+          <Alert tone="warning" title={history.first_reg ? `${plural(history.missing, "MOT, service or tax record")} missing or out of date` : "MOT, services and tax: needs the first registered date"}>
+            {history.first_reg ? "Make sure they're here and up to date." : "Add it on the Vehicle tab to see which years this car needs."}{" "}
+            <Button size="sm" onClick={() => (!history.first_reg ? setTab("vehicle") : ace ? setShowHistory(true) : setTab("documents"))}>{history.first_reg ? "Add them" : "Add the date"}</Button>
           </Alert>
         )}
         {showHistory && <HistoryDrawer car={car} onClose={() => setShowHistory(false)} />}

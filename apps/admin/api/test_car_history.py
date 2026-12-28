@@ -114,11 +114,25 @@ def test_road_tax_is_a_date_or_not_taxed(conn):
     assert ch.get(conn, car, TODAY)["tax"]["state"] == "missing"
     assert ch.set_tax(conn, car, {"due": "2027-03-01"}, TODAY)["tax"] == {"due": "2027-03-01", "state": "ok"}
     assert ch.set_tax(conn, car, {"due": "2026-12-01"}, TODAY)["tax"]["state"] == "expired"
+    assert ch.get(conn, car, TODAY)["missing"] == 1  # out of date still needs doing
     assert ch.set_tax(conn, car, {"none": True}, TODAY)["tax"]["state"] == "none"
-    assert ch.set_tax(conn, car, {"none": False}, TODAY)["tax"]["state"] == "expired"
+    assert ch.set_tax(conn, car, {"none": False}, TODAY)["tax"]["state"] == "missing"
     for bad in ({}, {"due": "soon"}):
         with pytest.raises(ValueError):
             ch.set_tax(conn, car, bad, TODAY)
+
+
+@needs_db
+def test_a_reg_check_without_road_tax_keeps_the_typed_date(conn):
+    car = _car(conn)
+    ch.set_tax(conn, car, {"due": "2027-03-01"}, TODAY)
+    core.apply_vehicle_check(conn, car, {"tax_status": "", "tax_due": None})
+    assert ch.get(conn, car, TODAY)["tax"]["due"] == "2027-03-01"
+    ch.set_tax(conn, car, {"none": True}, TODAY)
+    core.apply_vehicle_check(conn, car, {"tax_status": "Taxed", "tax_due": "2027-06-01"})
+    assert ch.get(conn, car, TODAY)["tax"] == {"due": "2027-06-01", "state": "ok"}
+    core.apply_vehicle_check(conn, car, {"tax_status": "SORN", "tax_due": None})
+    assert ch.get(conn, car, TODAY)["tax"]["state"] == "missing"
 
 
 @needs_db

@@ -2819,7 +2819,8 @@ def apply_vehicle_check(conn, car_id: int, result: dict) -> dict:
     parts = result.get("parts") or {}
     checked = lambda part: parts.get(part, "ok") == "ok"  # noqa: E731
     sets = {"checked_at": iso(result.get("looked_up_on")) or date.today().isoformat()}  # it may be a saved lookup
-    if checked("tax"):
+    # A check that doesn't cover road tax leaves the date someone typed.
+    if checked("tax") and (result.get("tax_due") or result.get("tax_status")):
         sets["tax_due"] = iso(result.get("tax_due"))
     if checked("mot"):
         sets["mileage_history"] = json.dumps(result.get("mileage_history") or [])

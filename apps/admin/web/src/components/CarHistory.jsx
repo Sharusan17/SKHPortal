@@ -17,7 +17,7 @@ export const useHistory = (carId) => {
   return useLoad(() => (carId ? api.get(`/admin/api/dealer/history/${carId}`) : Promise.resolve(null)), [carId, version]);
 };
 
-export const missingText = (h) => (!h.first_reg ? "Needs the first registered date" : h.missing ? `${h.missing} missing` : "All dealt with");
+export const missingText = (h) => (!h.first_reg ? "Needs the first registered date" : h.missing ? `${h.missing} missing or out of date` : "All dealt with");
 
 function Mark({ state }) {
   const Icon = STATE[state];
