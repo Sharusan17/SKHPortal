@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import RecentlySold from "@/shared/components/RecentlySold";
 import ComingSoon from "@/shared/components/ComingSoon";
 import FinanceCalc from "@/shared/components/FinanceCalc";
 import { useRouter } from "next/navigation";
@@ -361,7 +362,7 @@ function Reviews() {
 }
 
 /* ---------- home ---------- */
-export default function AceHome({ vehicles, groupPhoto, instagram = [] }: { vehicles: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[] }) {
+export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [] }: { vehicles: Vehicle[]; sold?: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[] }) {
   const site = useSite();
   const router = useRouter();
   const spotlight = useMemo(() => {
@@ -377,6 +378,11 @@ export default function AceHome({ vehicles, groupPhoto, instagram = [] }: { vehi
       <BrandStrip />
       <Welcome groupPhoto={groupPhoto} vehicles={spotlight.slice(0, 6)} />
       <Spotlight cars={spotlight} />
+      {sold.length > 0 && (
+        <section className="ph-section" id="recently-sold">
+          <div className="wrap"><RecentlySold cars={sold} /></div>
+        </section>
+      )}
       <BodyTypes vehicles={vehicles} />
       <Stats vehicles={vehicles} />
       <Band />

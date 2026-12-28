@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import ComingSoon from "@/shared/components/ComingSoon";
+import "@/shared/components/sold.css";
 import { fmt, fmtMiles, isExample, isJustArrived, priceCut, type Vehicle } from "@/shared/lib/cars";
 import { photoProps } from "@/shared/lib/photo";
 import { useSite } from "@/shared/components/SiteProvider";
@@ -50,7 +51,8 @@ export default function CarCard({ car }: { car: Vehicle }) {
           </>
         )}
         {site.brand.town && <span className="sc-loc">{site.brand.town}</span>}
-        {(sold || reserved) && <span className={"sc-status" + (sold ? " sold" : "")}>{sold ? "Sold" : "Reserved"}</span>}
+        {sold && <span className="sold-banner">Sold</span>}
+        {reserved && <span className="sc-status">Reserved</span>}
         {example && !sold && !reserved && <span className="sc-status example">Example</span>}
         {!sold && !reserved && was && <span className="sc-status cut">Price reduced</span>}
         {!sold && !reserved && !was && fresh && <span className="sc-status new">Just arrived</span>}

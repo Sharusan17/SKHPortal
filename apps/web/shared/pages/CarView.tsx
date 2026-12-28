@@ -6,6 +6,7 @@ import FinanceCalc from "@/shared/components/FinanceCalc";
 import SentPanel from "@/shared/components/SentPanel";
 import CarCard from "@/shared/components/CarCard";
 import ComingSoon from "@/shared/components/ComingSoon";
+import "@/shared/components/sold.css";
 import { fmt, fmtMiles, isExample, isJustArrived, priceCut, stockQuery, type Vehicle } from "@/shared/lib/cars";
 import { photoProps, sized } from "@/shared/lib/photo";
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
@@ -62,7 +63,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   const images = car.images;
   const share = {
     title: `${car.year} ${car.name} | ${site.brand.name}`,
-    text: `Take a look at this ${example ? car.name : `${car.year} ${car.name}, ${fmt(car.price)}`} at ${site.brand.name}`,
+    text: `Take a look at this ${example ? car.name : `${car.year} ${car.name}${sold ? "" : `, ${fmt(car.price)}`}`} at ${site.brand.name}`,
   };
   const hasImages = images.length > 0;
   // Only fold the description when it's long enough to need it.
@@ -179,7 +180,8 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 {site.brand.town && <span className="sc-loc">{site.brand.town}</span>}
                 {hasImages && <span className="cv-counter">{active + 1} / {images.length}</span>}
                 {example && !sold && <span className="sc-status example">Example</span>}
-                {!example && !available && <span className={"sc-status" + (sold ? " sold" : "")}>{sold ? "Sold" : "Reserved"}</span>}
+                {sold && <span className="sold-banner big">Sold</span>}
+                {!example && !sold && !available && <span className="sc-status">Reserved</span>}
               </div>
               <div className="sc-strap">{[car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ")}</div>
               {images.length > 1 && (
@@ -439,7 +441,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
           <span>{car.name}</span>
           <strong>{sold ? "Sold" : fmt(car.price)}</strong>
         </button>
-        {info.whatsapp && <a className="cv-mbar-btn wa" href={waWithText(example ? `Hi, I'm interested in a car like the ${car.name}.` : `Hi, I'm interested in the ${car.year} ${car.name} (${fmt(car.price)}).`)} target="_blank" rel="noopener noreferrer" tabIndex={boxGone ? 0 : -1}>
+        {info.whatsapp && <a className="cv-mbar-btn wa" href={waWithText(example || sold ? `Hi, I'm interested in a car like the ${car.name}.` : `Hi, I'm interested in the ${car.year} ${car.name} (${fmt(car.price)}).`)} target="_blank" rel="noopener noreferrer" tabIndex={boxGone ? 0 : -1}>
           <WaIcon size={18} /> WhatsApp
         </a>}
         <a className="cv-mbar-btn call" href={info.tel} tabIndex={boxGone ? 0 : -1} aria-label={`Call ${info.phone}`}>

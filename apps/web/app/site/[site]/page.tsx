@@ -25,7 +25,7 @@ export function generateMetadata({ params }: Props): Metadata {
 export default async function SiteHome({ params }: Props) {
   const site = pageSite(params);
   if (site.brand.key !== "ace") redirect(site.href("/stock"));
-  const [vehicles, instagram] = await Promise.all([getVehicles(site), getInstagramPosts(site)]);
+  const [vehicles, instagram] = await Promise.all([getVehicles(site, { sold: true }), getInstagramPosts(site)]);
   // The editor's group photo of the cars: drop it in public/prestige/showroom.jpg to use it.
   const groupPhoto = fs.existsSync(path.join(process.cwd(), "public", "prestige", "showroom.jpg"))
     ? "/prestige/showroom.jpg"
@@ -34,7 +34,7 @@ export default async function SiteHome({ params }: Props) {
   return (
     <>
       <CarNav />
-      <AceHome vehicles={vehicles} groupPhoto={groupPhoto} instagram={instagram} />
+      <AceHome vehicles={vehicles.filter((v) => v.status !== "SOLD")} sold={vehicles.filter((v) => v.status === "SOLD")} groupPhoto={groupPhoto} instagram={instagram} />
       <CarFooter />
     </>
   );
