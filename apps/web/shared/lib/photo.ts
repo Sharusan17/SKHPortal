@@ -1,9 +1,9 @@
 // Right-sized photos: ask for a picture only as big as it is shown, so phones download far less.
-//  - The admin's photos (/admin/api/public/photos/{id}/full, or .../public/ace/photos/... for ACE) also come as a 400px "thumb".
+//  - The admin's photos (/admin/api/public/photos/{id}/full, or .../public/ace/photos/... for ACE, and photos/sold/{id} for display-only sold cars) also come as a 400px "thumb".
 //  - Unsplash photos (the example cars) are resized by Unsplash itself through ?w=.
 // Anything else (Instagram, uploads) is returned untouched.
 
-const DEALER = /^\/admin\/api\/public\/(?:[a-z]+\/)?photos\/\d+\/full$/;
+const DEALER = /^\/admin\/api\/public\/(?:[a-z]+\/)?photos\/(?:sold\/)?\d+\/full$/;
 
 function unsplash(url: string): URL | null {
   try {

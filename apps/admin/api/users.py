@@ -363,6 +363,7 @@ _WHAT = [  # (method, pattern, words) for a readable summary
     ("POST", r"/api/invoices/(\d+)/refunds", "Record a refund on invoice"),
     ("DELETE", r"/api/payments/(\d+)", "Remove payment"),
     ("PUT", r"/api/dealer/website/settings", "Change the website's settings"),
+    ("DELETE", r"/api/dealer/sold-cars/(\d+)", "Delete a sold car from the website"),
     ("DELETE", r"/api/dealer/jobs/(\d+)", "Delete job"), ("DELETE", r"/api/dealer/jobs/(\d+)/costs/\d+", "Remove a cost from job"),
     ("DELETE", r"/api/dealer/jobs/(\d+)/parts/\d+", "Remove a part from job"), ("DELETE", r"/api/dealer/jobs/(\d+)/time/\d+", "Remove time from job"),
     ("DELETE", r"/api/dealer/jobs/files/\d+", "Remove a file from a job"),
