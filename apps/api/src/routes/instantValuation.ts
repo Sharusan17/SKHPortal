@@ -1,12 +1,13 @@
 import { Router, type Request } from "express";
 import { cleanReg } from "./vehicleLookup";
 
-// Instant price for "Sell your car", from Vehicle Data Global's valuation (pay as you go, about 20p + VAT
+// Instant price range for "Sell your car", from Vehicle Data Global's valuation (pay as you go, about 20p + VAT
 // a lookup). The key lives only here, in VDG_API_KEY on Railway; without it the website skips the price.
 //
 // Settings (Railway, all optional apart from the key):
-//   INSTANT_VALUE_FIGURE   which VDG figure the customer sees (default PartExchange; e.g. TradeAverage)
-//   INSTANT_VALUE_DEDUCT   pounds taken off that figure (default 0)
+//   INSTANT_VALUE_FIGURE   one end of the range the customer sees (default PartExchange)
+//   INSTANT_VALUE_LOW      the other end (default TradeAverage; e.g. TradePoor for a wider range)
+//   INSTANT_VALUE_DEDUCT   pounds taken off both (default 0)
 //   INSTANT_VALUE_DAILY_CAP  most paid lookups a day across all visitors (default 100)
 //   VDG_API_URL, VDG_VALUATION_PACKAGE, VDG_MILEAGE_PARAM  as in the dealer kit
 // VDG's terms allow keeping lookup data only until midnight, so answers are cached in memory for the
@@ -18,6 +19,7 @@ const DEFAULT_URL = "https://uk.api.vehicledataglobal.com/r2/lookup";
 const env = (k: string) => process.env[k]?.trim() || "";
 const key = () => env("VDG_API_KEY");
 const figureKey = () => env("INSTANT_VALUE_FIGURE") || "PartExchange";
+const lowKey = () => env("INSTANT_VALUE_LOW") || "TradeAverage";
 const deduct = () => Math.max(0, Number(env("INSTANT_VALUE_DEDUCT")) || 0);
 const dailyCap = () => Math.max(0, Number(env("INSTANT_VALUE_DAILY_CAP")) || 100);
 
@@ -27,7 +29,8 @@ const HOUR = 60 * 60 * 1000;
 const hits = new Map<string, number[]>();
 let day = "";
 let spentToday = 0;
-type Answer = { offer: number | null; car: string | null }; // null offer = no value; car = its make and model
+// null offer = no value; low = the bottom of the range (null: only one figure came back); car = its make and model
+type Answer = { offer: number | null; low: number | null; car: string | null };
 const cache = new Map<string, Answer>(); // by reg|miles, today only
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -60,7 +63,7 @@ export function find(obj: unknown, name: string): unknown {
   return undefined;
 }
 
-/** The customer's price from a VDG reply: the chosen figure less the deduction, rounded down to £10. */
+/** One of the customer's prices from a VDG reply: the chosen figure less the deduction, rounded down to £10. */
 export function offerFrom(body: unknown, figure: string, less: number): number | null {
   const figs = find(body, "ValuationFigures");
   if (!figs || typeof figs !== "object") return null;
@@ -69,6 +72,14 @@ export function offerFrom(body: unknown, figure: string, less: number): number |
   if (!Number.isFinite(v) || v <= 0) return null;
   const offer = Math.floor((v - less) / 10) * 10;
   return offer > 0 ? offer : null;
+}
+
+/** Both ends of the customer's range, lowest first whichever figure that is; low is null with only one price to show. */
+export function rangeFrom(body: unknown, figures: [string, string], less: number): { offer: number; low: number | null } | null {
+  const got = figures.map((f) => offerFrom(body, f, less)).filter((v): v is number => v !== null);
+  if (!got.length) return null;
+  const offer = Math.max(...got), low = Math.min(...got);
+  return { offer, low: low < offer ? low : null };
 }
 
 /** The car's make and model as VDG describes it ("Audi A3 Sportback 35 TFSI S Line"), or null. */
@@ -86,8 +97,8 @@ export const NO_PAYMENT = 3; // the account is out of credit
  * What a VDG reply means (exported for tests): a price; "none", a real "no value" worth remembering for
  * the day; or "failed" (no credit, a key or supplier problem), which must be tried again next time.
  */
-export function readReply(status: number, body: unknown, figure: string, less: number):
-  { kind: "offer"; offer: number; car: string | null } | { kind: "none"; car: string | null } | { kind: "failed"; code: number | null } {
+export function readReply(status: number, body: unknown, figures: [string, string], less: number):
+  { kind: "offer"; offer: number; low: number | null; car: string | null } | { kind: "none"; car: string | null } | { kind: "failed"; code: number | null } {
   const code = (o: unknown) => {
     const c = o && typeof o === "object" ? (o as Record<string, unknown>).StatusCode : undefined;
     return typeof c === "number" ? c : null;
@@ -107,9 +118,9 @@ export function readReply(status: number, body: unknown, figure: string, less: n
   const inner = code(doc);
   if (inner !== null && NONE_CODES.includes(inner)) return { kind: "none", car: carFrom(doc) };
   if (!doc || (inner !== null && !OK_CODES.includes(inner))) return { kind: "failed", code: inner };
-  const offer = offerFrom(doc, figure, less);
+  const range = rangeFrom(doc, figures, less);
   const car = carFrom(doc);
-  return offer ? { kind: "offer", offer, car } : { kind: "none", car };
+  return range ? { kind: "offer", ...range, car } : { kind: "none", car };
 }
 
 export function cleanMiles(raw: unknown): number | null {
@@ -141,7 +152,7 @@ router.get("/", (_req, res) => {
   res.json({ enabled: !!key() });
 });
 
-// POST /api/instant-valuation { reg, mileage } -> { reg, mileage, offer, car } or { error } (with the car if we know it)
+// POST /api/instant-valuation { reg, mileage } -> { reg, mileage, low, offer, car } or { error } (with the car if we know it)
 router.post("/", async (req, res) => {
   res.set("Cache-Control", "no-store");
   if (!key()) return res.status(503).json({ error: "off" });
@@ -151,8 +162,8 @@ router.post("/", async (req, res) => {
 
   newDay();
   const ck = `${reg}|${miles}`;
-  const send = ({ offer, car }: Answer) =>
-    offer ? res.json({ reg, mileage: miles, offer, car }) : res.status(404).json({ error: "no_value", car });
+  const send = ({ offer, low, car }: Answer) =>
+    offer ? res.json({ reg, mileage: miles, low, offer, car }) : res.status(404).json({ error: "no_value", car });
   const known = cache.get(ck);
   if (known) return send(known);
   if (spentToday >= dailyCap()) return res.status(429).json({ error: "busy" });
@@ -166,7 +177,7 @@ router.post("/", async (req, res) => {
     url.searchParams.set(env("VDG_MILEAGE_PARAM") || "Mileage", String(miles));
     spentToday++;
     const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
-    const reply = readReply(r.status, await r.json().catch(() => null), figureKey(), deduct());
+    const reply = readReply(r.status, await r.json().catch(() => null), [figureKey(), lowKey()], deduct());
     if (reply.kind === "failed") {
       // Not remembered: the same car gets its price as soon as the problem is fixed.
       if (reply.code === NO_PAYMENT) spentToday = Math.max(0, spentToday - 1); // nothing was charged
@@ -174,7 +185,8 @@ router.post("/", async (req, res) => {
         + (reply.code === NO_PAYMENT ? " (couldn't take payment: top up the account)" : ""));
       return res.status(502).json({ error: "unavailable" });
     }
-    const answer = { offer: reply.kind === "offer" ? reply.offer : null, car: reply.car };
+    const answer: Answer = reply.kind === "offer"
+      ? { offer: reply.offer, low: reply.low, car: reply.car } : { offer: null, low: null, car: reply.car };
     if (cache.size > 2000) cache.clear();
     cache.set(ck, answer);
     return send(answer);

@@ -147,7 +147,7 @@ const NEXT: Record<AlertType, { subject: string; title: string; steps: string[] 
     steps: [
       "We check your car's details and photos against today's market.",
       "We'll come back to you with a price as soon as we can.",
-      "If you're happy, we arrange a quick inspection and payment.",
+      "If you're happy, we arrange a full appraisal and payment.",
     ],
   },
   aftersale: {
