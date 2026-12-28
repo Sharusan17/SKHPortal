@@ -5,14 +5,11 @@ a quantity and the price each, as the customer pays it. A line is either 20% VAT
 of its price) or No VAT (an MOT test fee, for example). Numbers run S-0001, S-0002, ... apart
 from the car invoices, so their numbering is untouched.
 
-Being paid: a bank line (money in) can be linked to the invoice. The line then becomes an Other
-sale with the invoice's exact VAT for that payment (its share of the invoice), so the VAT return
-counts it once and right even when a no-VAT MOT fee is mixed in. A payment that never went through
-the bank (cash) can be recorded by hand; it marks the invoice paid but isn't in the VAT return.
-The return lists each invoice whose VAT it doesn't have (vat_return_warnings), and changes no figures.
+They stand on their own: nothing here reaches the VAT return, sales, profit, reports or the bank. A
+payment recorded on an invoice only marks it paid. Money for one that lands in the business's bank
+account should be marked Exclude on the Bank page.
 
-Routes: reading, creating, changing, voiding and the PDF sit under /api/dealer (users may ask for
-those); linking bank lines sits under /api/service-invoices, which is for admins only.
+Routes sit under /api/dealer, so users may use them too.
 """
 from __future__ import annotations
 
@@ -71,6 +68,17 @@ def ensure(conn) -> None:
     conn.execute("ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS business_id INTEGER")
     # The template picked for this invoice; blank = the business's default template.
     conn.execute("ALTER TABLE service_invoices ADD COLUMN IF NOT EXISTS style TEXT")
+    _unlink_bank_lines(conn)
+
+
+def _unlink_bank_lines(conn) -> None:
+    """Bank lines could once pay these invoices, and then counted as an Other sale. Now they're kept
+    apart: those lines become Exclude and the invoice keeps its payment. Does nothing once done."""
+    with conn:
+        conn.execute("UPDATE transactions SET category = ?, vat = '0.00', vat_manual = 0 WHERE category IN (?, ?, ?) "
+                     "AND id IN (SELECT txn_id FROM service_invoice_payments WHERE txn_id IS NOT NULL)",
+                     (core.EXCLUDE, core.UNCATEGORISED, core.OTHER_SALE_VAT, core.OTHER_SALE_NO_VAT))
+        conn.execute("UPDATE service_invoice_payments SET txn_id = NULL WHERE txn_id IS NOT NULL")
 
 
 class Missing(Exception):
@@ -193,8 +201,7 @@ def _vat_check(items_json: str, business: dict) -> None:
 
 
 def _payments(conn, invoice_id: int) -> list[dict]:
-    return [{"id": r["id"], "paid_on": r["paid_on"], "amount": r["amount"], "method": r["method"] or "",
-             "txn_id": r["txn_id"]}
+    return [{"id": r["id"], "paid_on": r["paid_on"], "amount": r["amount"], "method": r["method"] or ""}
             for r in conn.execute("SELECT * FROM service_invoice_payments WHERE invoice_id = ? ORDER BY paid_on, id",
                                   (invoice_id,))]
 
@@ -266,7 +273,6 @@ def update(conn, invoice_id: int, data: dict) -> dict:
     row["updated_at"] = _stamp()
     conn.execute(f"UPDATE service_invoices SET {', '.join(f'{c} = ?' for c in row)} WHERE id = ?",
                  (*row.values(), invoice_id))
-    _resync_bank(conn, invoice_id)
     return get(conn, invoice_id)
 
 
@@ -279,7 +285,7 @@ def void(conn, invoice_id: int) -> dict:
 
 
 def add_payment(conn, invoice_id: int, data: dict) -> dict:
-    """A payment that didn't go through the bank (cash, say)."""
+    """Mark money received. It only shows the invoice as paid; nothing is added to the books."""
     inv = get(conn, invoice_id)
     if inv["void"]:
         raise ValueError(f"Invoice {inv['invoice_no']} is void.")
@@ -293,131 +299,11 @@ def add_payment(conn, invoice_id: int, data: dict) -> dict:
 
 
 def remove_payment(conn, payment_id: int) -> dict:
-    r = conn.execute("SELECT invoice_id, txn_id FROM service_invoice_payments WHERE id = ?", (payment_id,)).fetchone()
+    r = conn.execute("SELECT invoice_id FROM service_invoice_payments WHERE id = ?", (payment_id,)).fetchone()
     if not r:
         raise Missing("That payment isn't there any more.")
-    if r["txn_id"]:
-        return unlink_bank(conn, r["txn_id"])
     conn.execute("DELETE FROM service_invoice_payments WHERE id = ?", (payment_id,))
     return get(conn, r["invoice_id"])
-
-
-# ---------------------------------------------------------------- bank lines
-
-LINKABLE = {core.UNCATEGORISED, core.OTHER_SALE_VAT, core.OTHER_SALE_NO_VAT}
-
-
-def _vat_for(inv: dict, amount: Decimal) -> Decimal:
-    """The invoice's VAT in a payment of `amount`: its share of the invoice, at most all of it."""
-    total, vat = Decimal(inv["total"]), Decimal(inv["vat"])
-    if total <= 0 or vat <= 0:
-        return ZERO
-    return core.pence(min(vat, vat * amount / total))
-
-
-def vat_return_warnings(conn, start: date, end: date, cash_accounting: bool = False) -> list[str]:
-    """Invoices whose VAT isn't in the return for these dates, for the user to check before filing.
-
-    VAT normally falls due by the invoice date, paid or not, but here it only counts once a bank
-    payment is linked, so an unpaid, late-paid or cash-paid invoice is missed. Under cash accounting
-    it falls due when paid, so only payments recorded by hand are missed. Another business's
-    invoices are left out: this return isn't theirs."""
-    table = conn.execute("SELECT to_regclass(?) AS t", (f'"{conn.schema}"."service_invoices"',)).fetchone()
-    if not table["t"]:
-        return []
-    rows = conn.execute("SELECT id, invoice_no, invoice_date, items FROM service_invoices WHERE void = 0 AND "
-                        "(business_id IS NULL OR business_id = (SELECT id FROM business_profiles WHERE is_main = 1)) "
-                        "ORDER BY invoice_date, id").fetchall()
-    if not rows:
-        return []
-    pays: dict[int, list] = {}
-    for p in conn.execute("SELECT p.invoice_id, p.paid_on, p.amount, p.txn_id, t.date, t.category, t.vat "
-                          "FROM service_invoice_payments p LEFT JOIN transactions t ON t.id = p.txn_id"):
-        pays.setdefault(p["invoice_id"], []).append(p)
-    out = []
-    for r in rows:
-        sums = line_values(json.loads(r["items"] or "[]"))
-        inv = {"total": str(sums["total"]), "vat": str(sums["vat"])}
-        mine = pays.get(r["id"], [])
-        if cash_accounting:
-            by_hand = [p for p in mine if not p["txn_id"] and start <= core.to_date(p["paid_on"]) <= end]
-            missing = _vat_for(inv, sum((Decimal(p["amount"]) for p in by_hand), ZERO))
-            why = "because it was paid in cash or by hand, not through the bank."
-        elif start <= core.to_date(r["invoice_date"]) <= end:
-            counted = sum((Decimal(p["vat"]) for p in mine if p["txn_id"] and p["category"] == core.OTHER_SALE_VAT
-                           and core.to_date(p["date"]) <= end), ZERO)
-            missing = sums["vat"] - counted
-            why = ("because no bank payment for it is linked in these dates. VAT is normally due by the invoice "
-                   "date, even if it's unpaid or was paid in cash.")
-        else:
-            continue
-        if missing > Decimal("0.02"):  # shares of a part payment can round a penny or two apart
-            out.append(f"Service invoice {r['invoice_no']}: £{missing:,.2f} VAT isn't in this return, {why} "
-                       "Check with your accountant before filing.")
-    return out
-
-
-def _set_line(conn, txn_id: int, inv: dict, amount: Decimal) -> None:
-    vat = _vat_for(inv, amount)
-    cat = core.OTHER_SALE_VAT if vat > 0 else core.OTHER_SALE_NO_VAT
-    conn.execute("UPDATE transactions SET category = ?, vat = ?, vat_manual = ? WHERE id = ?",
-                 (cat, _fmt(vat), 1 if vat > 0 else 0, txn_id))
-
-
-def _resync_bank(conn, invoice_id: int) -> None:
-    """After the lines change, put the right VAT on the bank lines already linked."""
-    inv = get(conn, invoice_id)
-    for p in inv["payments"]:
-        if p["txn_id"]:
-            _set_line(conn, p["txn_id"], inv, Decimal(p["amount"]))
-
-
-def link_bank(conn, invoice_id: int, txn_id: int) -> dict:
-    inv = get(conn, invoice_id)
-    if inv["void"]:
-        raise ValueError(f"Invoice {inv['invoice_no']} is void.")
-    if not inv["main_business"]:
-        raise ValueError(f"Invoice {inv['invoice_no']} is from {inv['business_name']}, a separate business: "
-                         "its payments go in that business's own books, not this bank account.")
-    t = conn.execute("SELECT * FROM transactions WHERE id = ?", (txn_id,)).fetchone()
-    if not t:
-        raise Missing("That bank line isn't there any more.")
-    amount = core.dec(t["amount"]) or ZERO
-    if amount <= 0:
-        raise ValueError("Only money coming in can pay an invoice.")
-    if t["category"] not in LINKABLE:
-        raise ValueError(f"This line is {t['category']}. Only an uncategorised line or an Other sale can pay a "
-                         "service invoice.")
-    if t.get("car_id") or conn.execute("SELECT 1 FROM invoice_payments WHERE txn_id = ?", (txn_id,)).fetchone():
-        raise ValueError("That bank line is already linked to a car or a car invoice.")
-    if conn.execute("SELECT 1 FROM service_invoice_payments WHERE txn_id = ?", (txn_id,)).fetchone():
-        raise ValueError("That bank line already pays a service invoice.")
-    conn.execute("INSERT INTO service_invoice_payments (invoice_id, paid_on, amount, method, txn_id) "
-                 "VALUES (?, ?, ?, 'Bank', ?)",
-                 (invoice_id, core.iso(core.to_date(t["date"])), _fmt(amount), txn_id))
-    _set_line(conn, txn_id, inv, amount)
-    return get(conn, invoice_id)
-
-
-def unlink_bank(conn, txn_id: int) -> dict:
-    r = conn.execute("SELECT invoice_id FROM service_invoice_payments WHERE txn_id = ?", (txn_id,)).fetchone()
-    if not r:
-        raise Missing("That bank line doesn't pay a service invoice.")
-    conn.execute("DELETE FROM service_invoice_payments WHERE txn_id = ?", (txn_id,))
-    conn.execute("UPDATE transactions SET category = ?, vat = '0.00', vat_manual = 0 WHERE id = ?",
-                 (core.UNCATEGORISED, txn_id))
-    return get(conn, r["invoice_id"])
-
-
-def bank_links(conn) -> dict:
-    """For the Bank page: which lines pay which invoice, and the invoices still owed money."""
-    links = {str(r["txn_id"]): {"invoice_id": r["invoice_id"], "invoice_no": r["invoice_no"]}
-             for r in conn.execute("SELECT p.txn_id, p.invoice_id, i.invoice_no FROM service_invoice_payments p "
-                                   "JOIN service_invoices i ON i.id = p.invoice_id WHERE p.txn_id IS NOT NULL")}
-    open_ = [{"id": i["id"], "invoice_no": i["invoice_no"], "customer_name": i["customer_name"],
-              "reg": i["reg"], "owed": i["owed"]}
-             for i in list_all(conn) if i["status"] in ("unpaid", "part_paid") and i["main_business"]]
-    return {"links": links, "open": open_}
 
 
 # ---------------------------------------------------------------- the PDF
@@ -557,21 +443,3 @@ def register(app, db) -> None:
         service_invoice_pdf.build(sample(conn, business), buf, logo=bp.logo_path(conn, business))
         return Response(buf.getvalue(), media_type="application/pdf",
                         headers={"Content-Disposition": 'inline; filename="sample.pdf"', "Cache-Control": "no-store"})
-
-    @app.get("/api/service-invoices/bank-links")
-    def get_bank_links(conn=Depends(db)):
-        return bank_links(conn)
-
-    @app.post("/api/service-invoices/{invoice_id}/bank/{txn_id}")
-    @_checked
-    def post_link(invoice_id: int, txn_id: int, conn=Depends(db)):
-        with conn:
-            inv = link_bank(conn, invoice_id, txn_id)
-        return {**inv, "message": f"Counted as payment for {inv['invoice_no']}."}
-
-    @app.delete("/api/service-invoices/bank/{txn_id}")
-    @_checked
-    def delete_link(txn_id: int, conn=Depends(db)):
-        with conn:
-            inv = unlink_bank(conn, txn_id)
-        return {**inv, "message": f"No longer a payment for {inv['invoice_no']}."}

@@ -37,8 +37,7 @@ export default function BusinessProfiles({ addOnTop = false }) {
         <p className="muted small">
           Who your Service and MOT invoices come from. Each business has its own logo, default
           template and numbering; you can pick another template on each invoice. Only add businesses you own or run.
-          Invoices from another business are kept here as records only: they don't count in this
-          business's bank or VAT return.
+          These invoices are records only: they don't count in your bank, sales, profit or VAT return.
         </p>
         {load.error && <Alert tone="error">{load.error.message}</Alert>}
         <div className="bp-list">

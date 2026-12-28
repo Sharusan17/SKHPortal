@@ -4,7 +4,6 @@ The database tests need DEALER_TEST_DATABASE_URL (see test_investments.py); with
 """
 import io
 import uuid
-from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -72,14 +71,6 @@ def test_clean_needs_a_name_and_a_kind():
             si._clean(bad)
 
 
-def test_vat_for_a_payment_is_its_share():
-    inv = {"total": "259.85", "vat": "34.17"}
-    assert si._vat_for(inv, Decimal("259.85")) == Decimal("34.17")
-    assert si._vat_for(inv, Decimal("100")) == Decimal("13.15")
-    assert si._vat_for(inv, Decimal("500")) == Decimal("34.17")  # never more than the invoice's VAT
-    assert si._vat_for({"total": "54.85", "vat": "0.00"}, Decimal("54.85")) == 0
-
-
 @pytest.mark.parametrize("style", service_invoice_pdf.STYLES)
 def test_pdf_builds_in_every_style(style):
     items = si._clean_items(_lines())
@@ -105,14 +96,12 @@ def test_routes_and_who_can_use_them():
     si.register(app, fake_db)
     paths = {r.path for r in app.routes}
     for p in ("/api/dealer/service-invoices", "/api/dealer/service-invoices/{invoice_id}",
-              "/api/dealer/service-invoices/{invoice_id}/pdf", "/api/service-invoices/bank-links",
-              "/api/service-invoices/{invoice_id}/bank/{txn_id}", "/api/service-invoices/bank/{txn_id}"):
+              "/api/dealer/service-invoices/{invoice_id}/pdf"):
         assert p in paths, p
+    assert not any(p.startswith("/api/service-invoices") for p in paths)  # no link to the bank
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     assert users.decide(user, "GET", "/api/dealer/service-invoices", perms) == ("allow", "")
     assert users.decide(user, "POST", "/api/dealer/service-invoices", perms) == ("allow", "")
-    assert users.decide(user, "GET", "/api/service-invoices/bank-links", perms)[0] == "deny"
-    assert users.decide(user, "POST", "/api/service-invoices/1/bank/2", perms)[0] == "deny"
 
 
 # ---------------------------------------------------------------- database
@@ -129,40 +118,17 @@ def conn(tmp_path):
     c.close()
 
 
-def test_create_number_pay_from_bank_and_unlink(conn):
+def test_create_number_and_mark_paid(conn):
     a = si.create(conn, {"customer_name": "Jane", "items": _lines(), "kind": "service"})
     b = si.create(conn, {"customer_name": "Bob", "items": [{"desc": "MOT test", "price": "54.85"}], "kind": "mot"})
     assert (a["invoice_no"], b["invoice_no"]) == ("S-0001", "S-0002")
     assert a["total"] == "259.85" and a["status"] == "unpaid"
 
-    tid = core.add_transaction(conn, date(2026, 12, 6), "JANE DRIVER", "259.85", core.UNCATEGORISED)
-    paid = si.link_bank(conn, a["id"], tid)
+    paid = si.add_payment(conn, a["id"], {"amount": "259.85", "method": "Bank", "paid_on": "2026-12-06"})
     assert paid["status"] == "paid" and paid["owed"] == "0.00"
-    t = conn.execute("SELECT category, vat, vat_manual FROM transactions WHERE id = ?", (tid,)).fetchone()
-    assert (t["category"], t["vat"], t["vat_manual"]) == (core.OTHER_SALE_VAT, "34.17", 1)
-    with pytest.raises(ValueError):
-        si.link_bank(conn, b["id"], tid)  # already pays one
     with pytest.raises(ValueError):
         si.void(conn, a["id"])  # has a payment
-
-    # changing the lines puts the new VAT on the linked bank line
-    si.update(conn, a["id"], {"items": [{"desc": "Full service", "price": "259.85", "vat": True}]})
-    assert conn.execute("SELECT vat FROM transactions WHERE id = ?", (tid,)).fetchone()["vat"] == "43.31"
-
-    back = si.unlink_bank(conn, tid)
-    assert back["status"] == "unpaid"
-    t = conn.execute("SELECT category, vat FROM transactions WHERE id = ?", (tid,)).fetchone()
-    assert (t["category"], t["vat"]) == (core.UNCATEGORISED, "0.00")
-
-    # an MOT-only invoice paid from the bank is an Other sale with no VAT
-    tid2 = core.add_transaction(conn, date(2026, 12, 7), "BOB", "54.85", core.UNCATEGORISED)
-    si.link_bank(conn, b["id"], tid2)
-    assert conn.execute("SELECT category FROM transactions WHERE id = ?", (tid2,)).fetchone()["category"] == \
-        core.OTHER_SALE_NO_VAT
-
-    out = core.add_transaction(conn, date(2026, 12, 8), "FUEL", "-40.00", core.EXPENSE_NO_VAT)
-    with pytest.raises(ValueError):
-        si.link_bank(conn, a["id"], out)  # money out
+    assert conn.execute("SELECT COUNT(*) AS n FROM transactions").fetchone()["n"] == 0  # nothing in the books
 
 
 def test_no_vat_number_means_no_vat_lines(conn):
@@ -202,10 +168,6 @@ def test_invoices_from_another_business(conn):
     with pytest.raises(ValueError):  # not VAT registered, so no VAT lines
         si.create(conn, {"customer_name": "Jane", "items": _lines(), "business_id": other["id"]})
 
-    tid = core.add_transaction(conn, date(2026, 12, 6), "JANE", "50.00", core.UNCATEGORISED)
-    with pytest.raises(ValueError):  # another company's money isn't in this bank account
-        si.link_bank(conn, a["id"], tid)
-    assert [i["id"] for i in si.bank_links(conn)["open"]] == [b["id"]]
     with pytest.raises(ValueError):  # has invoices, stays on record
         bp.delete(conn, other["id"])
     data, _ = si.pdf_bytes(conn, a["id"])

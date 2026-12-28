@@ -202,6 +202,11 @@ export function InvoiceForm({ start, editing, onDone, onCancel }) {
         <span>VAT <b className="num">{money(t.vat)}</b></span>
         <span className="is-big">Total <b className="num">{money(t.total)}</b></span>
       </div>
+      {from?.is_main && Number(t.vat) > 0 && (
+        <Alert tone="warning" title="This invoice charges VAT under your dealership's VAT number">
+          Service and MOT invoices aren't counted in your VAT return, but this {money(t.vat)} is normally still owed to HMRC. Check with your accountant, or set the lines to No VAT if they shouldn't have it.
+        </Alert>
+      )}
 
       <Field label="Work notes and advisories" hint="Printed under the work, e.g. replaced oil and filter, brake fluid change"><textarea className="input" rows={3} value={f.notes} onChange={set("notes")} /></Field>
 
@@ -226,14 +231,14 @@ function CashForm({ inv, onDone, onCancel }) {
       <Field label="Paid on"><Input type="date" value={f.paid_on} onChange={(e) => setF({ ...f, paid_on: e.target.value })} /></Field>
       <Field label="How">
         <select className="input" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>
-          <option>Cash</option><option>Card</option><option>Other</option>
+          <option>Cash</option><option>Card</option><option>Bank</option><option>Other</option>
         </select>
       </Field>
       <div className="dk-sinv-row">
         <Button size="sm" variant="primary" busy={busy} onClick={save}>Save payment</Button>
         <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>
-      <p className="muted small dk-sinv-span">Money paid into the bank: link the bank line to this invoice on the Bank page instead, so its VAT reaches the VAT return. A cash payment here only marks the invoice paid.</p>
+      <p className="muted small dk-sinv-span">This only marks the invoice paid. Service and MOT invoices aren't counted in your VAT, sales or profit. If the money went into the business's bank account, mark that line Exclude on the Bank page.</p>
     </div>
   );
 }
@@ -247,7 +252,7 @@ export function InvoiceList({ load, onEdit, onChanged, table }) {
     if (await run(() => api.post(`/admin/api/dealer/service-invoices/${inv.id}/void`, {}))) onChanged();
   };
   const unpay = async (p) => {
-    if (!window.confirm(p.txn_id ? "Take this bank payment off the invoice? The bank line goes back to uncategorised." : "Remove this payment?")) return;
+    if (!window.confirm("Remove this payment?")) return;
     if (await run(() => api.del(`/admin/api/dealer/service-invoices/payments/${p.id}`), { quiet: true })) onChanged();
   };
   if (load.error && !load.data) return <Alert tone="error" title="Could not load the invoices">{load.error.message}</Alert>;
@@ -260,7 +265,7 @@ export function InvoiceList({ load, onEdit, onChanged, table }) {
       </a>
       {!inv.void && <Button size="sm" variant="ghost" icon={Pencil} onClick={() => onEdit(inv)}>Change</Button>}
       {!inv.void && inv.status !== "paid" && (
-        <Button size="sm" variant="ghost" icon={Banknote} onClick={() => setCash(cash === inv.id ? null : inv.id)}>Paid cash</Button>
+        <Button size="sm" variant="ghost" icon={Banknote} onClick={() => setCash(cash === inv.id ? null : inv.id)}>Mark paid</Button>
       )}
       {!inv.void && !inv.payments.length && (
         <Button size="sm" variant="ghost" icon={Ban} disabled={busy} onClick={() => voidIt(inv)}>Void</Button>
@@ -273,7 +278,7 @@ export function InvoiceList({ load, onEdit, onChanged, table }) {
         <span className="small muted">
           {inv.payments.map((p) => (
             <span key={p.id} className="dk-sinv-pay">
-              {money(p.amount)} {p.txn_id ? "from the bank" : (p.method || "cash").toLowerCase()} {shortDate(p.paid_on)}
+              {money(p.amount)} {(p.method || "cash").toLowerCase()} {shortDate(p.paid_on)}
               <button type="button" className="dk-sinv-x sm" disabled={busy} onClick={() => unpay(p)} aria-label="Remove payment"><X size={12} /></button>
             </span>
           ))}
