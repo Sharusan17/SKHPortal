@@ -131,10 +131,11 @@ def remove_device(conn, person: dict, endpoint: str) -> None:
 
 def devices(conn, want: str = "", only: str | None = None, but: str = "") -> list[dict]:
     """The devices to send to: everyone's (or one person's) who hasn't switched this kind off, each saying whether
-    its person is an admin. Someone whose account was removed or switched off gets nothing."""
+    its person is an admin. Someone whose account was removed or switched off, or who is now a marketer, gets nothing."""
     rows = conn.execute("SELECT d.*, a.prefs, (d.owner = 1 OR u.role = 'admin') AS admin FROM push_devices d "
                         "LEFT JOIN alert_prefs a ON a.email = d.email "
-                        "LEFT JOIN users u ON lower(u.email) = d.email AND u.active = 1 WHERE d.owner = 1 OR u.id IS NOT NULL")
+                        "LEFT JOIN users u ON lower(u.email) = d.email AND u.active = 1 AND u.role <> 'marketer' "
+                        "WHERE d.owner = 1 OR u.id IS NOT NULL")
     out = []
     for r in rows.fetchall():
         p = _filled(r["prefs"])

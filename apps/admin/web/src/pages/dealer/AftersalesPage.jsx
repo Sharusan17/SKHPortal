@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, Check, FileText, Play, Plus, ReceiptText, RotateCcw, Trash2, Wrench } from "lucide-react";
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, useLoad } from "../../components/ui.jsx";
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
 import { shortDate, todayIso } from "../../format.js";
@@ -39,6 +39,19 @@ function BookingForm({ onSave, onCancel }) {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const { version } = useApp();
+  const stock = useLoad(() => api.get("/admin/api/stock"), [version]);
+  const cars = (stock.data || []).filter((c) => !c.sale_date && c.reg);
+  const [car, setCar] = useState("");
+  // Our own car: its reg goes in, and "Stock car" where a customer's name would be, unless one is typed.
+  const pickCar = (id) => {
+    const next = cars.find((c) => String(c.id) === id);
+    const last = cars.find((c) => String(c.id) === car);
+    setCar(next ? id : "");
+    setF((s) => ({ ...s,
+      reg: next ? next.reg : s.reg === last?.reg ? "" : s.reg,
+      customer: next ? s.customer.trim() || "Stock car" : s.customer === "Stock car" ? "" : s.customer }));
+  };
 
   async function submit(e) {
     e.preventDefault();
@@ -72,10 +85,15 @@ function BookingForm({ onSave, onCancel }) {
         <Field label="Date" error={errors.date}><Input type="date" value={f.date} onChange={set("date")} /></Field>
         <Field label="Time" error={errors.time}><Input type="time" value={f.time} onChange={set("time")} /></Field>
       </div>
+      <Field label="Car from stock" hint="For a customer's own car, leave this and type the reg below."
+        error={stock.error ? "Couldn't load your stock. You can still type the reg." : ""}>
+        <Select value={car} onChange={pickCar} options={[{ value: "", label: "Not a stock car" },
+          ...cars.map((c) => ({ value: String(c.id), label: [c.reg, c.make_model].filter(Boolean).join(" · ") }))]} />
+      </Field>
       <Field label="Customer" error={errors.customer}><Input value={f.customer} onChange={set("customer")} /></Field>
       <div className="dk-aft-grid2">
         <Field label="Phone" error={errors.phone}><Input type="tel" value={f.phone} onChange={set("phone")} /></Field>
-        <Field label="Reg"><Input value={f.reg} onChange={set("reg")} style={{ textTransform: "uppercase" }} /></Field>
+        <Field label="Reg"><Input value={f.reg} onChange={(e) => { setCar(""); set("reg")(e); }} style={{ textTransform: "uppercase" }} /></Field>
       </div>
       <Field label="Job" error={errors.job}><Input placeholder="Service, MOT, tyres..." value={f.job} onChange={set("job")} /></Field>
       <Field label="Notes"><textarea className="input" rows={2} value={f.notes} onChange={set("notes")} /></Field>
@@ -284,7 +302,7 @@ function AceMots({ load, onRemind }) {
 /* ---------- page ---------- */
 
 export default function AftersalesPage() {
-  const { version, isAdmin, site } = useApp();
+  const { version, site } = useApp();
   const ace = site?.business === "ace";
   const save = useSaver();
   const bookings = useLoad(() => api.get("/admin/api/dealer/bookings"), [version]);
@@ -339,7 +357,7 @@ export default function AftersalesPage() {
             <InvoiceList table load={invoices} onChanged={invoices.reload} onEdit={(inv) => openForm(inv, inv.id)} />
           </Card>
         </div>
-        {isAdmin && <BusinessProfiles addOnTop />}
+        <BusinessProfiles addOnTop />
       </div>
     );
   }
@@ -387,7 +405,7 @@ export default function AftersalesPage() {
         </div>
       </section>
 
-      {isAdmin && <BusinessProfiles />}
+      <BusinessProfiles />
     </div>
   );
 }

@@ -35,7 +35,7 @@ export async function push(site: Site, kind: Kind, message: Push, send: Send = w
     if (!there?.t) return; // the admin hasn't been updated yet
     const devices = await prisma.$queryRawUnsafe<Device[]>(
       `SELECT d.id, d.endpoint, d.p256dh, d.auth, a.prefs FROM "${s}".push_devices d LEFT JOIN "${s}".alert_prefs a ON a.email = d.email
-       WHERE d.owner = 1 OR EXISTS (SELECT 1 FROM "${s}".users u WHERE lower(u.email) = d.email AND u.active = 1)`);
+       WHERE d.owner = 1 OR EXISTS (SELECT 1 FROM "${s}".users u WHERE lower(u.email) = d.email AND u.active = 1 AND u.role <> 'marketer')`);
     const to = devices.map((d) => ({ ...d, wants: wants(d.prefs) })).filter((d) => d.wants[kind] !== false);
     if (!to.length) return;
     const [row] = await prisma.$queryRawUnsafe<{ value: string }[]>(`SELECT value FROM "${s}".app_settings WHERE key = 'push_keys'`);

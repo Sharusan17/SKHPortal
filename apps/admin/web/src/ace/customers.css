@@ -101,3 +101,4 @@
   :root[data-theme] .ace-cust-figs { gap: 8px; }
   :root[data-theme] .ace-cust-fig { padding: 10px; }
 }
+:root[data-theme] .ace-cust-leads { margin-top: 18px; }

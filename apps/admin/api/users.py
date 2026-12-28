@@ -2,10 +2,13 @@
 changes a user makes that wait for an admin to approve.
 
 Roles
+  marketer  one page: the unsold cars by name, and each one's photos. Their photo changes save
+         straight away. Everything else is refused.
   admin  everything, and their changes apply straight away. The owner (ADMIN_EMAIL) is always
          an admin and can't be removed, so the business can never be locked out.
-  user   Home, Stock Book, Invoices and Expenses only. Never the bank, the VAT return, the
-         business settings or other users. Whatever they save waits for an admin (see `queue`).
+  user   everything on the Dealer side, saved straight away, and Home, Expenses, Flags and Reports.
+         Never the bank, the VAT return, the investments, the business settings or other users.
+         Expenses and receipts they save wait for an admin (see `queue`).
 
 Admins switch areas on or off for users on the Users page (`PERMISSIONS`, all on by default).
 """
@@ -18,8 +21,9 @@ from datetime import datetime, timezone
 
 import auth as admin_auth
 
-ROLES = {"admin": "Admin", "user": "User"}
+ROLES = {"admin": "Admin", "user": "User", "marketer": "Marketer"}
 MIN_PASSWORD = 8
+MAX_SIGNATURE = 600
 
 # What users may change, each an on/off toggle for admins. Key -> label.
 PERMISSIONS = {
@@ -27,7 +31,7 @@ PERMISSIONS = {
     "stock": "Add and edit vehicles in the stock book",
     "expenses": "Add and edit expenses",
     "documents": "Attach and remove documents and receipts",
-    "dealer": "Dealer: cars to buy, deliveries, bookings, call backs, MOT reminders and the website inbox",
+    "dealer": "Dealer: cars to buy, deliveries, services, customers and the website",
 }
 
 SCHEMA = """
@@ -47,6 +51,7 @@ CREATE TABLE IF NOT EXISTS change_requests (
     details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
     decided_by TEXT, decided_at TEXT, note TEXT
 );
+CREATE TABLE IF NOT EXISTS email_signatures (email TEXT PRIMARY KEY, signature TEXT NOT NULL);
 """
 
 
@@ -99,7 +104,7 @@ def create_user(conn, data: dict, owner_email: str) -> dict:
     if email == _clean_email(owner_email):
         raise ValueError("That's the owner's email, which already signs in as an admin.")
     if role not in ROLES:
-        raise ValueError("Pick Admin or User.")
+        raise ValueError("Pick Admin, User or Marketer.")
     _check_password(data.get("password"))
     if get_by_email(conn, email):
         raise ValueError("Someone already uses that email.")
@@ -123,7 +128,7 @@ def update_user(conn, user_id: int, data: dict, acting_email: str) -> dict:
         fields["last_name"] = str(data["last_name"] or "").strip()
     if "role" in data:
         if data["role"] not in ROLES:
-            raise ValueError("Pick Admin or User.")
+            raise ValueError("Pick Admin, User or Marketer.")
         fields["role"] = data["role"]
     if "active" in data:
         fields["active"] = 1 if data["active"] else 0
@@ -148,6 +153,25 @@ def change_own_password(conn, email: str, current: str, new: str) -> None:
     _check_password(new)
     with conn:
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (admin_auth.hash_password(new), r["id"]))
+
+
+# ---------------------------------------------------------------- email signatures
+
+# Kept by email address, not on `users`: the owner signs in from Railway's settings and has no row there.
+def signature(conn, email) -> str:
+    r = conn.execute("SELECT signature FROM email_signatures WHERE email = ?", (_clean_email(email),)).fetchone()
+    return r["signature"] if r else ""
+
+
+def set_signature(conn, email, value) -> str:
+    """What goes under this person's emails to customers. Blank goes back to the business name."""
+    text = str(value or "").replace("\r\n", "\n").strip()
+    if len(text) > MAX_SIGNATURE:
+        raise ValueError(f"Keep the signature under {MAX_SIGNATURE} characters.")
+    with conn:
+        conn.execute("INSERT INTO email_signatures (email, signature) VALUES (?, ?) "
+                     "ON CONFLICT (email) DO UPDATE SET signature = EXCLUDED.signature", (_clean_email(email), text))
+    return text
 
 
 # ---------------------------------------------------------------- toggles
@@ -211,6 +235,16 @@ def who(conn, auth: admin_auth.Auth, email: str | None) -> dict | None:
 USER_PAGES = ["home", "stock", "invoices", "expenses", "flags", "reports",
               "dealer", "inbox", "website", "jobs", "buy", "customers", "deliveries", "aftersales"]
 
+# All a marketer may do, whatever is switched on for users: (method, path pattern). Nothing else.
+MARKETER_PAGES = ["photos"]
+_MARKETER = [
+    ("GET", r"/api/photo-cars"), ("GET", r"/api/cars/\d+/photos"), ("GET", r"/api/photos/\d+/(full|thumb)"),
+    ("POST", r"/api/cars/\d+/photos"), ("PUT", r"/api/cars/\d+/photos/order"),
+    ("PATCH", r"/api/photos/\d+"), ("DELETE", r"/api/photos/\d+"),
+    ("POST", r"/api/cars/\d+/photos/several"), ("POST", r"/api/photos/\d+/turn"), ("GET", r"/api/cars/\d+/photos\.zip"),
+    ("POST", r"/api/me/password"),
+]
+
 # Reads a user may make. Everything else under /api/ is refused for users.
 _USER_READS = [
     r"/api/auth/.*", r"/api/version", r"/api/live", r"/api/meta", r"/api/business", r"/api/logo", r"/api/periods",
@@ -222,27 +256,43 @@ _USER_READS = [
 ]
 _USER_READS_BLOCKED = [r"/api/cars/\d+/purchase-payment"]
 
-# POSTs that only work something out and change nothing: run them straight away.
+# POSTs that only work something out, or change only the person's own account: run them straight away.
 _USER_LOOKUPS = [r"/api/sale-preview", r"/api/invoices/totals", r"/api/invoices/check",
                  r"/api/invoices/draft\.png", r"/api/invoices/draft\.pdf", r"/api/auth/.*",
-                 r"/api/me/password"]
+                 r"/api/me/password", r"/api/me/signature"]
 
-# Changes a user may ask for, by area: (method, path pattern, area).
+# Paid car and address lookups, and the checks behind the business profiles: used all over the Dealer
+# side, so open while any of its areas is on.
+_USER_CHECKS = [("GET", r"/api/vehicle-(spec|valuation|everything|history|tyres|battery)"), ("GET", r"/api/buying-check"),
+                ("GET", r"/api/address-lookup"), ("GET", r"/api/vrn-check"),
+                ("POST", r"/api/lookup/(companies-house|hmrc)")]
+_DEALER_AREAS = ("dealer", "stock", "invoices")
+
+# Changes a user makes on the Dealer side, saved straight away: (method, path pattern, area).
 _USER_WRITES = [
+    ("PUT", r"/api/cars/\d+/photos/order", "documents"), ("POST", r"/api/cars/\d+/photos/several", "documents"),
+    ("POST", r"/api/photos/\d+/turn", "documents"),
     ("POST", r"/api/cars", "stock"), ("PATCH", r"/api/cars/\d+", "stock"),
+    ("PUT", r"/api/cars", "stock"), ("PUT", r"/api/cars/\d+/vehicle-details", "stock"),
     ("POST", r"/api/cars/\d+/sale", "stock"), ("POST", r"/api/cars/\d+/check", "stock"),
     ("POST", r"/api/cars/\d+/documents", "documents"), ("PATCH", r"/api/documents/\d+", "documents"),
     ("DELETE", r"/api/documents/\d+", "documents"),
     ("POST", r"/api/cars/\d+/photos", "documents"), ("PATCH", r"/api/photos/\d+", "documents"),
     ("DELETE", r"/api/photos/\d+", "documents"),
-    ("POST", r"/api/expenses", "expenses"), ("PATCH", r"/api/expenses/\d+", "expenses"),
-    ("DELETE", r"/api/expenses/\d+", "expenses"),
-    ("POST", r"/api/transactions/\d+/receipts", "documents"), ("DELETE", r"/api/receipts/\d+", "documents"),
     ("POST", r"/api/invoices", "invoices"), ("PUT", r"/api/invoices/\d+", "invoices"),
     ("POST", r"/api/invoices/\d+/(regenerate|void|payments|credit-notes|refunds)", "invoices"),
     ("DELETE", r"/api/payments/\d+", "invoices"),
     ("POST", r"/api/dealer/.*", "dealer"), ("PATCH", r"/api/dealer/.*", "dealer"),
     ("DELETE", r"/api/dealer/.*", "dealer"), ("PUT", r"/api/dealer/website/settings", "dealer"),
+    ("GET", r"/api/business-profiles(/.*)?", "dealer"), ("POST", r"/api/business-profiles(/\d+/logo)?", "dealer"),
+    ("PATCH", r"/api/business-profiles/\d+", "dealer"), ("DELETE", r"/api/business-profiles/\d+(/logo)?", "dealer"),
+]
+
+# Changes that wait for an admin: the ones to the accounts.
+_USER_ASKS = [
+    ("POST", r"/api/expenses", "expenses"), ("PATCH", r"/api/expenses/\d+", "expenses"),
+    ("DELETE", r"/api/expenses/\d+", "expenses"),
+    ("POST", r"/api/transactions/\d+/receipts", "documents"), ("DELETE", r"/api/receipts/\d+", "documents"),
 ]
 
 # Admin-only, whatever the method.
@@ -262,25 +312,25 @@ def decide(person: dict, method: str, path: str, perms: dict[str, bool]) -> tupl
     """What happens to a request: ("allow", ""), ("queue", area) or ("deny", reason)."""
     if person["role"] == "admin":
         return "allow", ""
+    if person["role"] == "marketer":
+        verb = "GET" if method == "HEAD" else method
+        if any(m == verb and re.fullmatch(p, path) for m, p in _MARKETER):
+            return "allow", ""
+        return "deny", "Your sign-in is for car photos only."
     if _match(_ADMIN_ONLY, path):
         return "deny", "Only an admin can do that."
+    off = "deny", "Your admin has switched that off for users."
+    if any(m == method and re.fullmatch(p, path) for m, p in _USER_CHECKS):
+        return ("allow", "") if any(perms.get(a, True) for a in _DEALER_AREAS) else off
+    for table, action in ((_USER_WRITES, "allow"), (_USER_ASKS, "queue")):
+        for m, pattern, area in table:
+            if m == method and re.fullmatch(pattern, path):
+                return (action, area if action == "queue" else "") if perms.get(area, True) else off
     if method in ("GET", "HEAD"):
         if _match(_USER_READS, path) and not _match(_USER_READS_BLOCKED, path):
             return "allow", ""
         return "deny", "That part of the app is for admins."
     if method == "POST" and _match(_USER_LOOKUPS, path):
-        return "allow", ""
-    # Marking a website message handled, or confirming a reservation, is a reply to a customer,
-    # not a change to the books: no approval, but only with the dealer area switched on.
-    if method == "POST" and re.fullmatch(r"/api/dealer/inbox/(enquiry|reservation)/[\w-]+/state", path):
-        if not perms.get("dealer", True):
-            return "deny", "Your admin has switched that off for users."
-        return "allow", ""
-    # Ticking off a job, a comment, a lead or a note is day-to-day work, not a change to the books: no
-    # approval either. Deleting one still needs it.
-    if method in ("POST", "PATCH") and re.fullmatch(r"/api/dealer/(jobs|checks|leads|notes|people)(/.*)?", path):
-        if not perms.get("dealer", True):
-            return "deny", "Your admin has switched that off for users."
         return "allow", ""
     # Which alerts someone gets, and on which devices, is their own business.
     if method in ("POST", "PUT") and re.fullmatch(r"/api/me/alerts(/device(/remove)?|/test)?", path):
@@ -288,11 +338,6 @@ def decide(person: dict, method: str, path: str, perms: dict[str, bool]) -> tupl
     # Questions and answers on flags are a conversation, not a change to the books: no approval.
     if method == "POST" and re.fullmatch(r"/api/flags/\d+/(comments|state)", path):
         return "allow", ""
-    for m, pattern, area in _USER_WRITES:
-        if m == method and re.fullmatch(pattern, path):
-            if not perms.get(area, True):
-                return "deny", "Your admin has switched that off for users."
-            return "queue", area
     return "deny", "Only an admin can do that."
 
 
@@ -305,6 +350,7 @@ _WHAT = [  # (method, pattern, words) for a readable summary
     ("DELETE", r"/api/documents/(\d+)", "Delete document"),
     ("POST", r"/api/cars/(\d+)/photos", "Add photos to car"), ("PATCH", r"/api/photos/(\d+)", "Change photo"),
     ("DELETE", r"/api/photos/(\d+)", "Delete photo"),
+    ("PUT", r"/api/cars/(\d+)/photos/order", "Change the photo order of car"),
     ("POST", r"/api/expenses", "Add an expense"), ("PATCH", r"/api/expenses/(\d+)", "Change expense"),
     ("DELETE", r"/api/expenses/(\d+)", "Delete expense"),
     ("POST", r"/api/transactions/(\d+)/receipts", "Attach receipts to expense"),

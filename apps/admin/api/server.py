@@ -252,7 +252,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     @app.middleware("http")
     async def require_login(request: Request, call_next):
-        """Signed in, and allowed: admins do anything; a user's changes are held for approval."""
+        """Signed in, and allowed: admins do anything; a user's changes to the accounts are held for approval."""
         path = local_path(request)
         if not path.startswith("/api/") or path in open_paths or path.startswith("/api/public/"):
             return await call_next(request)
@@ -301,10 +301,13 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
                 return {**base, "site": {"title": site.PORTAL}}
             return {**base, "site": {"title": conn.biz.title, "business": here}}
         base["site"] = site.info(conn.biz)
+        if person["role"] == "marketer":  # only who they are: no counts from the rest of the admin
+            return {**base, "user": person, "pages": users.MARKETER_PAGES}
         with lock:
             pending = users.pending_count(conn, person)
             perms = users.permissions(conn)
             flag_counts = flags.counts(conn, person.get("email") or "")
+            person = {**person, "signature": users.signature(conn, person.get("email"))}
         return {**base, "user": person, "pending_requests": pending, "permissions": perms, "flags": flag_counts,
                 "pages": None if person["role"] == "admin" else users.USER_PAGES}
 
@@ -349,6 +352,16 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         except ValueError as e:
             bad(str(e))
         return {"message": "Password changed."}
+
+    @app.post("/api/me/signature")
+    def change_signature(body: dict, request: Request):
+        person = me(request)
+        try:
+            with lock:
+                text = users.set_signature(conn, person.get("email"), body.get("signature"))
+        except ValueError as e:
+            bad(str(e))
+        return {"message": "Signature saved." if text else "Signature cleared.", "signature": text}
 
     @app.get("/api/users")
     def list_people():
@@ -843,7 +856,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         except lookups.LookupFailed as e:
             bad(str(e))
 
-    # Add a car: everything about a reg in one go (paid, admins only).
+    # Add a car: everything about a reg in one go (paid).
     @app.get("/api/vehicle-everything")
     def vehicle_everything(reg: str, mileage: str = ""):
         try:
@@ -853,7 +866,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         found["listing"] = listings.suggestions(found.get("details"), found.get("fuel"), found.get("engine_cc"))
         return jsonable_encoder(found)
 
-    # Both of these are paid and for admins only: users.py lets users read only the paths it lists.
+    # Both of these are paid.
     @app.get("/api/vehicle-history")
     def vehicle_history(reg: str):
         try:

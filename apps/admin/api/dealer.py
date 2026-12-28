@@ -6,6 +6,7 @@ always worked out by core.py, never re-derived here.
 """
 from __future__ import annotations
 
+import hashlib
 import functools
 import re
 from datetime import date, datetime, timedelta
@@ -259,7 +260,7 @@ def customer_list(conn, today: date | None = None) -> list[dict]:
     for g in groups.values():
         upcoming = [c["mot_expiry"] for c in g["cars"].values()
                     if c["mot_expiry"] and date.fromisoformat(c["mot_expiry"]) >= today]
-        out.append({"key": g["key"], "name": g["name"], "email": g["email"], "phone": g["phone"],
+        out.append({"key": g["key"], "id": hashlib.sha256(g["key"].encode()).hexdigest()[:16], "name": g["name"], "email": g["email"], "phone": g["phone"],
                     "address": g["address"], "cars": list(g["cars"].values()), "invoices": g["invoices"],
                     "spent": str(core.pence(g["_spent"])), "owed": str(core.pence(g["_owed"])),
                     "next_mot": min(upcoming) if upcoming else None, "last_seen": g["last_seen"]})

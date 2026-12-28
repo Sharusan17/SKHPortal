@@ -107,7 +107,7 @@ Where alert emails **go** is set in each admin, on the Website page.
 under the bell until seen (kept per browser). When anything else changes, the open page loads again by itself, but
 not while something on it is typed and unsaved. Changes are counted in memory, so the admin must stay one process.
 Everyone is told about everything, whatever their role, less what they switch off under the bell (Settings); what they
-may open or approve is unchanged. History, next to it, keeps the latest ones and where each stands.
+may open or approve is unchanged. A marketer, who only has the car photos, gets none. History, next to it, keeps the latest ones and where each stands.
 
 **Alerts with the admin closed.** Each person turns them on for each phone or computer: bell, Settings, "Alerts when the
 admin is closed". On an iPhone the admin must be on the Home Screen first (the page says how). Website messages and

@@ -42,15 +42,15 @@ test("nothing happens before the admin has made its tables", { skip }, async () 
 
 test("everyone who wants it gets it, and gone devices are forgotten", { skip }, async () => {
   const run = (sql: string) => prisma.$executeRawUnsafe(sql.replace(/@/g, `${schema}.`));
-  await run(`CREATE TABLE @users (id SERIAL, email TEXT, active INTEGER)`);
+  await run(`CREATE TABLE @users (id SERIAL, email TEXT, active INTEGER, role TEXT)`);
   await run(`CREATE TABLE @app_settings (key TEXT, value TEXT)`);
   await run(`CREATE TABLE @alert_prefs (email TEXT, prefs TEXT)`);
   await run(`CREATE TABLE @push_devices (id SERIAL, email TEXT, owner INTEGER, endpoint TEXT, p256dh TEXT, auth TEXT)`);
-  await run(`INSERT INTO @users (email, active) VALUES ('Sam', 1), ('off', 0), ('quiet', 1)`);
+  await run(`INSERT INTO @users (email, active, role) VALUES ('Sam', 1, 'user'), ('off', 0, 'user'), ('quiet', 1, 'user'), ('mo', 1, 'marketer')`);
   await run(`INSERT INTO @app_settings VALUES ('push_keys', '{"public":"P","private":"K"}')`);
   await run(`INSERT INTO @alert_prefs VALUES ('quiet', '{"messages":false,"sound":false}')`);
   await run(`INSERT INTO @push_devices (email, owner, endpoint, p256dh, auth) VALUES ('boss', 1, 'https://p/boss', 'k', 'a'),
-    ('sam', 0, 'https://p/sam', 'k', 'a'), ('off', 0, 'https://p/off', 'k', 'a'), ('quiet', 0, 'https://p/quiet', 'k', 'a')`);
+    ('sam', 0, 'https://p/sam', 'k', 'a'), ('off', 0, 'https://p/off', 'k', 'a'), ('mo', 0, 'https://p/mo', 'k', 'a'), ('quiet', 0, 'https://p/quiet', 'k', 'a')`);
   const got = await sending("messages", { sam: 410, boss: 500 });
   assert.deepEqual(got.map((g) => g.to), ["boss", "sam"]);
   assert.equal(got[0].data.icon, "ace");

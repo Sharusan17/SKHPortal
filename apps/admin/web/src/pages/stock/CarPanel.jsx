@@ -69,7 +69,7 @@ const STAGE_TONE = { completed: "green", sold: "blue" };
 
 // Side drawer for one car (full width on a phone). Each section saves its own fields.
 export default function CarPanel({ car, onClose, page = false }) {
-  const { meta, refresh, isAdmin, site, version } = useApp();
+  const { meta, refresh, site, version } = useApp();
   const today = meta.today || todayIso();
   const ace = page && site?.business === "ace";
   const firstTab = ace ? "overview" : "purchase";
@@ -220,14 +220,14 @@ export default function CarPanel({ car, onClose, page = false }) {
         )}
 
         {tab === "vehicle" && <VehicleCheck car={car} />}
-        {tab === "vehicle" && meta.lookups?.vdg && isAdmin && (
+        {tab === "vehicle" && meta.lookups?.vdg && (
           <Card title="Finance, write-off, stolen and mileage"><HistoryCheck reg={form.reg || car.reg} /></Card>
         )}
-        {tab === "vehicle" && meta.lookups?.vdg && isAdmin && (
+        {tab === "vehicle" && meta.lookups?.vdg && (
           <Card title="Valuation"><Valuation reg={form.reg || car.reg} mileage={form.mileage || car.mileage} /></Card>
         )}
         {tab === "costs" && <CostsSection car={car} />}
-        {tab === "photos" && <CarPhotos car={car} />}
+        {tab === "photos" && <CarPhotos key={car.id} car={car} />}
         {tab === "website" && <CarListing car={car} onPhotos={() => setTab("photos")} startAt={startAt} />}
         {tab === "documents" && <DocumentsSection car={car} />}
         {tab === "sale" && <SaleSection car={car} today={today} />}
@@ -313,7 +313,7 @@ export default function CarPanel({ car, onClose, page = false }) {
 // Facts for the car from its reg: tax and MOT dates, fuel, engine and the mileage at every MOT.
 // From Vehicle Data Global (paid) when its key is set, otherwise the free DVLA and DVSA.
 function VehicleCheck({ car }) {
-  const { meta, refresh, isAdmin } = useApp();
+  const { meta, refresh } = useApp();
   const [run, busy] = useAction();
   const [found, setFound] = useState(null); // the reply to the check just run
   useEffect(() => { setFound(null); }, [car.id, car.reg]);
@@ -378,7 +378,7 @@ function VehicleCheck({ car }) {
           <div className="stack-sm">
             <b>Details found, not saved yet</b>
             <VehicleDetails details={fresh} />
-            {isAdmin && <div className="row"><Button size="sm" icon={Save} busy={busy} onClick={saveDetails}>Save these details</Button></div>}
+            <div className="row"><Button size="sm" icon={Save} busy={busy} onClick={saveDetails}>Save these details</Button></div>
           </div>
         ) : <VehicleDetails details={saved} />}
         {found && <LookupCost billing={found.billing} />}

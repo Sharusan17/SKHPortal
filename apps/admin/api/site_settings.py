@@ -5,8 +5,8 @@ The website keeps them in its own "SiteSetting" table in the shared database (ke
 A setting with no row shows its default. Saving a value equal to its default deletes the row, so the
 table only holds what has been changed.
 
-Routes sit under /api/dealer/website/settings. Reading is open to users. Changing them is a change to
-the website, so a user's save waits for an admin's approval (see users._USER_WRITES).
+Routes sit under /api/dealer/website/settings. Open to users, unless an
+admin has switched the Dealer area off for them (see users._USER_WRITES).
 """
 from __future__ import annotations
 

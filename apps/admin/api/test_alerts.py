@@ -41,6 +41,8 @@ def db(conn):  # noqa: F811
 
 def test_who_gets_what(db):
     _person(db, "gone@x.test", active=0)
+    _person(db, "mo@x.test", role="marketer")  # turned alerts on as a user, then became a marketer
+    alerts.add_device(db, {**SAM, "email": "mo@x.test"}, sub("mo"))
     for i, p in enumerate((BOSS, SAM, {**SAM, "email": "gone@x.test"}, {**SAM, "email": "never@x.test"})):
         alerts.add_device(db, p, sub(i))
     for kind in ("messages", "reservations", "requests", "flags"):  # everyone, whatever their role

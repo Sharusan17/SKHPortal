@@ -68,7 +68,7 @@ def test_routes_and_who_can_use_them():
     assert "/api/dealer/website/settings" in {r.path for r in app.routes}
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     assert users.decide(user, "GET", "/api/dealer/website/settings", perms) == ("allow", "")
-    assert users.decide(user, "PUT", "/api/dealer/website/settings", perms) == ("queue", "dealer")
+    assert users.decide(user, "PUT", "/api/dealer/website/settings", perms) == ("allow", "")
     assert users.decide(user, "PUT", "/api/dealer/website/settings", {**perms, "dealer": False})[0] == "deny"
 
 

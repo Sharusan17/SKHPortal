@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, FileText, Pencil, Plus, Search, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileText, Pencil, Plus, Search, X } from "lucide-react";
 import { api } from "../../api.js";
 import {
   Alert, Button, Card, Field, IconButton, Input, MoneyInput, Toggle,
@@ -89,12 +89,12 @@ const Fact = ({ label, children }) => (children ? <div><dt>{label}</dt><dd>{chil
 
 // Add a car in three steps: the reg, the car, then what was paid. Opened from the page header.
 export default function AddCar({ onClose }) {
-  const { meta, refresh, isAdmin } = useApp();
+  const { meta, refresh } = useApp();
   const today = meta.today || todayIso();
   // Vehicle Data Global (paid, one lookup) when its key is set, otherwise the free DVLA and DVSA.
   const paidLookUp = !!meta.lookups?.vdg;
-  // Admins get it all in one go: details, MOT, features and value.
-  const all = paidLookUp && isAdmin;
+  // The paid one gets it all in one go: details, MOT, features and value.
+  const all = paidLookUp;
   const cost = meta.lookups?.vdg_prices?.[all ? "everything" : "check"];
   const canLookUp = !!(paidLookUp || meta.lookups?.dvla || meta.lookups?.mot);
 
@@ -114,7 +114,6 @@ export default function AddCar({ onClose }) {
   });
   const [open, setOpen] = useState(!!start || !canLookUp); // steps 2 and 3 show once there's a car
   const [editing, setEditing] = useState(!!start || !canLookUp);
-  const [more, setMore] = useState(false);
   const [invoice, setInvoice] = useState(null); // the purchase invoice, sent once the car is saved
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -220,7 +219,7 @@ export default function AddCar({ onClose }) {
     if (match) {
       // Keep the tax and MOT dates and mileage history from the lookup on the new car.
       await api.post(`/admin/api/cars/${id}/check`).catch(() => {});
-      if (keep && isAdmin && detailRows(match.details).length) {
+      if (keep && detailRows(match.details).length) {
         await tryTo("Car details", () => api.put(`/admin/api/cars/${id}/vehicle-details`, match.details));
       }
       if (all && draft && (Object.keys(match.listing || {}).length || ticks.length)) {
@@ -266,7 +265,7 @@ export default function AddCar({ onClose }) {
   const another = () => {
     setCar(blankCar(today));
     setFound(null); setFilled({}); setTicks([]); setKeep(true); setDraft(true);
-    setInvoice(null); setFileError(""); setMore(false); setDone(null); setLookError("");
+    setInvoice(null); setFileError(""); setDone(null); setLookError("");
     setOpen(!canLookUp); setEditing(!canLookUp);
     focus("ac-reg");
   };
@@ -419,23 +418,19 @@ export default function AddCar({ onClose }) {
           </Card>
 
           <Card>
-            <button type="button" className={`ac-more ${more ? "is-open" : ""}`} aria-expanded={more} onClick={() => setMore(!more)}>
-              More details <ChevronDown size={18} />
-            </button>
-            {more && (
-              <div className="stack" style={{ marginTop: 14 }}>
-                <div className="grid-2">
-                  <Field label="Purchase invoice number"><Input value={car.invoiceNo} onChange={set("invoiceNo")} /></Field>
-                </div>
-                {match && all && <DraftParts found={match} draft={draft} setDraft={setDraft} ticks={ticks} setTicks={setTicks} />}
-                {match && detailRows(match.details).length > 0 && (
-                  <div className="stack-sm">
-                    <VehicleDetails details={match.details} />
-                    {isAdmin && <Toggle checked={keep} onChange={setKeep} label="Save these details with the car" />}
-                  </div>
-                )}
+            <h3 className="ac-step">More details</h3>
+            <div className="stack">
+              <div className="grid-2">
+                <Field label="Purchase invoice number"><Input value={car.invoiceNo} onChange={set("invoiceNo")} /></Field>
               </div>
-            )}
+              {match && all && <DraftParts found={match} draft={draft} setDraft={setDraft} ticks={ticks} setTicks={setTicks} />}
+              {match && detailRows(match.details).length > 0 && (
+                <div className="stack-sm">
+                  <VehicleDetails details={match.details} />
+                  <Toggle checked={keep} onChange={setKeep} label="Save these details with the car" />
+                </div>
+              )}
+            </div>
           </Card>
 
           <div className="ac-bar">

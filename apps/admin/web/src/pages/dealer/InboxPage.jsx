@@ -85,10 +85,10 @@ export const waNumber = (phone) => {
 export const firstName = (name) => (name || "").trim().split(" ")[0];
 
 // The pre-written reply, the same words on WhatsApp and in email (email adds the subject line).
-export function replyText(m, us = "ACE Prestige Motors") {
+export function replyText(m, us = "ACE Prestige Motors", signature = us) {
   const hi = `Hi ${firstName(m.name) || "there"},`;
   const car = m.vehicle?.name || "car";
-  const sign = `\n\n${us}`;
+  const sign = `\n\n${signature}`;
   if (m.type === "reservation") {
     return `${hi} thanks for reserving the ${car} at ${us} (ref ${m.ref}). We'll be in touch shortly to confirm the next steps.${sign}`;
   }
@@ -118,11 +118,12 @@ export function replySubject(m, us = "ACE Prestige Motors") {
 function Message({ m, onState, onReply, busy }) {
   const done = !m.open;
   const tone = TONE[m.kind] || TONE.general;
-  const us = useApp().site?.reply_name;
+  const { site, me } = useApp();
+  const us = site?.reply_name;
   const text = replyText(m, us);
   const phone = waNumber(m.phone);
   const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : null;
-  const mail = `mailto:${m.email}?subject=${encodeURIComponent(replySubject(m, us))}&body=${encodeURIComponent(text)}`;
+  const mail = `mailto:${m.email}?subject=${encodeURIComponent(replySubject(m, us))}&body=${encodeURIComponent(replyText(m, us, me?.signature || us).replace(/\n/g, "\r\n"))}`;
   const statusValue = m.status === "done" ? "replied" : m.status; // legacy "done" reads as replied
   return (
     <article className={`ib-item ${done ? "is-done" : ""}`} style={{ "--tone": tone }}>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { KeyRound, LogOut, Pencil, Plus, Save, ShieldCheck, UserRound, Users, X } from "lucide-react";
 import {
-  Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Toggle, useAction, useLoad,
+  Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Textarea, Toggle, useAction, useLoad,
 } from "../components/ui.jsx";
 import { api, signOut } from "../api.js";
 import { useApp } from "../context.js";
@@ -50,6 +50,7 @@ function AccountCard({ me, ace }) {
         </div>
         <Button icon={KeyRound} onClick={() => setPasswordOpen(true)}>Change password</Button>
         <Button icon={LogOut} onClick={signOut}>Sign out</Button>
+        <SignatureForm />
         {passwordOpen && <PasswordDialog me={me} onClose={() => setPasswordOpen(false)} />}
       </Card>
     );
@@ -67,8 +68,29 @@ function AccountCard({ me, ace }) {
           <Button icon={LogOut} onClick={signOut}>Sign out</Button>
         </div>
       </div>
+      <SignatureForm />
       {passwordOpen && <PasswordDialog me={me} onClose={() => setPasswordOpen(false)} />}
     </Card>
+  );
+}
+
+// What goes under this person's own emails to customers.
+function SignatureForm() {
+  const { me, site, refresh } = useApp();
+  const [text, setText] = useState(me.signature || "");
+  const [run, busy] = useAction();
+  const save = async (e) => {
+    e.preventDefault();
+    const res = await run(() => api.post("/admin/api/me/signature", { signature: text }));
+    if (res) { setText(res.signature); refresh(); }
+  };
+  return (
+    <form className="stack account-signature" onSubmit={save}>
+      <Field label="Your email signature" hint={`Goes under the emails you write to customers. Leave it empty to sign off as ${site?.reply_name || "the business"}.`}>
+        <Textarea rows={4} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Your name\nYour role\nYour phone number"} />
+      </Field>
+      <div className="row row-end"><Button type="submit" variant="primary" icon={Save} busy={busy} disabled={text.trim() === (me.signature || "")}>Save signature</Button></div>
+    </form>
   );
 }
 
@@ -138,8 +160,10 @@ function PeopleAdmin({ ace }) {
         <Card title="What users can do">
           <div className="stack">
             <p className="muted">
-              Users see Home, Stock Book, Invoices, Expenses, Flags and Reports (totals only), never the bank lines, the VAT
-              return or the business settings. Everything they save waits for an admin to approve it on the Approvals page.
+              Users can do everything on the Dealer side, and it saves straight away. That includes refunds,
+              deleting cars, changing the website and paid lookups. On the Account side they see Home, Expenses,
+              Flags and Reports (totals only), never the bank lines, the VAT return, investments or the business
+              settings. Expenses and receipts they add wait for an admin on the Approvals page.
             </p>
             {Object.entries(labels).map(([key, label]) => (
               <Toggle key={key} checked={!!permissions[key]} disabled={busy} label={label} onChange={(on) => toggle(key, on)} />
@@ -202,8 +226,10 @@ function PeopleAdmin({ ace }) {
         <Card title="What users can do" icon={KeyRound}>
           <div className="stack-sm">
             <p className="small muted">
-              Users see Home, Stock Book, Invoices, Expenses, Flags and Reports (totals only), never the bank
-              lines, the VAT return or the business settings. Everything they save waits for an admin to approve it on the Approvals page.
+              Users can do everything on the Dealer side, and it saves straight away. That includes refunds,
+              deleting cars, changing the website and paid lookups. On the Account side they see Home, Expenses,
+              Flags and Reports (totals only), never the bank lines, the VAT return, investments or the business
+              settings. Expenses and receipts they add wait for an admin on the Approvals page.
             </p>
             {Object.entries(labels).map(([key, label]) => (
               <Toggle key={key} checked={!!permissions[key]} disabled={busy} label={label}
@@ -231,14 +257,15 @@ function UserForm({ user, roles, minPw, self = false, onCancel, onSaved }) {
 
   return (
     <Card title={user ? `Edit ${user.name}` : "Add a user"}>
-      <div className="stack">
+      <div className="stack" style={{ whiteSpace: "normal" }}>
         <div className="grid-2">
           <Field label="First name"><Input value={f.first_name} onChange={set("first_name")} autoComplete="off" /></Field>
           <Field label="Last name"><Input value={f.last_name} onChange={set("last_name")} autoComplete="off" /></Field>
           <Field label="Email they sign in with" hint={user ? "The email can't be changed; add a new user instead." : undefined}>
             <Input type="email" value={f.email} disabled={!!user} onChange={set("email")} autoComplete="off" />
           </Field>
-          <Field label="Role" hint={self ? "You can't take away your own admin access." : undefined}>
+          <Field label="Role" hint={self ? "You can't take away your own admin access."
+            : f.role === "marketer" ? "Sees only the names of unsold cars and their photos. Photo changes save straight away, without approval." : undefined}>
             <Select options={roles} value={f.role} disabled={self} onChange={set("role")} />
           </Field>
           <Field label={user ? "New password (leave blank to keep theirs)" : "First password"}

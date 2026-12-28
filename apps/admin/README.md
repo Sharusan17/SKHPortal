@@ -47,11 +47,14 @@ Admins add people on the Users page (the people icon at the top): first and last
 they sign in with, a first password (8+ characters) and a role. Everyone can change their own
 password from the sidebar; an admin can set a new one for someone who forgot theirs.
 
+- **Marketer**: one page, Car photos: the unsold cars by name, and each one's photos to add, label,
+  turn, put in order, download or delete, with a link to the car on the website. These save straight away. The server refuses everything else.
 - **Admin**: everything; their changes apply straight away.
-- **User**: Home, Stock Book, Invoices and Expenses only (never the bank, the VAT return, the
-  business settings or other users; the server refuses those too). What they may change is switched
-  on or off per area on the Users page. Whatever they save waits on the **Approvals** page until an
-  admin approves it, which then applies it exactly as if the admin had made the change.
+- **User**: everything on the Dealer side, saved straight away and including the paid lookups, plus
+  Home, Expenses, Flags and Reports (never the bank, the VAT return, the investments, the business
+  settings or other users; the server refuses those too). What they may change is switched on or off
+  per area on the Users page. Expenses and receipts they save wait on the **Approvals** page until an
+  admin approves them, which then applies it exactly as if the admin had made the change.
 
 ## Run locally
 

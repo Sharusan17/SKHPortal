@@ -144,8 +144,8 @@ export default function ApprovalsPage() {
     return (
       <div className="apv">
         <PageHeader title={isAdmin ? "Approvals" : "My requests"}
-          subtitle={isAdmin ? "Changes made by users wait here until an admin approves them"
-            : "What you've saved waits here until an admin approves it"} />
+          subtitle={isAdmin ? "Expenses and receipts from users wait here until an admin approves them"
+            : "Expenses and receipts you save wait here until an admin approves them"} />
         <div className="apv-tabs" role="tablist" aria-label="Which requests">
           {FILTERS.map((f) => (
             <button key={f.value} type="button" role="tab" aria-selected={status === f.value}
@@ -214,8 +214,8 @@ export default function ApprovalsPage() {
   return (
     <div className="stack">
       <PageHeader title={isAdmin ? "Approvals" : "My requests"}
-        subtitle={isAdmin ? "Changes made by users wait here until an admin approves them"
-          : "What you've saved waits here until an admin approves it"} />
+        subtitle={isAdmin ? "Expenses and receipts from users wait here until an admin approves them"
+          : "Expenses and receipts you save wait here until an admin approves them"} />
       <div><Segmented options={FILTERS} value={status} onChange={setStatus} ariaLabel="Which requests" /></div>
       {load.error && <Alert tone="error">{load.error.message}</Alert>}
       <Card title={plural(list.length, "request")} icon={ClipboardCheck}>

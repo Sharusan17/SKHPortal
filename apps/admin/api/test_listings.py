@@ -52,8 +52,8 @@ def test_routes_and_who_can_use_them():
         assert p in paths, p
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
     assert users.decide(user, "GET", "/api/dealer/listings/3", perms) == ("allow", "")
-    assert users.decide(user, "PATCH", "/api/dealer/listings/3", perms)[0] == "queue"
-    assert users.decide(user, "POST", "/api/dealer/listings/3/publish", perms)[0] == "queue"
+    assert users.decide(user, "PATCH", "/api/dealer/listings/3", perms) == ("allow", "")
+    assert users.decide(user, "POST", "/api/dealer/listings/3/publish", perms) == ("allow", "")
 
 
 # ---------------------------------------------------------------- database
@@ -135,6 +135,17 @@ def test_publish_sell_and_take_down(conn):
 
     ls.unpublish(conn, car)
     assert _site(conn, "Vehicle") == [] and not ls.get(conn, car)["published"]
+
+
+def test_photo_order_reaches_the_website(conn):
+    car = core.add_car(conn, "AB12 CDF", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="50000")
+    a, b, c = (cp.add(conn, car, f"{n}.jpg", _jpeg(90, 60))["id"] for n in "abc")
+    ls.publish(conn, car, FULL)
+    for order in ([c, a, b], [b, c, a]):
+        cp.reorder(conn, car, order)
+        ls.sweep(conn)
+        imgs = sorted(_site(conn, "VehicleImage"), key=lambda i: i["position"])
+        assert [i["url"] for i in imgs] == [ls.photo_url(conn, p) for p in order]
 
 
 def test_reg_and_features_reach_the_website(conn):

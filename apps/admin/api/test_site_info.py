@@ -187,11 +187,12 @@ def test_people_and_approvals_stay_in_their_business(both):
     for admin, other, email, key in ((skh, ace, "sam@test.local", "skh"), (ace, skh, "ali@test.local", "ace")):
         c = sign_in(app, (email, "sam-password"), key)
         before = len(other.get("/admin/api/approvals").json())
-        r = c.post("/admin/api/cars", json={**CAR, "reg": f"{key.upper()}1 AAA"})
+        assert c.post("/admin/api/cars", json={**CAR, "reg": f"{key.upper()}1 AAA"}).status_code == 200
+        assert f"{key.upper()}1 AAA" in cars(admin) and f"{key.upper()}1 AAA" not in cars(other)
+        r = c.post("/admin/api/expenses", json={"date": "2026-01-15", "description": "Fuel", "amount": 20, "expense_type": "Parts"})
         assert r.status_code == 202
         assert len(other.get("/admin/api/approvals").json()) == before
         assert admin.post(f"/admin/api/approvals/{r.json()['request']['id']}/approve").status_code == 200
-        assert f"{key.upper()}1 AAA" in cars(admin) and f"{key.upper()}1 AAA" not in cars(other)
 
 
 @needs_db

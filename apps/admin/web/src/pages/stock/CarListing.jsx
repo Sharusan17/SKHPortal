@@ -23,7 +23,7 @@ function formFrom(l) {
 // Website tab: the car's advert on the Prestige Motors site. Photos come from the Photos tab.
 // `startAt` ({ at: "price" | "description" }) goes straight to that box: ACE's Edit vehicle menu.
 export default function CarListing({ car, onPhotos, startAt }) {
-  const { version, refresh, meta, isAdmin } = useApp();
+  const { version, refresh, meta } = useApp();
   const load = useLoad(() => api.get(`/admin/api/dealer/listings/${car.id}`), [car.id, version], { quiet: false });
   // This car's website numbers (views, enquiries, days in stock). Optional: the car page works without them.
   const stats = useLoad(() => api.get("/admin/api/dealer/listings/stats").catch(() => null), [car.id, version]);
@@ -150,7 +150,7 @@ export default function CarListing({ car, onPhotos, startAt }) {
           <p className="small muted" style={{ margin: 0 }}>Shown as a number plate next to the car's name. Off by default.</p>
         </div>
 
-        {meta.lookups?.vdg && isAdmin && (
+        {meta.lookups?.vdg && (
           <SpecSuggest reg={l.reg} form={form} setForm={setForm} price={meta.lookups.vdg_prices?.spec} />
         )}
 
@@ -218,11 +218,11 @@ const FILL = [["fuel", "Fuel"], ["gearbox", "Gearbox"], ["body", "Body"], ["engi
 // Fills the empty advert boxes from the reg check: the details saved on the car, or a check run here.
 // Nothing goes on the website until the dealer has looked it over and saved.
 function FillFromCar({ carId, reg, suggest, form, setForm }) {
-  const { meta, isAdmin } = useApp();
+  const { meta } = useApp();
   const [run, busy] = useAction();
   const [found, setFound] = useState(null); // the reply to a check run from here
   const paid = !!meta.lookups?.vdg;
-  const canCheck = isAdmin && (paid || meta.lookups?.dvla || meta.lookups?.mot);
+  const canCheck = paid || meta.lookups?.dvla || meta.lookups?.mot;
   const known = { ...suggest, ...(found?.plate_retained ? {} : found?.listing) };
   const electric = (form.fuel || known.fuel) === "Electric"; // no engine size or MPG to find
   const empty = FILL.filter(([k]) => form[k] === "" && !(electric && (k === "engine_cc" || k === "mpg")));

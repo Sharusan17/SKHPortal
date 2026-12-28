@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2, CalendarClock, CalendarCheck, CalendarX, CheckCircle2, Circle, Car, ArrowLeftRight,
   BarChart3, Calculator, ClipboardCheck, Flag, Globe, HandCoins, PoundSterling, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
-  ReceiptPoundSterling, ReceiptText, Search, ClipboardList, ShieldCheck, Truck, Users, Wrench, Inbox,
+  ReceiptPoundSterling, ReceiptText, ClipboardList, ShieldCheck, Truck, Users, Wrench, Inbox,
 } from "lucide-react";
 import { api, setBusiness as showBusiness } from "./api.js";
 import { brandOf, wearBrand } from "./brand.js";
@@ -24,9 +24,11 @@ import ExpensePage from "./pages/ExpensePage.jsx";
 import FlagsPage from "./pages/FlagsPage.jsx";
 import CarPage from "./pages/CarPage.jsx";
 import Reminders from "./components/Reminders.jsx";
+import TopSearch from "./components/TopSearch.jsx";
 import BusinessPage, { BusinessForm } from "./pages/BusinessPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import UsersPage from "./pages/UsersPage.jsx";
+import MarketerPage from "./pages/MarketerPage.jsx";
 import ApprovalsPage from "./pages/ApprovalsPage.jsx";
 import DealerHomePage from "./pages/dealer/DealerHomePage.jsx";
 import BuyPage from "./pages/dealer/BuyPage.jsx";
@@ -379,6 +381,7 @@ function Dashboard() {
   useEffect(() => {
     const d = meLoad.data;
     if (d && d.user) {
+      if (d.user.role === "marketer") { window.location.reload(); return; } // their role changed: a different app
       setMe({ ...d.user, pages: d.pages, pending_requests: d.pending_requests, permissions: d.permissions, flags: d.flags, site: d.site || {} });
     }
   }, [meLoad.data]);
@@ -508,11 +511,7 @@ function Dashboard() {
               <Menu size={18} />
             </button>
             <SideSwitch side={side} compact />
-            <label className="search">
-              <Search size={16} aria-hidden="true" />
-              <input type="search" placeholder="Search" value={search}
-                onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
-            </label>
+            <TopSearch value={search} onChange={setSearch} />
             <a href="/admin/flags" className={`icon-square top-link ${page === "flags" ? "active" : ""}`}
               aria-label={me.flags?.waiting ? `Flags, ${me.flags.waiting} waiting on you` : "Flags"}
               title={me.flags?.waiting ? `${me.flags.waiting} waiting on you` : `${me.flags?.open || 0} open flags`}
@@ -561,7 +560,7 @@ export default function App() {
   const check = useCallback(() => {
     fetch("/admin/api/auth/me").then((r) => r.json())
       .then((d) => { showBusiness(d.site?.business); return d; })
-      .then((d) => setState({ signedIn: d.signed_in, notSetUp: d.required && !d.configured, title: d.site?.title, site: d.site }))
+      .then((d) => setState({ signedIn: d.signed_in, notSetUp: d.required && !d.configured, title: d.site?.title, site: d.site, user: d.user }))
       .catch(() => setState((s) => ({ ...s, loading: false, signedIn: false, error: true })));
   }, []);
   useEffect(() => { if (state.title) document.title = state.title; }, [state.title]);
@@ -581,7 +580,9 @@ export default function App() {
   if (state.loading) return <div className="loading-screen"><Loader2 className="spin" /></div>;
   if (!state.signedIn) {
     return <LoginPage notSetUp={state.notSetUp} site={state.site}
-      onSignedIn={(key) => { showBusiness(key); check(); setRound((n) => n + 1); setState((s) => ({ ...s, signedIn: true })); }} />;
+      onSignedIn={(key) => { showBusiness(key); check(); setRound((n) => n + 1); setState((s) => ({ ...s, signedIn: true, user: null })); }} />;
   }
+  if (!state.user) return <div className="loading-screen"><Loader2 className="spin" /></div>; // which app depends on the role
+  if (state.user.role === "marketer") return <MarketerPage key={round} me={state.user} site={state.site || {}}><StaleBanner /></MarketerPage>;
   return <Dashboard key={round} />;
 }
