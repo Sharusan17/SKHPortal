@@ -1,0 +1,31 @@
+/* A car's MOTs, services and road tax (CarHistory.jsx), in both admins' colours. */
+.ch { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.ch-part header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ch-part h3 { margin: 0; font-size: 16px; }
+.ch-part header .ch-acts { margin-left: auto; }
+.ch-part > p { margin: 4px 0 6px; }
+.ch-part ul { list-style: none; margin: 0; padding: 0; }
+.ch-row { display: flex; align-items: center; gap: 12px; padding: 9px 6px; border-top: 1px solid var(--border); min-width: 0; }
+.ch-row.is-over { outline: 2px dashed var(--ink); outline-offset: -2px; border-radius: 8px; background: var(--panel-2); }
+.ch-mark { flex: none; color: var(--muted); }
+.ch-mark.is-ok { color: var(--green); }
+.ch-mark.is-missing { color: var(--orange); }
+.ch-mark.is-expired { color: var(--red); }
+.ch-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
+.ch-text .is-missing { font-weight: 600; }
+.ch-file { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.ch-file a { overflow-wrap: anywhere; }
+.ch-file svg { vertical-align: -2px; }
+.ch-acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.ch-add { position: relative; cursor: pointer; }
+.ch-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ch-add:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ch-add.is-busy { opacity: .6; }
+.ch-tax { flex-wrap: wrap; margin-top: 8px; }
+.ch-tax .ch-text { flex-basis: 180px; }
+.ch-tax .input { width: 150px; }
+.ac-history { text-align: left; }
+@media (max-width: 560px) {
+  .ch-row { flex-wrap: wrap; }
+  .ch-row .ch-acts { flex: 1 0 100%; justify-content: flex-start; padding-left: 30px; }
+}

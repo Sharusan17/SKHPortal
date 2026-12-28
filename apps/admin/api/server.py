@@ -34,6 +34,7 @@ import dealer
 import investments
 import jobs
 import business_profiles
+import car_history
 import car_photos
 import listings
 import live
@@ -185,6 +186,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     investments.ensure(conn)
     business_profiles.ensure(conn)
     service_invoices.ensure(conn)
+    car_history.ensure(conn)
     saved_lookups = lookup_store.Store(conn)
     # Page requests each borrow one of a few connections, so they run side by side.
     pool = dbconn.Pool(conn, size=max(1, int(os.environ.get("ADMIN_DB_POOL", "4"))))
@@ -1453,7 +1455,8 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     # ---------------------------------------------------------------- dealer
 
     dealer.register(app, db, biz, period, jobs.mot_jobs)
-    jobs.register(app, db, me)
+    jobs.register(app, db, me, car_history.missing_cars)
+    car_history.register(app, db)
     investments.register(app, db, period)
     business_profiles.register(app, db)
     service_invoices.register(app, db)

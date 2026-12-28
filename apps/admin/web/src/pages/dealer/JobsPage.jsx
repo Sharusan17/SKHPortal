@@ -26,7 +26,8 @@ export default function JobsPage() {
   const list = d.jobs.filter((j) => (!kind || j.kind === kind) && has(j, q) && has(j, search || ""));
   const due = d.jobs.filter((j) => (j.late || j.due_today) && j.status !== "done");
   const pick = (k) => { setKind(k); setShow("open"); setView("list"); window.scrollTo(0, 0); };
-  const todo = [["Pre-delivery to finish", d.todo.pdi], ["Appraisals to finish", d.todo.appraisal], ["V5C missing", d.todo.v5c], ["No photos", d.todo.photos]];
+  const todo = [["Pre-delivery to finish", d.todo.pdi], ["Appraisals to finish", d.todo.appraisal], ["V5C missing", d.todo.v5c], ["No photos", d.todo.photos],
+    ["MOT, service or tax missing", d.todo.history]];
   const shownForPrint = view === "list" ? list : d.jobs;
   return (
     <div className="stack">
