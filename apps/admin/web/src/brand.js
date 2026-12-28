@@ -1,12 +1,13 @@
 // Each business's own logo and sign-in photo. Its colours are in styles.css, under [data-business].
 import skhLogo from "./assets/logo-skh.png";
 import aceLogo from "./assets/logo-ace.webp";
+import aceLogoLight from "./assets/logo-ace-light.webp"; // dark letters, for a white ground
 import skhPhoto from "./assets/signin-skh.webp";
 import acePhoto from "./assets/signin-ace.webp";
 
 const BRANDS = {
   skh: { name: "SKH Inc", logo: skhLogo, width: 600, height: 133, photo: skhPhoto },
-  ace: { name: "ACE Prestige Motors", logo: aceLogo, width: 420, height: 174, photo: acePhoto },
+  ace: { name: "ACE Prestige Motors", logo: aceLogo, logoLight: aceLogoLight, width: 420, height: 174, photo: acePhoto },
 };
 export const brandOf = (key) => BRANDS[key] || null;
 
