@@ -132,7 +132,7 @@ def test_a_reg_check_without_road_tax_keeps_the_typed_date(conn):
     core.apply_vehicle_check(conn, car, {"tax_status": "Taxed", "tax_due": "2027-06-01"})
     assert ch.get(conn, car, TODAY)["tax"] == {"due": "2027-06-01", "state": "ok"}
     core.apply_vehicle_check(conn, car, {"tax_status": "SORN", "tax_due": None})
-    assert ch.get(conn, car, TODAY)["tax"]["state"] == "missing"
+    assert ch.get(conn, car, TODAY)["tax"] == {"due": None, "state": "none"}  # still marked not taxed
 
 
 @needs_db
