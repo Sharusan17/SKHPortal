@@ -3,6 +3,7 @@ are made. Run from apps/admin/api with: python -m pytest test_lookup_costs.py -q
 import threading
 import time
 
+import psycopg
 import pytest
 
 import core
@@ -17,13 +18,23 @@ from test_vehicle_data import vdg  # noqa: F401 (a fixture)
 REG = {"reg": "AB12CDE"}
 
 
+@pytest.fixture
+def fresh(both):  # noqa: F811
+    """Both businesses with no cars or lookups: the tests share a database."""
+    with psycopg.connect(both[3], autocommit=True) as c:
+        for schema in ("admin", "ace_admin"):
+            for table in ("lookup_day", "lookup_costs", "cars"):
+                c.execute(f"DELETE FROM {schema}.{table}")
+    return both
+
+
 def costs(c):
     return c.get("/admin/api/lookup-costs").json()
 
 
 @needs_db
-def test_a_restart_does_not_pay_again(both, vdg):  # noqa: F811
-    _, skh, _, _ = both
+def test_a_restart_does_not_pay_again(fresh, vdg):  # noqa: F811
+    _, skh, _, _ = fresh
     for path in ("vehicle-history", "vehicle-spec", "vehicle-tyres"):
         assert skh.get(f"/admin/api/{path}", params=REG).status_code == 200
         lk._vdg_cache.clear()  # what a restart does
@@ -33,8 +44,8 @@ def test_a_restart_does_not_pay_again(both, vdg):  # noqa: F811
 
 
 @needs_db
-def test_nothing_on_record_is_remembered_too(both, vdg):  # noqa: F811
-    _, skh, _, _ = both
+def test_nothing_on_record_is_remembered_too(fresh, vdg):  # noqa: F811
+    _, skh, _, _ = fresh
     vdg.replies["SpecAndOptionsDetails"] = sample.error(2)
     for _ in range(2):
         assert "nothing for" in skh.get("/admin/api/vehicle-spec", params=REG).json()["detail"]
@@ -43,8 +54,8 @@ def test_nothing_on_record_is_remembered_too(both, vdg):  # noqa: F811
 
 
 @needs_db
-def test_each_business_has_its_own_record(both, vdg):  # noqa: F811
-    _, skh, ace, _ = both
+def test_each_business_has_its_own_record(fresh, vdg):  # noqa: F811
+    _, skh, ace, _ = fresh
     assert ace.get("/admin/api/vehicle-everything", params={**REG, "mileage": "42000"}).status_code == 200
     a = costs(ace)
     assert a["cost"] == pytest.approx(0.61) and (a["paid"], a["reused"], a["unpriced"]) == (4, 0, 0)
@@ -61,8 +72,8 @@ def test_only_an_admin_sees_the_costs():
 
 
 @needs_db
-def test_saving_a_new_car_never_pays(both, vdg):  # noqa: F811
-    _, skh, _, _ = both
+def test_saving_a_new_car_never_pays(fresh, vdg):  # noqa: F811
+    _, skh, _, _ = fresh
     skh.get("/admin/api/vehicle-everything", params={**REG, "parts": "details"})
     assert vdg.packages == ["VehicleDetails", "MotHistoryDetails"]
     car = skh.post("/admin/api/cars", json=CAR).json()["id"]
@@ -79,14 +90,19 @@ def test_saving_a_new_car_never_pays(both, vdg):  # noqa: F811
 
 
 @needs_db
-def test_check_again_buys_only_the_mot_and_keeps_the_details(both, vdg):  # noqa: F811
-    _, skh, _, _ = both
+def test_check_again_buys_only_the_mot_and_keeps_the_details(fresh, vdg):  # noqa: F811
+    _, skh, _, _ = fresh
     car = skh.post("/admin/api/cars", json=CAR).json()["id"]
     skh.put(f"/admin/api/cars/{car}/vehicle-details", json={"gearbox": "Automatic"})
     r = skh.post(f"/admin/api/cars/{car}/check?only=mot")
     assert r.status_code == 200 and vdg.packages == ["MotHistoryDetails"], r.text
     saved = next(c for c in skh.get("/admin/api/stock").json() if c["id"] == car)
     assert saved["mot_expiry"] == "2027-02-27" and saved["vehicle_details"] == {"gearbox": "Automatic"}
+    assert r.json()["result"]["details"] == {}  # so the page never offers to save over the full details
+    for reg, known in (("ab12cde", True), ("AB12 CDF", False)):  # another reg means the whole check again
+        assert skh.patch(f"/admin/api/cars/{car}", json={"reg": reg}).status_code == 200
+        saved = next(c for c in skh.get("/admin/api/stock").json() if c["id"] == car)
+        assert bool(saved["checked_at"]) is known and saved["vehicle_details"] == {"gearbox": "Automatic"}
     vdg.replies["MotHistoryDetails"] = {**sample.MOT_REPLY, "ResponseInformation": {"StatusCode": 21}}
     lk._vdg_cache.clear()
     r = lk.vdg_mot_check("AB12CDE")
@@ -159,7 +175,7 @@ def test_the_history_check_covers_the_details_and_mot(vdg):  # noqa: F811
 
 def test_only_the_parts_asked_for(vdg):  # noqa: F811
     r = lk.everything("AB12CDE", "", ["spec"])
-    assert vdg.packages == ["SpecAndOptionsDetails"] and r["spec"] and r["parts"]["details"] == "not_checked"
+    assert vdg.packages == ["SpecAndOptionsDetails"] and r["spec"] and r["parts"]["details"] == "not_checked" and r["details"] == {}
     with pytest.raises(lk.LookupFailed, match="mileage"):
         lk.everything("AB12CDE", "", ["valuation"])
     r = lk.everything("AB12CDE", "42000", ["valuation"])

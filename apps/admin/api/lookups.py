@@ -653,7 +653,7 @@ def _check_from(vrm: str, results: dict, mot_doc: dict | None, today=None) -> di
     make = str(ident.get("DvlaMake") or mot["make"] or model_id.get("Make") or "").title()
     model = str(ident.get("DvlaModel") or mot["model"] or model_id.get("Model") or "").title()
     colour = facts.node(v, "VehicleHistory", "ColourDetails", "CurrentColour") or mot["colour"]
-    details = facts.details(results)
+    details = facts.details(results) if results else {}  # nothing looked up is nothing to save
     return {
         "reg": vrm, "source": "vdg", "make": make, "model": model,
         "make_model": " ".join(x for x in (make, model) if x), "colour": str(colour).title(),
