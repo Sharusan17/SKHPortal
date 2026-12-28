@@ -635,7 +635,7 @@ html, body { overflow-x: clip; }
   /* Buttons and tabs big enough for a thumb. Boxes are 16px: with anything smaller an iPhone zooms in when you tap one. */
   :is(.segmented, .tabs) button { min-height: 40px; }
   .table td .input { height: 40px; font-size: 16px; }
-  .link-btn, .th-sort { min-height: 40px; }
+  .link-btn, .th-sort, .back-link { min-height: 40px; }
   .panel-head .link-btn { margin-block: -10px; }
   .icon-btn { min-width: 36px; min-height: 36px; }
   button:is(.ib-kind, .dk-home-btn) { min-height: 40px; }

@@ -38,7 +38,7 @@ function wearIcons(key) {
 
 // The strip round the phone's clock, the same colour as the top of the page.
 function colourPhoneBar(key) {
-  const colour = key !== "ace" ? "#EEF0F6" : currentTheme() === "light" ? "#FFFFFF" : "#08090B";
+  const colour = key === "skh" ? "#EEF0F6" : key === "ace" && currentTheme() === "light" ? "#FFFFFF" : "#08090B"; // signing in is dark
   document.head.querySelector('meta[name="theme-color"]')?.setAttribute("content", colour);
 }
 
