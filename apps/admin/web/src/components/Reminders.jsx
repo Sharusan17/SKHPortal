@@ -4,7 +4,8 @@ import { api } from "../api.js";
 import { useApp } from "../context.js";
 import { IconButton, useLoad } from "./ui.jsx";
 import { navigate } from "../router.js";
-import { LiveItem } from "../live.jsx";
+import { LiveItem, QuickButtons } from "../live.jsx";
+import { AlertChoices, AlertHistory } from "./Alerts.jsx";
 
 // The bell in the top bar: what's new since it was last opened (live.jsx), then what needs attention (/api/reminders).
 export default function Reminders() {
@@ -14,6 +15,7 @@ export default function Reminders() {
   const box = useRef(null);
   const items = data || [];
   const [shown, setShown] = useState([]); // what was new when the bell was opened
+  const [tab, setTab] = useState("now");
   const fresh = live.unseen;
   const count = items.length + fresh.length;
   const overdue = items.filter((r) => r.level === "overdue").length;
@@ -34,7 +36,7 @@ export default function Reminders() {
     live.markSeen(fresh.map((f) => f.id));
     fresh.forEach((f) => live.closePopup(f.id));
   }, [open, fresh, live]);
-  const toggle = () => { if (!open) setShown([]); setOpen((o) => !o); };
+  const toggle = () => { if (!open) { setShown([]); setTab("now"); } setOpen((o) => !o); };
 
   const go = (link) => { setOpen(false); navigate(link); };
 
@@ -47,12 +49,21 @@ export default function Reminders() {
       )}
       {open && (
         <div className="reminders-panel" role="dialog" aria-label="Notifications and reminders">
+          <div className="live-tabs" role="tablist" aria-label="Notifications">
+            {[["now", "Now"], ["history", "History"], ["choices", "Settings"]].map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
+            ))}
+          </div>
+          {tab === "history" && <AlertHistory onOpen={(f) => { setOpen(false); live.open(f); }} />}
+          {tab === "choices" && <AlertChoices live={live} />}
+          {tab === "now" && <>
           {shown.length > 0 && (
             <>
               <div className="reminders-head"><strong>New</strong></div>
               <ul className="live-list">
                 {shown.map((f) => (
-                  <li key={f.id}><button type="button" onClick={() => { setOpen(false); live.open(f); }}><LiveItem item={f} /></button></li>
+                  <li key={f.id}><button type="button" onClick={() => { setOpen(false); live.open(f); }}><LiveItem item={f} /></button>
+                    <QuickButtons item={f} live={live} onDone={(id) => setShown((s) => s.filter((x) => x.id !== id))} /></li>
                 ))}
               </ul>
             </>
@@ -77,15 +88,7 @@ export default function Reminders() {
               ))}
             </ul>
           )}
-          {live.desktop && (
-            <div className="live-switch">
-              {live.desktop === "blocked"
-                ? "Computer notifications are blocked. Allow them for this site in your browser's settings."
-                : live.desktop === "on"
-                  ? <>Computer notifications are on. <button type="button" className="link-btn" onClick={live.switchDesktop}>Turn off</button></>
-                  : <button type="button" className="link-btn" onClick={live.switchDesktop}>Turn on computer notifications</button>}
-            </div>
-          )}
+          </>}
         </div>
       )}
       <style>{`

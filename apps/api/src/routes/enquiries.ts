@@ -1,8 +1,12 @@
 import { Router } from "express";
 import { siteOf } from "../businesses";
 import { notify, type AlertType } from "../alerts";
+import { push } from "../push";
 
 const KIND: Record<string, string> = { valuation: "Valuation request", aftersale: "Aftersale request", sourcing: "Car sourcing request", car: "Car enquiry" };
+
+// The same words as the admin's own notifications (NEW_TITLES in apps/admin/api/web_inbox.py)
+const NEW_TITLE: Record<string, string> = { valuation: "New valuation request", aftersale: "New aftersale request", sourcing: "New car sourcing request" };
 
 const router = Router();
 
@@ -62,6 +66,10 @@ router.post("/", async (req, res) => {
     const kind = KIND[enquiry.division] ?? (car ? "Car enquiry" : "Website enquiry");
     const type: AlertType = enquiry.division === "valuation" ? "valuation" : enquiry.division === "aftersale" ? "aftersale" : enquiry.division === "sourcing" ? "sourcing" : "enquiry";
     const carLine = car ? `${car.name} (£${car.price.toLocaleString("en-GB")})` : undefined;
+    const title = NEW_TITLE[enquiry.division] ?? (enquiry.vehicleId ? "New car enquiry" : "New website message");
+    void push(site, "messages", {
+      title: car ? `${title}: ${car.name}` : title, body: `${name}: ${message}`, tag: `enquiry:${enquiry.id}`, url: "/admin/inbox",
+    });
     void notify(site, {
       type,
       subject: `${kind} from ${name}`,

@@ -106,6 +106,15 @@ Where alert emails **go** is set in each admin, on the Website page.
 `web/src/live.jsx`). New website messages, reservations, requests to approve and questions on flags pop up and wait
 under the bell until seen (kept per browser). When anything else changes, the open page loads again by itself, but
 not while something on it is typed and unsaved. Changes are counted in memory, so the admin must stay one process.
+Everyone is told about everything, whatever their role, less what they switch off under the bell (Settings); what they
+may open or approve is unchanged. A marketer, who only has the car photos, gets none. History, next to it, keeps the latest ones and where each stands.
+
+**Alerts with the admin closed.** Each person turns them on for each phone or computer: bell, Settings, "Alerts when the
+admin is closed". On an iPhone the admin must be on the Home Screen first (the page says how). Website messages and
+reservations are sent by the website's API (`apps/api/src/push.ts`), so the admin can stay asleep; requests and questions on
+flags by the admin (`apps/admin/api/alerts.py`). There is nothing to set on Railway: each business's signing keys are made on
+first start and kept in its `app_settings` (`push_keys`). Replacing them turns alerts off on a device until its owner next opens
+the admin. Signing out stops that device's alerts until the same person signs in on it again.
 
 SKH's example cars have been removed. ACE's site still has one, the Range Rover Sport (labelled Example, kept out of
 Google). Once ACE's real cars are in, remove it in the database's Data tab. This also deletes any reservations made on it:

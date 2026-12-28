@@ -26,6 +26,7 @@ import db as dbconn
 import bank_pdf
 import lookups
 import users
+import alerts
 import vehicle_facts
 import flags
 import dealer
@@ -176,6 +177,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     core.tidy_saved_logo(conn, core.logo_file(conn))  # a logo from before the tidy-up, once
     lock = threading.Lock()  # guards `conn`, the first connection (sign-in and user admin)
     users.ensure(conn)
+    alerts.ensure(conn, auth.email if auth else None)
     flags.ensure(conn)
     dealer.ensure(conn)
     jobs.ensure(conn)
@@ -271,6 +273,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
                     return users.queue(conn, person, request.method, path, request.url.query,
                                        request.headers.get("content-type", ""), body)
             req = await run_in_threadpool(put_in_queue)
+            live.request_made(pool, person, req)
             return JSONResponse({"pending": True, "request": req,
                                  "message": f"Sent to an admin for approval: {req['summary']}."}, status_code=202)
         return await call_next(request)
@@ -281,7 +284,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         response = await call_next(request)
         path = local_path(request)
         if (request.method not in ("GET", "HEAD", "OPTIONS") and response.status_code < 400
-                and path.startswith("/api/") and not users.is_lookup(request.method, path)):
+                and path.startswith("/api/") and not path.startswith("/api/me/") and not users.is_lookup(request.method, path)):
             changes.add(live.tab_of(request))
         return response
 
@@ -1092,6 +1095,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
                                   everyone(conn))
         except ValueError as e:
             bad(str(e))
+        live.question_asked(pool, conn, txn_id, body.get("ask_email", ""))
         forget()  # the sidebar's "waiting on me" count changes
         return jsonable_encoder(f)
 
@@ -1434,7 +1438,8 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     car_photos.register(app, db)
     listings.register(app, db)
     web_inbox.register(app, db)
-    live.register(app, db, me, current_permissions, changes)
+    live.register(app, db, me, changes)
+    alerts.register(app, db, me, live.history)
     site_settings.register(app, db)
 
     @app.middleware("http")

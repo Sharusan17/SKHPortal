@@ -191,6 +191,16 @@ def questions_for(conn, me_email: str) -> list[dict]:
     return out
 
 
+def asked(conn, me_email: str, most: int = 40) -> list[dict]:
+    """Every question put to this person, newest first, and whether its flag is still open."""
+    rows = conn.execute(
+        "SELECT c.id, c.txn_id, c.author_name, c.body, c.created_at, t.flag_state FROM flag_comments c "
+        "JOIN transactions t ON t.id = c.txn_id WHERE c.ask_email = ? AND c.ask_email <> '' ORDER BY c.id DESC LIMIT ?",
+        ((me_email or "").lower(), most)).fetchall()
+    return [{"txn_id": r["txn_id"], "comment_id": r["id"], "author_name": r["author_name"], "body": r["body"],
+             "created_at": r["created_at"], "state": str(r["flag_state"] or "").capitalize()} for r in rows]
+
+
 def counts(conn, me_email: str = "") -> dict:
     """For the sidebar: open flags, and those waiting on this person."""
     rows = conn.execute("SELECT id FROM transactions WHERE flag_state = 'open'").fetchall()
