@@ -639,3 +639,77 @@ def test_skh_and_ace_never_see_each_others(both):  # noqa: F811
     assert skh.patch(f"{d}/jobs/{job['id']}", json={"title": "Mine"}).status_code == 404
     assert skh.get(f"{d}/jobs/count").json() == {"open": 0} and ace.get(f"{d}/jobs/count").json() == {"open": 1}
     assert ace.get("/admin/api/backup.zip").status_code == 200
+
+# ---------------------------------------------------------------- deleting a customer
+
+def _count(conn, table):
+    return conn.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"]
+
+
+def test_deleting_a_customer_keeps_the_invoice_and_the_car(conn):
+    car = _car(conn, "OLD1ABC")
+    inv = _invoice(conn, car, name="Ann Sample", email="ann@x.test", phone="07700 900123", price="1000")
+    jobs.lead_create(conn, {"name": "A Sample", "phone": "+44 7700 900123", "source": "Phone"}, JO)
+    other = _person(conn, name="Bob Other", email="bob@x.test", phone="07700 900999")
+    _add(conn, "Enquiry", {"id": "e1", "name": "Ann Sample", "email": "ann@x.test", "message": "Still for sale?"})
+    ann = next(p["id"] for p in jobs.people(conn) if p["cars"])
+    jobs.note_create(conn, {"customer_id": ann, "body": "Second key"}, JO)
+    jobs.note_create(conn, {"customer_id": other, "body": "Bob's"}, JO)
+    jobs.person_update(conn, ann, {"best_time": "Evenings"})
+    dealer.call_create(conn, {"name": "Ann", "phone": "07700900123", "due_at": "2026-12-10T10:00"})
+    dealer.call_create(conn, {"name": "Bob Other", "due_at": "2026-12-10T10:00"})
+    with pytest.raises(ValueError, match="owe"):
+        jobs.person_delete(conn, ann)
+    core.add_payment(conn, inv, date(2026, 11, 2), 1000)
+    books = core.home_summary(conn, today=TODAY)["sold"]
+
+    assert "invoices are kept" in jobs.person_delete(conn, ann)["message"]
+    assert [p["name"] for p in jobs.people(conn)] == ["Bob Other"]  # and the website enquiry doesn't bring them back
+    assert dealer.customer_list(conn) == [] and dealer.dealer_summary(conn, None, TODAY)["customers"]["count"] == 0
+    assert [_count(conn, t) for t in ("dealer_leads", "dealer_notes", "dealer_calls", "dealer_people")] == [1, 1, 1, 0]
+    assert [i["id"] for i in core.list_invoices(conn)] == [inv] and core.list_cars(conn)[0]["sale_date"]
+    assert core.home_summary(conn, today=TODAY)["sold"] == books
+    assert conn.execute("SELECT COUNT(*) AS n FROM dealer_gone").fetchone()["n"] == 2
+    for gone in (ann, "0" * 16):
+        with pytest.raises(jobs.Missing):
+            jobs.person_delete(conn, gone)
+    assert [g["label"] for g in jobs.search(conn, "ann sample")["groups"]] == ["Invoices"]
+
+    jobs.lead_create(conn, {"name": "Ann Sample", "email": "ann@x.test", "source": "Phone"}, JO)  # back again
+    back = next(p for p in jobs.people(conn) if p["name"] == "Ann Sample")
+    assert len(back["invoices"]) == 1 and len(jobs.person(conn, back["id"])["leads"]) == 1
+    assert not [h for h in jobs.person(conn, back["id"])["history"] if h["title"] == "Second key"]
+
+
+def test_a_reserved_car_stops_a_customer_being_deleted(conn):
+    car = _car(conn, sold=False)
+    _listed(conn, car)
+    _reserve(conn)
+    [p] = jobs.people(conn)
+    with pytest.raises(ValueError, match="reserved"):
+        jobs.person_delete(conn, p["id"])
+    [x] = jobs.person(conn, p["id"])["leads"]
+    jobs.lead_update(conn, x["id"], {"status": "lost"})
+    jobs.person_delete(conn, p["id"])
+    assert jobs.people(conn) == [] and jobs.car_page(conn, car)["leads"] == []
+    wi.set_reservation(conn, "r1", "confirmed")  # taken up again in the Website Inbox
+    assert [q["name"] for q in jobs.people(conn)] == ["Ann Sample"] and car in jobs.reserved_cars(conn)
+
+
+def test_a_deleted_customer_is_back_when_money_is_owed_again(conn):
+    inv = _invoice(conn, _car(conn), price="1000")
+    pay = core.add_payment(conn, inv, date(2026, 11, 2), 1000)
+    [c] = dealer.customer_list(conn)
+    jobs.person_delete(conn, c["id"])  # the way SKH's list does it
+    assert dealer.customer_list(conn) == [] == jobs.people(conn)
+    conn.execute("DELETE FROM invoice_payments WHERE invoice_id = ?", (inv,))
+    assert len(dealer.customer_list(conn)) == 1 == len(jobs.people(conn)), pay
+
+
+def test_two_names_on_one_email_are_deleted_apart_from_the_list(conn):
+    for no, reg, name in (("1", "ONE1ABC", "Ann Sample"), ("2", "TWO1ABC", "Al Sample")):
+        core.add_payment(conn, _invoice(conn, _car(conn, reg), no, name=name, email="home@x.test", phone="", price="1000"), date(2026, 11, 2), 1000)
+    dealer.call_create(conn, {"name": "Ann Sample", "due_at": "2026-12-10T10:00"})
+    ann = next(c for c in dealer.customer_list(conn) if c["name"] == "Ann Sample")
+    jobs.person_delete(conn, ann["id"])
+    assert [c["name"] for c in dealer.customer_list(conn)] == ["Al Sample"]

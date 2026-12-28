@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Car, FileText, Loader2, Phone, Plus, Search, Users } from "lucide-react";
+import { ArrowRight, Car, FileText, Loader2, Phone, Plus, Search, Trash2, Users } from "lucide-react";
 import { api } from "../../api.js";
 import { Alert, Badge, Button, Empty, PageHeader, useAction, useLoad } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { money, shortDate, todayIso } from "../../format.js";
 import { navigate } from "../../router.js";
 import { AFT_CSS, CallBacksPanel } from "./CallBacks.jsx";
+import { deleteCustomer } from "./CustomerPage.jsx";
 import { photoUrl } from "../stock/CarPhotos.jsx";
 import "../../ace/customers.css";
 
@@ -474,6 +475,10 @@ export default function CustomersPage() {
                   </Button>
                   <Button size="sm" variant="primary" icon={Plus} onClick={() => navigate("/admin/invoices")}>
                     New invoice
+                  </Button>
+                  <Button size="sm" variant="danger" icon={Trash2} busy={busy}
+                    onClick={async () => { if (await addCall(() => deleteCustomer(selected))) { setPicked(null); refresh(); } }}>
+                    Delete customer
                   </Button>
                 </div>
               </div>

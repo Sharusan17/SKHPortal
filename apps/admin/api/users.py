@@ -364,6 +364,7 @@ _WHAT = [  # (method, pattern, words) for a readable summary
     ("DELETE", r"/api/dealer/jobs/(\d+)/parts/\d+", "Remove a part from job"), ("DELETE", r"/api/dealer/jobs/(\d+)/time/\d+", "Remove time from job"),
     ("DELETE", r"/api/dealer/jobs/files/\d+", "Remove a file from a job"),
     ("DELETE", r"/api/dealer/leads/(\d+)", "Delete lead"), ("DELETE", r"/api/dealer/notes/(\d+)", "Delete note"),
+    ("DELETE", r"/api/dealer/people/[0-9a-f]+", "Delete a customer"),
 ]
 
 

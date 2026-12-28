@@ -28,6 +28,11 @@ function CarLine({ car, sub, price, badge, onClick }) {
     : <a className="ck-line ck-car" href={`/admin/car/${car.id}`}>{inside}</a>;
 }
 
+// Asks first, then deletes. ACE does it from the customer's page, the other from its Customers list.
+export const deleteCustomer = (c) => window.confirm(`Delete ${c.name}? Their contact details, leads, notes, messages and call backs go for good. ${
+  c.invoices.length ? "Their invoices and sold cars are kept for your records. " : ""}This can't be undone.`)
+  && api.del(`/admin/api/dealer/people/${c.id}`);
+
 // One customer: everything about them on the left, what's planned and what has happened on the right.
 export default function CustomerPage({ customerId }) {
   const { version, refresh } = useApp();
@@ -52,6 +57,7 @@ export default function CustomerPage({ customerId }) {
       <div className="page-head ck-head">
         <div><h1>{p.name}</h1><p className="muted">{[p.bought ? "Bought from you" : "Not bought yet", p.last_seen && `last seen ${shortDate(p.last_seen)}`].filter(Boolean).join(", ")}</p></div>
         <div className="page-actions">
+          <Button variant="danger" icon={Trash2} busy={busy} onClick={async () => { if (await run(() => deleteCustomer(p))) navigate("/admin/customers"); }}>Delete customer</Button>
           <Button icon={Pencil} onClick={() => setOpen("edit")}>Edit</Button>
           <Button icon={Phone} onClick={startCall}>Add call back</Button>
           <Button variant="primary" icon={ReceiptPoundSterling} onClick={() => navigate(`/admin/invoices${latest ? `?car=${latest.car_id}` : ""}`)}>New invoice</Button>
