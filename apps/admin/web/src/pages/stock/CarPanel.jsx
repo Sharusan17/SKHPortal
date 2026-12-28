@@ -10,7 +10,7 @@ import { money, plural, shortCategory, todayIso, ukDate } from "../../format.js"
 import { dateOnly, numOrNull, STATUS_OPTIONS } from "./stockShared.js";
 import { navigate } from "../../router.js";
 import Valuation from "../../components/Valuation.jsx";
-import { confirmPaid, detailRows, Flags, HistoryCheck, LookupCost, VehicleDetails } from "../../components/VehicleData.jsx";
+import { detailRows, Flags, HistoryCheck, LookupCost, PaidButton, VehicleDetails } from "../../components/VehicleData.jsx";
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
 import CarOverview, { CarPrice, EditMenu, ReservedBar } from "../dealer/CarOverview.jsx";
@@ -326,9 +326,8 @@ function VehicleCheck({ car }) {
     if (last && t.miles < last.miles) drops.push(`${last.miles.toLocaleString("en-GB")} on ${ukDate(last.date)} → ${t.miles.toLocaleString("en-GB")} on ${ukDate(t.date)}`);
     return t;
   }, null);
-  const check = async () => {
-    if (paid && !confirmPaid(`Check ${car.reg}?`, meta.lookups.vdg_prices?.check)) return;
-    const res = await run(() => api.post(`/admin/api/cars/${car.id}/check`));
+  const check = async (only) => {
+    const res = await run(() => api.post(`/admin/api/cars/${car.id}/check${only ? `?only=${only}` : ""}`));
     if (res) {
       setFound(res.result || null);
       refresh();
@@ -341,6 +340,7 @@ function VehicleCheck({ car }) {
   const saved = car.vehicle_details || {};
   const fresh = found && !found.plate_retained && detailRows(found.details).length > 0 ? found.details : null;
   const unsaved = fresh && Object.keys({ ...fresh, ...saved }).some((k) => fresh[k] !== saved[k]);
+  const known = !!car.checked_at && detailRows(saved).length > 0; // the details don't change, only the MOT does
   const advisories = found?.plate_retained ? null : found?.advisories;
   const facts = [
     ["Road tax due", car.tax_due ? ukDate(car.tax_due) : null],
@@ -349,9 +349,8 @@ function VehicleCheck({ car }) {
     ["Engine", car.engine_cc && !fresh?.engine_cc && !saved.engine_cc ? `${car.engine_cc}cc` : null],
   ].filter(([, v]) => v);
   return (
-    <Card title="Tax, MOT and mileage check" actions={enabled ? (
-      <Button size="sm" busy={busy} onClick={check} disabled={!car.reg}
-        title={paid ? `Vehicle Data Global, ${meta.lookups.vdg_prices?.check || "paid"}` : "Free DVLA and DVSA lookup"}>
+    <Card title="Tax, MOT and mileage check" actions={enabled && !paid ? (
+      <Button size="sm" busy={busy} onClick={() => check()} disabled={!car.reg}>
         {car.checked_at ? "Check again" : "Check the reg"}
       </Button>
     ) : null}>
@@ -363,7 +362,19 @@ function VehicleCheck({ car }) {
         )}
         {enabled && !car.checked_at && <p className="small muted">Not checked yet.</p>}
         {car.checked_at && <p className="small muted">Last checked {ukDate(car.checked_at)}.</p>}
-        {enabled && paid && <p className="small muted">Each check is a Vehicle Data Global lookup, {meta.lookups.vdg_prices?.check || "paid"}.</p>}
+        {paid && (
+          <div className="vd-head">
+            {known && (
+              <PaidButton variant="primary" cost="mot" busy={busy} disabled={!car.reg} onClick={() => check("mot")}>
+                Update the MOT
+              </PaidButton>
+            )}
+            <PaidButton variant={known ? "secondary" : "primary"} cost="check" busy={busy} disabled={!car.reg} onClick={() => check()}>
+              {car.checked_at ? "Get all the details again" : "Check the reg"}
+            </PaidButton>
+            {known && <span className="small muted">The car's details are saved, so usually only the MOT needs updating.</span>}
+          </div>
+        )}
         {found?.warning && <Alert tone="warning">{found.warning}{found.plate_retained && " Nothing was saved."}</Alert>}
         {found?.errors?.length > 0 && <p className="small muted">{found.errors.join(" ")}</p>}
         {found && !found.plate_retained && <Flags flags={found.record_flags} />}
@@ -371,7 +382,9 @@ function VehicleCheck({ car }) {
           <Alert tone="info" title="Advisories at the last MOT">{advisories.join(" · ")}</Alert>
         )}
         {enabled && paid && !meta.lookups.dvla && (
-          <p className="small muted">Road tax isn't checked: it needs the free DVLA key (DVLA_API_KEY).</p>
+          <p className="small muted">
+            Road tax isn't included. <a href="https://www.gov.uk/check-vehicle-tax" target="_blank" rel="noreferrer">Check it free on GOV.UK</a>.
+          </p>
         )}
         {facts.map(([label, v]) => <Line key={label} label={label} value={v} />)}
         {unsaved ? (

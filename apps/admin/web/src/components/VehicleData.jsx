@@ -12,11 +12,32 @@ import "./vehicle-data.css";
 const plate = (reg) => (reg || "").replace(/\s/g, "").toUpperCase();
 const pounds = (v) => `£${Number(v).toLocaleString("en-GB")}`;
 
-// Asked before every paid lookup.
-export const confirmPaid = (what, price) => window.confirm(
-  `${what}\n\nThis is a paid Vehicle Data Global lookup: ${price || "price not set"}. `
-  + "It's free if you already ran it today.",
-);
+export const pence = (p) => (p >= 100 ? `£${(p / 100).toFixed(p % 100 ? 2 : 0)}` : `${p}p`);
+
+// A button for a paid lookup, with its price on it, so nobody pays without seeing what it costs. A dear one
+// (`ask`) is asked about first. `cost` is a key of meta.lookups.vdg_pence, or a number of pence.
+export function PaidButton({ cost, ask, onClick, children, ...rest }) {
+  const { meta } = useApp();
+  const [asking, setAsking] = useState(false);
+  const p = typeof cost === "number" ? cost : meta.lookups?.vdg_pence?.[cost];
+  useEffect(() => { setAsking(false); }, [ask]);
+  if (asking) {
+    return (
+      <div className="vd-ask" role="group" aria-label="Confirm the cost">
+        <span><b>{ask}</b> It costs about {pence(p)} + VAT, or nothing if it was already run today.</span>
+        <Button size="sm" type="button" variant="primary" autoFocus onClick={() => { setAsking(false); onClick(); }}>
+          Yes, run it
+        </Button>
+        <Button size="sm" type="button" onClick={() => setAsking(false)}>Cancel</Button>
+      </div>
+    );
+  }
+  return (
+    <Button size="sm" type="button" className="vd-pay" {...rest} onClick={ask ? () => setAsking(true) : onClick}>
+      {children}{p > 0 && <span className="vd-price">{pence(p)} + VAT</span>}
+    </Button>
+  );
+}
 
 // What the lookup really cost and what's left on the account.
 export function LookupCost({ billing }) {
@@ -130,16 +151,15 @@ export function HistoryCheck({ reg }) {
   const { meta } = useApp();
   const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/vehicle-history", { reg }, plate(reg));
   if (!meta.lookups?.vdg) return null;
-  const price = meta.lookups.vdg_prices?.history;
-  const run = () => { if (confirmPaid(`Run the full history check on ${plate(reg)}?`, price)) lookUp(); };
   return (
     <div className="stack-sm">
       <div className="vd-head">
-        <Button size="sm" icon={ShieldCheck} busy={busy} disabled={!plate(reg)} onClick={run}>
+        <PaidButton icon={ShieldCheck} cost="history" ask={`Run the full history check on ${plate(reg)}?`}
+          busy={busy} disabled={!plate(reg)} onClick={lookUp}>
           {result ? "Run history check again" : "Full history check"}
-        </Button>
+        </PaidButton>
         <span className="small muted">
-          {plate(reg) ? "Finance, write-off, stolen and mileage. Paid lookup." : "Add the reg to run a history check"}
+          {plate(reg) ? "Finance, write-off, stolen and mileage" : "Add the reg to run a history check"}
         </span>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
@@ -180,20 +200,17 @@ export function BuyingCheck({ reg, mileage, target, mostToPay, onUse }) {
   const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/buying-check", { reg, mileage },
     `${plate(reg)}|${mileage ?? ""}`);
   if (!meta.lookups?.vdg) return null;
-  const run = () => {
-    if (confirmPaid(`Check ${plate(reg)} before you buy?`, meta.lookups.vdg_prices?.buying)) lookUp();
-  };
   const car = result?.check;
   const values = result?.valuation?.values || [];
   const retail = values.find((v) => v.key === "DealerForecourt");
   return (
     <div className="vd-buying">
       <div className="vd-head">
-        <Button size="sm" variant="primary" icon={ShieldCheck} busy={busy} disabled={!ready} onClick={run}>
+        <PaidButton variant="primary" icon={ShieldCheck} cost="buying" busy={busy} disabled={!ready} onClick={lookUp}>
           {result ? "Check again" : "Check this car"}
-        </Button>
+        </PaidButton>
         <span className="small muted">
-          {ready ? `Details, value and warnings, ${meta.lookups.vdg_prices?.buying || "paid"}` : "Add the reg and mileage to check it"}
+          {ready ? "Details, value and warnings" : "Add the reg and mileage to check it"}
         </span>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
@@ -279,10 +296,9 @@ export function CarFromReg({ reg, makeModel, onFill }) {
   const paid = !!meta.lookups?.vdg;
   const canLookUp = paid || meta.lookups?.dvla || meta.lookups?.mot;
   const lookUp = async () => {
-    if (paid && !confirmPaid(`Look up ${key}?`, meta.lookups.vdg_prices?.check)) return;
     setState({ unknown: true, busy: true });
     try {
-      const r = await api.get("/admin/api/vehicle-lookup", { reg: key });
+      const r = await api.get("/admin/api/vehicle-lookup", { reg: key, only: "name" });
       const now = latest.current;
       if (now.key !== key) return;
       if (r.plate_retained) setState({ warning: `${r.warning} Nothing was filled in.`, billing: r.billing });
@@ -300,9 +316,11 @@ export function CarFromReg({ reg, makeModel, onFill }) {
     <div className="stack-sm">
       {ask && (
         <div className="vd-head">
-          <Button size="sm" type="button" busy={state.busy} onClick={lookUp}>Look up the reg</Button>
+          {paid ? <PaidButton cost="mot" busy={state.busy} onClick={lookUp}>Look up the reg</PaidButton>
+            : <Button size="sm" type="button" busy={state.busy} onClick={lookUp}>Look up the reg</Button>}
           <span className="small muted">
-            Fills in the make and model. {paid ? `Vehicle Data Global, ${meta.lookups.vdg_prices?.check || "paid"}` : "Free DVLA and DVSA lookup"}
+            Fills in the make and model.
+            {paid && ` About ${pence(meta.lookups.vdg_pence?.details ?? 0)} if the car is too new for an MOT.`}
           </span>
         </div>
       )}
@@ -327,19 +345,12 @@ export function WorkshopLookup({ reg }) {
   const [tyres, getTyres] = usePaidLookup("/admin/api/vehicle-tyres", { reg }, plate(reg));
   const [battery, getBattery] = usePaidLookup("/admin/api/vehicle-battery", { reg }, plate(reg));
   if (!meta.lookups?.vdg) return null;
-  const prices = meta.lookups.vdg_prices || {};
   return (
     <div className="stack-sm">
       <div className="vd-head">
-        <Button size="sm" type="button" busy={tyres.busy} disabled={!plate(reg)}
-          onClick={() => { if (confirmPaid(`Look up tyres and torque for ${plate(reg)}?`, prices.tyres)) getTyres(); }}>
-          Tyres and torque
-        </Button>
-        <Button size="sm" type="button" busy={battery.busy} disabled={!plate(reg)}
-          onClick={() => { if (confirmPaid(`Look up the battery for ${plate(reg)}?`, prices.battery)) getBattery(); }}>
-          Battery
-        </Button>
-        <span className="small muted">{plate(reg) ? "Paid lookups. Not printed on the invoice." : "Add the reg to look these up"}</span>
+        <PaidButton cost="tyres" busy={tyres.busy} disabled={!plate(reg)} onClick={getTyres}>Tyres and torque</PaidButton>
+        <PaidButton cost="battery" busy={battery.busy} disabled={!plate(reg)} onClick={getBattery}>Battery</PaidButton>
+        <span className="small muted">{plate(reg) ? "Not printed on the invoice." : "Add the reg to look these up"}</span>
       </div>
       {tyres.error && <Alert tone="error">{tyres.error}</Alert>}
       {tyres.result && (
@@ -384,14 +395,13 @@ export function AddressFinder({ onPick }) {
   const pc = plate(postcode);
   const [{ busy, result, error }, lookUp] = usePaidLookup("/admin/api/address-lookup", { postcode }, pc);
   if (!meta.lookups?.vdg) return null;
-  const run = () => { if (pc && confirmPaid(`Find addresses at ${pc}?`, meta.lookups.vdg_prices?.address)) lookUp(); };
   return (
     <div className="vd-address">
       <div className="vd-head">
         <input className="input" value={postcode} placeholder="Postcode" aria-label="Postcode to find an address"
           autoComplete="off" onChange={(e) => setPostcode(e.target.value.toUpperCase())}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); run(); } }} />
-        <Button size="sm" type="button" busy={busy} disabled={!pc} onClick={run}>Find address</Button>
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (pc && !busy) lookUp(); } }} />
+        <PaidButton cost="address" busy={busy} disabled={!pc} onClick={lookUp}>Find address</PaidButton>
       </div>
       {error && <p className="small" role="alert" style={{ color: "var(--red)", margin: 0 }}>{error}</p>}
       {result && (

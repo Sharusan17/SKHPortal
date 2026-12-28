@@ -24,6 +24,7 @@ import auth as admin_auth
 import core
 import db as dbconn
 import bank_pdf
+import lookup_store
 import lookups
 import users
 import vehicle_facts
@@ -182,6 +183,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     investments.ensure(conn)
     business_profiles.ensure(conn)
     service_invoices.ensure(conn)
+    day_store = lookup_store.Store(conn)
     # Page requests each borrow one of a few connections, so they run side by side.
     pool = dbconn.Pool(conn, size=max(1, int(os.environ.get("ADMIN_DB_POOL", "4"))))
 
@@ -567,7 +569,8 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             "lookups": {"companies_house": lookups.companies_house_available(),
                         "hmrc": lookups.hmrc_available(), "hmrc_sandbox": lookups.hmrc_sandbox(),
                         "dvla": lookups.dvla_available(), "mot": lookups.mot_available(),
-                        "vdg": lookups.vdg_available(), "vdg_prices": lookups.VDG_PRICES},
+                        "vdg": lookups.vdg_available(), "vdg_prices": lookups.VDG_PRICES,
+                        "vdg_pence": lookups.VDG_PENCE},
         }
 
     # ---------------------------------------------------------------- business
@@ -831,73 +834,61 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             bad(str(e))
         return {"message": f"{car['reg']} saved."}
 
+    def look_up(request: Request, find, *args):
+        """Run a paid lookup, remembering the answer for today and who asked for the cost record."""
+        with lookup_store.asking(day_store, me(request)["name"]):
+            try:
+                return find(*args)
+            except lookups.LookupFailed as e:
+                bad(str(e))
+
     @app.get("/api/vehicle-lookup")
-    def vehicle_lookup(reg: str):
-        try:
-            return jsonable_encoder(lookups.vehicle_lookup(reg))
-        except lookups.LookupFailed as e:
-            bad(str(e))
+    def vehicle_lookup(request: Request, reg: str, only: str = ""):
+        """only=name is the cheapest way to a make and model."""
+        return jsonable_encoder(look_up(request, lookups.vehicle_name if only == "name" else lookups.vehicle_lookup, reg))
 
     # Vehicle Data Global (paid per lookup): model equipment for the listing's feature ticks, and values.
     @app.get("/api/vehicle-spec")
-    def vehicle_spec(reg: str):
-        try:
-            return jsonable_encoder(lookups.vdg_spec(reg))
-        except lookups.LookupFailed as e:
-            bad(str(e))
+    def vehicle_spec(request: Request, reg: str):
+        return jsonable_encoder(look_up(request, lookups.vdg_spec, reg))
 
     @app.get("/api/vehicle-valuation")
-    def vehicle_valuation(reg: str, mileage: str = ""):
-        try:
-            return jsonable_encoder(lookups.vdg_valuation(reg, mileage))
-        except lookups.LookupFailed as e:
-            bad(str(e))
+    def vehicle_valuation(request: Request, reg: str, mileage: str = ""):
+        return jsonable_encoder(look_up(request, lookups.vdg_valuation, reg, mileage))
 
-    # Add a car: everything about a reg in one go (paid).
+    # Add a car: the parts picked (details, spec, valuation), in one go (paid).
     @app.get("/api/vehicle-everything")
-    def vehicle_everything(reg: str, mileage: str = ""):
-        try:
-            found = lookups.everything(reg, mileage)
-        except lookups.LookupFailed as e:
-            bad(str(e))
+    def vehicle_everything(request: Request, reg: str, mileage: str = "", parts: str = ",".join(lookups.PARTS)):
+        found = look_up(request, lookups.everything, reg, mileage, parts.split(","))
         found["listing"] = listings.suggestions(found.get("details"), found.get("fuel"), found.get("engine_cc"))
         return jsonable_encoder(found)
 
     # Both of these are paid.
     @app.get("/api/vehicle-history")
-    def vehicle_history(reg: str):
-        try:
-            return jsonable_encoder(lookups.vdg_history(reg))
-        except lookups.LookupFailed as e:
-            bad(str(e))
+    def vehicle_history(request: Request, reg: str):
+        return jsonable_encoder(look_up(request, lookups.vdg_history, reg))
 
     @app.get("/api/buying-check")
-    def buying_check(reg: str, mileage: str = ""):
-        try:
-            return jsonable_encoder(lookups.buying_check(reg, mileage))
-        except lookups.LookupFailed as e:
-            bad(str(e))
+    def buying_check(request: Request, reg: str, mileage: str = ""):
+        return jsonable_encoder(look_up(request, lookups.buying_check, reg, mileage))
 
     @app.get("/api/vehicle-tyres")
-    def vehicle_tyres(reg: str):
-        try:
-            return jsonable_encoder(lookups.vdg_tyres(reg))
-        except lookups.LookupFailed as e:
-            bad(str(e))
+    def vehicle_tyres(request: Request, reg: str):
+        return jsonable_encoder(look_up(request, lookups.vdg_tyres, reg))
 
     @app.get("/api/vehicle-battery")
-    def vehicle_battery(reg: str):
-        try:
-            return jsonable_encoder(lookups.vdg_battery(reg))
-        except lookups.LookupFailed as e:
-            bad(str(e))
+    def vehicle_battery(request: Request, reg: str):
+        return jsonable_encoder(look_up(request, lookups.vdg_battery, reg))
 
     @app.get("/api/address-lookup")
-    def address_lookup(postcode: str):
-        try:
-            return jsonable_encoder(lookups.vdg_addresses(postcode))
-        except lookups.LookupFailed as e:
-            bad(str(e))
+    def address_lookup(request: Request, postcode: str):
+        return jsonable_encoder(look_up(request, lookups.vdg_addresses, postcode))
+
+    @app.get("/api/lookup-costs")
+    def lookup_costs(month: str = "", conn=Depends(db)):
+        if month and not re.fullmatch(r"\d{4}-\d{2}", month):
+            bad("Unknown month.")
+        return jsonable_encoder(lookup_store.month(conn, month))
 
     @app.put("/api/cars/{car_id}/vehicle-details")
     def save_vehicle_details(car_id: int, body: dict, conn=Depends(db)):
@@ -908,15 +899,19 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
         return {"message": f"Details saved on {car['reg'] or 'the car'}."}
 
     @app.post("/api/cars/{car_id}/check")
-    def check_car(car_id: int, conn=Depends(db)):
+    def check_car(car_id: int, request: Request, only: str = "", conn=Depends(db)):
+        """only=mot buys just the MOT history (the car's details don't change); only=today saves what was
+        already paid for today and never buys anything."""
         car = stock_car(conn, car_id)
+        reg = car["reg"] or ""
+        result = look_up(request, lookups.vdg_mot_check, reg) if only == "mot" else \
+            look_up(request, lookups.vehicle_lookup, reg, only != "today")
         try:
-            result = lookups.vehicle_lookup(car["reg"] or "")
             if result.get("plate_retained"):
                 return jsonable_encoder({"message": "Nothing saved: that plate is on retention.",
                                          "warnings": [], "result": result})
             core.apply_vehicle_check(conn, car_id, result)
-        except (lookups.LookupFailed, ValueError) as e:
+        except ValueError as e:
             bad(str(e))
         result["listing"] = listings.suggestions(result.get("details"), result.get("fuel"), result.get("engine_cc"))
         warn = result["mileage_warnings"]

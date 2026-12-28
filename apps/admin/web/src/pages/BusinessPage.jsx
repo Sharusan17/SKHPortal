@@ -6,6 +6,7 @@ import {
 import { api, download } from "../api.js";
 import { useApp } from "../context.js";
 import AceBusinessForm from "./AceBusinessForm.jsx";
+import LookupCosts from "../components/LookupCosts.jsx";
 import {
   Alert, Badge, Button, Card, Collapsible, Field, Input, PageHeader, Select, Textarea, Toggle, useAction, useToast,
 } from "../components/ui.jsx";
@@ -382,6 +383,7 @@ export default function BusinessPage() {
       <div className="stack">
         <PageHeader title="Business" subtitle="Company and VAT details used for your returns." />
         <BusinessForm onSaved={(b) => { setBusiness(b); refresh(); }} />
+        <LookupCosts />
         {note}
       </div>
     );
@@ -390,6 +392,7 @@ export default function BusinessPage() {
     <div className="stack">
       <PageHeader title="Business" subtitle="Company and VAT details used for your returns." />
       <BusinessForm onSaved={(b) => { setBusiness(b); refresh(); }} />
+      <LookupCosts />
       <Card title="Backup" icon={DatabaseBackup} className="tone-blush">
         <div className="row">
           <p className="muted spacer" style={{ minWidth: 260 }}>

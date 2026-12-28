@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, FileText, Pencil, Plus, Search, X } from "lucide-react";
+import { AlertTriangle, Car, Check, CheckCircle2, FileText, ListChecks, Pencil, Plus, PoundSterling, Search, X } from "lucide-react";
 import { api } from "../../api.js";
 import {
   Alert, Button, Card, Field, IconButton, Input, MoneyInput, Toggle,
 } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
-import { confirmPaid, detailRows, Flags, LookupCost, VehicleDetails } from "../../components/VehicleData.jsx";
+import { detailRows, Flags, LookupCost, PaidButton, pence, VehicleDetails } from "../../components/VehicleData.jsx";
 import { money, todayIso, ukDate } from "../../format.js";
 import { navigate } from "../../router.js";
 import "./add-car.css";
@@ -32,6 +32,42 @@ const takeHandoff = () => {
   }
 };
 
+// What can be looked up from the reg, each paid for on its own. The last choice is remembered.
+const LOOKUPS = [
+  { key: "details", cost: "check", name: "Details", hint: "Make, colour, MOT and mileage history", icon: Car },
+  { key: "valuation", cost: "valuation", name: "Value", hint: "Trade, part exchange and forecourt", icon: PoundSterling },
+  { key: "spec", cost: "spec", name: "Features", hint: "Suggested for the website", icon: ListChecks },
+];
+const ALL = LOOKUPS.map((x) => x.key);
+const savedChoice = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem("ac-lookups"));
+    return Array.isArray(v) && v.some((k) => ALL.includes(k)) ? ALL.filter((k) => v.includes(k)) : ALL;
+  } catch {
+    return ALL;
+  }
+};
+const digits = (v) => String(v ?? "").replace(/\D/g, "");
+
+function LookupChoices({ want, have, prices, onToggle }) {
+  return (
+    <div className="ac-looks" role="group" aria-label="What to look up">
+      {LOOKUPS.map(({ key, cost, name, hint, icon: Icon }) => {
+        const got = have.includes(key);
+        const on = got || want.includes(key);
+        return (
+          <button key={key} type="button" aria-pressed={on} disabled={got} className={got ? "is-got" : ""} onClick={() => onToggle(key)}>
+            <span className="ac-look-tick" aria-hidden="true">{on && <Check size={14} />}</span>
+            <span className="ac-look-name"><Icon size={16} aria-hidden="true" />{name}</span>
+            <small>{hint}</small>
+            <b>{got ? "Found" : pence(prices[cost] ?? 0)}</b>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // Today's value: for the dealer only, never saved or sent to the website.
 function FoundValue({ v, atMot }) {
   return (
@@ -42,7 +78,7 @@ function FoundValue({ v, atMot }) {
       </dl>
       <p className="small muted">
         A guide for you only. It isn't saved or shown on the website.
-        {atMot && " For a closer value, type today's mileage and press the button again. Only the value is charged again."}
+        {atMot && " For a closer value, type today's mileage in step 1 and look up the value again."}
       </p>
     </div>
   );
@@ -95,7 +131,7 @@ export default function AddCar({ onClose }) {
   const paidLookUp = !!meta.lookups?.vdg;
   // The paid one gets it all in one go: details, MOT, features and value.
   const all = paidLookUp;
-  const cost = meta.lookups?.vdg_prices?.[all ? "everything" : "check"];
+  const prices = meta.lookups?.vdg_pence || {};
   const canLookUp = !!(paidLookUp || meta.lookups?.dvla || meta.lookups?.mot);
 
   const [start] = useState(takeHandoff);
@@ -126,6 +162,7 @@ export default function AddCar({ onClose }) {
   const [keep, setKeep] = useState(true); // save the found details with the car
   const [draft, setDraft] = useState(true); // and fill in its website draft
   const [ticks, setTicks] = useState([]); // website features for the draft
+  const [want, setWant] = useState(savedChoice); // what to look up
   const picker = useRef(null);
 
   const set = (k) => (e) => setCar((c) => ({ ...c, [k]: e.target.value }));
@@ -146,25 +183,65 @@ export default function AddCar({ onClose }) {
   const match = found && !found.plate_retained && plate(found.reg) === plate(car.reg) ? found : null;
   const stale = found && !found.plate_retained && !match;
 
+  // What's already here for this reg, so it isn't bought again. A value is for one mileage.
+  const typedMiles = car.mileage && car.mileage !== filled.mileage ? digits(car.mileage) : "";
+  const have = !match ? [] : [
+    match.parts?.details === "ok" && "details", match.spec && "spec",
+    match.valuation && (!typedMiles || typedMiles === match.valued_for) && "valuation",
+  ].filter(Boolean);
+  const toBuy = ALL.filter((k) => want.includes(k) && !have.includes(k));
+  const total = LOOKUPS.filter((x) => toBuy.includes(x.key)).reduce((sum, x) => sum + (prices[x.cost] || 0), 0);
+  const toggleWant = (k) => {
+    setLookError("");
+    const next = want.includes(k) ? want.filter((x) => x !== k) : [...want, k];
+    setWant(next);
+    try { localStorage.setItem("ac-lookups", JSON.stringify(next)); } catch { /* it just isn't remembered */ }
+  };
+
   const byHand = () => { setLookError(""); setOpen(true); setEditing(true); focus(car.reg.trim() ? "ac-make" : "ac-reg"); };
 
   // Fill the form from the reg; anything typed by hand is kept.
   const lookUp = async () => {
     const reg = car.reg.trim().toUpperCase();
     if (!reg) { setLookError("Type the reg first."); focus("ac-reg"); return; }
-    const what = all ? `Get everything for ${reg}: details, MOT history, features and value?` : `Look up ${reg}?`;
-    if (paidLookUp && !confirmPaid(what, cost)) return;
+    // Without the details there's no MOT mileage to value it at.
+    const miles = typedMiles || (match?.last_mot_miles != null ? String(match.last_mot_miles) : "");
+    if (all && toBuy.includes("valuation") && !toBuy.includes("details") && !miles) {
+      setLookError("Type today's mileage first: the value depends on it.");
+      focus("ac-miles");
+      return;
+    }
     setLooking(true);
     setLookError("");
     try {
-      // A mileage the last lookup filled in isn't today's, and could be another car's.
-      const mileage = car.mileage === filled.mileage ? "" : car.mileage;
       const r = await api.get(`/admin/api/vehicle-${all ? "everything" : "lookup"}`,
-        all ? { reg: car.reg, mileage } : { reg: car.reg });
-      setFound(r);
-      setTicks((r.spec?.standard || []).map((x) => x.key));
+        all ? { reg: car.reg, mileage: miles, parts: toBuy.join(",") } : { reg: car.reg });
+      r.valued_for = typedMiles; // the mileage asked for: the reply's own can be rounded
       setOpen(true);
-      if (r.plate_retained) { setEditing(true); return; } // another car's details: fill nothing in
+      if (r.spec || !match) setTicks((r.spec?.standard || []).map((x) => x.key));
+      if (r.plate_retained) { setFound(r); setEditing(true); return; } // another car's details: fill nothing in
+      if (all && match) { // more about the same car: keep what was found before
+        const base = toBuy.includes("details") ? r : match;
+        setFound({
+          ...base, spec: r.spec || match.spec, valuation: r.valuation || match.valuation,
+          valued_at_mot: r.valuation ? !typedMiles : match.valued_at_mot,
+          valued_for: r.valuation ? typedMiles : match.valued_for,
+          errors: r.errors, billing: r.billing, warning: r.warning || match.warning,
+        });
+        if (!toBuy.includes("details")) return;
+      } else setFound(r);
+      if (all && !toBuy.includes("details")) {
+        // only the features or the value: the features name the car, and the rest is typed in
+        const name = r.spec ? [r.spec.make, r.spec.model].filter(Boolean).join(" ") : "";
+        setCar((c) => {
+          const next = { ...c, reg: r.reg || c.reg };
+          Object.keys(filled).forEach((k) => { if (c[k] && c[k] === filled[k]) next[k] = ""; });
+          return { ...next, makeModel: next.makeModel || name };
+        });
+        setFilled({ makeModel: name });
+        setEditing(true);
+        return;
+      }
       const got = {
         makeModel: r.make_model || "", colour: r.colour || "", firstReg: (r.first_reg || "").slice(0, 10),
         mileage: r.last_mot_miles != null ? String(r.last_mot_miles) : "",
@@ -217,8 +294,11 @@ export default function AddCar({ onClose }) {
       await tryTo("Purchase invoice", () => api.post(`/admin/api/cars/${id}/documents`, fd));
     }
     if (match) {
-      // Keep the tax and MOT dates and mileage history from the lookup on the new car.
-      await api.post(`/admin/api/cars/${id}/check`).catch(() => {});
+      // Keep the MOT dates and mileage history from the lookup on the new car. "today" never pays again.
+      if (!all) await api.post(`/admin/api/cars/${id}/check`).catch(() => {});
+      else if (match.parts?.details === "ok") {
+        await tryTo("MOT and mileage history", () => api.post(`/admin/api/cars/${id}/check?only=today`));
+      }
       if (keep && detailRows(match.details).length) {
         await tryTo("Car details", () => api.put(`/admin/api/cars/${id}/vehicle-details`, match.details));
       }
@@ -300,22 +380,37 @@ export default function AddCar({ onClose }) {
             <span aria-hidden="true">UK</span>
             <input id="ac-reg" aria-label="Reg" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={10}
               value={car.reg} aria-describedby="ac-look" onChange={(e) => { setLookError(""); set("reg")(e); }}
-              onKeyDown={(e) => { if (e.key === "Enter" && canLookUp && !looking) lookUp(); }} />
+              onKeyDown={(e) => { if (e.key === "Enter" && canLookUp && !looking) { if (all) focus("ac-go"); else lookUp(); } }} />
           </label>
-          {canLookUp && (
+          {canLookUp && !all && (
             <Button variant={match ? "secondary" : "primary"} icon={Search} busy={looking} onClick={lookUp}>
               {match ? "Get the details again" : "Get the car's details"}
             </Button>
           )}
         </div>
+        {all && (
+          <>
+            <LookupChoices want={want} have={have} prices={prices} onToggle={toggleWant} />
+            <div className="ac-go">
+              {want.includes("valuation") && (
+                <Field label="Today's mileage" hint="For the value. Leave blank to use the last MOT's">
+                  <Input id="ac-miles" inputMode="numeric" value={car.mileage} onChange={(e) => { setLookError(""); set("mileage")(e); }} />
+                </Field>
+              )}
+              <PaidButton id="ac-go" size="md" variant="primary" icon={Search} cost={total} busy={looking} disabled={!toBuy.length} onClick={lookUp}>
+                {toBuy.length ? (match ? "Look up the rest" : "Look up") : have.length ? "All found" : "Pick what to look up"}
+              </PaidButton>
+            </div>
+          </>
+        )}
         <div id="ac-look" aria-live="polite">
           {lookError && <p className="field-error">{lookError}</p>}
           {stale && <p className="field-error">The reg has changed. Get this car's details, or check the ones below by hand.</p>}
         </div>
         {canLookUp && (
           <p className="small muted ac-under">
-            {all ? "Details, MOT history, features and value" : "Make, colour, tax and MOT"}
-            {paidLookUp ? `, ${cost || "paid"}. You're asked before it's charged.` : ", free."}
+            {all ? "Prices are about right and before VAT. A repeat the same day is free. The full history check is on the car's Vehicle tab."
+              : "Make, colour, tax and MOT, free."}
             {!open && <> <button type="button" className="link-btn" onClick={byHand}>Type it in myself</button></>}
           </p>
         )}

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { PoundSterling } from "lucide-react";
 import { api } from "../api.js";
-import { Button } from "./ui.jsx";
 import { useApp } from "../context.js";
-import { confirmPaid, LookupCost } from "./VehicleData.jsx";
+import { LookupCost, PaidButton } from "./VehicleData.jsx";
 
 // Vehicle Data Global valuation for a reg at a mileage. Each lookup is paid (about 20p), so it only
 // runs on a click; the same reg and mileage again that day comes from the server's cache for free.
@@ -55,11 +54,9 @@ export default function Valuation({ reg, mileage }) {
   useEffect(() => { setResult(null); setError(""); }, [key]);
 
   if (!meta.lookups?.vdg) return null;
-  const price = meta.lookups.vdg_prices?.valuation || "paid";
   const ready = (reg || "").trim() && String(mileage || "").trim();
 
   const run = async () => {
-    if (!confirmPaid(`Get a valuation for ${reg.trim().toUpperCase()}?`, price)) return;
     setBusy(true);
     setError("");
     try {
@@ -80,15 +77,10 @@ export default function Valuation({ reg, mileage }) {
             <span className="small muted">at {Number(result.mileage).toLocaleString("en-GB")} miles</span>
           </div>
         )}
-        <Button size="sm" icon={PoundSterling} busy={busy} disabled={!ready} onClick={run}
-          title={`Vehicle Data Global, ${price} a lookup`}>
+        <PaidButton icon={PoundSterling} cost="valuation" busy={busy} disabled={!ready} onClick={run}>
           {result ? "Value again" : "Get valuation"}
-        </Button>
-        {!result && (
-          <span className="small muted">
-            {ready ? `Vehicle Data Global, ${price} a lookup` : "Add the reg and mileage to get a valuation"}
-          </span>
-        )}
+        </PaidButton>
+        {!result && !ready && <span className="small muted">Add the reg and mileage to get a valuation</span>}
       </div>
       {error && <p className="small" style={{ color: "var(--red, #b42318)", margin: 0 }}>{error}</p>}
       {result && (

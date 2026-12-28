@@ -1439,7 +1439,7 @@ def backup_zip(conn) -> bytes:
         copy = Path(tmp) / "vat.db"
         dst = sqlite3.connect(copy)
         tables = [r["table_name"] for r in conn.execute(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_name <> 'files' "
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_name NOT IN ('files', 'lookup_day') "
             "ORDER BY table_name", (conn.schema,))]
         for t in tables:
             cur = conn.execute(f"SELECT * FROM {t}")
