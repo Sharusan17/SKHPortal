@@ -227,7 +227,7 @@ export default function CarPanel({ car, onClose, page = false }) {
           <Card title="Valuation"><Valuation reg={form.reg || car.reg} mileage={form.mileage || car.mileage} /></Card>
         )}
         {tab === "costs" && <CostsSection car={car} />}
-        {tab === "photos" && <CarPhotos car={car} />}
+        {tab === "photos" && <CarPhotos key={car.id} car={car} />}
         {tab === "website" && <CarListing car={car} onPhotos={() => setTab("photos")} startAt={startAt} />}
         {tab === "documents" && <DocumentsSection car={car} />}
         {tab === "sale" && <SaleSection car={car} today={today} />}

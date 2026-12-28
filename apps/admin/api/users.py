@@ -241,6 +241,7 @@ _MARKETER = [
     ("GET", r"/api/photo-cars"), ("GET", r"/api/cars/\d+/photos"), ("GET", r"/api/photos/\d+/(full|thumb)"),
     ("POST", r"/api/cars/\d+/photos"), ("PUT", r"/api/cars/\d+/photos/order"),
     ("PATCH", r"/api/photos/\d+"), ("DELETE", r"/api/photos/\d+"),
+    ("POST", r"/api/cars/\d+/photos/several"), ("POST", r"/api/photos/\d+/turn"), ("GET", r"/api/cars/\d+/photos\.zip"),
     ("POST", r"/api/me/password"),
 ]
 
@@ -269,7 +270,8 @@ _DEALER_AREAS = ("dealer", "stock", "invoices")
 
 # Changes a user makes on the Dealer side, saved straight away: (method, path pattern, area).
 _USER_WRITES = [
-    ("PUT", r"/api/cars/\d+/photos/order", "documents"),
+    ("PUT", r"/api/cars/\d+/photos/order", "documents"), ("POST", r"/api/cars/\d+/photos/several", "documents"),
+    ("POST", r"/api/photos/\d+/turn", "documents"),
     ("POST", r"/api/cars", "stock"), ("PATCH", r"/api/cars/\d+", "stock"),
     ("PUT", r"/api/cars", "stock"), ("PUT", r"/api/cars/\d+/vehicle-details", "stock"),
     ("POST", r"/api/cars/\d+/sale", "stock"), ("POST", r"/api/cars/\d+/check", "stock"),

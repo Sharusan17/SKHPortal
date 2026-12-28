@@ -12,17 +12,20 @@ delete are in the "documents" area for users, like car documents.
 from __future__ import annotations
 
 import io
+import re
+import zipfile
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 import core
 
 LABELS = ["Main", "Front", "Back", "Left side", "Right side", "Interior", "Dashboard", "Engine", "Wheels",
           "Damage", "Other"]
+SHOTS = ["Front", "Back", "Left side", "Right side", "Interior", "Dashboard", "Wheels"]  # every car should have these
 MAX_PER_CAR = 40
 MAX_BYTES = 25 * 1024 * 1024
 SIZES = {"full": 1600, "thumb": 400}
@@ -41,13 +44,17 @@ def _path(conn, car_id: int, photo_id: int, size: str) -> Path:
 def _shrink(data: bytes) -> dict[str, bytes]:
     """The photo as JPEG at each size, turned upright from the camera's EXIF."""
     from PIL import Image, ImageOps
+    try:  # iPhone photos (HEIC)
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+    except ImportError:
+        pass
 
     try:
         img = Image.open(io.BytesIO(data))
         img.load()
-    except Exception:  # anything PIL can't read (HEIC from some phones, PDFs...)
-        raise ValueError("That isn't a photo we can read. Use JPG, PNG or WebP "
-                         "(on an iPhone, set Camera > Formats to Most Compatible).") from None
+    except Exception:  # anything PIL can't read (PDFs, videos...)
+        raise ValueError("That isn't a photo we can read. Use an iPhone photo, JPG, PNG or WebP.") from None
     img = ImageOps.exif_transpose(img)
     if img.mode not in ("RGB", "L"):
         bg = Image.new("RGB", img.size, "white")
@@ -79,8 +86,14 @@ def main_photos(conn) -> dict[int, int]:
 
 
 def cars_to_photograph(conn) -> list[dict]:
-    """The unsold cars for the marketer's page: a name and its photos, nothing else about the car.
-    The reg is there only to tell apart cars that share a name."""
+    """The unsold cars for the marketer's page, the ones needing photos first: a name, its photos and its
+    page on the website, nothing else about the car. The reg is only to tell apart cars that share a name."""
+    import listings  # here, not at the top: listings reads this module
+    pages = {r["car_id"]: listings.page_url(conn, r["slug"])
+             for r in conn.execute("SELECT car_id, slug FROM car_listings WHERE published = 1")}
+    have: dict[int, set] = {}
+    for r in conn.execute("SELECT DISTINCT car_id, label FROM car_photos"):
+        have.setdefault(r["car_id"], set()).add(r["label"])
     rows = conn.execute(
         "SELECT c.id, c.reg, c.make_model, COUNT(p.id) AS photos, MAX(CASE WHEN p.is_main = 1 THEN p.id END) AS photo_id "
         "FROM cars c LEFT JOIN car_photos p ON p.car_id = c.id WHERE COALESCE(c.sale_date, '') = '' "
@@ -88,8 +101,9 @@ def cars_to_photograph(conn) -> list[dict]:
     names = [" ".join((r["make_model"] or "").split()) or "Car with no name" for r in rows]
     seen = Counter(n.lower() for n in names)
     out = [{"id": r["id"], "name": n, "photos": r["photos"], "photo_id": r["photo_id"],
+            "missing": sum(s not in have.get(r["id"], ()) for s in SHOTS), "website": pages.get(r["id"]),
             **({"reg": r["reg"] or ""} if seen[n.lower()] > 1 else {})} for r, n in zip(rows, names)]
-    return sorted(out, key=lambda c: (c["name"].lower(), c.get("reg", ""), c["id"]))
+    return sorted(out, key=lambda c: (c["photos"] > 0, c["missing"] == 0, c["name"].lower(), c.get("reg", ""), c["id"]))
 
 
 def _get(conn, photo_id: int) -> dict:
@@ -97,6 +111,14 @@ def _get(conn, photo_id: int) -> dict:
     if not r:
         raise LookupError("That photo isn't there any more.")
     return _row(r)
+
+
+def _store(conn, car_id: int, photo_id: int, sized: dict[str, bytes]) -> None:
+    for size, blob in sized.items():
+        target = _path(conn, car_id, photo_id, size)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(blob)
+        core.store_file(conn, target)
 
 
 def add(conn, car_id: int, filename: str, data: bytes, label: str | None = None) -> dict:
@@ -117,11 +139,7 @@ def add(conn, car_id: int, filename: str, data: bytes, label: str | None = None)
                            (car_id, label, 1 if first else 0, (have["p"] or 0) + 1,
                             Path(filename or "photo").name[:120], datetime.now().isoformat(timespec="seconds")))
     pid = cur.lastrowid
-    for size, blob in sized.items():
-        target = _path(conn, car_id, pid, size)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(blob)
-        core.store_file(conn, target)
+    _store(conn, car_id, pid, sized)
     if label == "Main" and not first:
         set_main(conn, pid)
     return _get(conn, pid)
@@ -170,6 +188,73 @@ def reorder(conn, car_id: int, ids: list) -> list[dict]:
     return list_photos(conn, car_id)
 
 
+def several(conn, car_id: int, data: dict) -> str:
+    """Label or delete several of a car's photos at once. Ones that have gone since are skipped."""
+    have = {p["id"] for p in list_photos(conn, car_id)}
+    ids = data.get("ids")
+    ids = [i for i in dict.fromkeys(ids if isinstance(ids, list) else []) if type(i) is int and i in have]
+    if not ids:
+        raise ValueError("Those photos aren't there any more.")
+    count = f"{len(ids)} photo{'s' if len(ids) != 1 else ''}"
+    if data.get("delete") is True:
+        for i in ids:
+            delete(conn, i)
+        return f"{count} deleted."
+    label = data.get("label")
+    if label not in LABELS or label == "Main":  # only one photo can be the main one
+        raise ValueError("Pick a label from the list.")
+    with conn:
+        for i in ids:
+            conn.execute("UPDATE car_photos SET label = ? WHERE id = ?", (label, i))
+    return f"{count} labelled {label}."
+
+
+def turn(conn, photo_id: int, way: str) -> dict:
+    """Turn a photo a quarter left or right. It's saved as a new photo in the old one's place, so nobody
+    (the website included) keeps showing the copy their browser remembers."""
+    from PIL import Image
+
+    p = _get(conn, photo_id)
+    if way not in ("left", "right"):
+        raise ValueError("Turn it left or right.")
+    path = _path(conn, p["car_id"], photo_id, "full")
+    if not path.exists():
+        raise LookupError("Photo file missing.")
+    with Image.open(path) as img:
+        img = img.transpose(Image.Transpose.ROTATE_90 if way == "left" else Image.Transpose.ROTATE_270)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=95)
+    sized = _shrink(buf.getvalue())
+    with conn:
+        pid = conn.execute("INSERT INTO car_photos (car_id, label, is_main, position, filename, uploaded_at) "
+                           "VALUES (?, ?, 0, ?, ?, ?)", (p["car_id"], p["label"], p["position"], p["filename"],
+                                                         p["uploaded_at"])).lastrowid
+    _store(conn, p["car_id"], pid, sized)
+    with conn:
+        conn.execute("UPDATE car_photos SET is_main = 0 WHERE id = ?", (photo_id,))
+        conn.execute("UPDATE car_photos SET is_main = ? WHERE id = ?", (1 if p["is_main"] else 0, pid))
+    delete(conn, photo_id)
+    return _get(conn, pid)
+
+
+def as_zip(conn, car_id: int) -> tuple[str, bytes]:
+    """All of a car's photos at full size, numbered in their order: (file name, zip)."""
+    car = conn.execute("SELECT make_model FROM cars WHERE id = ?", (car_id,)).fetchone()
+    if not car:
+        raise LookupError("Car not found.")
+    buf, n = io.BytesIO(), 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:  # JPEGs don't shrink any further
+        for p in list_photos(conn, car_id):
+            path = _path(conn, car_id, p["id"], "full")
+            if path.exists():
+                n += 1
+                z.write(path, f"{n:02d} {p['label']}.jpg")
+    if not n:
+        raise LookupError("This car has no photos yet.")
+    name = re.sub(r"[^A-Za-z0-9]+", " ", car["make_model"] or "").strip()[:80] or "Car"
+    return f"{name} photos.zip", buf.getvalue()
+
+
 def delete(conn, photo_id: int) -> None:
     p = _get(conn, photo_id)
     for size in SIZES:
@@ -189,7 +274,7 @@ def register(app, db) -> None:
 
     @app.get("/api/cars/{car_id}/photos")
     def get_photos(car_id: int, conn=Depends(db)):
-        return {"photos": list_photos(conn, car_id), "labels": LABELS}
+        return {"photos": list_photos(conn, car_id), "labels": LABELS, "shots": SHOTS}
 
     @app.post("/api/cars/{car_id}/photos")
     def post_photos(car_id: int, files: list[UploadFile] = File(...), label: str = Form(""), conn=Depends(db)):
@@ -202,6 +287,29 @@ def register(app, db) -> None:
                 fail(e)
             return {"photos": added, "message": f"Added {len(added)} photo(s); stopped at one: {e}"}
         return {"photos": added, "message": f"Added {len(added)} photo{'s' if len(added) != 1 else ''}."}
+
+    @app.post("/api/cars/{car_id}/photos/several")
+    def post_several(car_id: int, body: dict, conn=Depends(db)):
+        try:
+            return {"message": several(conn, car_id, body)}
+        except ValueError as e:
+            fail(e)
+
+    @app.get("/api/cars/{car_id}/photos.zip")
+    def get_zip(car_id: int, conn=Depends(db)):
+        try:
+            name, data = as_zip(conn, car_id)
+        except LookupError as e:
+            fail(e)
+        return Response(data, media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.post("/api/photos/{photo_id}/turn")
+    def post_turn(photo_id: int, body: dict, conn=Depends(db)):
+        try:
+            return {**turn(conn, photo_id, body.get("way")), "message": "Photo turned."}
+        except (ValueError, LookupError) as e:
+            fail(e)
 
     @app.get("/api/photo-cars")
     def photo_cars(conn=Depends(db)):
