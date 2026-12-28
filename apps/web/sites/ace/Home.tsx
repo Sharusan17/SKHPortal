@@ -248,8 +248,11 @@ function Spotlight({ cars }: { cars: Vehicle[] }) {
 }
 
 /* ---------- stats: number tiles alternating with pictures ---------- */
+// They stay the same whatever is in stock: a grey BMW M4, a dark green Audi RS6 and a black Porsche Macan.
+const STAT_PICS = ["1617531653635-4b0e357c091b", "1743264533237-1705eeda29e1", "1661914132349-095cd34f37aa"]
+  .map((id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1600&q=80`);
+
 function Stats({ vehicles }: { vehicles: Vehicle[] }) {
-  const pics = vehicles.map(photoOf).filter(Boolean) as string[];
   const tiles: [string, string][] = [
     [String(vehicles.length), vehicles.length === 1 ? "car in stock now" : "cars in stock now"],
     ["120", "point inspection on every car"],
@@ -264,12 +267,8 @@ function Stats({ vehicles }: { vehicles: Vehicle[] }) {
             <span className="ph-stat-l">{l}</span>
           </div>
           <div className="ph-stat-pic">
-            {pics[i + 1] ?? pics[i] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img {...photoProps((pics[i + 1] ?? pics[i])!, "(max-width: 720px) 100vw, 50vw", [400, 800, 1200, 1600])} alt="" loading="lazy" decoding="async" />
-            ) : (
-              <div className="ph-stat-mark"><Star variant="silver" size={90} /></div>
-            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img {...photoProps(STAT_PICS[i], "(max-width: 720px) 100vw, 50vw", [400, 800, 1200, 1600])} alt="" loading="lazy" decoding="async" />
           </div>
         </div>
       ))}

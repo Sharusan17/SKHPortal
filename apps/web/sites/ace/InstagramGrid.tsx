@@ -23,7 +23,7 @@ function Avatar({ size }: { size: number }) {
 
 // "Follow us on Instagram": our real posts only, as a mosaic: the newest post large (two rows tall) beside
 // two rows of smaller ones. We keep an odd count (1 + 2 per column) so the two rows always end level.
-// Hovering a post shows its caption with our logo; clicking opens it in a pop-up with the full caption.
+// Hovering a post shows its caption; clicking opens it in a pop-up with the full caption.
 export default function InstagramGrid({ posts = [] }: { posts?: InstaPost[] }) {
   const { instagram: ACE_INSTAGRAM } = useSettings();
   const real = posts.filter((p) => p.image).slice(0, MAX);
@@ -70,7 +70,7 @@ export default function InstagramGrid({ posts = [] }: { posts?: InstaPost[] }) {
               {t.images.length > 1 && <span className="ph-ig-multi" aria-hidden="true" />}
               <span className="ph-ig-hover" aria-hidden="true">
                 {t.caption && <span className="ph-ig-cap">{t.caption}</span>}
-                <span className="ph-ig-by"><Avatar size={22} /><span>{NAME}</span><InstagramIcon size={16} /></span>
+                <span className="ph-ig-by"><span>{NAME}</span><InstagramIcon size={16} /></span>
               </span>
             </button>
           ))}

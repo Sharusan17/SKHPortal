@@ -86,26 +86,13 @@ export const isExample = (v: { slug: string }) => v.slug.startsWith("example-");
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
-// Example listings show off the badges real cars get, so the site looks how it will with stock in it.
-// Matched by slug prefix (copies of an example get -1, -2 on the end).
-const EXAMPLE_SHOWCASE: { prefix: string; arrived?: true; cut?: number }[] = [
-  { prefix: "example-range-rover-sport", cut: 3000 },
-];
-const showcase = (v: { slug: string }) => EXAMPLE_SHOWCASE.find((s) => v.slug.startsWith(s.prefix));
-
-/** On the website for under a week (still for sale). Example listings: from the showcase list. */
+/** On the website for under a week (still for sale). */
 export const isJustArrived = (v: Vehicle, now = Date.now()) =>
-  isExample(v)
-    ? v.status === "AVAILABLE" && !!showcase(v)?.arrived
-    : v.status === "AVAILABLE" && now - Date.parse(v.createdAt) < WEEK;
+  !isExample(v) && v.status === "AVAILABLE" && now - Date.parse(v.createdAt) < WEEK;
 
-/** The old price when it was lowered in the dealer kit, else null. Example listings: from the showcase list. */
+/** The old price when it was lowered in the dealer kit, else null. */
 export const priceCut = (v: Vehicle) => {
-  if (v.status === "SOLD") return null;
-  if (isExample(v)) {
-    const c = showcase(v)?.cut;
-    return c ? v.price + c : null;
-  }
+  if (v.status === "SOLD" || isExample(v)) return null;
   return v.wasPrice && v.wasPrice > v.price ? v.wasPrice : null;
 };
 
