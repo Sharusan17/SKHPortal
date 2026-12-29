@@ -96,8 +96,9 @@
 .ph-monthly strong { font-family: var(--font-logo); font-size: 1.3rem; }
 .ph-monthly em { font-style:normal; color: var(--ph-dim); font-size: .78rem; }
 .ph-view { font-family: var(--font-logo); text-transform:uppercase; letter-spacing:.12em; font-size:.85rem; color: var(--ph-soft); }
+/* the sold row follows the spotlight closely: they read as a pair */
+.ph-sold { padding-top: 0; }
 .ph-empty { text-align:center; padding: 60px 20px; background: var(--ph-panel); border:1px solid var(--ph-line); display:flex; flex-direction:column; align-items:center; gap: 12px; }
-.ph-empty.above-sold { margin-bottom: 22px; }
 .ph-empty h3 { color: var(--ph-tx); font-family: var(--font-logo); text-transform:uppercase; letter-spacing:.06em; font-size: 1.6rem; margin: 6px 0 0; }
 .ph-empty p { color: var(--ph-soft); margin: 0 0 8px; }
 

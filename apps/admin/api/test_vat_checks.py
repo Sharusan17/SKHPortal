@@ -48,6 +48,28 @@ def _boxes(conn, q=Q1):
     return b[4], b[7]
 
 
+# ---------------------------------------------------------------- prices typed without their VAT
+
+def test_a_price_typed_without_its_vat_is_pointed_out(conn):
+    car = core.add_car(conn, "AB12CDE", "Test car", core.STANDARD, date(2026, 1, 5), "17500", "3500")
+    core.update_car(conn, car, {"buyer_fee": 685.83, "buyer_fee_vat": 137.16, "assured_charge": 58.50, "assured_charge_vat": 11.70})
+    said = lambda: [w for w in core.calculate_return(conn, Q1).warnings if "without their VAT" in w]  # noqa: E731
+    assert len(said()) == 1 and "£3,648.86" in said()[0]
+    core.update_car(conn, car, {"purchase_price": 21000, "buyer_fee": 822.99, "assured_charge": 70.20})
+    assert said() == []
+    assert _boxes(conn) == (Decimal("3648.86"), 18244)
+    c = next(x for x in core.car_overview(conn) if x["id"] == car)
+    assert (c["paid"], c["bought_for"]) == (Decimal("21893.19"), Decimal("18244.33"))
+
+
+def test_a_margin_car_only_has_its_fees_checked(conn):
+    car = core.add_car(conn, "AB12CDE", "Test car", core.MARGIN, date(2026, 1, 5), "5000", None)
+    core.update_car(conn, car, {"buyer_fee": 300, "buyer_fee_vat": 60})
+    assert core.vat_left_out(core._car(conn, car)) == 60
+    core.update_car(conn, car, {"buyer_fee": 360})
+    assert core.vat_left_out(core._car(conn, car)) == 0
+
+
 # ---------------------------------------------------------------- VAT typed on a cost
 
 def test_typed_vat_is_reclaimed_whatever_the_type(conn):
