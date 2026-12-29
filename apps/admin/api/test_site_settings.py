@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 
 import core
+import email_signature
 import site_settings as ss
 import users
 from test_investments import _db_url
@@ -91,6 +92,22 @@ def conn(tmp_path, monkeypatch):
     yield c
     c.executescript(f'DROP SCHEMA "{schema}" CASCADE; DROP SCHEMA "{site}" CASCADE')
     c.close()
+
+
+@pytest.mark.parametrize("changed, lines", [
+    ({}, ["Monday \u2013 Saturday | 8:00am \u2013 8:00pm", "Sunday | 10:00am \u2013 4:00pm", "Closed Bank Holidays"]),
+    ({**{d: ["09:00", "17:00"] for d in ss.DAYS[:5]}, "sat": None, "sun": None},
+     ["Monday \u2013 Friday | 9:00am \u2013 5:00pm", "Closed Saturdays, Sundays & Bank Holidays"]),
+    # A closed day splits the days round it, and so does a late night.
+    ({"wed": None, "fri": ["00:30", "12:00"], "sun": None},
+     ["Monday \u2013 Tuesday | 8:00am \u2013 8:00pm", "Thursday | 8:00am \u2013 8:00pm", "Friday | 12:30am \u2013 12:00pm",
+      "Saturday | 8:00am \u2013 8:00pm", "Closed Wednesdays, Sundays & Bank Holidays"]),
+])
+def test_the_email_signature_has_the_websites_hours(conn, changed, lines):
+    ss.save(conn, {"hours": json.dumps({**ss.DEFAULT_HOURS, **changed})})
+    text = email_signature.text(conn, {"name": "Jo"})
+    assert text.split("Working Hours\n")[1].split("\n\n")[0].split("\n") == lines
+    assert "<br>".join(lines).replace("&", "&amp;") in email_signature.html(conn, {"name": "Jo"})
 
 
 def _rows(conn):

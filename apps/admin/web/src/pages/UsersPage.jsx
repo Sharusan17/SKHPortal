@@ -50,7 +50,7 @@ function AccountCard({ me, ace }) {
         </div>
         <Button icon={KeyRound} onClick={() => setPasswordOpen(true)}>Change password</Button>
         <Button icon={LogOut} onClick={signOut}>Sign out</Button>
-        <SignatureForm />
+        <Signature />
         {passwordOpen && <PasswordDialog me={me} onClose={() => setPasswordOpen(false)} />}
       </Card>
     );
@@ -68,13 +68,30 @@ function AccountCard({ me, ace }) {
           <Button icon={LogOut} onClick={signOut}>Sign out</Button>
         </div>
       </div>
-      <SignatureForm />
+      <Signature />
       {passwordOpen && <PasswordDialog me={me} onClose={() => setPasswordOpen(false)} />}
     </Card>
   );
 }
 
-// What goes under this person's own emails to customers.
+// What goes under this person's emails to customers: made for them at ACE, written by them at SKH.
+const Signature = () => (useApp().me.signature_made ? <SignaturePreview /> : <SignatureForm />);
+
+// Also under the box an email is written in. Made by the server (api/email_signature.py), the same as it's sent.
+// Its links don't open here: a stray tap would leave the page and lose the email being written.
+export function SignaturePreview({ hint = "Goes under the emails you write to customers. The name is yours from this page; the email, phone numbers and opening hours are from the Website page." }) {
+  const { me } = useApp();
+  const load = useLoad(() => api.get("/admin/api/me/signature"), [me.signature]);
+  return (
+    <div className="account-signature">
+      <p className="field-label">Your email signature</p>
+      <p className="small muted">{hint}</p>
+      {load.error ? <Alert tone="error">{load.error.message}</Alert>
+        : <div className="signature-paper" inert="" dangerouslySetInnerHTML={{ __html: load.data?.html || "" }} />}
+    </div>
+  );
+}
+
 function SignatureForm() {
   const { me, site, refresh } = useApp();
   const [text, setText] = useState(me.signature || "");
