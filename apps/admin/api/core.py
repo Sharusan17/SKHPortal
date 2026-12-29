@@ -1114,6 +1114,16 @@ def _fmt(d: Decimal) -> str:
     return f"£{d:,.2f}"
 
 
+def vat_left_out(car: dict) -> Decimal:
+    """VAT that looks missing from a car's price, fee and Assured charges. They're typed with VAT in, so VAT
+    is a sixth of them; 20% means the amount before VAT was typed. Keep in step with VatMissing.jsx."""
+    pairs = [("buyer_fee", "buyer_fee_vat"), ("assured_charge", "assured_charge_vat")]
+    if car["scheme"] == STANDARD:
+        pairs.append(("purchase_price", "purchase_vat"))
+    amounts = [(car.get(a) or ZERO, car.get(v) or ZERO) for a, v in pairs]
+    return sum((v for a, v in amounts if a >= 5 and v > 0 and abs(v - a / 5) <= Decimal("0.02")), ZERO)
+
+
 def get_filing(conn, quarter: Quarter) -> dict | None:
     row = conn.execute("SELECT * FROM filings WHERE quarter_start = ?",
                        (quarter.start.isoformat(),)).fetchone()
@@ -1204,6 +1214,10 @@ def calculate_return(conn, quarter: Quarter) -> VatReturn:
                 "in_quarter": "Bought and sold" if bought and sold else ("Bought" if bought else "Sold")}
 
         if bought:
+            left_out = vat_left_out(c)
+            if left_out:
+                warns.append(f"{reg}: the price or fees look like they were typed without their VAT, so Box 7 is "
+                             f"about {_fmt(left_out)} too low. Open the car's Purchase tab and press Add the VAT, then save.")
             if pp is None:
                 warns.append(f"{reg}: bought {c['purchase_date']:%d/%m/%Y} with no purchase price, "
                              "so it isn't in Box 7.")
