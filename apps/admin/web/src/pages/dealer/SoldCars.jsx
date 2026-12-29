@@ -4,6 +4,7 @@ import { api } from "../../api.js";
 import { Alert, Badge, Button, Card, Field, Input, Select, Textarea, useAction, useLoad, useToast } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { plural } from "../../format.js";
+import RegFill from "./RegFill.jsx";
 import FeatureTicks from "../stock/FeatureTicks.jsx";
 import "../stock/add-car.css";
 
@@ -72,7 +73,7 @@ export default function SoldCars() {
 
 // The short form on its own: a new car, or one already in stock (carId), filled in from it. A stock car can
 // stay where it is and only show as sold on the website, or be swapped for one that's only on the website.
-export function DisplayAsSold({ carId, onClose, onDone }) {
+export function DisplayAsSold({ carId, reg, onClose, onDone }) {
   const load = useLoad(() => Promise.all([api.get(URL_), carId ? api.get(`${URL_}/from/${carId}`) : {}]), [carId]);
   const [keep, setKeep] = useState(!!carId);
   if (load.error) return <Alert tone="error">{load.error.message}</Alert>;
@@ -95,13 +96,13 @@ export function DisplayAsSold({ carId, onClose, onDone }) {
           </p>
         </div>
       )}
-      <SoldCarForm start={{ ...from, photos: [] }} carId={carId} keep={keep} stockPhotos={from.photos || []} data={data} onChanged={() => {}} onClose={onClose} onDone={onDone} />
+      <SoldCarForm start={{ ...from, photos: [] }} reg={reg} carId={carId} keep={keep} stockPhotos={from.photos || []} data={data} onChanged={() => {}} onClose={onClose} onDone={onDone} />
       <style>{CSS}</style>
     </>
   );
 }
 
-function SoldCarForm({ start, carId, keep = false, stockPhotos = [], data, onChanged, onClose, onDone = onClose }) {
+function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, onChanged, onClose, onDone = onClose }) {
   const [car, setCar] = useState(start.id ? start : null); // as saved; null until a new one is first saved
   const [form, setForm] = useState(() => formOf(start));
   const [taken, setTaken] = useState(stockPhotos); // the stock car's photos to copy over
@@ -124,6 +125,28 @@ function SoldCarForm({ start, carId, keep = false, stockPhotos = [], data, onCha
     const added = [...files].map((file) => ({ file, url: URL.createObjectURL(file) })); // now: the box is emptied next
     urls.current.push(...added.map((a) => a.url));
     setWaiting((w) => [...w, ...added]);
+  };
+
+  // What the reg look-up found goes in the empty boxes; anything typed or ticked by hand is kept.
+  // What it filled in for a different reg goes first.
+  const filled = useRef({ plate: "", fields: {}, features: [] });
+  const latest = useRef(form); // the form can be typed in while the look-up runs
+  latest.current = form;
+  const fill = (found) => {
+    const old = filled.current;
+    const now = latest.current;
+    const other = old.plate !== found.plate;
+    const next = { ...now, features: other ? now.features.filter((k) => !old.features.includes(k)) : now.features };
+    const mine = { plate: found.plate, fields: other ? {} : { ...old.fields }, features: other ? [] : old.features };
+    for (const [k, v] of Object.entries(found.fields)) {
+      if (other && next[k] && next[k] === old.fields[k]) next[k] = "";
+      if (!next[k] && v) { next[k] = String(v); mine.fields[k] = next[k]; }
+    }
+    const added = found.features.filter((k) => !next.features.includes(k));
+    next.features = [...next.features, ...added];
+    mine.features = [...mine.features, ...added];
+    filled.current = mine;
+    setForm(next);
   };
 
   const go = async (work) => {
@@ -177,6 +200,7 @@ function SoldCarForm({ start, carId, keep = false, stockPhotos = [], data, onCha
           For a car you've sold that isn't in your stock. It only shows on the website, and never counts in your stock, sales, VAT or jobs.
         </p>
       )}
+      {!start.id && !carId && <RegFill start={reg} options={data.options} onFound={fill} />}
       <div className="grid-2">
         <Field label="Title" hint="As customers see it, e.g. Audi RS3 Sportback"><Input {...inp("title")} /></Field>
         <Field label="Make"><Input {...inp("brand")} /></Field>
@@ -249,7 +273,7 @@ const CSS = `
   .sd-text { display: grid; gap: 3px; flex: 1 1 170px; min-width: 0; justify-items: start; }
   .sd-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .sd-form { scroll-margin-top: 90px; }
-  .sd-form h3 { margin: 0; }
+  .sd-form h3:not(.ac-step) { margin: 0; }
   .sd-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
   .sd-photos figure { position: relative; margin: 0; aspect-ratio: 4/3; border-radius: 10px; overflow: hidden; background: var(--panel-2); }
   .sd-photos figure.is-new img { opacity: .75; }

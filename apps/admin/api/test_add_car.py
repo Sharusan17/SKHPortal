@@ -61,3 +61,10 @@ def test_a_wrong_fee_adds_no_car(books, fee):
     api, conn = books
     assert api.post("/api/cars", json={**CAR, **fee}).status_code == 400
     assert core.list_cars(conn) == []
+
+
+def test_the_free_lookup_gives_the_website_details_too(books, monkeypatch):
+    api, _ = books
+    monkeypatch.setattr(server.lookups, "vehicle_lookup", lambda reg: {"reg": reg, "fuel": "Diesel", "engine_cc": 1995})
+    r = api.get("/api/vehicle-lookup?reg=AB12CDE").json()
+    assert (r["fuel"], r["listing"]) == ("Diesel", {"fuel": "Diesel", "engine_cc": 1995})

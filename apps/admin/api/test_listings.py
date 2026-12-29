@@ -16,6 +16,11 @@ from test_car_photos import _jpeg
 from test_investments import _db_url
 
 
+def test_make_of():
+    names = ("LAND ROVER DISCOVERY SPORT", "Aston Martin DB9", "BMW 218i M Sport", "Landy Rover", "Kia", "")
+    assert [ls.make_of(n) for n in names] == ["LAND ROVER", "Aston Martin", "BMW", "Landy", "Kia", ""]
+
+
 def test_clean_and_slug():
     assert ls._clean({"price": "£24,995", "year": "2021", "body": "SUV", "featured": True}) == \
         {"price": 24995, "year": 2021, "body": "SUV", "featured": 1}
