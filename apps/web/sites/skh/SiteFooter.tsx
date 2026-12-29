@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Logo from "./Logo";
-import { ACE_HOME, SKH_STOCK } from "@/shared/lib/site";
+import { SKH_STOCK } from "@/shared/lib/site";
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
@@ -13,7 +13,7 @@ export default function SiteFooter() {
               <Logo />
             </Link>
             <p style={{ color: "var(--tx-soft)", maxWidth: "34ch", margin: "6px 0 18px" }}>
-              Your car, sorted, under one roof. Seven specialist divisions, one trusted group.
+              Your car, sorted, under one roof. Six specialist divisions, one trusted group.
             </p>
             <div className="bars" aria-hidden="true">
               <i></i>
@@ -25,7 +25,6 @@ export default function SiteFooter() {
           <div>
             <h4>Divisions</h4>
             {SKH_STOCK && <Link href={SKH_STOCK}>Used cars</Link>}
-            <Link href={ACE_HOME}>ACE Prestige Motors</Link>
             <Link href="/divisions/finance">SKH Finance</Link>
             <Link href="/divisions/detailing">SKH Detailing</Link>
             <Link href="/divisions/mechanic">SKH Mechanic</Link>

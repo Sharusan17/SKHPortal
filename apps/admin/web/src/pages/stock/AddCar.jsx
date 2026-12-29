@@ -14,6 +14,7 @@ import { detailRows, Flags, LookupCost, PaidButton, useSaved, VehicleDetails } f
 import { money, todayIso, ukDate } from "../../format.js";
 import { navigate } from "../../router.js";
 import { ALL, LookupChoices, LOOKUPS, savedChoice } from "./LookupChoices.jsx";
+import MainPacks, { autoPacks } from "./MainPacks.jsx";
 import "./add-car.css";
 
 const FILE_TYPES = ["pdf", "png", "jpg", "jpeg", "heic"];
@@ -61,11 +62,13 @@ const DRAFT = [["fuel", "Fuel"], ["gearbox", "Gearbox"], ["body", "Body"], ["eng
   ["mpg", "MPG"], ["seats", "Seats"]];
 
 // What goes into the car's website draft. It's never published from here.
-function DraftParts({ found, draft, setDraft, ticks, setTicks }) {
+function DraftParts({ found, draft, setDraft, ticks, setTicks, packs, setPacks }) {
   const l = found.listing || {};
   const parts = DRAFT.filter(([k]) => l[k]).map(([k, label, show]) => `${label} ${show ? show(l[k]) : l[k]}`);
   const { standard = [], optional = [] } = found.spec || {};
-  if (!parts.length && !standard.length && !optional.length) return null;
+  const auto = autoPacks(l.trim, found.spec);
+  const extra = found.spec?.packs?.optional || [];
+  if (!parts.length && !standard.length && !optional.length && !auto.length && !extra.length) return null;
   const chip = (it) => (
     <button key={it.key} type="button" title={it.source} aria-pressed={ticks.includes(it.key)}
       className={"vd-chip" + (ticks.includes(it.key) ? " on" : "")}
@@ -79,6 +82,7 @@ function DraftParts({ found, draft, setDraft, ticks, setTicks }) {
       {draft && (
         <>
           {parts.length > 0 && <p className="small">{parts.join(", ")}</p>}
+          <MainPacks value={packs || auto} onChange={setPacks} auto={auto} optional={extra} />
           {standard.length > 0 && <div className="vd-chips"><span className="small muted">Standard on this model</span>{standard.map(chip)}</div>}
           {optional.length > 0 && <div className="vd-chips"><span className="small muted">Extras: tick if it has them</span>{optional.map(chip)}</div>}
           <p className="small muted">
@@ -136,6 +140,7 @@ export default function AddCar({ onClose }) {
   const [keep, setKeep] = useState(true); // save the found details with the car
   const [draft, setDraft] = useState(true); // and fill in its website draft
   const [ticks, setTicks] = useState([]); // website features for the draft
+  const [packs, setPacks] = useState(null); // main packs for the draft; null is what the lookup filled in
   const [want, setWant] = useState(savedChoice); // what to look up
   const picker = useRef(null);
 
@@ -197,7 +202,10 @@ export default function AddCar({ onClose }) {
       if (r.valuation) r.valued_at_mot = !typedMiles;
       r.valued_for = typedMiles; // the mileage asked for: the reply's own can be rounded
       setOpen(true);
-      if (r.spec || !match) setTicks((r.spec?.standard || []).map((x) => x.key));
+      if (r.spec || !match) {
+        setTicks((r.spec?.standard || []).map((x) => x.key));
+        setPacks(null);
+      }
       if (r.plate_retained) { setFound(r); setEditing(true); return; } // another car's details: fill nothing in
       if (all && match) { // more about the same car: keep what was found before
         const base = toBuy.includes("details") ? r : match;
@@ -281,8 +289,10 @@ export default function AddCar({ onClose }) {
       if (keep && detailRows(match.details).length) {
         await tryTo("Car details", () => api.put(`/admin/api/cars/${id}/vehicle-details`, match.details));
       }
-      if (all && draft && (Object.keys(match.listing || {}).length || ticks.length)) {
-        await tryTo("Website draft", () => api.patch(`/admin/api/dealer/listings/${id}`, { ...match.listing, features: ticks }));
+      const chosen = packs || autoPacks(match.listing?.trim, match.spec);
+      if (all && draft && (Object.keys(match.listing || {}).length || ticks.length || chosen.length)) {
+        await tryTo("Website draft", () => api.patch(`/admin/api/dealer/listings/${id}`,
+          { ...match.listing, features: ticks, packs: packs || (chosen.length ? chosen : null) }));
       }
     }
     return problems;
@@ -324,7 +334,7 @@ export default function AddCar({ onClose }) {
   const another = () => {
     setCar(blankCar(today));
     vatIn.reset(blankCar(today));
-    setFound(null); setFilled({}); setTicks([]); setKeep(true); setDraft(true);
+    setFound(null); setFilled({}); setTicks([]); setPacks(null); setKeep(true); setDraft(true);
     setInvoice(null); setFileError(""); setDone(null); setLookError("");
     setOpen(!canLookUp); setEditing(!canLookUp);
     focus("ac-reg");
@@ -529,7 +539,8 @@ export default function AddCar({ onClose }) {
               <div className="grid-2">
                 <Field label="Purchase invoice number"><Input value={car.invoiceNo} onChange={set("invoiceNo")} /></Field>
               </div>
-              {match && all && <DraftParts found={match} draft={draft} setDraft={setDraft} ticks={ticks} setTicks={setTicks} />}
+              {match && all && <DraftParts found={match} draft={draft} setDraft={setDraft} ticks={ticks} setTicks={setTicks}
+                packs={packs} setPacks={setPacks} />}
               {match && detailRows(match.details).length > 0 && (
                 <div className="stack-sm">
                   <VehicleDetails details={match.details} />

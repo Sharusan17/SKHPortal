@@ -9,6 +9,7 @@ import { ukDate } from "../../format.js";
 import { LookupCost, PaidButton, useSaved } from "../../components/VehicleData.jsx";
 import FeatureTicks from "./FeatureTicks.jsx";
 import { ListingChips } from "./ListingChips.jsx";
+import MainPacks, { autoPacks } from "./MainPacks.jsx";
 
 const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured", "show_reg",
   "colour", "engine_cc", "mpg", "seats"];
@@ -18,6 +19,7 @@ function formFrom(l) {
   const f = {};
   for (const k of KEYS) f[k] = k === "featured" || k === "show_reg" ? !!l[k] : str(l[k]);
   f.features = [...(l.features || [])];
+  f.packs = l.packs || null; // null: never saved, so what the reg gives is filled in
   return f;
 }
 
@@ -31,8 +33,22 @@ export default function CarListing({ car, onPhotos, startAt }) {
   const [form, setForm] = useState(null);
   const [act, busy] = useAction();
   const [copied, setCopied] = useState(false);
+  const [spec, setSpec] = useState(null); // the model's equipment, from a lookup here or one saved before
+  const [trim, setTrim] = useState(""); // from a reg check run here
   const l = load.data;
   const stat = stats.data?.cars?.[car.id];
+  const saved = useSaved(l?.reg, "");
+  const specSaved = saved.spec?.pence === 0;
+
+  useEffect(() => { setSpec(null); setTrim(""); }, [car.id, l?.reg]);
+  // Features looked up before hold the packs too, so read them. "saved" never pays.
+  useEffect(() => {
+    if (!specSaved || !l?.reg) return undefined;
+    let live = true;
+    api.get("/admin/api/vehicle-spec", { reg: l.reg, saved: true })
+      .then((r) => { if (live && r) setSpec((s) => s || r); }).catch(() => {});
+    return () => { live = false; };
+  }, [specSaved, l?.reg]);
 
   useEffect(() => { if (l) setForm(formFrom(l)); }, [l]);
   const shown = !!form;
@@ -53,7 +69,10 @@ export default function CarListing({ car, onPhotos, startAt }) {
   const put = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const inp = (k) => ({ value: form[k], onChange: (e) => put(k)(e.target.value) });
   const opts = (list, blank) => [{ value: "", label: blank }, ...list.map((o) => ({ value: o, label: o }))];
-  const body = () => ({ ...form });
+  const model = spec?.plate_retained ? null : spec; // a plate on another car: not this one's packs
+  const auto = autoPacks(trim || l.suggest?.trim, model);
+  const packs = form.packs || auto;
+  const body = () => ({ ...form, packs: form.packs || (auto.length ? auto : null) });
 
   const copyLink = async () => {
     try {
@@ -113,7 +132,7 @@ export default function CarListing({ car, onPhotos, startAt }) {
           </div>
         )}
 
-        <FillFromCar key={car.id} carId={car.id} reg={l.reg} suggest={l.suggest} form={form} setForm={setForm} />
+        <FillFromCar key={car.id} carId={car.id} reg={l.reg} suggest={l.suggest} form={form} setForm={setForm} onTrim={setTrim} />
         <div className="grid-2">
           <Field label="Title" hint="As buyers see it, e.g. Audi RS Q8 4.0 TFSI Vorsprung">
             <Input {...inp("title")} />
@@ -156,8 +175,12 @@ export default function CarListing({ car, onPhotos, startAt }) {
         </div>
 
         {meta.lookups?.vdg && (
-          <SpecSuggest reg={l.reg} form={form} setForm={setForm} />
+          <SpecSuggest reg={l.reg} form={form} setForm={setForm} onSpec={setSpec} />
         )}
+
+        <MainPacks value={packs} onChange={put("packs")} auto={auto} optional={model?.packs?.optional}
+          empty={!meta.lookups?.vdg ? "" : model ? "No packs are listed for this model."
+            : "None found yet. Suggest features from the reg looks for this model's packs too."} />
 
         <Field label="Features & comfort" hint="Tick what the car has. They show as an icon grid on the car page.">
           <FeatureTicks groups={l.options.features} value={form.features} onChange={put("features")} />
@@ -192,7 +215,7 @@ const FILL = [["fuel", "Fuel"], ["gearbox", "Gearbox"], ["body", "Body"], ["engi
 
 // Fills the empty advert boxes from the reg check: the details saved on the car, or a check run here.
 // Nothing goes on the website until the dealer has looked it over and saved.
-function FillFromCar({ carId, reg, suggest, form, setForm }) {
+function FillFromCar({ carId, reg, suggest, form, setForm, onTrim }) {
   const { meta } = useApp();
   const [run, busy] = useAction();
   const [found, setFound] = useState(null); // the reply to a check run from here
@@ -209,7 +232,9 @@ function FillFromCar({ carId, reg, suggest, form, setForm }) {
   // The app isn't refreshed after the check: that would reload this form and lose anything typed.
   const check = async () => {
     const res = await run(() => api.post(`/admin/api/cars/${carId}/check`));
-    if (res?.result) setFound(res.result);
+    if (!res?.result) return;
+    setFound(res.result);
+    if (!res.result.plate_retained) onTrim(res.result.listing?.trim || "");
   };
   const fill = () => {
     setForm((f) => {
@@ -262,7 +287,7 @@ const FIELD_NAMES = { title: "Title", brand: "Make", year: "Year" };
 // Vehicle Data Global's equipment list for this model (paid, about 20p), turned into suggestions for
 // the feature ticks and the empty listing fields. It lists what the MODEL comes with or offers, not
 // what this car has, so nothing is ticked until the dealer says so.
-function SpecSuggest({ reg, form, setForm }) {
+function SpecSuggest({ reg, form, setForm, onSpec }) {
   const [busy, setBusy] = useState(false);
   const [spec, setSpec] = useState(null);
   const saved = useSaved(reg, "");
@@ -273,7 +298,9 @@ function SpecSuggest({ reg, form, setForm }) {
     setBusy(true);
     setError("");
     try {
-      setSpec(await api.get("/admin/api/vehicle-spec", { reg, ...(spec ? { again: true } : {}) }));
+      const r = await api.get("/admin/api/vehicle-spec", { reg, ...(spec ? { again: true } : {}) });
+      setSpec(r);
+      onSpec(r);
     } catch (e) {
       setError(e.message);
     } finally {

@@ -78,6 +78,5 @@ const bare = (host: string) => host.toLowerCase().replace(/:\d+$/, "").replace(/
 export const siteForHost = (host: string | null): Site =>
   (ACE_URL && host && bare(host) === bare(new URL(ACE_URL).host) ? SITES.ace : GROUP_SITE);
 
-/** Links from SKH's group pages: to ACE's website, wherever it is now, and to SKH's own stock. */
-export const ACE_HOME = ACE_URL || "/prestige";
+/** SKH's own stock, for its group pages. The two websites never link to each other. */
 export const SKH_STOCK = ACE_URL ? "/stock" : null;

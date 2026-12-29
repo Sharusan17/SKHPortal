@@ -1,0 +1,26 @@
+/* Main packs, on a car's advert and when adding a car. */
+.mp { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border, #d0d5dd); border-radius: 10px; min-width: 0; }
+.mp p { margin: 2px 0 0; }
+.mp small { display: block; font-size: 13px; font-weight: 400; color: var(--muted, #667); overflow-wrap: anywhere; }
+.mp-on { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mp-on li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 12px;
+  border: 1px solid var(--accent, var(--ink)); border-radius: 10px; background: var(--accent-soft, var(--panel-2)); }
+.mp-on li > span { min-width: 0; }
+.mp-on button { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px;
+  background: none; color: inherit; cursor: pointer; }
+.mp-on button:hover, .mp-add:hover { background: var(--hover, rgba(0, 0, 0, .05)); }
+.mp-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.mp-more > .small { flex-basis: 100%; font-weight: 600; }
+.mp-add { display: flex; align-items: flex-start; gap: 8px; max-width: 100%; min-height: 36px; padding: 7px 12px 7px 10px; text-align: left;
+  border: 1px solid var(--border-strong, #d0d5dd); border-radius: 10px; background: transparent; color: inherit; font: inherit;
+  font-size: 14px; cursor: pointer; }
+.mp-add b { font-weight: 600; }
+.mp-add svg { flex: none; margin-top: 3px; }
+.mp-add > span { min-width: 0; }
+.mp button:focus-visible { outline: none; box-shadow: var(--focus-ring, 0 0 0 3px rgba(14, 165, 183, .35)); }
+@media (max-width: 860px) {
+  .mp-on button { width: 44px; height: 44px; }
+  .mp-add { flex: 1 1 100%; min-height: 44px; align-items: center; }
+  .mp-add svg { margin-top: 0; }
+}
+.mp-add:disabled { opacity: .5; cursor: default; }

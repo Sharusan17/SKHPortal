@@ -20,8 +20,6 @@ export type Brand = {
   icon: string;
   appleIcon?: string;
   shareImage: string;
-  /** the group it belongs to, shown in the footer */
-  partOf: { name: string; href: string } | null;
   /** used until the business sets its own on the admin's Website page */
   defaults: SettingDefaults;
 };

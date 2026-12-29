@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 
 import lookup_store as store
+import packs
 import vehicle_facts as facts
 
 CH_BASE = "https://api.company-information.service.gov.uk"
@@ -635,6 +636,7 @@ def vdg_spec(reg: str) -> dict:
         "year": int(year) if year.isdigit() else None,
         "standard": [f for f in features if f["standard"]],
         "optional": [f for f in features if not f["standard"]],
+        "packs": packs.from_equipment(items),
         "equipment_count": len(items), "plate_retained": reply["retained"], "warning": reply["warning"], "billing": _bill(reply),
     }
 

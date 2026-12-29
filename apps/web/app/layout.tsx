@@ -30,11 +30,11 @@ export const metadata: Metadata = {
     template: "%s · SKH Inc",
   },
   description:
-    "SKH Inc is a Lancashire automotive group with seven specialist divisions, from the showroom floor to finance, servicing and beyond.",
+    "SKH Inc is a Lancashire automotive group with six specialist divisions, from the showroom floor to finance, servicing and beyond.",
   openGraph: {
     title: "SKH Inc | Your car, sorted. Under one roof.",
     description:
-      "One group, seven specialist divisions: prestige used cars, finance, detailing, mechanic, rental, recovery and custom.",
+      "One group, six specialist divisions: finance, detailing, mechanic, rental, recovery and custom.",
     type: "website",
     locale: "en_GB",
     siteName: "SKH Inc",

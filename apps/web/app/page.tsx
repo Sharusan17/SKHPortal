@@ -5,7 +5,7 @@ import Star, { type StarVariant } from "@/shared/components/Star";
 import Logo from "@/sites/skh/Logo";
 import MobileMenu from "@/sites/skh/MobileMenu";
 import "@/sites/skh/hub.css";
-import { ACE_HOME, SKH_STOCK } from "@/shared/lib/site";
+import { SKH_STOCK } from "@/shared/lib/site";
 
 type Division = {
   num: string;
@@ -13,22 +13,12 @@ type Division = {
   desc: string;
   accent: string;
   href: string;
-  live?: boolean;
   star: StarVariant;
 };
 
 const DIVISIONS: Division[] = [
   {
     num: "01",
-    name: "ACE Prestige Motors",
-    desc: "Hand-picked quality used cars, prepped, inspected and finance-ready.",
-    accent: "#C0272D",
-    href: ACE_HOME,
-    live: true,
-    star: "prestige",
-  },
-  {
-    num: "02",
     name: "Finance",
     desc: "Flexible car finance tailored to you, with clear illustrative examples.",
     accent: "#0B8F5D",
@@ -36,7 +26,7 @@ const DIVISIONS: Division[] = [
     star: "finance",
   },
   {
-    num: "03",
+    num: "02",
     name: "Detailing",
     desc: "Showroom-grade valeting and detailing. Every car leaves immaculate.",
     accent: "#5FA8E0",
@@ -44,7 +34,7 @@ const DIVISIONS: Division[] = [
     star: "detailing",
   },
   {
-    num: "04",
+    num: "03",
     name: "Mechanic",
     desc: "Servicing, MOT and repairs you can trust: main-dealer care, fair pricing.",
     accent: "#22B3BD",
@@ -52,7 +42,7 @@ const DIVISIONS: Division[] = [
     star: "mechanic",
   },
   {
-    num: "05",
+    num: "04",
     name: "Rental",
     desc: "Self-drive car hire, ready when you need a set of keys today.",
     accent: "#E0A800",
@@ -60,7 +50,7 @@ const DIVISIONS: Division[] = [
     star: "rental",
   },
   {
-    num: "06",
+    num: "05",
     name: "Recovery",
     desc: "24/7 breakdown recovery and vehicle transport, whenever you’re stuck.",
     accent: "#8B919E",
@@ -68,7 +58,7 @@ const DIVISIONS: Division[] = [
     star: "recovery",
   },
   {
-    num: "07",
+    num: "06",
     name: "Custom",
     desc: "Modifications and styling, done properly: wheels, wraps, the lot.",
     accent: "#8B6FD0",
@@ -78,13 +68,12 @@ const DIVISIONS: Division[] = [
 ];
 
 const HERO_INDEX = [
-  { n: "01", nm: "ACE Prestige Motors", href: ACE_HOME },
-  { n: "02", nm: "Finance", href: "/divisions/finance" },
-  { n: "03", nm: "Detailing", href: "/divisions/detailing" },
-  { n: "04", nm: "Mechanic", href: "/divisions/mechanic" },
-  { n: "05", nm: "Rental", href: "/divisions/rental" },
-  { n: "06", nm: "Recovery", href: "/divisions/recovery" },
-  { n: "07", nm: "Custom", href: "/divisions/custom" },
+  { n: "01", nm: "Finance", href: "/divisions/finance" },
+  { n: "02", nm: "Detailing", href: "/divisions/detailing" },
+  { n: "03", nm: "Mechanic", href: "/divisions/mechanic" },
+  { n: "04", nm: "Rental", href: "/divisions/rental" },
+  { n: "05", nm: "Recovery", href: "/divisions/recovery" },
+  { n: "06", nm: "Custom", href: "/divisions/custom" },
 ];
 
 export default function Home() {
@@ -98,7 +87,6 @@ export default function Home() {
           </Link>
           <div className="nav-links">
             {SKH_STOCK && <Link href={SKH_STOCK}>Used cars</Link>}
-            <Link href={ACE_HOME}>ACE Prestige Motors</Link>
             <a href="#divisions">Divisions</a>
             <a href="#about">Group</a>
           </div>
@@ -108,7 +96,6 @@ export default function Home() {
             <MobileMenu
               links={[
                 ...(SKH_STOCK ? [{ label: "Used cars", href: SKH_STOCK }] : []),
-                { label: "ACE Prestige Motors", href: ACE_HOME },
                 { label: "Divisions", href: "#divisions" },
                 { label: "Group", href: "#about" },
               ]}
@@ -136,11 +123,11 @@ export default function Home() {
               Your car, sorted.<em>Under one roof.</em>
             </h1>
             <p className="hero-lead reveal">
-              One group, seven specialist divisions, from the showroom floor to finance, servicing and
+              One group, six specialist divisions, from the showroom floor to finance, servicing and
               beyond. Whatever your car needs, the same name stands behind it.
             </p>
             <div className="hero-actions reveal">
-              <Link className="btn btn-amber" href={SKH_STOCK ?? ACE_HOME}>Browse the showroom</Link>
+              <Link className="btn btn-amber" href={SKH_STOCK ?? "#divisions"}>Browse the showroom</Link>
               <a className="btn btn-ghost" href="#divisions">Explore the group</a>
             </div>
           </div>
@@ -178,7 +165,7 @@ export default function Home() {
                 </span>{" "}
                 The Group
               </span>
-              <h2>Seven divisions, one standard.</h2>
+              <h2>Six divisions, one standard.</h2>
             </div>
             <p className="r reveal">
               Everything your car needs, handled by specialists who answer to the same name, and the
@@ -188,7 +175,7 @@ export default function Home() {
 
           <div className="dv-grid">
             {DIVISIONS.map((d) => {
-              const className = "dv-card reveal" + (d.live ? " live" : "");
+              const className = "dv-card reveal";
               const style = { "--accent": d.accent } as React.CSSProperties;
               const inner = (
                 <>
@@ -204,7 +191,7 @@ export default function Home() {
                   <p className="dv-desc">{d.desc}</p>
                   <div className="dv-foot">
                     <span className="dv-status">
-                      <span className="pip"></span> {d.live ? "Open now" : "Coming soon"}
+                      <span className="pip"></span> Coming soon
                     </span>
                     <span className="dv-arrow">→</span>
                   </div>
@@ -234,14 +221,14 @@ export default function Home() {
                   <i></i>
                 </div>
                 <h2>
-                  One account. <span className="accentword">Seven services.</span> No runaround.
+                  One account. <span className="accentword">Six services.</span> No runaround.
                 </h2>
                 <p>
                   Buy, finance, service, valet, hire or modify, handled by one group that already
                   knows your car. Start where most people do.
                 </p>
                 <div className="closer-actions">
-                  <Link className="btn btn-amber" href={ACE_HOME}>Start with ACE Prestige Motors</Link>
+                  <Link className="btn btn-amber" href={SKH_STOCK ?? "#divisions"}>{SKH_STOCK ? "Browse used cars" : "See the divisions"}</Link>
                   <a className="btn btn-ghost" href="tel:07398984736">Call 07398 984736</a>
                 </div>
               </div>

@@ -16,12 +16,16 @@ import { createReservation, createEnquiry, recordView } from "@/shared/lib/api";
 import ShareCar from "@/shared/components/ShareCar";
 import { featureGroups } from "@/shared/lib/features";
 import RegPlate from "@/shared/components/RegPlate";
+import { PackageCheck } from "lucide-react";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
+// SKH's own divisions are named on SKH's cars only: the two websites never mention each other.
+const PREPARED = {
+  skh: ["120-point mechanical inspection, road-tested by SKH Mechanic", "Showroom-grade valet & detail by SKH Detailing"],
+  ace: ["120-point mechanical inspection and road test", "Showroom-grade valet & detail"],
+};
 const INCLUDED = [
-  "120-point mechanical inspection, road-tested by SKH Mechanic",
-  "Showroom-grade valet & detail by SKH Detailing",
   "14-day money-back guarantee",
   "HPI-clear history, finance-ready paperwork",
   "£99 fully-refundable online reservation",
@@ -88,6 +92,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   }, [reservable]);
 
   const features = featureGroups(car.features);
+  const packs = car.packs ?? [];
   const specs: [string, string | number][] = [
     ["Make", car.brand],
     ["Model", car.name],
@@ -343,6 +348,24 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
             </aside>
           </div>
 
+          {/* ---- main packs: the trim and the packs it came with ---- */}
+          {packs.length > 0 && (
+            <div className="cv-card cv-packs-card">
+              <h2 className="cv-h2">Main packs</h2>
+              <ul className="cv-packs">
+                {packs.map((p) => (
+                  <li key={p.name}>
+                    <PackageCheck size={20} strokeWidth={2} aria-hidden="true" />
+                    <div>
+                      <h3>{p.name}</h3>
+                      {p.includes.length > 0 && <p>{p.includes.join(", ")}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* ---- features: full width, the groups side by side ---- */}
           {features.length > 0 && (
             <div className="cv-card cv-feat-card">
@@ -411,7 +434,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               <div className="cv-card">
                 <h2 className="cv-h2">Included with every car</h2>
                 <ul className="cv-included">
-                  {INCLUDED.map((it) => <li key={it}>{it}</li>)}
+                  {[...PREPARED[site.brand.key], ...INCLUDED].map((it) => <li key={it}>{it}</li>)}
                 </ul>
               </div>
             </aside>
