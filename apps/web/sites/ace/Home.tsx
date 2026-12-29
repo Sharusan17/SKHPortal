@@ -122,7 +122,8 @@ function SpotlightCard({ car }: { car: Vehicle }) {
 
 // Sideways rolling row of car cards: moves on by one card every few seconds, pauses while hovered,
 // focused or touched, and stays still for people who ask for reduced motion. Swipe, arrows or dots move it by hand.
-function SpotlightCarousel({ cars }: { cars: Vehicle[] }) {
+// With roll={false} it only moves by hand.
+function CarCarousel({ cars, label, roll = true }: { cars: Vehicle[]; label: string; roll?: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [atEnd, setAtEnd] = useState(false);
@@ -166,7 +167,7 @@ function SpotlightCarousel({ cars }: { cars: Vehicle[] }) {
     onScroll();
     t.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || cars.length < 2) {
+    if (!roll || window.matchMedia("(prefers-reduced-motion: reduce)").matches || cars.length < 2) {
       return () => { t.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
     }
     const timer = window.setInterval(() => {
@@ -176,7 +177,7 @@ function SpotlightCarousel({ cars }: { cars: Vehicle[] }) {
       go(1);
     }, 3800);
     return () => { t.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); window.clearInterval(timer); };
-  }, [cars.length, go]);
+  }, [cars.length, go, roll]);
 
   const fits = atEnd && active === 0; // every card already visible: no controls needed
   return (
@@ -184,7 +185,7 @@ function SpotlightCarousel({ cars }: { cars: Vehicle[] }) {
       className="ph-carousel"
       role="region"
       aria-roledescription="carousel"
-      aria-label="Cars in the spotlight"
+      aria-label={label}
       onMouseEnter={() => { paused.current = true; }}
       onMouseLeave={() => { paused.current = false; }}
       onFocus={() => { paused.current = true; }}
@@ -215,7 +216,6 @@ function SpotlightCarousel({ cars }: { cars: Vehicle[] }) {
 }
 
 function Spotlight({ cars }: { cars: Vehicle[] }) {
-  const forSale = cars.some((c) => c.status !== "SOLD");
   const site = useSite();
   const { phone: PHONE, tel: TEL } = useSettings();
   return (
@@ -225,8 +225,8 @@ function Spotlight({ cars }: { cars: Vehicle[] }) {
           <h2 className="ph-h2">In the spotlight</h2>
           <Link className="ph-outline" href={site.href("/stock")}>All stock</Link>
         </div>
-        {!forSale && (
-          <div className={"ph-empty" + (cars.length ? " above-sold" : "")}>
+        {cars.length === 0 && (
+          <div className="ph-empty">
             <Star variant="silver" size={48} />
             <h3>New stock arriving soon</h3>
             <p>Tell us what you&rsquo;re after and we&rsquo;ll find it for you.</p>
@@ -238,7 +238,7 @@ function Spotlight({ cars }: { cars: Vehicle[] }) {
         <>
           {/* the row runs the full width of the screen, past the page margin */}
           <div className="ph-car-wide">
-            <SpotlightCarousel cars={cars} />
+            <CarCarousel cars={cars} label="Cars in the spotlight" />
           </div>
           {cars.some((c) => c.monthly > 0) && (
             <div className="wrap">
@@ -247,6 +247,23 @@ function Spotlight({ cars }: { cars: Vehicle[] }) {
           )}
         </>
       )}
+    </section>
+  );
+}
+
+/* ---------- recently sold: its own row under the spotlight, there only once something has sold ---------- */
+function RecentlySold({ cars }: { cars: Vehicle[] }) {
+  if (!cars.length) return null;
+  return (
+    <section className="ph-section ph-sold" id="sold">
+      <div className="wrap">
+        <div className="ph-head">
+          <h2 className="ph-h2">Recently sold</h2>
+        </div>
+      </div>
+      <div className="ph-car-wide">
+        <CarCarousel cars={cars} label="Recently sold cars" roll={false} />
+      </div>
     </section>
   );
 }
@@ -368,21 +385,22 @@ function Reviews() {
 export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [] }: { vehicles: Vehicle[]; sold?: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[] }) {
   const site = useSite();
   const router = useRouter();
-  // Cars for sale first (featured ones lead), then the latest sold ones while there is room.
+  // Only cars for sale, featured ones first. Sold ones have their own row underneath.
   const spotlight = useMemo(() => {
     const f = vehicles.filter((v) => v.featured);
     const rest = vehicles.filter((v) => !v.featured);
-    const gone = [...sold].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return [...f, ...rest, ...gone].slice(0, 10);
-  }, [vehicles, sold]);
+    return [...f, ...rest].slice(0, 10);
+  }, [vehicles]);
+  const gone = useMemo(() => [...sold].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10), [sold]);
   const goToStock = (f: Partial<Filters>) => router.push(site.href("/stock") + stockQuery(f));
 
   return (
     <div className="phome">
       <Hero vehicles={vehicles} onSearch={goToStock} />
       <BrandStrip />
-      <Welcome groupPhoto={groupPhoto} vehicles={spotlight.filter((v) => v.status !== "SOLD").slice(0, 6)} />
+      <Welcome groupPhoto={groupPhoto} vehicles={spotlight.slice(0, 6)} />
       <Spotlight cars={spotlight} />
+      <RecentlySold cars={gone} />
       <BodyTypes vehicles={vehicles} />
       <Stats vehicles={vehicles} />
       <Band />
