@@ -6,6 +6,7 @@ import {
 } from "../../components/ui.jsx";
 import CarHistory from "../../components/CarHistory.jsx";
 import MakeModel from "../../components/MakeModel.jsx";
+import { BillTotal, useVatEntry, VatSwitch } from "../../components/VatEntry.jsx";
 import VatMissing from "../../components/VatMissing.jsx";
 import { DisplayAsSold } from "../dealer/SoldCars.jsx";
 import { useApp } from "../../context.js";
@@ -20,6 +21,7 @@ const miles = (v) => (/^\d+$/.test(v) ? Number(v).toLocaleString("en-GB") : v);
 const plate = (v) => (v || "").replace(/[^a-z0-9]/gi, "").toUpperCase();
 
 // scheme is blank until the VAT question is answered: "Margin" for no VAT, "Standard" for VAT shown.
+const VAT_ROWS = { price: { amount: "price", vat: "vat" }, fee: { amount: "fee", vat: "feeVat" } };
 const blankCar = (today) => ({
   reg: "", makeModel: "", scheme: "", date: today, price: "", vat: "", fee: "", feeVat: "",
   invoiceNo: "", seller: "", colour: "", firstReg: "", mileage: "",
@@ -138,6 +140,7 @@ export default function AddCar({ onClose }) {
   const picker = useRef(null);
 
   const set = (k) => (e) => setCar((c) => ({ ...c, [k]: e.target.value }));
+  const vatIn = useVatEntry(car, setCar, VAT_ROWS);
   const setVal = (k) => (v) => setCar((c) => ({ ...c, [k]: v }));
   const amount = (k) => Number(car[k]) || 0;
   const focus = (id) => setTimeout(() => document.getElementById(id)?.focus(), 0);
@@ -320,6 +323,7 @@ export default function AddCar({ onClose }) {
 
   const another = () => {
     setCar(blankCar(today));
+    vatIn.reset(blankCar(today));
     setFound(null); setFilled({}); setTicks([]); setKeep(true); setDraft(true);
     setInvoice(null); setFileError(""); setDone(null); setLookError("");
     setOpen(!canLookUp); setEditing(!canLookUp);
@@ -468,24 +472,25 @@ export default function AddCar({ onClose }) {
           <Card>
             <Step n={3}>What did you pay?</Step>
             <div className="stack">
+              <VatSwitch entry={vatIn} />
               <div className="grid-2">
-                <Field label="Price you paid (incl. VAT)"><MoneyInput id="ac-price" value={car.price} onChange={setVal("price")} /></Field>
+                <Field label={car.scheme === "Margin" ? "Price you paid" : `Price you paid (${vatIn.label})`}><MoneyInput id="ac-price" value={vatIn.box("price")} onChange={vatIn.setPrice("price")} /></Field>
                 <Field label="Date you bought it"><Input id="ac-date" type="date" value={car.date} onChange={set("date")} /></Field>
                 <Field label="Bought from"><Input value={car.seller} placeholder="Person, dealer or auction" onChange={set("seller")} /></Field>
-                <Field label="Auction fee, if any (incl. VAT)" hint="On top of the price"><MoneyInput value={car.fee} onChange={setVal("fee")} /></Field>
+                <Field label={`Auction fee, if any (${vatIn.label})`} hint="On top of the price"><MoneyInput value={vatIn.box("fee")} onChange={vatIn.setPrice("fee")} /></Field>
                 {amount("fee") > 0 && (
                   <Field label="VAT shown on the auction fee" hint="Leave blank if the bill shows no VAT on the fee">
-                    <MoneyInput id="ac-feevat" value={car.feeVat} onChange={setVal("feeVat")} />
+                    <MoneyInput id="ac-feevat" value={car.feeVat} onChange={vatIn.setVat("fee")} />
                   </Field>
                 )}
               </div>
               <div role="group" aria-labelledby="ac-vatq" className="stack-sm">
                 <b id="ac-vatq" className="ac-q">Does the invoice show VAT on the car's price?</b>
                 <div className="ac-choice">
-                  <button id="ac-novat" type="button" aria-pressed={car.scheme === "Margin"} onClick={() => setVal("scheme")("Margin")}>
+                  <button id="ac-novat" type="button" aria-pressed={car.scheme === "Margin"} onClick={() => vatIn.setScheme("Margin")}>
                     No, or it was a private seller
                   </button>
-                  <button type="button" aria-pressed={vatShown} onClick={() => { setVal("scheme")("Standard"); focus("ac-vat"); }}>
+                  <button type="button" aria-pressed={vatShown} onClick={() => { vatIn.setScheme("Standard"); focus("ac-vat"); }}>
                     Yes, it shows VAT
                   </button>
                 </div>
@@ -496,10 +501,11 @@ export default function AddCar({ onClose }) {
                 </p>
                 {vatShown && (
                   <div className="ac-vat">
-                    <Field label="VAT on the invoice"><MoneyInput id="ac-vat" value={car.vat} onChange={setVal("vat")} /></Field>
+                    <Field label="VAT on the invoice"><MoneyInput id="ac-vat" value={car.vat} onChange={vatIn.setVat("price")} /></Field>
                   </div>
                 )}
               </div>
+              <BillTotal entry={vatIn} />
               <VatMissing rows={[
                 { name: "Price you paid", amount: car.price, vat: vatShown ? car.vat : 0, set: setVal("price") },
                 { name: "Auction fee", amount: car.fee, vat: car.feeVat, set: setVal("fee") },

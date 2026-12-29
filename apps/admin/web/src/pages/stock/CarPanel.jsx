@@ -14,6 +14,7 @@ import { detailRows, Flags, HistoryCheck, LookupCost, PaidButton, useSaved, Vehi
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
 import MakeModel from "../../components/MakeModel.jsx";
+import { BillTotal, useVatEntry, VatSwitch } from "../../components/VatEntry.jsx";
 import VatMissing from "../../components/VatMissing.jsx";
 import CarHistory, { useHistory } from "../../components/CarHistory.jsx";
 import { DisplayAsSold } from "../dealer/SoldCars.jsx";
@@ -39,6 +40,11 @@ const PURCHASE_KEYS = ["auction_house", "purchase_date", "scheme", "purchase_pri
 const VEHICLE_KEYS = ["reg", "make_model", "colour", "first_reg", "mileage", "notes"];
 const NUMBER_KEYS = ["purchase_price", "purchase_vat", "buyer_fee", "buyer_fee_vat", "assured_charge",
   "assured_charge_vat"];
+const VAT_ROWS = {
+  price: { amount: "purchase_price", vat: "purchase_vat" },
+  fee: { amount: "buyer_fee", vat: "buyer_fee_vat" },
+  charge: { amount: "assured_charge", vat: "assured_charge_vat", always: true },
+};
 const DATE_KEYS = ["purchase_date", "purchase_paid_on", "first_reg"];
 
 const str = (v) => (v === null || v === undefined ? "" : String(v));
@@ -84,6 +90,7 @@ export default function CarPanel({ car, onClose, page = false }) {
   const [editing, setEditing] = useState(false);
   const setTab = (id, at) => { setStartAt(at ? { at } : null); setTabOnly(id); };
   const [form, setForm] = useState(() => formFrom(car));
+  const vat = useVatEntry(form, setForm, VAT_ROWS);
   const [stageTo, setStageTo] = useState(car.status || "bought");
   const [save, saving] = useAction();
   const history = useHistory(car.id).data; // its MOTs, services and road tax
@@ -93,6 +100,7 @@ export default function CarPanel({ car, onClose, page = false }) {
   // A different car: reset the form and the tab. The same car reloading keeps what is typed.
   useEffect(() => {
     setForm(formFrom(car));
+    vat.reset(formFrom(car));
     setStageTo(car.status || "bought");
     setTab(firstTab);
     setAsSold(false);
@@ -184,35 +192,37 @@ export default function CarPanel({ car, onClose, page = false }) {
                 <Field label="Bought from"><Input {...inp("seller_name")} /></Field>
                 <Field label="Purchase date"><Input type="date" {...inp("purchase_date")} /></Field>
                 <Field label="Scheme">
-                  <Segmented ariaLabel="Scheme" options={schemes} value={form.scheme} onChange={put("scheme")} />
+                  <Segmented ariaLabel="Scheme" options={schemes} value={form.scheme} onChange={vat.setScheme} />
                 </Field>
               </div>
+              <VatSwitch entry={vat} />
               <div className="grid-2">
-                <Field label={form.scheme === "Standard" ? "Purchase price (incl. VAT)" : "Purchase price"}>
-                  <MoneyInput value={form.purchase_price} onChange={put("purchase_price")} />
+                <Field label={form.scheme === "Standard" ? `Purchase price (${vat.label})` : "Purchase price"}>
+                  <MoneyInput value={vat.box("price")} onChange={vat.setPrice("price")} />
                 </Field>
                 <Field label="Purchase VAT"
                   hint={form.scheme === "Standard" ? undefined : "Margin cars have no purchase VAT."}>
                   <MoneyInput value={form.scheme === "Standard" ? form.purchase_vat : "0"}
-                    disabled={form.scheme !== "Standard"} onChange={put("purchase_vat")} />
+                    disabled={form.scheme !== "Standard"} onChange={vat.setVat("price")} />
                 </Field>
-                <Field label="Buyer's fee (incl. VAT)">
-                  <MoneyInput value={form.buyer_fee} onChange={put("buyer_fee")} />
+                <Field label={`Buyer's fee (${vat.label})`}>
+                  <MoneyInput value={vat.box("fee")} onChange={vat.setPrice("fee")} />
                 </Field>
                 <Field label="VAT shown on the Buyer's fee">
-                  <MoneyInput value={form.buyer_fee_vat} onChange={put("buyer_fee_vat")} />
+                  <MoneyInput value={form.buyer_fee_vat} onChange={vat.setVat("fee")} />
                 </Field>
               </div>
               <p className="small muted" style={{ marginTop: -6 }}>{FEE_VAT_HINT}</p>
               <div className="grid-2">
-                <Field label="Assured charges (incl. VAT)">
-                  <MoneyInput value={form.assured_charge} onChange={put("assured_charge")} />
+                <Field label={`Assured charges (${vat.label})`}>
+                  <MoneyInput value={vat.box("charge")} onChange={vat.setPrice("charge")} />
                 </Field>
                 <Field label="VAT shown on the Assured charges">
-                  <MoneyInput value={form.assured_charge_vat} onChange={put("assured_charge_vat")} />
+                  <MoneyInput value={form.assured_charge_vat} onChange={vat.setVat("charge")} />
                 </Field>
               </div>
               <p className="small muted" style={{ marginTop: -6 }}>{ASSURED_HINT}</p>
+              <BillTotal entry={vat} />
               <VatMissing rows={[
                 { name: "Purchase price", amount: form.purchase_price, vat: form.scheme === "Standard" ? form.purchase_vat : 0, set: put("purchase_price") },
                 { name: "Buyer's fee", amount: form.buyer_fee, vat: form.buyer_fee_vat, set: put("buyer_fee") },
