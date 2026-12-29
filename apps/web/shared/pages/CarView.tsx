@@ -213,6 +213,13 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 {car.reg && <RegPlate reg={car.reg} />}
               </div>
               <p className="sc-sub">{car.brand} · {car.year} {car.body}</p>
+              {/* the packs by name; what each includes is in the Main packs card further down */}
+              {packs.length > 0 && (
+                <div className="cv-packs-mini">
+                  <PackageCheck size={18} strokeWidth={2} aria-hidden="true" />
+                  <ul aria-label="Main packs">{packs.map((p) => <li key={p.name}>{p.name}</li>)}</ul>
+                </div>
+              )}
               <div className="sc-chips">
                 <span>{car.year}</span>
                 <span>{fmtMiles(car.mileage)}</span>

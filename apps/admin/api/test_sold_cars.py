@@ -271,3 +271,32 @@ def test_taking_a_car_out_of_stock_needs_the_stock_permission():
         for role in ("user", "marketer"):
             assert users.decide({"role": role}, "POST", "/api/dealer/listings/3/show-as-sold", p)[0] == \
                 users.decide({"role": role}, "POST", "/api/dealer/listings/3/publish", p)[0]
+
+
+def test_main_packs(conn):
+    want = [{"name": "M Sport", "includes": []}, {"name": "Technology pack", "includes": ["Head-up display"]}]
+    c = sc.save(conn, CAR)
+    assert c["packs"] is None  # nobody has picked any yet
+    sc.photo_add(conn, c["id"], "a.jpg", _jpeg())
+    sc.show(conn, c["id"])
+    assert _site(conn, "Vehicle")[0]["packs"] == []
+    assert sc.save(conn, {"packs": want}, c["id"])["packs"] == want
+    assert _site(conn, "Vehicle")[0]["packs"] == want
+    assert sc.save(conn, {"mileage": 40000}, c["id"])["packs"] == want  # saving something else leaves them
+    assert sc.save(conn, {"packs": []}, c["id"])["packs"] == [] and _site(conn, "Vehicle")[0]["packs"] == []
+
+    # From a stock car: its packs come over, and showing it as sold where it is saves them on it.
+    car = core.add_car(conn, "AA11 AAA", "BMW 320d", purchase_date=date(2026, 11, 1), purchase_price="9000")
+    assert sc.from_car(conn, car)["packs"] is None
+    ls.save(conn, car, {"packs": want})
+    d = sc.from_car(conn, car)
+    assert d["packs"] == want and d["trim"] == ""
+    assert sc.copy_from(conn, {**CAR, "packs": d["packs"], "from_car": car, "photos": []})["packs"] == want
+    ls.show_as_sold(conn, car, True, {**CAR, "packs": want[:1]})
+    assert [v["packs"] for v in _site(conn, "Vehicle") if v["name"] == CAR["title"]] == [[], want[:1]]
+
+
+def test_packs_are_added_to_a_table_made_before_them(conn):
+    conn.executescript("ALTER TABLE sold_cars DROP COLUMN packs;")
+    sc.ensure(conn)
+    assert sc.save(conn, {"title": "Audi", "packs": []})["packs"] == []

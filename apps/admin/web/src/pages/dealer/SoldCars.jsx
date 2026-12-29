@@ -7,6 +7,7 @@ import { useApp } from "../../context.js";
 import { plural } from "../../format.js";
 import RegFill from "./RegFill.jsx";
 import FeatureTicks from "../stock/FeatureTicks.jsx";
+import MainPacks, { autoPacks, useSpec } from "../stock/MainPacks.jsx";
 import "../stock/add-car.css";
 
 const URL_ = "/admin/api/dealer/sold-cars";
@@ -22,7 +23,8 @@ const toSend = (form, start) => {
   const same = form.brand === was[0] && model === was[1];
   return { ...rest, title: same ? form.title : titleOf(form.brand, model) };
 };
-const wordsOf = (car) => ({ ...Object.fromEntries(KEYS.map((k) => [k, car?.[k] == null ? "" : String(car[k])])), features: [...(car?.features || [])] });
+const wordsOf = (car) => ({ ...Object.fromEntries(KEYS.map((k) => [k, car?.[k] == null ? "" : String(car[k])])), features: [...(car?.features || [])],
+  packs: car?.packs || null }); // null: never saved, so what the reg gives is filled in
 const photo = (id) => `${URL_}/photos/${id}/thumb`;
 const stockPhoto = (id) => `/admin/api/photos/${id}/thumb`;
 
@@ -130,6 +132,12 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
     return () => made.forEach((u) => URL.revokeObjectURL(u));
   }, []);
 
+  // Main packs: from the stock car's reg, or from the look-up on this form.
+  const [stockSpec] = useSpec(carId ? start.reg : "");
+  const [looked, setLooked] = useState({ trim: "", spec: null });
+  const model = looked.spec || (stockSpec?.plate_retained ? null : stockSpec);
+  const auto = start.id ? start.packs || [] : autoPacks(looked.trim || start.trim, model);
+
   const put = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const inp = (k) => ({ value: form[k], onChange: (e) => put(k)(e.target.value) });
   const opts = (list, blank) => [{ value: "", label: blank }, ...list.map((o) => ({ value: o, label: o }))];
@@ -148,7 +156,8 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
     const old = filled.current;
     const now = latest.current;
     const other = old.plate !== found.plate;
-    const next = { ...now, features: other ? now.features.filter((k) => !old.features.includes(k)) : now.features };
+    const next = { ...now, features: other ? now.features.filter((k) => !old.features.includes(k)) : now.features,
+      packs: other ? null : now.packs };
     const mine = { plate: found.plate, fields: other ? {} : { ...old.fields }, features: other ? [] : old.features };
     const { title, ...fields } = found.fields;
     const [brand, model] = titleParts(title, fields.brand);
@@ -160,6 +169,7 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
     next.features = [...next.features, ...added];
     mine.features = [...mine.features, ...added];
     filled.current = mine;
+    setLooked((was) => ({ trim: found.trim || (other ? "" : was.trim), spec: found.spec || (other ? null : was.spec) }));
     setForm(next);
   };
 
@@ -172,7 +182,7 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
   // The words first, then each photo, then on to the website. What has been saved stays saved if a later step fails.
   const save = (show) => go(async () => {
     if (show && !(form.brand.trim() && form.model.trim())) throw new Error("Add the make and the model, like Audi and RS3 Sportback.");
-    const words = toSend(form, start);
+    const words = { ...toSend(form, start), packs: form.packs || (auto.length ? auto : null) };
     if (keep) {
       while (waiting.length) { // onto the stock car itself, with its other photos
         const fd = new FormData();
@@ -265,6 +275,8 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
         </div>
         {waiting.length > 0 && <span className="small muted">{plural(waiting.length, "new photo")}, added when you save.</span>}
       </div>
+
+      <MainPacks value={form.packs || auto} onChange={put("packs")} auto={auto} optional={model?.packs?.optional} />
 
       <div className="stack-sm">
         <strong className="small">Features & comfort (optional)</strong>

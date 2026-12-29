@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
+import { api } from "../../api.js";
+import { useSaved } from "../../components/VehicleData.jsx";
 import "./main-packs.css";
 
 // "M Sport Package" and "M Sport" are the same thing said twice (packs.py _key).
@@ -6,6 +9,22 @@ const keyOf = (name) => name.toLowerCase().replace(/\b(packs?|packages?|pkg)\b/g
 const without = (list, taken) => list.filter((p) => !taken.some((t) => keyOf(t.name) === keyOf(p.name)));
 
 const MOST = 12; // as many as can be saved (packs.py MAX_PACKS)
+
+// The model's equipment for a reg: what was looked up before, which is free ("saved" never pays), until
+// setSpec is given a newer lookup.
+export function useSpec(reg) {
+  const [spec, setSpec] = useState(null);
+  const saved = useSaved(reg, "").spec?.pence === 0;
+  useEffect(() => { setSpec(null); }, [reg]);
+  useEffect(() => {
+    if (!saved || !reg) return undefined;
+    let live = true;
+    api.get("/admin/api/vehicle-spec", { reg, saved: true })
+      .then((r) => { if (live && r) setSpec((s) => s || r); }).catch(() => {});
+    return () => { live = false; };
+  }, [saved, reg]);
+  return [spec, setSpec];
+}
 
 // The packs filled in without asking: the car's trim, then the ones every car of its model has.
 export function autoPacks(trim, spec) {

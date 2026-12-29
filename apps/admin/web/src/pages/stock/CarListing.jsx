@@ -9,7 +9,7 @@ import { ukDate } from "../../format.js";
 import { LookupCost, PaidButton, useSaved } from "../../components/VehicleData.jsx";
 import FeatureTicks from "./FeatureTicks.jsx";
 import { ListingChips } from "./ListingChips.jsx";
-import MainPacks, { autoPacks } from "./MainPacks.jsx";
+import MainPacks, { autoPacks, useSpec } from "./MainPacks.jsx";
 
 const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured", "show_reg",
   "colour", "engine_cc", "mpg", "seats"];
@@ -33,22 +33,12 @@ export default function CarListing({ car, onPhotos, startAt }) {
   const [form, setForm] = useState(null);
   const [act, busy] = useAction();
   const [copied, setCopied] = useState(false);
-  const [spec, setSpec] = useState(null); // the model's equipment, from a lookup here or one saved before
   const [trim, setTrim] = useState(""); // from a reg check run here
   const l = load.data;
   const stat = stats.data?.cars?.[car.id];
-  const saved = useSaved(l?.reg, "");
-  const specSaved = saved.spec?.pence === 0;
+  const [spec, setSpec] = useSpec(l?.reg); // the model's equipment, from a lookup here or one saved before
 
-  useEffect(() => { setSpec(null); setTrim(""); }, [car.id, l?.reg]);
-  // Features looked up before hold the packs too, so read them. "saved" never pays.
-  useEffect(() => {
-    if (!specSaved || !l?.reg) return undefined;
-    let live = true;
-    api.get("/admin/api/vehicle-spec", { reg: l.reg, saved: true })
-      .then((r) => { if (live && r) setSpec((s) => s || r); }).catch(() => {});
-    return () => { live = false; };
-  }, [specSaved, l?.reg]);
+  useEffect(() => { setTrim(""); }, [car.id, l?.reg]);
 
   useEffect(() => { if (l) setForm(formFrom(l)); }, [l]);
   const shown = !!form;

@@ -12,7 +12,7 @@ const plate = (v) => (v || "").replace(/[^a-z0-9]/gi, "").toUpperCase();
 const proper = (name) => (name || "").replace(/^(bmw|mg|ds|byd|gwm|kgm|tvr|ldv|gmc)\b/i, (x) => x.toUpperCase());
 
 // Fills in the Display as sold form from the reg. The reg is only used for this: it isn't saved with the car.
-// onFound({ plate, fields, features }) gets what was found, and the form fills its empty boxes.
+// onFound({ plate, fields, features, trim, spec }) gets what was found, and the form fills its empty boxes.
 export default function RegFill({ start = "", options, onFound }) {
   const { meta } = useApp();
   const paid = !!meta.lookups?.vdg;
@@ -56,6 +56,7 @@ export default function RegFill({ start = "", options, onFound }) {
             body: pick("body"), fuel: pick("fuel"), gearbox: pick("gearbox"), engine_cc: l.engine_cc, mpg: l.mpg, seats: l.seats,
           },
           features: (r.spec?.standard || []).map((x) => x.key),
+          trim: l.trim || "", spec: r.spec || null,
         });
       }
       setGot(now);
