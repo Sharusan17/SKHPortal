@@ -94,6 +94,7 @@ Set per service on Railway. Everything not listed is in each app's `.env.example
 | Variable | Service | What for |
 |---|---|---|
 | `ACE_URL` | all three | ACE's address, once its domain is connected |
+| `ACE_GOOGLE_VERIFICATION` | website | the "HTML tag" code from Google Search Console, which proves ACE's site is yours |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `SESSION_SECRET` | admin | SKH's login, and the secret both logins are signed with |
 | `ACE_ADMIN_EMAIL`, `ACE_ADMIN_PASSWORD_HASH` | admin | ACE's login |
 | `SKH_URL` | admin | optional: SKH's address in the "signs in at" message (skhinc.co.uk if not set) |

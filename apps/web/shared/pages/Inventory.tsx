@@ -287,7 +287,7 @@ export default function Inventory({
           {/* ---- results ---- */}
           <div className="sr-results">
             <div className="sr-top">
-              <h1 className="sr-title">Used cars for sale</h1>
+              <h1 className="sr-title">Used cars for sale{site.brand.town && ` in ${site.brand.town}`}</h1>
               <span className="sr-count">
                 showing <strong>{forSale}</strong> {forSale === 1 ? "vehicle" : "vehicles"}
                 {showSold && results.length > forSale ? ` · ${results.length - forSale} sold` : ""}

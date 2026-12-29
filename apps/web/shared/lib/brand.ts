@@ -12,6 +12,8 @@ export type Brand = {
   town: string | null;
   /** the showroom; null hides the map, address and directions */
   address: { lines: [string, string]; text: string } | null;
+  /** other names people search for it by */
+  alsoKnownAs?: string[];
   /** for Google */
   postal: Record<string, string>;
   logo: { src: string; width: number; height: number };
@@ -28,3 +30,6 @@ export const directionsTo = (b: Brand) =>
   b.address && `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${b.name}, ${b.address.text}`)}`;
 export const mapOf = (b: Brand) =>
   b.address && `https://maps.google.com/maps?q=${encodeURIComponent(b.address.text)}&z=15&output=embed`;
+/** The showroom on Google Maps, found by its name and address. */
+export const mapLink = (b: Brand) =>
+  b.address && `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.name}, ${b.address.text}`)}`;

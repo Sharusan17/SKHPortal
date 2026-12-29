@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import CarNav from "@/shared/components/CarNav";
 import CarFooter from "@/shared/components/CarFooter";
 import AceHome from "@/sites/ace/Home";
+import { SiteJsonLd } from "@/shared/components/DealerJsonLd";
 import { getInstagramPosts, getVehicles } from "@/shared/lib/api";
 import { pageMeta, pageSite } from "@/shared/lib/page";
 import "@/shared/pages/prestige.css";
@@ -17,7 +18,7 @@ export function generateMetadata({ params }: Props): Metadata {
     title: "ACE Prestige Motors | Prestige used cars in Ilford, Essex",
     share: "ACE Prestige Motors | Quality used cars, finance-ready",
     description:
-      "Hand-picked used cars, fully inspected and detailed before you collect. Browse the ACE Prestige Motors showroom or reserve online for £99, fully refundable.",
+      "Hand-picked used cars, fully inspected and detailed before you collect. Browse the ACE Prestige Motors showroom in Ilford or reserve online for £99, fully refundable.",
   });
 }
 
@@ -36,6 +37,7 @@ export default async function SiteHome({ params }: Props) {
       <CarNav />
       <AceHome vehicles={vehicles.filter((v) => v.status !== "SOLD")} sold={vehicles.filter((v) => v.status === "SOLD")} groupPhoto={groupPhoto} instagram={instagram} />
       <CarFooter />
+      <SiteJsonLd site={site} />
     </>
   );
 }

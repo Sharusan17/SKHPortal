@@ -51,7 +51,8 @@
 }
 .ph-hero-copy { position:relative; margin-bottom: 34px; animation: ph-rise .9s .15s cubic-bezier(.2,.7,.2,1) both; }
 .ph-kicker { font-family: var(--font-logo); text-transform:uppercase; letter-spacing:.2em; font-size:.9rem; color: var(--ph-soft); margin:0 0 14px; display:flex; align-items:center; gap:10px; }
-.ph-title { font-size: clamp(2.6rem, 7.4vw, 5.6rem); line-height: .95; margin:0; }
+.ph-h1 { margin:0; font: inherit; letter-spacing: normal; }
+.ph-title { display:block; font-size: clamp(2.6rem, 7.4vw, 5.6rem); line-height: .95; margin:0; }
 .ph-sub { max-width: 560px; color: var(--ph-soft); font-size: clamp(1rem, 1.6vw, 1.15rem); margin: 20px 0 0; }
 .ph-search { position:relative; display:grid; grid-template-columns: 1fr 1fr auto; gap: 0; animation: ph-rise .9s .3s cubic-bezier(.2,.7,.2,1) both; }
 .ph-search > * { background: rgba(20,20,22,0.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }

@@ -16,7 +16,7 @@ export function generateMetadata({ params }: Props): Metadata {
   return pageMeta(site, "/stock", {
     title: `Used cars for sale${town ? ` in ${town}` : ""} | ${name}`,
     share: `Browse our stock | ${name}`,
-    description: `Browse the full ${name} showroom. Hand-picked, 120-point inspected used cars. Filter by make, model, body type and price.`,
+    description: `Browse the full ${name} showroom${town ? ` in ${town}` : ""}. Hand-picked, 120-point inspected used cars. Filter by make, model, body type and price.`,
   });
 }
 

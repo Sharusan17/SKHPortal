@@ -32,13 +32,14 @@ const nextConfig = {
   env: { ACE_URL }, // so the pages can read it in the browser too
   // The admin app's own routing handles /admin and /admin/ (no redirect loop through the proxy).
   skipTrailingSlashRedirect: true,
-  // All temporary (307): browsers remember a permanent one, which would make going back hard.
+  // /prestige is permanent (308), so Google drops the old addresses and keeps ACE's. Browsers remember it too:
+  // if ACE_URL is ever taken away, people who used an old link need to clear their browser's history.
   async redirects() {
     return [
       // the inside address of the car pages, only ever reached through the rewrites below
       { source: "/site/:path*", destination: "/", permanent: false },
       ...(ACE_URL ? [
-        ...[HOME, ...PAGES].map((p) => ({ source: `/prestige${p}`, destination: `${ACE_URL}${p}`, permanent: false })),
+        ...[HOME, ...PAGES].map((p) => ({ source: `/prestige${p}`, destination: `${ACE_URL}${p}`, permanent: true })),
       ] : []),
     ];
   },

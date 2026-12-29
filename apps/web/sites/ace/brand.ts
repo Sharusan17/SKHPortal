@@ -5,6 +5,7 @@ export const ACE: Brand = {
   name: "ACE Prestige Motors",
   short: "ACE",
   spoken: "ACE Prestige",
+  alsoKnownAs: ["ACE Prestige", "4C3", "4C3 Prestige Motors"],
   area: "Ilford, Essex",
   town: "Ilford",
   address: { lines: ["Unit E1 11, 17 Fowler Rd", "Ilford, IG6 3UJ"], text: "Unit E1 11, 17 Fowler Rd, Ilford, IG6 3UJ" },

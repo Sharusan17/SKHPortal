@@ -44,8 +44,11 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
       <img className="ph-hero-img" {...photoProps(HERO, "100vw", [800, 1200, 1600, 2000])} alt="Land Rover Defender" fetchPriority="high" />
       <div className="ph-hero-shade" aria-hidden="true" />
       <div className="wrap ph-hero-copy">
-        <p className="ph-kicker"><AceWord alt="ACE" /> Prestige Motors · Ilford</p>
-        <h1 className="ph-title">Prestige cars,<br />prepared properly.</h1>
+        {/* one heading, so Google reads the business's name and town as the page's main heading */}
+        <h1 className="ph-h1">
+          <span className="ph-kicker"><AceWord alt="ACE" /> Prestige Motors · Ilford</span>{" "}
+          <span className="ph-title">Prestige cars,<br />prepared properly.</span>
+        </h1>
         <p className="ph-sub">
           Hand-picked used cars, 120-point inspected and detailed before you collect. Reserve any car online for
           £99, fully refundable.

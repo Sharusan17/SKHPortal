@@ -7,15 +7,23 @@ export function pageSite(params: { site: string }): Site {
   return siteNamed(params.site) ?? notFound();
 }
 
+/** Proves to Google Search Console that ACE's site is ours. Takes the code, or the whole tag Google gives. */
+const aceGoogleCode = () => {
+  const given = (process.env.ACE_GOOGLE_VERIFICATION ?? "").trim();
+  return given.match(/content=["']([^"']+)/)?.[1] ?? given;
+};
+
 /** What a page shows when it sets nothing itself, in place of the SKH group's from app/layout.tsx. */
 export function siteMeta(site: Site): Metadata {
   const { name, area, icon, appleIcon } = site.brand;
   const description = `Used cars from ${name}, ${area}.`;
+  const code = site.id === "ace" ? aceGoogleCode() : "";
   return {
     metadataBase: new URL(site.file("/")),
     title: { absolute: name },
     description,
     openGraph: { title: name, description, siteName: name, locale: "en_GB", type: "website" },
+    ...(code ? { verification: { google: code } } : {}),
     icons: { icon, ...(appleIcon ? { apple: appleIcon } : {}) },
   };
 }
