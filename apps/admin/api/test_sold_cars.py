@@ -41,7 +41,7 @@ def test_staff_may_use_it_and_photos_are_open():
 
 
 def test_from_adding_to_deleting(conn):
-    with pytest.raises(ValueError, match="title"):
+    with pytest.raises(ValueError, match="make and model"):
         sc.save(conn, {"brand": "Audi"})
     c = sc.save(conn, {"title": "Audi RS Q8", "price": "79995", "features": ["sat_nav"]})
     assert "price" not in c and not c["showing"] and c["url"] is None and _site(conn, "Vehicle") == []

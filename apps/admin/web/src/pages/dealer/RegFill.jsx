@@ -98,7 +98,7 @@ export default function RegFill({ start = "", options, onFound }) {
           <>
             {same.r.warning && <Alert tone="warning">{same.r.warning}</Alert>}
             <p className="small">
-              Filled in below. Check the title, as the DVLA shortens model names. {have.includes("details") && "The mileage is from the last MOT. "}
+              Filled in below. Check the model, as the DVLA shortens model names. {have.includes("details") && "The mileage is from the last MOT. "}
               {have.includes("spec") && "Features are for the model, so untick any this car doesn't have."}
             </p>
             {same.extras.length > 0 && <p className="small muted">It may also have: {same.extras.join(", ")}. Tick them below if it does.</p>}
