@@ -6,6 +6,7 @@ import {
 } from "../../components/ui.jsx";
 import CarHistory from "../../components/CarHistory.jsx";
 import MakeModel from "../../components/MakeModel.jsx";
+import VatMissing from "../../components/VatMissing.jsx";
 import { DisplayAsSold } from "../dealer/SoldCars.jsx";
 import { useApp } from "../../context.js";
 import { detailRows, Flags, LookupCost, PaidButton, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
@@ -468,10 +469,10 @@ export default function AddCar({ onClose }) {
             <Step n={3}>What did you pay?</Step>
             <div className="stack">
               <div className="grid-2">
-                <Field label="Price you paid"><MoneyInput id="ac-price" value={car.price} onChange={setVal("price")} /></Field>
+                <Field label="Price you paid (incl. VAT)"><MoneyInput id="ac-price" value={car.price} onChange={setVal("price")} /></Field>
                 <Field label="Date you bought it"><Input id="ac-date" type="date" value={car.date} onChange={set("date")} /></Field>
                 <Field label="Bought from"><Input value={car.seller} placeholder="Person, dealer or auction" onChange={set("seller")} /></Field>
-                <Field label="Auction fee, if any" hint="On top of the price"><MoneyInput value={car.fee} onChange={setVal("fee")} /></Field>
+                <Field label="Auction fee, if any (incl. VAT)" hint="On top of the price"><MoneyInput value={car.fee} onChange={setVal("fee")} /></Field>
                 {amount("fee") > 0 && (
                   <Field label="VAT shown on the auction fee" hint="Leave blank if the bill shows no VAT on the fee">
                     <MoneyInput id="ac-feevat" value={car.feeVat} onChange={setVal("feeVat")} />
@@ -499,6 +500,10 @@ export default function AddCar({ onClose }) {
                   </div>
                 )}
               </div>
+              <VatMissing rows={[
+                { name: "Price you paid", amount: car.price, vat: vatShown ? car.vat : 0, set: setVal("price") },
+                { name: "Auction fee", amount: car.fee, vat: car.feeVat, set: setVal("fee") },
+              ]} />
               <div className="ac-file" onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => { e.preventDefault(); pickInvoice(e.dataTransfer.files[0]); }}>
                 <FileText size={20} />

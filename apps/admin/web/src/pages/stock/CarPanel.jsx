@@ -14,6 +14,7 @@ import { detailRows, Flags, HistoryCheck, LookupCost, PaidButton, useSaved, Vehi
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
 import MakeModel from "../../components/MakeModel.jsx";
+import VatMissing from "../../components/VatMissing.jsx";
 import CarHistory, { useHistory } from "../../components/CarHistory.jsx";
 import { DisplayAsSold } from "../dealer/SoldCars.jsx";
 import CarOverview, { CarPrice, EditMenu, HistoryDrawer, ReservedBar } from "../dealer/CarOverview.jsx";
@@ -187,7 +188,7 @@ export default function CarPanel({ car, onClose, page = false }) {
                 </Field>
               </div>
               <div className="grid-2">
-                <Field label="Purchase price">
+                <Field label={form.scheme === "Standard" ? "Purchase price (incl. VAT)" : "Purchase price"}>
                   <MoneyInput value={form.purchase_price} onChange={put("purchase_price")} />
                 </Field>
                 <Field label="Purchase VAT"
@@ -195,7 +196,7 @@ export default function CarPanel({ car, onClose, page = false }) {
                   <MoneyInput value={form.scheme === "Standard" ? form.purchase_vat : "0"}
                     disabled={form.scheme !== "Standard"} onChange={put("purchase_vat")} />
                 </Field>
-                <Field label="Buyer's fee">
+                <Field label="Buyer's fee (incl. VAT)">
                   <MoneyInput value={form.buyer_fee} onChange={put("buyer_fee")} />
                 </Field>
                 <Field label="VAT shown on the Buyer's fee">
@@ -204,7 +205,7 @@ export default function CarPanel({ car, onClose, page = false }) {
               </div>
               <p className="small muted" style={{ marginTop: -6 }}>{FEE_VAT_HINT}</p>
               <div className="grid-2">
-                <Field label="Assured charges">
+                <Field label="Assured charges (incl. VAT)">
                   <MoneyInput value={form.assured_charge} onChange={put("assured_charge")} />
                 </Field>
                 <Field label="VAT shown on the Assured charges">
@@ -212,6 +213,11 @@ export default function CarPanel({ car, onClose, page = false }) {
                 </Field>
               </div>
               <p className="small muted" style={{ marginTop: -6 }}>{ASSURED_HINT}</p>
+              <VatMissing rows={[
+                { name: "Purchase price", amount: form.purchase_price, vat: form.scheme === "Standard" ? form.purchase_vat : 0, set: put("purchase_price") },
+                { name: "Buyer's fee", amount: form.buyer_fee, vat: form.buyer_fee_vat, set: put("buyer_fee") },
+                { name: "Assured charges", amount: form.assured_charge, vat: form.assured_charge_vat, set: put("assured_charge") },
+              ]} />
               <div className="grid-2">
                 <Field label="Purchase invoice no"><Input {...inp("purchase_invoice_no")} /></Field>
                 <Field label="Bill paid on"
