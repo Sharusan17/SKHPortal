@@ -72,7 +72,7 @@ CREATE TABLE "{s}"."Vehicle" (
   status "{s}"."VehicleStatus" NOT NULL DEFAULT 'AVAILABLE', featured BOOLEAN NOT NULL DEFAULT false,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP(3) NOT NULL,
   "wasPrice" INTEGER, views INTEGER NOT NULL DEFAULT 0, reg TEXT, features TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
-  colour TEXT, "engineCc" INTEGER, mpg DOUBLE PRECISION, seats INTEGER);
+  packs JSONB NOT NULL DEFAULT '[]', colour TEXT, "engineCc" INTEGER, mpg DOUBLE PRECISION, seats INTEGER);
 CREATE TABLE "{s}"."VehicleImage" (
   id TEXT PRIMARY KEY, "vehicleId" TEXT NOT NULL REFERENCES "{s}"."Vehicle"(id) ON DELETE CASCADE,
   url TEXT NOT NULL, alt TEXT, position INTEGER NOT NULL DEFAULT 0, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now());
@@ -151,6 +151,25 @@ def test_photo_order_reaches_the_website(conn):
         ls.sweep(conn)
         imgs = sorted(_site(conn, "VehicleImage"), key=lambda i: i["position"])
         assert [i["url"] for i in imgs] == [ls.photo_url(conn, p) for p in order]
+
+
+def test_main_packs_reach_the_website(conn):
+    car = core.add_car(conn, "ab12cde", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="50000")
+    assert ls.get(conn, car)["packs"] is None  # nobody has picked any yet
+    ls.publish(conn, car, {**FULL, "packs": None})
+    assert ls.get(conn, car)["packs"] is None and _site(conn, "Vehicle")[0]["packs"] == []
+    want = [{"name": "M Sport", "includes": []}, {"name": "Parking pack", "includes": ["Rear view camera"]}]
+    assert ls.save(conn, car, {"packs": want})["packs"] == want
+    assert _site(conn, "Vehicle")[0]["packs"] == want
+    assert ls.save(conn, car, {"price": "79000"})["packs"] == want  # saving something else leaves them
+    assert ls.save(conn, car, {"packs": []})["packs"] == []  # taken off by the dealer, so not filled in again
+    assert _site(conn, "Vehicle")[0]["packs"] == []
+
+
+def test_a_website_without_packs_still_gets_the_car(conn):
+    conn.executescript(f'ALTER TABLE "{ls.website_schema(conn)}"."Vehicle" DROP COLUMN packs')
+    ls.publish(conn, core.add_car(conn, "ab12cde", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="50000"), {**FULL, "packs": [{"name": "M Sport", "includes": []}]})
+    assert _site(conn, "Vehicle")[0]["name"] == FULL["title"]
 
 
 def test_reg_and_features_reach_the_website(conn):

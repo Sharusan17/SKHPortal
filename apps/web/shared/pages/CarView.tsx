@@ -16,6 +16,7 @@ import { createReservation, createEnquiry, recordView } from "@/shared/lib/api";
 import ShareCar from "@/shared/components/ShareCar";
 import { featureGroups } from "@/shared/lib/features";
 import RegPlate from "@/shared/components/RegPlate";
+import { PackageCheck } from "lucide-react";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -88,6 +89,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   }, [reservable]);
 
   const features = featureGroups(car.features);
+  const packs = car.packs ?? [];
   const specs: [string, string | number][] = [
     ["Make", car.brand],
     ["Model", car.name],
@@ -342,6 +344,24 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               )}
             </aside>
           </div>
+
+          {/* ---- main packs: the trim and the packs it came with ---- */}
+          {packs.length > 0 && (
+            <div className="cv-card cv-packs-card">
+              <h2 className="cv-h2">Main packs</h2>
+              <ul className="cv-packs">
+                {packs.map((p) => (
+                  <li key={p.name}>
+                    <PackageCheck size={20} strokeWidth={2} aria-hidden="true" />
+                    <div>
+                      <h3>{p.name}</h3>
+                      {p.includes.length > 0 && <p>{p.includes.join(", ")}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* ---- features: full width, the groups side by side ---- */}
           {features.length > 0 && (
