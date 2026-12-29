@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SiteProvider } from "@/shared/components/SiteProvider";
 import TopBars from "@/shared/components/TopBars";
-import { pageSite } from "@/shared/lib/page";
+import { pageSite, siteMeta } from "@/shared/lib/page";
 import { getSettings } from "@/shared/lib/settings-server";
 
 type Props = { params: { site: string } };
@@ -10,10 +10,8 @@ export const dynamic = "force-dynamic";
 
 export function generateMetadata({ params }: Props): Metadata {
   const site = pageSite(params);
-  const { icon, appleIcon } = site.brand;
   return {
-    metadataBase: new URL(site.file("/")),
-    icons: { icon, ...(appleIcon ? { apple: appleIcon } : {}) },
+    ...siteMeta(site),
     ...(site.preview ? { robots: { index: false, follow: false } } : {}),
   };
 }

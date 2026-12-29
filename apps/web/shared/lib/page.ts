@@ -7,6 +7,19 @@ export function pageSite(params: { site: string }): Site {
   return siteNamed(params.site) ?? notFound();
 }
 
+/** What a page shows when it sets nothing itself, in place of the SKH group's from app/layout.tsx. */
+export function siteMeta(site: Site): Metadata {
+  const { name, area, icon, appleIcon } = site.brand;
+  const description = `Used cars from ${name}, ${area}.`;
+  return {
+    metadataBase: new URL(site.file("/")),
+    title: { absolute: name },
+    description,
+    openGraph: { title: name, description, siteName: name, locale: "en_GB", type: "website" },
+    icons: { icon, ...(appleIcon ? { apple: appleIcon } : {}) },
+  };
+}
+
 const shareImage = (site: Site) => ({ url: site.file(site.brand.shareImage), width: 1200, height: 630, alt: site.brand.name });
 
 /** Title, description, Google address and share preview for one page of a site. */

@@ -8,7 +8,7 @@ import MobileMenu from "@/sites/skh/MobileMenu";
 import DivisionEnquiry from "./DivisionEnquiry";
 import { DIVISIONS, getDivision } from "@/sites/skh/divisions";
 import "./division.css";
-import { ACE_HOME, SKH_STOCK } from "@/shared/lib/site";
+import { SKH_STOCK } from "@/shared/lib/site";
 
 export function generateStaticParams() {
   return DIVISIONS.map((d) => ({ slug: d.slug }));
@@ -39,7 +39,6 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
           </Link>
           <div className="nav-links">
             {SKH_STOCK && <Link href={SKH_STOCK}>Used cars</Link>}
-            <Link href={ACE_HOME}>ACE Prestige Motors</Link>
             <Link href="/#divisions">Divisions</Link>
             <Link href="/#about">Group</Link>
           </div>
@@ -49,7 +48,6 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
             <MobileMenu
               links={[
                 ...(SKH_STOCK ? [{ label: "Used cars", href: SKH_STOCK }] : []),
-                { label: "ACE Prestige Motors", href: ACE_HOME },
                 { label: "Divisions", href: "/#divisions" },
                 { label: "Group", href: "/#about" },
               ]}
@@ -129,12 +127,6 @@ export default function DivisionPage({ params }: { params: { slug: string } }) {
             <Link className="seeall" href="/#divisions">All divisions →</Link>
           </div>
           <div className="dv-grid3">
-            <Link className="panel sheen dv-cross" href={ACE_HOME}>
-              <Star variant="cream" size={30} />
-              <h3>ACE Prestige Motors</h3>
-              <p>Hand-picked quality used cars, prepped, inspected and finance-ready.</p>
-              <span className="cross-go">Browse the showroom →</span>
-            </Link>
             {others.map((o) => (
               <Link key={o.slug} className="panel sheen dv-cross" href={`/divisions/${o.slug}`}>
                 <Star variant={o.star} size={30} />

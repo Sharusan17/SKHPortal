@@ -24,8 +24,6 @@ export default function CarFooter() {
   const info = useSettings();
   const { phone: PHONE, tel: TEL, whatsapp: WHATSAPP, email: EMAIL } = info;
   const { brand } = site;
-  // from /prestige the group's home page is on this same website
-  const group = brand.partOf && (site.id === "ace" ? brand.partOf.href : "/");
   const socials = [
     { href: info.tiktok, label: "TikTok", icon: <TikTokIcon size={18} /> },
     { href: info.facebook, label: "Facebook", icon: <FacebookIcon size={18} /> },
@@ -96,7 +94,7 @@ export default function CarFooter() {
         </div>
 
         <div className="af-legal">
-          <span>© {year} {brand.name}.{group && <> Part of <Link href={group}>{brand.partOf!.name}</Link>.</>}</span>
+          <span>© {year} {brand.name}.</span>
           <span>Finance figures shown are illustrative only and not a financial promotion.</span>
         </div>
       </div>

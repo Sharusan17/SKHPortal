@@ -3,10 +3,13 @@ import { headers } from "next/headers";
 import NotFoundPage from "@/shared/components/NotFoundPage";
 import { SiteProvider } from "@/shared/components/SiteProvider";
 import TopBars from "@/shared/components/TopBars";
+import { siteMeta } from "@/shared/lib/page";
 import { getSettings } from "@/shared/lib/settings-server";
 import { siteForHost } from "@/shared/lib/site";
 
-export const metadata: Metadata = { title: { absolute: "Page not found" }, robots: { index: false } };
+export function generateMetadata(): Metadata {
+  return { ...siteMeta(siteForHost(headers().get("host"))), title: { absolute: "Page not found" }, robots: { index: false } };
+}
 
 // An address that isn't a page: shown in the look of whichever business's domain it was opened on.
 export default async function NotFound() {
