@@ -13,6 +13,19 @@ export function splitName(name, known = "") {
   return [make, text.slice(make.length).trim()];
 }
 
+/** For a website title kept beside its own make: [make, model]. A title that doesn't start with the make is all model. */
+export function titleParts(title, make) {
+  const text = String(title || "").trim();
+  if (!make) return splitName(text);
+  return [make, startsWithMake(text, make) ? text.slice(make.length).trim() : text];
+}
+/** The title for a make and model, without saying the make twice if it was typed in both. */
+export function titleOf(make, model) {
+  const [a, b] = [make.trim(), model.trim()];
+  return a && startsWithMake(b, a) ? b : `${a} ${b}`.trim();
+}
+const startsWithMake = (text, make) => `${text} `.toLowerCase().startsWith(`${make.trim().toLowerCase()} `);
+
 const join = ([make, model]) => `${make.trim()} ${model.trim()}`.trim();
 
 /** A Make box and a Model box for that one text. `onChange` gets the whole name. */

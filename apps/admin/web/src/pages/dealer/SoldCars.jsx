@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, ExternalLink, Eye, EyeOff, ImagePlus, Pencil, Save, Send, Star, Trash2 } from "lucide-react";
 import { api } from "../../api.js";
 import { Alert, Badge, Button, Card, Field, Input, Select, Textarea, useAction, useLoad, useToast } from "../../components/ui.jsx";
+import { titleOf, titleParts } from "../../components/MakeModel.jsx";
 import { useApp } from "../../context.js";
 import { plural } from "../../format.js";
 import RegFill from "./RegFill.jsx";
@@ -9,8 +10,19 @@ import FeatureTicks from "../stock/FeatureTicks.jsx";
 import "../stock/add-car.css";
 
 const URL_ = "/admin/api/dealer/sold-cars";
-const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "colour", "engine_cc", "mpg", "seats", "description"];
-const formOf = (car) => ({ ...Object.fromEntries(KEYS.map((k) => [k, car?.[k] == null ? "" : String(car[k])])), features: [...(car?.features || [])] });
+const KEYS = ["title", "body", "fuel", "gearbox", "year", "mileage", "colour", "engine_cc", "mpg", "seats", "description"];
+// The title is typed as a make and a model. A saved title stays as it was until one of them is changed.
+const formOf = (car) => {
+  const [brand, model] = titleParts(car?.title, car?.brand);
+  return { brand, model, ...wordsOf(car) };
+};
+const toSend = (form, start) => {
+  const { model, ...rest } = form;
+  const was = titleParts(start.title, start.brand);
+  const same = form.brand === was[0] && model === was[1];
+  return { ...rest, title: same ? form.title : titleOf(form.brand, model) };
+};
+const wordsOf = (car) => ({ ...Object.fromEntries(KEYS.map((k) => [k, car?.[k] == null ? "" : String(car[k])])), features: [...(car?.features || [])] });
 const photo = (id) => `${URL_}/photos/${id}/thumb`;
 const stockPhoto = (id) => `/admin/api/photos/${id}/thumb`;
 
@@ -138,7 +150,9 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
     const other = old.plate !== found.plate;
     const next = { ...now, features: other ? now.features.filter((k) => !old.features.includes(k)) : now.features };
     const mine = { plate: found.plate, fields: other ? {} : { ...old.fields }, features: other ? [] : old.features };
-    for (const [k, v] of Object.entries(found.fields)) {
+    const { title, ...fields } = found.fields;
+    const [brand, model] = titleParts(title, fields.brand);
+    for (const [k, v] of Object.entries({ ...fields, brand, model })) {
       if (other && next[k] && next[k] === old.fields[k]) next[k] = "";
       if (!next[k] && v) { next[k] = String(v); mine.fields[k] = next[k]; }
     }
@@ -157,6 +171,8 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
   };
   // The words first, then each photo, then on to the website. What has been saved stays saved if a later step fails.
   const save = (show) => go(async () => {
+    if (show && !(form.brand.trim() && form.model.trim())) throw new Error("Add the make and the model, like Audi and RS3 Sportback.");
+    const words = toSend(form, start);
     if (keep) {
       while (waiting.length) { // onto the stock car itself, with its other photos
         const fd = new FormData();
@@ -165,13 +181,13 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
         waiting.shift();
         setWaiting([...waiting]);
       }
-      const res = await api.post(`/admin/api/dealer/listings/${carId}/show-as-sold`, { ...form, on: true });
+      const res = await api.post(`/admin/api/dealer/listings/${carId}/show-as-sold`, { ...words, on: true });
       toast("success", res.message);
       onDone(true);
       return;
     }
     if (carId && !window.confirm(`Take ${start.reg || "this car"} out of your stock and show it on the website as sold? Its purchase details, documents and history are deleted, and its cost comes out of your books. This can't be undone.`)) return;
-    let now = await (car ? api.patch(`${URL_}/${car.id}`, form) : api.post(URL_, carId ? { ...form, from_car: carId, photos: taken } : form));
+    let now = await (car ? api.patch(`${URL_}/${car.id}`, words) : api.post(URL_, carId ? { ...words, from_car: carId, photos: taken } : words));
     setCar(now);
     setTaken([]);
     for (const w of waiting) {
@@ -202,8 +218,8 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
       )}
       {!start.id && !carId && <RegFill start={reg} options={data.options} onFound={fill} />}
       <div className="grid-2">
-        <Field label="Title" hint="As customers see it, e.g. Audi RS3 Sportback"><Input {...inp("title")} /></Field>
-        <Field label="Make"><Input {...inp("brand")} /></Field>
+        <Field label="Make" hint="e.g. Audi"><Input {...inp("brand")} /></Field>
+        <Field label="Model" hint="As customers see it, e.g. RS3 Sportback"><Input {...inp("model")} /></Field>
         <Field label="Year"><Input inputMode="numeric" {...inp("year")} /></Field>
         <Field label="Mileage"><Input inputMode="numeric" {...inp("mileage")} /></Field>
         <Field label="Body"><Select value={form.body} onChange={put("body")} options={opts(data.options.body, "Pick body type")} /></Field>

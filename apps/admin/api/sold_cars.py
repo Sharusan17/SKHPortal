@@ -95,7 +95,7 @@ def save(conn, data: dict, sold_id: int | None = None) -> dict:
     cur = _row(conn, sold_id) if sold_id is not None else None
     fields = listings._clean({k: v for k, v in data.items() if k in FIELDS})
     if cur is None and not fields.get("title"):
-        raise ValueError("Add a title, like Audi RS3 Sportback.")
+        raise ValueError("Add the make and model, like Audi RS3 Sportback.")
     if cur is not None and cur["showing"]:
         _check({**{k: cur[k] for k in FIELDS}, **fields}, True)
     fields["updated_at"] = _now()
