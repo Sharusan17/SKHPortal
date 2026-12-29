@@ -123,6 +123,7 @@ a { color: var(--ink); }
 .search:focus-within { box-shadow: var(--focus-ring); }
 .account-signature { margin-top: 16px; }
 .signature-paper { margin-top: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: #fff; overflow-wrap: anywhere; }
+.signature-paper a { pointer-events: none; }
 .icon-square {
   width: 38px; height: 38px; border-radius: var(--radius-sm); border: 0; background: var(--panel-2); color: var(--ink);
   display: grid; place-items: center; cursor: pointer; flex: none; padding: 0;

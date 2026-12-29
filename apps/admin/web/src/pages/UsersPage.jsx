@@ -78,6 +78,7 @@ function AccountCard({ me, ace }) {
 const Signature = () => (useApp().me.signature_made ? <SignaturePreview /> : <SignatureForm />);
 
 // Also under the box an email is written in. Made by the server (api/email_signature.py), the same as it's sent.
+// Its links don't open here: a stray tap would leave the page and lose the email being written.
 export function SignaturePreview({ hint = "Goes under the emails you write to customers. The name is yours from this page; the email and phone numbers are from the Website page." }) {
   const { me } = useApp();
   const load = useLoad(() => api.get("/admin/api/me/signature"), [me.signature]);
@@ -86,7 +87,7 @@ export function SignaturePreview({ hint = "Goes under the emails you write to cu
       <p className="field-label">Your email signature</p>
       <p className="small muted">{hint}</p>
       {load.error ? <Alert tone="error">{load.error.message}</Alert>
-        : <div className="signature-paper" dangerouslySetInnerHTML={{ __html: load.data?.html || "" }} />}
+        : <div className="signature-paper" inert="" dangerouslySetInnerHTML={{ __html: load.data?.html || "" }} />}
     </div>
   );
 }
