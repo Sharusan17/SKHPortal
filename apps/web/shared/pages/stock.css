@@ -315,11 +315,6 @@ a.cv-btn { display:flex; align-items:center; justify-content:center; text-decora
 @media (max-width:560px){ .cv-plate { width:164px; } }
 
 /* ---- Main packs: the trim and packs, above the features ---- */
-.cv-packs-mini { display:flex; gap:9px; margin:12px 0 0; padding:9px 12px; border:1px solid var(--c-tint-line); border-radius:10px; background:var(--c-tint-3); color:var(--c-deep); }
-.cv-packs-mini svg { flex:none; margin-top:1px; }
-.cv-packs-mini ul { list-style:none; margin:0; padding:0; min-width:0; font: 700 .9rem/1.45 var(--font-body); color:#1f2a2d; overflow-wrap:anywhere; }
-.cv-packs-mini li { display:inline; }
-.cv-packs-mini li:not(:last-child)::after { content:", "; }
 .cv-packs-card { margin-top:24px; }
 .cv-packs { list-style:none; margin:0; padding:0; display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:12px; }
 .cv-packs li { display:flex; gap:12px; padding:14px 16px; border-radius:12px; border:1px solid var(--c-tint-line); background:var(--c-tint-3); color:var(--c-deep); }

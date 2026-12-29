@@ -14,7 +14,7 @@ import { waLink } from "@/shared/lib/settings";
 import { WaIcon } from "@/shared/components/CarFooter";
 import { createReservation, createEnquiry, recordView } from "@/shared/lib/api";
 import ShareCar from "@/shared/components/ShareCar";
-import { featureGroups } from "@/shared/lib/features";
+import { featureGroups, highlights } from "@/shared/lib/features";
 import RegPlate from "@/shared/components/RegPlate";
 import { PackageCheck } from "lucide-react";
 
@@ -188,7 +188,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 {sold && <span className="sold-banner big">Sold</span>}
                 {!example && !sold && !available && <span className="sc-status">Reserved</span>}
               </div>
-              <div className="sc-strap">{[car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ")}</div>
+              <div className="sc-strap">{highlights(car)}</div>
               {images.length > 1 && (
                 <div className="cv-thumbs">
                   {images.map((img, i) => (
@@ -213,13 +213,6 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 {car.reg && <RegPlate reg={car.reg} />}
               </div>
               <p className="sc-sub">{car.brand} · {car.year} {car.body}</p>
-              {/* the packs by name; what each includes is in the Main packs card further down */}
-              {packs.length > 0 && (
-                <div className="cv-packs-mini">
-                  <PackageCheck size={18} strokeWidth={2} aria-hidden="true" />
-                  <ul aria-label="Main packs">{packs.map((p) => <li key={p.name}>{p.name}</li>)}</ul>
-                </div>
-              )}
               <div className="sc-chips">
                 <span>{car.year}</span>
                 <span>{fmtMiles(car.mileage)}</span>

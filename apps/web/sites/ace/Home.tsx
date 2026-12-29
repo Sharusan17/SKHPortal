@@ -14,6 +14,7 @@ import BodyTypes from "@/shared/pages/BodyTypes";
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { fmt, fmtMiles, isJustArrived, priceCut, stockQuery, type Filters, type Vehicle } from "@/shared/lib/cars";
 import { photoProps } from "@/shared/lib/photo";
+import { highlights } from "@/shared/lib/features";
 import "@/shared/components/sold.css";
 
 
@@ -97,6 +98,7 @@ function SpotlightCard({ car }: { car: Vehicle }) {
         {car.status === "AVAILABLE" && !priceCut(car) && isJustArrived(car) && <span className="ph-badge new">Just arrived</span>}
         <span className="ph-card-cta" aria-hidden="true">View car <span>→</span></span>
       </div>
+      <div className="ph-strip">{highlights(car)}</div>
       <div className="ph-card-body">
         <h3 className="ph-card-name">{car.name}</h3>
         <p className="ph-card-sub">{car.year} · {car.body}</p>
