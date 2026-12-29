@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import RecentlySold from "@/shared/components/RecentlySold";
 import ComingSoon from "@/shared/components/ComingSoon";
 import FinanceCalc from "@/shared/components/FinanceCalc";
 import { useRouter } from "next/navigation";
@@ -15,6 +14,7 @@ import BodyTypes from "@/shared/pages/BodyTypes";
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { fmt, fmtMiles, isJustArrived, priceCut, stockQuery, type Filters, type Vehicle } from "@/shared/lib/cars";
 import { photoProps } from "@/shared/lib/photo";
+import "@/shared/components/sold.css";
 
 
 // The Land Rover Defender behind the headline. It stays the same whatever is in stock.
@@ -80,6 +80,7 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
 function SpotlightCard({ car }: { car: Vehicle }) {
   const site = useSite();
   const img = photoOf(car);
+  const sold = car.status === "SOLD"; // then a SOLD banner and no price
   return (
     <Link className="ph-card" href={site.href(`/stock/${car.slug}`)}>
       <div className="ph-card-photo">
@@ -89,8 +90,9 @@ function SpotlightCard({ car }: { car: Vehicle }) {
         ) : (
           <ComingSoon car={car} />
         )}
+        {sold && <span className="sold-banner">Sold</span>}
         {car.status === "RESERVED" && <span className="ph-badge">Reserved</span>}
-        {car.slug.startsWith("example-") && car.status !== "RESERVED" && <span className="ph-badge">Example</span>}
+        {car.slug.startsWith("example-") && car.status === "AVAILABLE" && <span className="ph-badge">Example</span>}
         {car.status === "AVAILABLE" && priceCut(car) && <span className="ph-badge cut">Price reduced</span>}
         {car.status === "AVAILABLE" && !priceCut(car) && isJustArrived(car) && <span className="ph-badge new">Just arrived</span>}
         <span className="ph-card-cta" aria-hidden="true">View car <span>→</span></span>
@@ -106,8 +108,8 @@ function SpotlightCard({ car }: { car: Vehicle }) {
         </ul>
         <span className="ph-divider" aria-hidden="true"><AceWord /></span>
         <div className="ph-card-foot">
-          <strong className="ph-price">{priceCut(car) && <s className="ph-was">{fmt(priceCut(car)!)}</s>}{fmt(car.price)}</strong>
-          {car.monthly > 0 ? (
+          <strong className="ph-price">{priceCut(car) && <s className="ph-was">{fmt(priceCut(car)!)}</s>}{sold ? "Sold" : fmt(car.price)}</strong>
+          {!sold && car.monthly > 0 ? (
             <span className="ph-monthly"><strong>{fmt(car.monthly)}</strong><em>/ month*</em></span>
           ) : (
             <span className="ph-view">View car →</span>
@@ -213,6 +215,7 @@ function SpotlightCarousel({ cars }: { cars: Vehicle[] }) {
 }
 
 function Spotlight({ cars }: { cars: Vehicle[] }) {
+  const forSale = cars.some((c) => c.status !== "SOLD");
   const site = useSite();
   const { phone: PHONE, tel: TEL } = useSettings();
   return (
@@ -222,8 +225,8 @@ function Spotlight({ cars }: { cars: Vehicle[] }) {
           <h2 className="ph-h2">In the spotlight</h2>
           <Link className="ph-outline" href={site.href("/stock")}>All stock</Link>
         </div>
-        {!cars.length && (
-          <div className="ph-empty">
+        {!forSale && (
+          <div className={"ph-empty" + (cars.length ? " above-sold" : "")}>
             <Star variant="silver" size={48} />
             <h3>New stock arriving soon</h3>
             <p>Tell us what you&rsquo;re after and we&rsquo;ll find it for you.</p>
@@ -365,24 +368,21 @@ function Reviews() {
 export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [] }: { vehicles: Vehicle[]; sold?: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[] }) {
   const site = useSite();
   const router = useRouter();
+  // Cars for sale first (featured ones lead), then the latest sold ones while there is room.
   const spotlight = useMemo(() => {
     const f = vehicles.filter((v) => v.featured);
     const rest = vehicles.filter((v) => !v.featured);
-    return [...f, ...rest].slice(0, 10);
-  }, [vehicles]);
+    const gone = [...sold].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return [...f, ...rest, ...gone].slice(0, 10);
+  }, [vehicles, sold]);
   const goToStock = (f: Partial<Filters>) => router.push(site.href("/stock") + stockQuery(f));
 
   return (
     <div className="phome">
       <Hero vehicles={vehicles} onSearch={goToStock} />
       <BrandStrip />
-      <Welcome groupPhoto={groupPhoto} vehicles={spotlight.slice(0, 6)} />
+      <Welcome groupPhoto={groupPhoto} vehicles={spotlight.filter((v) => v.status !== "SOLD").slice(0, 6)} />
       <Spotlight cars={spotlight} />
-      {sold.length > 0 && (
-        <section className="ph-section" id="recently-sold">
-          <div className="wrap"><RecentlySold cars={sold} /></div>
-        </section>
-      )}
       <BodyTypes vehicles={vehicles} />
       <Stats vehicles={vehicles} />
       <Band />

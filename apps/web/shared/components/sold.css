@@ -1,25 +1,5 @@
-/* The SOLD banner across a sold car's photo, and the "Recently sold" row. The photo it sits on clips it. */
-.cv-stage, .rs-photo { overflow:clip; min-height:0; } /* not hidden: that can still be scrolled sideways to the hidden end of the banner */
+/* The SOLD banner across a sold car's photo. The photo it sits on clips it. */
+.cv-stage { overflow:clip; min-height:0; } /* not hidden: that can still be scrolled sideways to the hidden end of the banner */
 .sold-banner { position:absolute; top:26px; right:-46px; z-index:2; width:190px; padding:8px 0; transform: rotate(45deg); background:#C8202B; color:#fff; font: 800 1.05rem/1 var(--font-body); letter-spacing:.16em; text-indent:.16em; text-align:center; text-transform:uppercase; box-shadow: 0 3px 12px rgba(0,0,0,.35); pointer-events:none; }
 .sold-banner.big { top:44px; right:-62px; width:270px; padding:13px 0; font-size:1.6rem; }
 @media (max-width:620px){ .sold-banner.big { top:30px; right:-52px; width:210px; padding:9px 0; font-size:1.2rem; } }
-
-.rs { container-type:inline-size; margin-top:34px; }
-.ph-section .rs { margin-top:0; }
-.ph-section .rs-head h2 { color:inherit; font: 700 clamp(1.8rem,3.4vw,2.6rem)/1.05 var(--font-logo); text-transform:uppercase; letter-spacing:.01em; }
-.rs-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; }
-.rs-head h2 { margin:0; font-size: clamp(1.4rem,2.6vw,1.9rem); }
-.rs-all { flex:none; border:0; background:none; padding:8px 0; color:inherit; font: 600 .92rem var(--font-body); text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
-.rs-row { list-style:none; margin:0; padding:0 0 10px; display:grid; grid-auto-flow:column; grid-auto-columns: calc((100% - 48px) / 4); gap:16px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:thin; }
-@container (max-width:900px){ .rs-row { grid-auto-columns: calc((100% - 32px) / 3); } }
-@container (max-width:560px){ .rs-row { grid-auto-columns: 72%; } }
-.rs-row li { min-width:0; scroll-snap-align:start; }
-.rs-row:focus-visible, .rs-card:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
-.rs-card { display:flex; flex-direction:column; gap:4px; color:inherit; }
-.rs-photo { position:relative; aspect-ratio:4/3; border-radius:12px; margin-bottom:6px; background:rgba(127,127,127,.15); }
-.ph-section .rs-photo { border-radius:0; }
-.rs-photo img { width:100%; height:100%; object-fit:cover; display:block; transition: transform .4s ease; }
-.rs-card:hover img { transform: scale(1.03); }
-.rs-card strong { font-size:1rem; line-height:1.3; }
-.rs-spec { font-size:.86rem; opacity:.75; }
-@media (prefers-reduced-motion:reduce){ .rs-photo img { transition:none; } }

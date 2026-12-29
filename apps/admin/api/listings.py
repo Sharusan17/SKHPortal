@@ -137,6 +137,17 @@ def _row(conn, car_id: int):
     return conn.execute("SELECT * FROM car_listings WHERE car_id = ?", (car_id,)).fetchone()
 
 
+# Makes of more than one word. Keep in step with TWO_WORD_MAKES in web/src/components/MakeModel.jsx.
+TWO_WORD_MAKES = re.compile(r"(land rover|range rover|aston martin|alfa romeo|rolls royce|mercedes benz|great wall|"
+                            r"general motors)(?=\s|$)", re.I)
+
+
+def make_of(name: str) -> str:
+    """The make at the start of a car's name: "Land Rover Defender" gives "Land Rover"."""
+    found = TWO_WORD_MAKES.match(name)
+    return found.group(0) if found else name.split(" ")[0]
+
+
 def defaults(car) -> dict:
     """A first draft of the listing from what the stock book already knows."""
     mm = (car["make_model"] or "").strip()
@@ -152,7 +163,7 @@ def defaults(car) -> dict:
         except ValueError:
             pass
     cc = re.sub(r"[^\d]", "", str(_val(car, "engine_cc") or ""))
-    return {"title": mm, "brand": mm.split(" ")[0] if mm else "", "body": "", "fuel": "", "gearbox": "",
+    return {"title": mm, "brand": make_of(mm), "body": "", "fuel": "", "gearbox": "",
             "year": year, "mileage": int(miles) if miles else None, "price": sold_for, "monthly": None,
             "description": "", "featured": False, "features": [], "show_reg": False,
             "colour": str(car["colour"] or "").strip().capitalize(), "engine_cc": int(cc) or None if cc else None,

@@ -13,6 +13,7 @@ import Valuation, { ValueFlag } from "../../components/Valuation.jsx";
 import { detailRows, Flags, HistoryCheck, LookupCost, PaidButton, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
 import CarPhotos, { photoUrl } from "./CarPhotos.jsx";
 import CarListing from "./CarListing.jsx";
+import MakeModel from "../../components/MakeModel.jsx";
 import CarHistory, { useHistory } from "../../components/CarHistory.jsx";
 import { DisplayAsSold } from "../dealer/SoldCars.jsx";
 import CarOverview, { CarPrice, EditMenu, HistoryDrawer, ReservedBar } from "../dealer/CarOverview.jsx";
@@ -232,7 +233,7 @@ export default function CarPanel({ car, onClose, page = false }) {
             <div className="stack">
               <div className="grid-2">
                 <Field label="Reg"><Input {...inp("reg")} /></Field>
-                <Field label="Make / model"><Input {...inp("make_model")} /></Field>
+                <MakeModel value={form.make_model} onChange={put("make_model")} />
                 <Field label="Colour"><Input {...inp("colour")} /></Field>
                 <Field label="First registered"><Input type="date" {...inp("first_reg")} /></Field>
                 <Field label="Mileage"><Input inputMode="numeric" {...inp("mileage")} /></Field>

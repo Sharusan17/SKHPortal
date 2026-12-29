@@ -78,6 +78,7 @@
 .ace-side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 :root[data-theme] .search { background: var(--field); border: 1px solid var(--border-strong); height: 42px; flex: 0 1 300px; border-radius: 12px; color: var(--ink); }
 .ace-period { display: flex; gap: 6px; position: relative; }
+.ace-pick { position: relative; display: flex; }
 .ace-period select { height: 42px; max-width: 190px; padding: 0 8px 0 12px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--field); color: var(--ink); font: inherit; font-size: 14.5px; }
 .ace-period select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ace-info { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(310px, calc(100vw - 24px)); padding: 16px; display: flex; flex-direction: column; gap: 14px;
@@ -134,7 +135,11 @@
   .ace-side { order: 0; grid-area: 2 / 1 / auto / span 3; display: grid; grid-template-columns: 1fr 1fr; width: calc(44% - 4px); margin: 0; }
   .ace-side button { height: 38px; padding: 0 2px; font-size: 14.5px; }
   .ace-period { order: 0; grid-area: 2 / 1 / auto / span 3; justify-self: end; width: calc(56% - 4px); }
-  .ace-period select { flex: 1; min-width: 0; max-width: none; height: 44px; padding: 0 4px 0 10px; font-size: 16px; }
+  .ace-pick { flex: 1; min-width: 0; }
+  .ace-period select { width: 100%; min-width: 0; max-width: none; height: 44px; font-size: 16px; color: transparent; appearance: none; -webkit-appearance: none; }
+  .ace-pick-text { position: absolute; inset: 0; padding: 0 5px 0 9px; display: flex; align-items: center; justify-content: space-between; gap: 2px; pointer-events: none;
+    font-size: clamp(11.5px, 3.25vw, 13px); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; }
+  .ace-pick-text svg { flex: none; }
   .ace-period .icon-square { width: 44px !important; height: 44px !important; }
   .ace-info { position: absolute; }
   :root[data-theme] .main { padding: 18px 12px 32px; }
@@ -348,6 +353,12 @@
   .ah-boxes { gap: 10px; }
   .ah-boxes .ink-foot { flex-direction: column; gap: 0; }
   .ah-boxes .stat-icon { display: none; }
+  /* Dates stay on one line in the half-width boxes. */
+  :root[data-theme] .ah-boxes .stat-label { font-size: 12px; letter-spacing: -.01em; }
+  :root[data-theme] .ah-boxes .ink-top { gap: 4px; }
+  :root[data-theme] .ah-boxes .ink-title { font-size: clamp(11px, 3.1vw, 12px); letter-spacing: -.02em; }
+  :root[data-theme] .ah-boxes .ink-chip { font-size: 10px; padding: 2px 5px; }
+  .ah-date { font-size: clamp(18px, 5.5vw, 28px); white-space: nowrap; }
   .ace-hero { background: linear-gradient(180deg, #08090B 170px, rgba(8, 9, 11, 0) 250px), url("./assets/home-ace.webp") calc(50vw - 570px) 150px / auto 300px no-repeat, #08090B; }
   .ace-hero-in { padding: 28px 16px 0; }
   .ace-hero .up { font-size: 15px; }

@@ -44,7 +44,7 @@ export default function AceHomePage({ hello, today, quick, website, error, quart
         <a href="/admin/return" aria-label="Open the VAT return">
           <StatCard tone="lilac" icon={CalendarClock} label={submit.overdue ? "Return overdue" : "Next submission date"}
             sub={submit.date ? [submit.label, submitLeft].filter(Boolean).join(" · ") : submitText}
-            value={submit.date ? longDate(submit.date) : "None"} />
+            value={submit.date ? <span className="ah-date">{longDate(submit.date)}</span> : "None"} />
         </a>
       </div>
 

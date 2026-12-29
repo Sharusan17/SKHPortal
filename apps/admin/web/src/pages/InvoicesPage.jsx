@@ -9,6 +9,7 @@ import {
   StatCard, useAction, useLoad,
 } from "../components/ui.jsx";
 import { useApp } from "../context.js";
+import { splitName } from "../components/MakeModel.jsx";
 import { AddressFinder } from "../components/VehicleData.jsx";
 import { navigate } from "../router.js";
 import { money, plural, todayIso, ukDate } from "../format.js";
@@ -380,14 +381,14 @@ export default function InvoicesPage() {
     const c = allCars.find((x) => String(x.id) === id);
     if (!c) { set({ carId: "" }); return; }
     const price = c.sale_price === null || c.sale_price === undefined ? "" : String(c.sale_price);
-    const [make, ...rest] = (c.make_model || "").trim().split(/\s+/);
+    const [make, model] = splitName(c.make_model);
     setF((prev) => ({
       ...prev,
       carId: id,
       vehicle: {
         ...prev.vehicle,
-        make: make || "",
-        model: rest.join(" "),
+        make,
+        model,
         colour: c.colour || "",
         first_reg: dateOnly(c.first_reg),
         mileage: c.mileage === null || c.mileage === undefined ? "" : String(c.mileage),

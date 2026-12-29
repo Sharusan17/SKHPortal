@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Building2, Ellipsis, Flag, Globe, ListChecks, Moon, Settings2, Sun, Users, X } from "lucide-react";
+import { ChevronsUpDown, Building2, Ellipsis, Flag, Globe, ListChecks, Moon, Settings2, Sun, Users, X } from "lucide-react";
 import aceMark from "./assets/ace-mark.png";
 import { brandOf, currentTheme, setTheme } from "./brand.js";
 import Reminders from "./components/Reminders.jsx";
@@ -97,13 +97,17 @@ export default function AceShell({ page, active, nav, sides, side, business, per
           </div>
           <TopSearch value={search} onChange={setSearch} />
           <div className="ace-period">
-            <select value={period.id} onChange={(e) => setPeriodId(e.target.value)} aria-label="Period">
-              {kinds.map(([k, label]) => (
-                <optgroup key={k} label={label}>
-                  {periods.options[k].map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </optgroup>
-              ))}
-            </select>
+            <span className="ace-pick">
+              <select value={period.id} onChange={(e) => setPeriodId(e.target.value)} aria-label="Period">
+                {kinds.map(([k, label]) => (
+                  <optgroup key={k} label={label}>
+                    {periods.options[k].map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+              {/* On a phone the dates are drawn small over the box: a box with small text of its own makes an iPhone zoom in. */}
+              {phone && <span className="ace-pick-text" aria-hidden="true">{period.label}<ChevronsUpDown size={14} /></span>}
+            </span>
             <PeriodInfo business={business} name={name} period={period} status={status} checklist={checklist} />
           </div>
           <div className="ace-tools">
