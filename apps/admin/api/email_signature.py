@@ -6,6 +6,7 @@ there it's the same words without the logo (text). SKH's people write their own 
 from __future__ import annotations
 
 import base64
+import json
 import re
 from html import escape
 from pathlib import Path
@@ -17,7 +18,7 @@ import site_settings
 ROLE = "Sales Team"
 WEBSITE = "www.4c3.co.uk/prestige"
 ADDRESS = "Unit E1 11, 17 Fowler Rd, Ilford, IG6 3UJ"  # as on ACE's website (apps/web/sites/ace/brand.ts)
-HOURS = ("Monday \u2013 Friday | 9:00am \u2013 5:00pm", "Closed Saturdays, Sundays & Bank Holidays")
+DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 NOTE = "Please note: If you email outside of my working hours, I'll respond as soon as possible on my next working day."
 LOGO = Path(__file__).with_name("ace_signature.png")
 LOGO_ID = "ace-signature"  # what the email's <img> calls the attached logo
@@ -45,9 +46,30 @@ def _contacts(conn) -> list[tuple[str, str, str, str]]:
     return [r for r in rows if r[2]]
 
 
+def _clock(hhmm: str) -> str:
+    h, m = hhmm.split(":")
+    return f"{int(h) % 12 or 12}:{m}{'am' if int(h) < 12 else 'pm'}"
+
+
+def _hours(conn) -> list[str]:
+    """The Website page's opening hours: days in a row with the same times share a line, and the closed ones go last."""
+    week = json.loads(site_settings.current(conn)["hours"])
+    runs, closed = [], []
+    for i, (key, day) in enumerate(zip(site_settings.DAYS, DAY_NAMES)):
+        times = week.get(key)
+        if not times:
+            closed.append(f"{day}s")
+        elif runs and runs[-1][2] == times and runs[-1][1] == i - 1:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i, times])
+    lines = [f"{DAY_NAMES[a]}{f' \u2013 {DAY_NAMES[b]}' if b > a else ''} | {_clock(t[0])} \u2013 {_clock(t[1])}" for a, b, t in runs]
+    return [*lines, f"Closed {', '.join(closed)}{' & ' if closed else ''}Bank Holidays"]
+
+
 def text(conn, person: dict) -> str:
     return "\n".join(["Kind Regards,", "", _name(person), ROLE, "", *(f"{label}: {words}" for _, label, words, _ in _contacts(conn)),
-                      "", "Working Hours", *HOURS, "", NOTE])
+                      "", "Working Hours", *_hours(conn), "", NOTE])
 
 
 def html(conn, person: dict, logo: str = f"cid:{LOGO_ID}") -> str:
@@ -56,7 +78,7 @@ def html(conn, person: dict, logo: str = f"cid:{LOGO_ID}") -> str:
                        for pic, label, words, link in _contacts(conn))
     return (f'<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#000">'
             f'<p style="margin:0 0 14px;font-size:16px">Kind Regards,</p>{para}{escape(_name(person))}<br><b>{ROLE}</b></p>'
-            f"{para}{rows}</p>{para}<b>Working Hours</b><br>{'<br>'.join(escape(h) for h in HOURS)}</p>{para}<i>{escape(NOTE)}</i></p>"
+            f"{para}{rows}</p>{para}<b>Working Hours</b><br>{'<br>'.join(escape(h) for h in _hours(conn))}</p>{para}<i>{escape(NOTE)}</i></p>"
             f'<img src="{logo}" alt="ACE Prestige Motors, {WEBSITE}" width="420" style="display:block;width:420px;max-width:100%;height:auto;border:0"></div>')
 
 

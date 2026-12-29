@@ -79,7 +79,7 @@ const Signature = () => (useApp().me.signature_made ? <SignaturePreview /> : <Si
 
 // Also under the box an email is written in. Made by the server (api/email_signature.py), the same as it's sent.
 // Its links don't open here: a stray tap would leave the page and lose the email being written.
-export function SignaturePreview({ hint = "Goes under the emails you write to customers. The name is yours from this page; the email and phone numbers are from the Website page." }) {
+export function SignaturePreview({ hint = "Goes under the emails you write to customers. The name is yours from this page; the email, phone numbers and opening hours are from the Website page." }) {
   const { me } = useApp();
   const load = useLoad(() => api.get("/admin/api/me/signature"), [me.signature]);
   return (
