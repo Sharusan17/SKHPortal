@@ -19,9 +19,12 @@ import RegPlate from "@/shared/components/RegPlate";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
+// SKH's own divisions are named on SKH's cars only: the two websites never mention each other.
+const PREPARED = {
+  skh: ["120-point mechanical inspection, road-tested by SKH Mechanic", "Showroom-grade valet & detail by SKH Detailing"],
+  ace: ["120-point mechanical inspection and road test", "Showroom-grade valet & detail"],
+};
 const INCLUDED = [
-  "120-point mechanical inspection, road-tested by SKH Mechanic",
-  "Showroom-grade valet & detail by SKH Detailing",
   "14-day money-back guarantee",
   "HPI-clear history, finance-ready paperwork",
   "£99 fully-refundable online reservation",
@@ -411,7 +414,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               <div className="cv-card">
                 <h2 className="cv-h2">Included with every car</h2>
                 <ul className="cv-included">
-                  {INCLUDED.map((it) => <li key={it}>{it}</li>)}
+                  {[...PREPARED[site.brand.key], ...INCLUDED].map((it) => <li key={it}>{it}</li>)}
                 </ul>
               </div>
             </aside>

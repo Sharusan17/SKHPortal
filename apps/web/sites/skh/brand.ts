@@ -14,7 +14,6 @@ export const SKH: Brand = {
   logoFile: "/logos/skh.png",
   icon: "/skh/icon.svg",
   shareImage: "/skh/share.png",
-  partOf: null,
   // the same details as the group site's footer; WhatsApp and Instagram stay hidden until they are set
   defaults: {
     hours: {
