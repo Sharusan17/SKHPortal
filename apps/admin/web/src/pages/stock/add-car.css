@@ -58,6 +58,7 @@
 .ac .link-btn { padding: 0; border: 0; background: none; color: var(--accent, var(--ink)); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 /* what to look up: three choices with their prices, then one button with the total */
 .ac-looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.ac-looks.is-two { grid-template-columns: repeat(2, 1fr); }
 .ac-looks button { position: relative; display: grid; gap: 2px; align-content: start; padding: 12px 14px; text-align: left; cursor: pointer;
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; }
 .ac-looks button:hover:not(:disabled) { background: var(--hover, var(--panel-2)); }
@@ -77,7 +78,7 @@
 .ac-go .btn { min-height: 44px; margin-left: auto; }
 .ac-go .field + .btn, .ac-go .field + .vd-pay { margin-top: 24px; }
 @media (max-width: 860px) {
-  .ac-looks { grid-template-columns: 1fr; }
+  .ac-looks, .ac-looks.is-two { grid-template-columns: 1fr; }
   .ac-go .field, .ac-go .btn { flex: 1 1 100%; }
   .ac-go .field + .btn { margin-top: 0; }
 }

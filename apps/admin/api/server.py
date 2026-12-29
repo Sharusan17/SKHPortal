@@ -855,7 +855,10 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     @app.get("/api/vehicle-lookup")
     def vehicle_lookup(request: Request, reg: str, only: str = ""):
         """only=name is the cheapest way to a make and model."""
-        return jsonable_encoder(look_up(request, lookups.vehicle_name if only == "name" else lookups.vehicle_lookup, reg))
+        if only == "name":
+            return jsonable_encoder(look_up(request, lookups.vehicle_name, reg))
+        found = look_up(request, lookups.vehicle_lookup, reg)
+        return jsonable_encoder({**found, "listing": listings.suggestions(found.get("details"), found.get("fuel"), found.get("engine_cc"))})
 
     # Vehicle Data Global (paid per lookup): model equipment for the listing's feature ticks, and values.
     @app.get("/api/vehicle-spec")

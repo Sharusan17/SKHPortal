@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Car, Check, CheckCircle2, FileText, ListChecks, Pencil, Plus, PoundSterling, Search, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileText, Pencil, Plus, Search, X } from "lucide-react";
 import { api } from "../../api.js";
 import {
   Alert, Button, Card, Field, IconButton, Input, MoneyInput, Toggle,
@@ -8,9 +8,10 @@ import CarHistory from "../../components/CarHistory.jsx";
 import MakeModel from "../../components/MakeModel.jsx";
 import { DisplayAsSold } from "../dealer/SoldCars.jsx";
 import { useApp } from "../../context.js";
-import { detailRows, Flags, LookupCost, PaidButton, pence, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
+import { detailRows, Flags, LookupCost, PaidButton, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
 import { money, todayIso, ukDate } from "../../format.js";
 import { navigate } from "../../router.js";
+import { ALL, LookupChoices, LOOKUPS, savedChoice } from "./LookupChoices.jsx";
 import "./add-car.css";
 
 const FILE_TYPES = ["pdf", "png", "jpg", "jpeg", "heic"];
@@ -35,41 +36,7 @@ const takeHandoff = () => {
   }
 };
 
-// What can be looked up from the reg, each paid for on its own. The last choice is remembered.
-const LOOKUPS = [
-  { key: "details", cost: "check", name: "Details", hint: "Make, colour, MOT and mileage history", icon: Car },
-  { key: "valuation", cost: "valuation", name: "Value", hint: "Trade, part exchange and forecourt", icon: PoundSterling },
-  { key: "spec", cost: "spec", name: "Features", hint: "Suggested for the website", icon: ListChecks },
-];
-const ALL = LOOKUPS.map((x) => x.key);
-const savedChoice = () => {
-  try {
-    const v = JSON.parse(localStorage.getItem("ac-lookups"));
-    return Array.isArray(v) && v.some((k) => ALL.includes(k)) ? ALL.filter((k) => v.includes(k)) : ALL;
-  } catch {
-    return ALL;
-  }
-};
 const digits = (v) => String(v ?? "").replace(/\D/g, "");
-
-function LookupChoices({ want, have, price, checking, onToggle }) {
-  return (
-    <div className="ac-looks" role="group" aria-label="What to look up">
-      {LOOKUPS.map(({ key, name, hint, icon: Icon }) => {
-        const got = have.includes(key);
-        const on = got || want.includes(key);
-        return (
-          <button key={key} type="button" aria-pressed={on} disabled={got} className={got ? "is-got" : ""} onClick={() => onToggle(key)}>
-            <span className="ac-look-tick" aria-hidden="true">{on && <Check size={14} />}</span>
-            <span className="ac-look-name"><Icon size={16} aria-hidden="true" />{name}</span>
-            <small>{hint}</small>
-            <b>{got ? "Found" : checking ? "Checking…" : price(key) ? pence(price(key)) : "Saved, free"}</b>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 // The car's value: for the dealer only, never sent to the website.
 function FoundValue({ v, atMot }) {
@@ -397,7 +364,7 @@ export default function AddCar({ onClose }) {
     return (
       <Card title="Add a car" icon={Plus} actions={close}>
         {kind}
-        <DisplayAsSold onClose={() => setSold(false)} onDone={() => { refresh(); onClose(); }} />
+        <DisplayAsSold reg={car.reg} onClose={() => setSold(false)} onDone={() => { refresh(); onClose(); }} />
       </Card>
     );
   }
