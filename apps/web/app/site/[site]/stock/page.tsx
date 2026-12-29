@@ -47,7 +47,7 @@ export default async function StockPage({
   };
 
   const vehicles = await getVehicles(pageSite(params), { sold: true });
-  const showSold = first(searchParams.sold) === "1";
+  const showSold = first(searchParams.sold) !== "0"; // on unless the link says ?sold=0
 
   return (
     <>

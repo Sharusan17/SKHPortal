@@ -5,6 +5,7 @@ import {
   Alert, Button, Card, Field, IconButton, Input, MoneyInput, Toggle,
 } from "../../components/ui.jsx";
 import CarHistory from "../../components/CarHistory.jsx";
+import MakeModel from "../../components/MakeModel.jsx";
 import { DisplayAsSold } from "../dealer/SoldCars.jsx";
 import { useApp } from "../../context.js";
 import { detailRows, Flags, LookupCost, PaidButton, pence, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
@@ -483,7 +484,8 @@ export default function AddCar({ onClose }) {
               )}
               {editing && (
                 <div className="grid-2">
-                  <Field label="Make and model"><Input id="ac-make" value={car.makeModel} onChange={set("makeModel")} /></Field>
+                  <MakeModel id="ac-make" value={car.makeModel} known={match?.make || match?.spec?.make}
+                    onChange={(v) => set("makeModel")({ target: { value: v } })} />
                   <Field label="Colour"><Input value={car.colour} onChange={set("colour")} /></Field>
                   <Field label="Mileage"><Input inputMode="numeric" value={car.mileage} onChange={set("mileage")} /></Field>
                   <Field label="First registered"><Input type="date" value={car.firstReg} onChange={set("firstReg")} /></Field>

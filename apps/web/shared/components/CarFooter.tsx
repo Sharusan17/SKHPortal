@@ -69,7 +69,6 @@ export default function CarFooter() {
           <nav aria-label="Cars">
             <h3>Cars</h3>
             <Link href={site.href("/stock")}>Find a car</Link>
-            <Link href={site.href("/stock?sold=1")}>Recently sold</Link>
             <Link href={site.href("/source-a-car")}>Source a car</Link>
             <Link href={site.href("#finance")}>Finance</Link>
             <Link href={site.href("/sell-your-car")}>Sell your car</Link>

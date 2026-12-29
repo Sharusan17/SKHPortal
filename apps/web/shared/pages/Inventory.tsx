@@ -3,7 +3,6 @@
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import RecentlySold from "@/shared/components/RecentlySold";
 import CarCard from "@/shared/components/CarCard";
 import Star from "@/shared/components/Star";
 import {
@@ -76,7 +75,7 @@ function FromTo({ label, options, from, to, onChange }: {
 export default function Inventory({
   vehicles,
   initial,
-  initialShowSold = false,
+  initialShowSold = true,
 }: {
   vehicles: Vehicle[];
   initial: Filters;
@@ -107,8 +106,10 @@ export default function Inventory({
     return Array.from(new Set(list)).sort((a, b) => a.localeCompare(b));
   }, [vehicles, filters.make, filters.model]);
   const results = useMemo(() => {
+    // A sold car has no price, so it can't match a price or monthly search.
+    const priced = filters.priceMax < EMPTY_FILTERS.priceMax || filters.monthlyMax > 0;
     const shown = vehicles.filter(
-      (v) => (showSold || v.status !== "SOLD") && (!hideReserved || v.status !== "RESERVED")
+      (v) => ((showSold && !priced) || v.status !== "SOLD") && (!hideReserved || v.status !== "RESERVED")
     );
     const sorted = sortVehicles(filterVehicles(shown, filters), sort);
     // Sold cars always after the ones for sale.
@@ -345,8 +346,6 @@ export default function Inventory({
                 <button disabled={page === pages} onClick={() => goPage(page + 1)}>Next ›</button>
               </nav>
             )}
-
-            {!showSold && <RecentlySold cars={vehicles} onAll={() => { setShowSold(true); goPage(1); }} />}
 
             <p className="car-disclaimer">*Monthly figures shown on cards are illustrative examples only and not a financial promotion.</p>
           </div>
