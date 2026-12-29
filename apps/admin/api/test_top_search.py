@@ -74,24 +74,46 @@ def test_skh_has_no_leads_or_customer_pages(conn):  # noqa: F811
                    "invoices": got["invoices"]}
 
 
-@needs_db
-def test_everyone_has_their_own_signature_the_owner_too(both):  # noqa: F811
-    app, skh, ace, _ = both
-    sign = lambda c: c.get("/admin/api/auth/me").json()["user"]["signature"]  # noqa: E731
-    assert sign(ace) == ""
-    r = ace.post("/admin/api/users", json={"first_name": "Jo", "email": "jo@x.test", "role": "user", "password": "long enough 1"})
+def _jo(app, admin, key):
+    r = admin.post("/admin/api/users", json={"first_name": "Jo", "last_name": "O'Neil <b>", "email": f"jo@{key}.test", "role": "user", "password": "long enough 1"})
     assert r.status_code < 300, r.text
-    jo = TestClient(app, base_url=str(ace.base_url))
-    assert jo.post("/admin/api/auth/login", json={"email": "jo@x.test", "password": "long enough 1"}).status_code == 200
-    jo.headers["X-Business"] = "ace"
-    assert ace.post("/admin/api/me/signature", json={"signature": "The Owner\r\nACE \n"}).json()["signature"] == "The Owner\nACE"
+    jo = TestClient(app, base_url=str(admin.base_url))
+    assert jo.post("/admin/api/auth/login", json={"email": f"jo@{key}.test", "password": "long enough 1"}).status_code == 200
+    jo.headers["X-Business"] = key
+    return jo
+
+
+def _sign(c):
+    return c.get("/admin/api/auth/me").json()["user"]["signature"]
+
+
+@needs_db
+def test_everyone_at_skh_writes_their_own_signature_the_owner_too(both):  # noqa: F811
+    app, skh, ace, _ = both
+    assert _sign(skh) == ""
+    jo = _jo(app, skh, "skh")
+    assert skh.post("/admin/api/me/signature", json={"signature": "The Owner\r\nSKH \n"}).json()["signature"] == "The Owner\nSKH"
     assert jo.post("/admin/api/me/signature", json={"signature": "Jo\nSales; 07700 900123"}).status_code == 200  # no approval
-    assert (sign(ace), sign(jo), sign(skh)) == ("The Owner\nACE", "Jo\nSales; 07700 900123", "")
+    assert (_sign(skh), _sign(jo)) == ("The Owner\nSKH", "Jo\nSales; 07700 900123")
     assert jo.post("/admin/api/me/signature", json={"signature": "x" * 601}).status_code == 400
-    assert jo.get("/admin/api/dealer/search?q=jo").status_code == 200
-    ace.post("/admin/api/me/signature", json={"signature": ""})
-    assert sign(ace) == "" and sign(jo)
+    assert jo.get("/admin/api/me/signature").json() == {"html": ""}
+    skh.post("/admin/api/me/signature", json={"signature": ""})
+    assert _sign(skh) == "" and _sign(jo)
     assert TestClient(app).post("/admin/api/me/signature", json={"signature": "x"}).status_code == 401
+
+
+@needs_db
+def test_everyone_at_ace_gets_the_same_signature_with_their_own_name(both):  # noqa: F811
+    app, _, ace, _ = both
+    jo = _jo(app, ace, "ace")
+    assert _sign(jo).startswith("Kind Regards,\n\nJo O'Neil <b>\nSales Team\n\nEmail: ")
+    assert _sign(ace).split("\n")[2] == "ACE Prestige Motors"  # the owner's name isn't filled in: never "Owner"
+    shown = jo.get("/admin/api/me/signature").json()["html"]
+    assert "Jo O&#x27;Neil &lt;b&gt;<br><b>Sales Team</b>" in shown and 'src="data:image/png;base64,' in shown
+    assert jo.post("/admin/api/me/signature", json={"signature": "Mine"}).status_code == 400
+    who = next(u for u in ace.get("/admin/api/users").json()["users"] if u["email"] == "jo@ace.test")
+    assert ace.patch(f"/admin/api/users/{who['id']}", json={"first_name": "Joanna", "last_name": "Sample"}).status_code == 200
+    assert _sign(jo).split("\n")[2] == "Joanna Sample"
 
 
 def test_the_table_is_safe_to_make_twice(conn):  # noqa: F811

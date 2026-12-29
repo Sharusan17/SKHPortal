@@ -894,7 +894,7 @@ def message_send(conn, person_id: str, data: dict, who: dict) -> dict:
             "customer_id": g["id"], "body": body, "subject": subject, "sent": how, "sent_to": to, "author": who["name"],
             "author_email": (who.get("email") or "").lower(), "created_at": _stamp()})
         if how == "email":
-            mailer.send(conn, to, subject, body, re.sub(r"[^\w-]", "", str(data.get("once") or ""))[:80])
+            mailer.send(conn, to, subject, body, re.sub(r"[^\w-]", "", str(data.get("once") or ""))[:80], who)
     return {"message": f"Email sent to {to}." if how == "email" else "Kept in their history."}
 
 

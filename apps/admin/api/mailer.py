@@ -13,6 +13,7 @@ import re
 
 import requests
 
+import email_signature
 import site_settings
 
 EMAIL = re.compile(r"[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+")
@@ -37,13 +38,16 @@ def reply_to(conn) -> str:
     return email if EMAIL.fullmatch(email) else ""
 
 
-def send(conn, to: str, subject: str, body: str, once: str = "") -> None:
-    """Send one email, or raise ValueError saying why not. `once`: the same code is never sent twice."""
+def send(conn, to: str, subject: str, body: str, once: str = "", who: dict | None = None) -> None:
+    """Send one email, or raise ValueError saying why not. `once`: the same code is never sent twice. `who` is writing
+    it: at ACE their signature is put under it."""
     if not ready(conn):
         raise ValueError("Sending email isn't set up yet.")
     if not EMAIL.fullmatch(to):
         raise ValueError("That email address doesn't look right. Check it under Contact details.")
     mail = {"from": _sender(conn), "to": [to], "subject": subject, "text": body}
+    if who and email_signature.used_by(conn.biz):
+        mail |= email_signature.dress(conn, who, body)
     answer = reply_to(conn)
     if answer:
         mail["reply_to"] = answer

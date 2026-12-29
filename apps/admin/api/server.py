@@ -29,6 +29,7 @@ import lookups
 import users
 import alerts
 import vehicle_facts
+import email_signature
 import flags
 import dealer
 import investments
@@ -313,7 +314,9 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             pending = users.pending_count(conn, person)
             perms = users.permissions(conn)
             flag_counts = flags.counts(conn, person.get("email") or "")
-            person = {**person, "signature": users.signature(conn, person.get("email"))}
+            made = email_signature.used_by(conn.biz)  # ACE's is filled in for them; at SKH they write their own
+            person = {**person, "signature": email_signature.text(conn, person) if made else users.signature(conn, person.get("email")),
+                      "signature_made": made}
         return {**base, "user": person, "pending_requests": pending, "permissions": perms, "flags": flag_counts,
                 "pages": None if person["role"] == "admin" else users.USER_PAGES}
 
@@ -359,9 +362,17 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
             bad(str(e))
         return {"message": "Password changed."}
 
+    @app.get("/api/me/signature")
+    def show_signature(request: Request):
+        person = me(request)
+        with lock:
+            return {"html": email_signature.preview(conn, person) if email_signature.used_by(conn.biz) else ""}
+
     @app.post("/api/me/signature")
     def change_signature(body: dict, request: Request):
         person = me(request)
+        if email_signature.used_by(conn.biz):
+            bad("Your signature is filled in for you.")
         try:
             with lock:
                 text = users.set_signature(conn, person.get("email"), body.get("signature"))

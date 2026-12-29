@@ -552,6 +552,12 @@ def test_an_email_is_sent_and_kept(conn, monkeypatch):
     assert k["json"]["to"] == ["ann@x.test"] and k["json"]["subject"] == "Your viewing"  # never an address from the page
     assert k["json"]["from"] == ("ACE <hello@ace.test>" if conn.biz.key == "ace" else "SKH <hello@skh.test>")
     assert k["json"].get("reply_to", "") == mailer.reply_to(conn)
+    if conn.biz.key == "ace":  # their name, the logo with it, and what they typed shown as typed
+        (logo,), html = k["json"]["attachments"], k["json"]["html"]
+        assert f'src="cid:{logo["content_id"]}"' in html and "<br>Kind Regards" not in html and "Jo<br><b>Sales Team</b>" in html
+        assert k["json"]["text"].startswith("Hi Ann, see you Friday.\n\nKind Regards,\n\nJo\nSales Team\n")
+    else:
+        assert k["json"]["text"] == "Hi Ann, see you Friday." and "html" not in k["json"]
     x = next(h for h in jobs.person(conn, who)["history"] if h["kind"] == "email")
     assert (x["title"], x["detail"], x["by"], x["to"]) == ("Your viewing", "Hi Ann, see you Friday.", "Jo", "ann@x.test")
     with pytest.raises(ValueError, match="stays"):
