@@ -37,6 +37,7 @@ model Vehicle {
   views       Int           @default(0) // car page views, shown in the dealer kit
   reg         String? // number plate, only when the dealer shows it
   features    String[]      @default([]) // "Features & comfort" keys (web lib/features.ts)
+  packs       Json          @default("[]") // "Main packs": [{ name, includes: [text] }], set by the dealer kit
   colour      String?
   engineCc    Int? // engine size in cc
   mpg         Float?

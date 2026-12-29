@@ -23,6 +23,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 
 import car_photos
+import packs
 import core
 import site_info as site
 
@@ -165,7 +166,7 @@ def defaults(car) -> dict:
     cc = re.sub(r"[^\d]", "", str(_val(car, "engine_cc") or ""))
     return {"title": mm, "brand": make_of(mm), "body": "", "fuel": "", "gearbox": "",
             "year": year, "mileage": int(miles) if miles else None, "price": sold_for, "monthly": None,
-            "description": "", "featured": False, "features": [], "show_reg": False,
+            "description": "", "featured": False, "features": [], "packs": None, "show_reg": False,
             "colour": str(car["colour"] or "").strip().capitalize(), "engine_cc": int(cc) or None if cc else None,
             "mpg": None, "seats": None}
 
@@ -189,7 +190,7 @@ def suggestions(details: dict | None, fuel=None, engine_cc=None) -> dict:
     fills it in with a click and saves. Anything we can't match to a choice is left for the dealer."""
     d = details or {}
     out = {"fuel": _choice(fuel, _FUEL_WORDS), "gearbox": _choice(d.get("gearbox"), _GEARBOX_WORDS),
-           "body": _choice(d.get("body"), _BODY_WORDS)}
+           "body": _choice(d.get("body"), _BODY_WORDS), "trim": packs.trim_of(d.get("variant"))}
     for k, v in (("engine_cc", d.get("engine_cc") or engine_cc), ("mpg", d.get("mpg")), ("seats", d.get("seats"))):
         try:
             n = float(v)
@@ -213,6 +214,7 @@ def get(conn, car_id: int) -> dict:
         base["mpg"] = _val(r, "mpg")
         base["featured"] = bool(r["featured"])
         base["features"] = _features(_val(r, "features"))
+        base["packs"] = packs.stored(_val(r, "packs"))
         base["show_reg"] = bool(_val(r, "show_reg"))
         base["show_sold"] = bool(_val(r, "show_sold"))
     live = bool(r and r["published"])
@@ -279,6 +281,8 @@ def _clean(data: dict) -> dict:
         if unknown:
             raise ValueError(f"Unknown feature: {unknown[0]}.")
         out["features"] = json.dumps([k for k in FEATURES if k in set(raw)])
+    if data.get("packs") is not None:  # None: nothing has been picked, so it stays that way
+        out["packs"] = json.dumps(packs.clean(data["packs"]))
     return out
 
 
@@ -298,7 +302,7 @@ def save(conn, car_id: int, data: dict) -> dict:
                              "WHERE car_id = ?", [*fields.values(), now, car_id])
         else:
             first = {**{k: v for k, v in known.items()
-                        if k not in ("featured", "features", "show_reg")}, **fields}
+                        if k not in ("featured", "features", "packs", "show_reg")}, **fields}
             first.setdefault("featured", 0)
             first["featured"] = 1 if first["featured"] else 0
             conn.execute(f"INSERT INTO car_listings (car_id, {', '.join(first)}, published, updated_at) "
@@ -434,6 +438,8 @@ def push(conn, car_id: int) -> None:
         values["reg"] = _plate(car["reg"]) or None if _val(r, "show_reg") else None
     if _has_column(conn, "Vehicle", "features"):
         values["features"] = _features(_val(r, "features"))
+    if _has_column(conn, "Vehicle", "packs"):
+        values["packs"] = json.dumps(packs.stored(_val(r, "packs")) or [])
     if _has_column(conn, "Vehicle", "engineCc"):  # colour, mpg and seats came in the same migration
         values.update({"colour": _val(r, "colour") or None, "engineCc": _val(r, "engine_cc") or None,
                        "mpg": _val(r, "mpg"), "seats": _val(r, "seats")})

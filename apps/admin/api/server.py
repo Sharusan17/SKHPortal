@@ -873,8 +873,8 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
 
     # Vehicle Data Global (paid per lookup): model equipment for the listing's feature ticks, and values.
     @app.get("/api/vehicle-spec")
-    def vehicle_spec(request: Request, reg: str, again: bool = False):
-        return jsonable_encoder(look_up(request, lookups.vdg_spec, reg, again=again))
+    def vehicle_spec(request: Request, reg: str, again: bool = False, saved: bool = False):
+        return jsonable_encoder(look_up(request, lookups.vdg_spec, reg, again=again, saved=saved))
 
     @app.get("/api/vehicle-valuation")
     def vehicle_valuation(request: Request, reg: str, mileage: str = "", again: bool = False, saved: bool = False):

@@ -296,7 +296,7 @@ def test_advert_suggestions_use_our_choices(fuel, gearbox, body, want):
 def test_advert_suggestions_from_a_reg_check(vdg):
     r = lk.vehicle_lookup("AB12CDE")
     assert listings.suggestions(r["details"], r["fuel"]) == {
-        "fuel": "Petrol", "gearbox": "Automatic", "body": "Hatchback", "engine_cc": 1498, "mpg": 52.3, "seats": 5}
+        "fuel": "Petrol", "gearbox": "Automatic", "body": "Hatchback", "engine_cc": 1498, "mpg": 52.3, "seats": 5, "trim": "S line"}
     assert listings.suggestions({"engine_cc": 1, "mpg": 4000, "seats": 5}, "Electric") == {"fuel": "Electric", "seats": 5}
     assert listings.suggestions(None) == {} and listings.suggestions({"seats": "lots"}) == {}
 
