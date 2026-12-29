@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse
 
 import car_photos
 import core
+import jobs
 import listings
 
 TEXTS = ("title", "brand", "body", "fuel", "gearbox", "colour", "description")
@@ -178,7 +179,7 @@ def push(conn, sold_id: int) -> None:
 def why_not(conn, car_id: int) -> list[str]:
     """What stops a stock car being swapped for a display-only one: anything that counts elsewhere."""
     car = listings._car(conn, car_id)
-    has = lambda sql, *args: conn.execute(f"SELECT 1 FROM {sql} LIMIT 1", args or (car_id,)).fetchone()  # noqa: E731
+    has = lambda sql: conn.execute(f"SELECT 1 FROM {sql} LIMIT 1", (car_id,)).fetchone()  # noqa: E731
     out = []
     if car["sale_date"]:
         out.append("It's recorded as sold.")
@@ -193,11 +194,9 @@ def why_not(conn, car_id: int) -> list[str]:
     filed = core._filed_quarter_for(conn, core.to_date(car["purchase_date"]))
     if filed:
         out.append(f"It was bought in {filed}, which is filed with HMRC.")
-    listing = listings._row(conn, car_id)
-    vid = listing["vehicle_id"] if listing else None
-    if has("dealer_leads WHERE car_id = ? AND status = 'reserved'") or (
-            vid and listings.website_ready(conn) and has(f'{listings._t(conn, "Reservation")} WHERE "vehicleId" = ?', vid)):
-        out.append("It has a reservation.")
+    jobs.keep_web_leads(conn)  # the website's reservations are leads too, and a cancelled one is no longer reserved
+    if has("dealer_leads WHERE car_id = ? AND status = 'reserved'"):
+        out.append("Someone has it reserved.")
     return out
 
 
@@ -232,7 +231,10 @@ def swap(conn, car_id: int, sold_id: int) -> dict:
     with conn:
         listing = listings._row(conn, car_id)
         if listing:
-            listings._take_down(conn, listing)
+            # Not _take_down, which leaves a car that was ever reserved up as sold: it would show twice. The
+            # website drops its old, cancelled reservations with it; why_not has just kept them as leads.
+            if listing["vehicle_id"] and listings.website_ready(conn):
+                conn.execute(f'DELETE FROM {listings._t(conn, "Vehicle")} WHERE id = ?', (listing["vehicle_id"],))
             conn.execute("DELETE FROM car_listings WHERE car_id = ?", (car_id,))
         core.save_cars(conn, [], shown_ids={car_id})
         out = show(conn, sold_id)

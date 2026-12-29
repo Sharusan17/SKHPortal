@@ -47,7 +47,7 @@ function CarRow({ car, stat, onOpen }) {
         <span className="ace-stk-tags">
           {sold ? <SoldBadge car={car} /> : !car.bill_paid && <Badge tone="orange">Bill unpaid</Badge>}
           {car.scheme === "Margin" && car.documents === 0 && <Badge tone="red">No purchase invoice</Badge>}
-          {car.on_website && <Badge tone="green">On website</Badge>}
+          {car.on_website && (car.show_sold ? <Badge tone="blue">Shown as sold</Badge> : <Badge tone="green">On website</Badge>)}
         </span>
         {stat && <ListingChips stat={stat} />}
       </span>
