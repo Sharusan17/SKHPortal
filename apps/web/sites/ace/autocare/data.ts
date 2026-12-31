@@ -5,12 +5,12 @@ import { GROUPS, SERVICES } from "./services";
 
 // Places on the car in the main page's picture: x and y are percentages of the photo (public/autocare-photos/hero.webp).
 export const SPOTS: { id: string; x: number; y: number; left?: boolean; label: string; text: string; go: string[] }[] = [
-  { id: "front", x: 30, y: 37, label: "Front end", text: "Stone chips land here first. Clear film takes the hit so the paint doesn’t.", go: ["ppf-front", "headlights"] },
-  { id: "glass", x: 51, y: 36, label: "Glass", text: "Tints for heat and privacy, and a coating that clears the rain.", go: ["tint", "glass"] },
-  { id: "cabin", x: 65.5, y: 45, label: "Cabin", text: "Leather, carpets and trim cleaned properly, right down to the vents.", go: ["interior", "leather"] },
-  { id: "paint", x: 55, y: 58, label: "Paint", text: "Polish out the swirls first, then lock the shine in.", go: ["ceramic", "polish", "wrap"] },
-  { id: "wheels", x: 37.2, y: 60.5, left: true, label: "Wheels and brakes", text: "Kerbed alloys, worn pads or a new colour for the calipers.", go: ["alloys", "brakes", "calipers"] },
-  { id: "engine", x: 83, y: 53, label: "Engine and exhaust", text: "A service, a warning light or a bit more noise.", go: ["servicing", "diagnostics", "exhaust"] },
+  { id: "front", x: 30, y: 37, label: "Front end", text: "Stones and road dirt land here first, so it’s the part to look after.", go: ["ppf-front", "headlights"] },
+  { id: "glass", x: 51, y: 36, label: "Glass", text: "Less heat and glare, and a better view out.", go: ["tint", "glass"] },
+  { id: "cabin", x: 65.5, y: 45, label: "Cabin", text: "Cleaned properly, right down to the vents.", go: ["interior", "leather"] },
+  { id: "paint", x: 55, y: 58, label: "Paint", text: "Get the shine back first, then keep it there.", go: ["ceramic", "polish", "wrap"] },
+  { id: "wheels", x: 37.2, y: 60.5, left: true, label: "Wheels and brakes", text: "They work the hardest and show it first.", go: ["alloys", "brakes", "calipers"] },
+  { id: "engine", x: 83, y: 53, label: "Engine and exhaust", text: "Keep it running right, or find out why it isn’t.", go: ["servicing", "diagnostics", "exhaust"] },
 ];
 
 /** `id`: only shown while ACE offers that service */
@@ -161,7 +161,7 @@ export const PAGES: Page[] = [
     ],
     faqTitle: "Wrap questions", faq: [
       ["Do I need to tell the DVLA?", "Yes, if the car’s main colour changes. You update the colour on your V5C logbook, and it’s free."],
-      ["Will it damage my paint?", "Not if the paint is sound. Film can lift paint that’s already peeling or was badly resprayed, so we check first."],
+      ["Will it damage my paint?", "Not if the paint is sound. A wrap can lift paint that’s already peeling or was badly resprayed, so we check first."],
       ["How do I wash it?", "By hand, with a soft mitt. Avoid brush car washes, and keep a jet wash back from the edges."],
       ["Do the legal limits apply to older cars?", "For cars first used before 1 April 1985 the windscreen limit is 70%, the same as the front side windows."],
     ],

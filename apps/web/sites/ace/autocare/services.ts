@@ -30,7 +30,7 @@ export const GROUPS: Group[] = [
     s("aircon", "Air conditioning", "Leak check, re-gas and a clean for smelly vents.", "servicing"),
     s("inspect", "Check before you buy", "Found a car elsewhere? We look it over before you pay."),
   ] },
-  { id: "body", name: "Body and paint", img: "booth", line: "From one kerbed wheel to a whole side.", items: [
+  { id: "body", name: "Body and paint", img: "booth", line: "From one small mark to a whole side.", items: [
     s("scratch", "Scratches and dents", "Small marks put right without painting the whole car.", "body-and-paint"),
     s("panel", "Panel painting", "Colour matched to your car and blended in.", "body-and-paint"),
     s("accident", "Accident repair", "Panels, bumpers and paint, with photos for your insurer.", "body-and-paint"),
