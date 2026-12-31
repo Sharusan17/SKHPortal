@@ -63,6 +63,7 @@ export function Jobs({ title, items }: { title: string; items: [img: string, id:
 
 export function Questions({ title = "Good to know", items }: { title?: string; items: Faq }) {
   const info = useSettings();
+  const { has } = useOffered();
   return (
     <section className="ph-section">
       <div className="wrap ac-faq">
@@ -72,7 +73,7 @@ export function Questions({ title = "Good to know", items }: { title?: string; i
           <a className="ac-link" href={info.tel}>Call {info.phone}</a>
         </div>
         <div>
-          {items.map(([q, a], i) => <details key={q} open={i === 0}><summary>{q}</summary><p>{a}</p></details>)}
+          {items.filter(([, , id]) => !id || has(id)).map(([q, a], i) => <details key={q} open={i === 0}><summary>{q}</summary><p>{a}</p></details>)}
         </div>
       </div>
     </section>

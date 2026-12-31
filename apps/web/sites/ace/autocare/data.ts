@@ -13,7 +13,8 @@ export const SPOTS: { id: string; x: number; y: number; left?: boolean; label: s
   { id: "engine", x: 83, y: 53, label: "Engine and exhaust", text: "A service, a warning light or a bit more noise.", go: ["servicing", "diagnostics", "exhaust"] },
 ];
 
-export type Faq = [question: string, answer: string][];
+/** `id`: only asked while ACE offers that service */
+export type Faq = [question: string, answer: string, id?: string][];
 export type Column = { name: string; sub: string; items: string[]; on?: boolean; id?: string; book?: string };
 export type Section =
   | { kind: "compare"; title: string; lead: string; heads: string[]; cols: { name: string; cells: string[]; on?: boolean }[] }
@@ -94,7 +95,7 @@ export const PAGES: Page[] = [
     faqTitle: "Film questions", faq: [
       ["Can you see it?", "Hardly. Up close you may spot an edge where a panel can’t be wrapped round. We’ll show you where those will be."],
       ["Does it come off?", "Yes. It’s made to be removed, and sound factory paint underneath isn’t harmed."],
-      ["Can I have ceramic coating too?", "Yes. The coating goes on top of the film and makes it easier to wash."],
+      ["Can I have ceramic coating too?", "Yes. The coating goes on top of the film and makes it easier to wash.", "ceramic"],
       ["What if one panel gets damaged?", "We replace the film on that panel. The rest stays as it is."],
     ],
   },
