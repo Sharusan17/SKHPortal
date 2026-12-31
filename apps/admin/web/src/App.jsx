@@ -23,6 +23,7 @@ import ExpensesPage from "./pages/ExpensesPage.jsx";
 import ExpensePage from "./pages/ExpensePage.jsx";
 import FlagsPage from "./pages/FlagsPage.jsx";
 import CarPage from "./pages/CarPage.jsx";
+import SoldCarPage from "./pages/dealer/SoldCarPage.jsx";
 import Reminders from "./components/Reminders.jsx";
 import TopSearch from "./components/TopSearch.jsx";
 import BusinessPage, { BusinessForm } from "./pages/BusinessPage.jsx";
@@ -81,7 +82,7 @@ const CUSTOMER = /^customer\/[0-9a-f]{16}$/;
 // Which side a page belongs to; null for the pages reached from the top bar (business, users, flags).
 function sideOfPage(id) {
   if (CUSTOMER.test(id)) return "dealer";
-  if (/^car\/\d+$/.test(id)) return "dealer"; // one car's own page, under the Stock Book
+  if (/^(sold-)?car\/\d+$/.test(id)) return "dealer"; // one car's own page, under the Stock Book
   if (/^expense\/\d+$/.test(id) || /^flag\/\d+$/.test(id)) return "accounts";
   if (DEALER_PAGES.some((p) => p.id === id)) return "dealer";
   if (ACCOUNTS_PAGES.some((p) => p.id === id)) return "accounts";
@@ -119,7 +120,7 @@ const DEFAULT_PAGE = "home";
 function usePathPage() {
   const read = () => {
     const id = currentPage();
-    if (/^car\/\d+$/.test(id)) return id; // one car's own page, under the Stock book
+    if (/^(sold-)?car\/\d+$/.test(id)) return id; // one car's own page, under the Stock book
     if (CUSTOMER.test(id)) return id;
     if (/^expense\/\d+$/.test(id)) return id; // one expense's own page, under Expenses
     return [...ACCOUNTS_PAGES, ...DEALER_PAGES, ...TOP_PAGES].some((p) => p.id === id) ? id : DEFAULT_PAGE;
@@ -488,20 +489,22 @@ function Dashboard() {
   if (!quarter || !period) return <div className="loading-screen"><Loader2 className="spin" /></div>;
   const isAdmin = me.role === "admin";
   const carId = page.startsWith("car/") ? Number(page.slice(4)) : null;
+  const soldCarId = page.startsWith("sold-car/") ? Number(page.slice(9)) : null; // display as sold: not in the stock book
   const expenseId = page.startsWith("expense/") ? Number(page.slice(8)) : null;
   // Old /admin/flag/<id> links: a flag lives on its expense's page now.
   const flagId = page.startsWith("flag/") ? Number(page.slice(5)) : null;
   const customerId = CUSTOMER.test(page) && me.site?.business === "ace" && allowed(me, "customers") ? page.slice(9) : null;
   // A user who opens an admin page (an old link, a typed address) lands on Home instead.
-  const shown = carId || expenseId || flagId || customerId || (allowed(me, page) && !CUSTOMER.test(page)) ? page : DEFAULT_PAGE;
-  const Current = carId || expenseId || flagId || customerId ? null : [...ACCOUNTS_PAGES, ...DEALER_PAGES, ...TOP_PAGES].find((p) => p.id === shown).Component;
-  const navPage = carId ? "stock" : customerId ? "customers" : expenseId || flagId ? "expenses" : shown;
+  const shown = carId || soldCarId || expenseId || flagId || customerId || (allowed(me, page) && !CUSTOMER.test(page)) ? page : DEFAULT_PAGE;
+  const Current = carId || soldCarId || expenseId || flagId || customerId ? null : [...ACCOUNTS_PAGES, ...DEALER_PAGES, ...TOP_PAGES].find((p) => p.id === shown).Component;
+  const navPage = carId || soldCarId ? "stock" : customerId ? "customers" : expenseId || flagId ? "expenses" : shown;
   const body = (
     <>
       <StaleBanner />
       <LivePopups live={live} />
       <main className="main">
         {carId ? <CarPage key={page} carId={carId} />
+          : soldCarId ? <SoldCarPage key={page} soldId={soldCarId} />
           : customerId ? <CustomerPage key={page} customerId={customerId} />
           : expenseId ? <ExpensePage key={page} expenseId={expenseId} />
             : flagId ? <ExpensePage key={page} expenseId={flagId} /> : <Current key={shown} />}

@@ -18,8 +18,8 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import Depends, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, Response
 
 import car_photos
 import core
@@ -29,7 +29,8 @@ import packs
 
 TEXTS = ("title", "brand", "body", "fuel", "gearbox", "colour", "description")
 NUMBERS = ("year", "mileage", "engine_cc", "mpg", "seats")
-FIELDS = (*TEXTS, *NUMBERS, "features", "feature_info", "packs")
+FLAGS = ("featured", "show_reg")
+FIELDS = (*TEXTS, *NUMBERS, *FLAGS, "features", "feature_info", "packs")
 SIZES = car_photos.SIZES
 
 SCHEMA = """
@@ -49,22 +50,28 @@ CREATE INDEX IF NOT EXISTS sold_car_photos_car ON sold_car_photos (sold_car_id);
 """
 
 
-# Added later, both JSON: main packs (packs.clean, NULL = never saved) and feature details (listings._clean_info).
-LATER = ("packs", "feature_info")
+# Added later. packs and feature_info are JSON: main packs (packs.clean, NULL = never saved) and feature
+# details (listings._clean_info). shown_at is when it first went on the website.
+LATER = {
+    "sold_cars": {"packs": "TEXT", "feature_info": "TEXT", "reg": "TEXT", "shown_at": "TEXT",
+                  "featured": "INTEGER NOT NULL DEFAULT 0", "show_reg": "INTEGER NOT NULL DEFAULT 0"},
+    "sold_car_photos": {"label": "TEXT", "filename": "TEXT", "uploaded_at": "TEXT"},
+}
 
 
-def _columns(conn) -> set[str]:
+def _columns(conn, table: str) -> set[str]:
     return {r["column_name"] for r in conn.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() "
-        "AND table_name = 'sold_cars'").fetchall()}
+        "AND table_name = ?", (table,)).fetchall()}
 
 
 def ensure(conn) -> None:
     conn.executescript(SCHEMA)
-    have = _columns(conn)
-    for name in LATER:
-        if name not in have:
-            conn.executescript(f"ALTER TABLE sold_cars ADD COLUMN IF NOT EXISTS {name} TEXT;")
+    for table, columns in LATER.items():
+        have = _columns(conn, table)
+        for name, kind in columns.items():
+            if name not in have:
+                conn.executescript(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {kind};")
 
 
 def _now() -> str:
@@ -80,8 +87,15 @@ def _row(conn, sold_id: int):
 
 def _photos(conn, sold_id: int) -> list[int]:
     """The car's photo ids in order; the first is the main one."""
-    return [r["id"] for r in conn.execute(
-        "SELECT id FROM sold_car_photos WHERE sold_car_id = ? ORDER BY position, id", (sold_id,))]
+    return [p["id"] for p in list_photos(conn, sold_id)]
+
+
+def list_photos(conn, sold_id: int) -> list[dict]:
+    """The car's photos in order, as car_photos.list_photos gives a stock car's."""
+    rows = conn.execute("SELECT * FROM sold_car_photos WHERE sold_car_id = ? ORDER BY position, id", (sold_id,)).fetchall()
+    return [{"id": r["id"], "label": r["label"] or ("Main" if i == 0 else "Other"), "is_main": i == 0,
+             "position": r["position"], "filename": r["filename"] or "", "uploaded_at": r["uploaded_at"]}
+            for i, r in enumerate(rows)]
 
 
 def _path(conn, sold_id: int, photo_id: int, size: str) -> Path:
@@ -102,20 +116,46 @@ def get(conn, sold_id: int) -> dict:
 
 def all_cars(conn) -> dict:
     return {"cars": [_out(conn, r) for r in conn.execute("SELECT * FROM sold_cars ORDER BY id DESC").fetchall()],
-            "ready": listings.website_ready(conn), "max_photos": car_photos.MAX_PER_CAR,
-            "options": {"body": listings.BODY_TYPES, "fuel": listings.FUELS, "gearbox": listings.GEARBOXES,
-                        "features": [{"group": g, "items": [{"key": k, "label": lab} for k, lab in items]}
-                                     for g, items in listings.FEATURE_GROUPS]}}
+            "ready": listings.website_ready(conn), "options": listings.options()}
+
+
+def listing(conn, sold_id: int) -> dict:
+    """The car's advert in the form listings.get gives a stock car's, so the same Website tab edits both."""
+    r = _row(conn, sold_id)
+    car = _out(conn, r)
+    return {**car, "sold": True, "reg": listings._plate(r["reg"]), **{k: bool(r[k]) for k in FLAGS},
+            "photos": len(car["photos"]), "photo_id": next(iter(car["photos"]), None),
+            "published": car["showing"], "published_at": r["shown_at"], "website_ready": listings.website_ready(conn),
+            "suggest": {}, "options": listings.options(), "stat": _stat(conn, r["vehicle_id"])}
+
+
+def _stat(conn, vehicle_id: str | None) -> dict | None:
+    """Its views and enquiries on the website."""
+    if not vehicle_id or not listings.website_ready(conn):
+        return None
+    views = enquiries = 0
+    if listings._has_column(conn, "Vehicle", "views"):
+        v = conn.execute(f'SELECT views FROM {listings._t(conn, "Vehicle")} WHERE id = ?', (vehicle_id,)).fetchone()
+        views = int(v["views"] or 0) if v else 0
+    if listings._table_exists(conn, "Enquiry"):
+        enquiries = conn.execute(f'SELECT COUNT(*) AS n FROM {listings._t(conn, "Enquiry")} WHERE "vehicleId" = ?',
+                                 (vehicle_id,)).fetchone()["n"]
+    return {"views": views, "enquiries": enquiries, "status": "SOLD"}
 
 
 def save(conn, data: dict, sold_id: int | None = None) -> dict:
     """Add a car, or change one. One that's showing must keep everything the website needs."""
     cur = _row(conn, sold_id) if sold_id is not None else None
     fields = listings._clean({k: v for k, v in data.items() if k in FIELDS})
+    if "reg" in data:
+        reg = listings._plate(data["reg"])
+        if len(reg) > 10:
+            raise ValueError("That reg is too long.")
+        fields["reg"] = reg or None
     if cur is None and not fields.get("title"):
         raise ValueError("Add the make and model, like Audi RS3 Sportback.")
     if cur is not None and cur["showing"]:
-        _check({**{k: cur[k] for k in FIELDS}, **fields}, True)
+        _check({**{k: cur[k] for k in FIELDS}, **fields})
     fields["updated_at"] = _now()
     with conn:
         if cur is None:
@@ -129,10 +169,8 @@ def save(conn, data: dict, sold_id: int | None = None) -> dict:
     return get(conn, sold_id)
 
 
-def _check(car, photos) -> None:
+def _check(car) -> None:
     missing = listings._missing({**{k: car[k] for k in FIELDS}, "price": 0})
-    if not photos:
-        missing.append("at least one photo")
     if missing:
         raise ValueError("To show it on the website, add " + ", ".join(missing) + ".")
 
@@ -141,10 +179,10 @@ def show(conn, sold_id: int) -> dict:
     r = _row(conn, sold_id)
     if not listings.website_ready(conn):
         raise ValueError("The website's stock tables aren't in this database, so it can't be shown from here.")
-    _check(r, _photos(conn, sold_id))
+    _check(r)
     with conn:
-        conn.execute("UPDATE sold_cars SET showing = 1, slug = COALESCE(slug, ?) WHERE id = ?",
-                     (listings._slug(r["title"], r["year"], f"sold-{sold_id}"), sold_id))
+        conn.execute("UPDATE sold_cars SET showing = 1, slug = COALESCE(slug, ?), shown_at = COALESCE(shown_at, ?) WHERE id = ?",
+                     (listings._slug(r["title"], r["year"], f"sold-{sold_id}"), _now(), sold_id))
         push(conn, sold_id)
     return get(conn, sold_id)
 
@@ -181,19 +219,23 @@ def push(conn, sold_id: int) -> None:
         v["packs"] = json.dumps(packs.stored(r["packs"]) or [])
     if listings._has_column(conn, "Vehicle", "featureInfo"):
         v["featureInfo"] = json.dumps(listings._info(r["feature_info"], v["features"]))
+    if listings._has_column(conn, "Vehicle", "reg"):
+        v["reg"] = r["reg"] if r["show_reg"] else None
+    featured = "TRUE" if r["featured"] else "FALSE"  # a literal, as in listings.push
     vid = r["vehicle_id"]
     if vid and conn.execute(f'SELECT 1 FROM {t("Vehicle")} WHERE id = ?', (vid,)).fetchone():
-        conn.execute(f'UPDATE {t("Vehicle")} SET {", ".join(f"{q(k)} = ?" for k in v)}, "updatedAt" = now() WHERE id = ?',
+        conn.execute(f'UPDATE {t("Vehicle")} SET {", ".join(f"{q(k)} = ?" for k in v)}, featured = {featured}, "updatedAt" = now() WHERE id = ?',
                      [*v.values(), vid])
     else:
         vid = str(uuid.uuid4())
-        conn.execute(f'INSERT INTO {t("Vehicle")} (id, {", ".join(q(k) for k in v)}, status, "createdAt", "updatedAt") '
-                     f"VALUES (?, {', '.join('?' for _ in v)}, 'SOLD', now(), now())", [vid, *v.values()])
+        conn.execute(f'INSERT INTO {t("Vehicle")} (id, {", ".join(q(k) for k in v)}, featured, status, "createdAt", "updatedAt") '
+                     f"VALUES (?, {', '.join('?' for _ in v)}, {featured}, 'SOLD', now(), now())", [vid, *v.values()])
         conn.execute("UPDATE sold_cars SET vehicle_id = ? WHERE id = ?", (vid, sold_id))
     conn.execute(f'DELETE FROM {t("VehicleImage")} WHERE "vehicleId" = ?', (vid,))
-    for i, p in enumerate(_photos(conn, sold_id)):
+    for i, p in enumerate(list_photos(conn, sold_id)):
         conn.execute(f'INSERT INTO {t("VehicleImage")} (id, "vehicleId", url, alt, position, "createdAt") '
-                     "VALUES (?, ?, ?, ?, ?, now())", (str(uuid.uuid4()), vid, listings.photo_url(conn, f"sold/{p}"), r["title"], i))
+                     "VALUES (?, ?, ?, ?, ?, now())", (str(uuid.uuid4()), vid, listings.photo_url(conn, f"sold/{p['id']}"),
+                      f"{r['title']} - {p['label']}", i))
 
 
 # ---------------------------------------------------------------- from a car in the stock book
@@ -226,6 +268,7 @@ def from_car(conn, car_id: int) -> dict:
     """The form filled in from a stock car: its website listing, then what was looked up for it."""
     d = listings.get(conn, car_id)
     return {**{k: d.get(k) or d["suggest"].get(k) for k in (*TEXTS, *NUMBERS)}, "features": d["features"], "reg": d["reg"],
+            **{k: d[k] for k in FLAGS},
             "feature_info": d["feature_info"], "packs": d["packs"], "trim": d["suggest"].get("trim") or "",
             "photos": [p["id"] for p in car_photos.list_photos(conn, car_id)], "why_not": why_not(conn, car_id)}
 
@@ -233,11 +276,11 @@ def from_car(conn, car_id: int) -> dict:
 def copy_from(conn, data: dict) -> dict:
     """A new car, still hidden, with the picked photos of stock car `from_car` copied in their order."""
     car_id, wanted = int(data["from_car"]), data.get("photos") or []
-    mine = {p["id"] for p in car_photos.list_photos(conn, car_id)}
+    mine = {p["id"]: p for p in car_photos.list_photos(conn, car_id)}
     new = save(conn, data)["id"]
     for i, pid in enumerate(p for p in wanted if p in mine):
         with conn:
-            photo_id = conn.execute("INSERT INTO sold_car_photos (sold_car_id, position) VALUES (?, ?)", (new, i + 1)).lastrowid
+            photo_id = _add_row(conn, new, i + 1, mine[pid]["label"], mine[pid]["filename"], mine[pid]["uploaded_at"])
         _store(conn, new, photo_id, {size: car_photos._path(conn, car_id, pid, size).read_bytes() for size in SIZES})
     return get(conn, new)
 
@@ -277,20 +320,30 @@ def _store(conn, sold_id: int, photo_id: int, sized: dict[str, bytes]) -> None:
         core.store_file(conn, target)
 
 
-def photo_add(conn, sold_id: int, filename: str, data: bytes) -> None:
+def _add_row(conn, sold_id: int, position: int, label: str, filename: str, uploaded_at: str | None) -> int:
+    return conn.execute("INSERT INTO sold_car_photos (sold_car_id, position, label, filename, uploaded_at) VALUES (?, ?, ?, ?, ?)",
+                        (sold_id, position, label, filename, uploaded_at)).lastrowid
+
+
+def photo_add(conn, sold_id: int, filename: str, data: bytes, label: str | None = None) -> int:
     _row(conn, sold_id)
     if len(data) > car_photos.MAX_BYTES:
         raise ValueError(f"{filename}: photos can be up to 25 MB.")
-    if len(_photos(conn, sold_id)) >= car_photos.MAX_PER_CAR:
+    have = list_photos(conn, sold_id)
+    if len(have) >= car_photos.MAX_PER_CAR:
         raise ValueError(f"Up to {car_photos.MAX_PER_CAR} photos a car.")
     sized = car_photos._shrink(data)
+    label = label if label in car_photos.LABELS else "Other" if have else "Main"
     with conn:
-        photo_id = conn.execute(
-            "INSERT INTO sold_car_photos (sold_car_id, position) VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 "
-            "FROM sold_car_photos WHERE sold_car_id = ?))", (sold_id, sold_id)).lastrowid
+        photo_id = _add_row(conn, sold_id, max((p["position"] for p in have), default=0) + 1, label,
+                            Path(filename or "photo").name[:120], _now())
     _store(conn, sold_id, photo_id, sized)
-    with conn:
-        push(conn, sold_id)
+    if label == "Main" and have:
+        photo_main(conn, photo_id)
+    else:
+        with conn:
+            push(conn, sold_id)
+    return photo_id
 
 
 def _photo_car(conn, photo_id: int):
@@ -301,13 +354,85 @@ def _photo_car(conn, photo_id: int):
     return r
 
 
+def photo_order(conn, sold_id: int, ids: list) -> list[dict]:
+    """Put the photos in this order; the first becomes the main one. One deleted since is skipped, and one
+    added since goes at the end."""
+    have = _photos(conn, sold_id)
+    if not isinstance(ids, list):
+        raise ValueError("Send the photos in the order you want.")
+    wanted = [i for i in dict.fromkeys(i for i in ids if type(i) is int) if i in have]
+    if not wanted:
+        raise ValueError("Those photos aren't there any more.")
+    with conn:
+        for n, pid in enumerate(wanted + [i for i in have if i not in wanted], start=1):
+            conn.execute("UPDATE sold_car_photos SET position = ? WHERE id = ?", (n, pid))
+        # Only the main photo is called Main.
+        conn.execute("UPDATE sold_car_photos SET label = 'Other' WHERE sold_car_id = ? AND id <> ? AND label = 'Main'",
+                     (sold_id, wanted[0]))
+        push(conn, sold_id)
+    return list_photos(conn, sold_id)
+
+
 def photo_main(conn, photo_id: int) -> dict:
     car = _photo_car(conn, photo_id)
-    with conn:
-        conn.execute("UPDATE sold_car_photos SET position = (SELECT MIN(position) - 1 FROM sold_car_photos "
-                     "WHERE sold_car_id = ?) WHERE id = ?", (car["id"], photo_id))
-        push(conn, car["id"])
+    photo_order(conn, car["id"], [photo_id, *_photos(conn, car["id"])])
     return get(conn, car["id"])
+
+
+def photo_update(conn, photo_id: int, data: dict) -> dict:
+    """Change a photo's label, or make it the main one."""
+    car = _photo_car(conn, photo_id)
+    if "label" in data:
+        if data["label"] not in car_photos.LABELS:
+            raise ValueError("Pick a label from the list.")
+        with conn:
+            conn.execute("UPDATE sold_car_photos SET label = ? WHERE id = ?", (data["label"], photo_id))
+            push(conn, car["id"])
+    if data.get("main") or data.get("label") == "Main":
+        photo_main(conn, photo_id)
+    return next(p for p in list_photos(conn, car["id"]) if p["id"] == photo_id)
+
+
+def photo_several(conn, sold_id: int, data: dict) -> str:
+    """Label or delete several photos at once. Ones that have gone since are skipped."""
+    have, ids = _photos(conn, sold_id), data.get("ids")
+    ids = [i for i in dict.fromkeys(ids if isinstance(ids, list) else []) if type(i) is int and i in have]
+    if not ids:
+        raise ValueError("Those photos aren't there any more.")
+    count = f"{len(ids)} photo{'s' if len(ids) != 1 else ''}"
+    if data.get("delete") is True:
+        for i in ids:
+            photo_delete(conn, i)
+        return f"{count} deleted."
+    label = data.get("label")
+    if label not in car_photos.LABELS or label == "Main":  # only one photo can be the main one
+        raise ValueError("Pick a label from the list.")
+    with conn:
+        for i in ids:
+            conn.execute("UPDATE sold_car_photos SET label = ? WHERE id = ?", (label, i))
+        push(conn, sold_id)
+    return f"{count} labelled {label}."
+
+
+def photo_turn(conn, photo_id: int, way: str) -> dict:
+    """Turn a photo a quarter left or right. It's saved as a new photo in the old one's place, so nobody
+    keeps seeing the copy their browser remembers."""
+    car = _photo_car(conn, photo_id)
+    old = next(p for p in list_photos(conn, car["id"]) if p["id"] == photo_id)
+    path = _path(conn, car["id"], photo_id, "full")
+    if not path.exists():
+        raise LookupError("Photo file missing.")
+    sized = car_photos.turned(path, way)
+    with conn:
+        new = _add_row(conn, car["id"], old["position"], old["label"], old["filename"], old["uploaded_at"])
+    _store(conn, car["id"], new, sized)
+    photo_delete(conn, photo_id)
+    return next(p for p in list_photos(conn, car["id"]) if p["id"] == new)
+
+
+def photo_zip(conn, sold_id: int) -> tuple[str, bytes]:
+    r = _row(conn, sold_id)
+    return car_photos.zipped(r["title"], [(_path(conn, sold_id, p["id"], "full"), p["label"]) for p in list_photos(conn, sold_id)])
 
 
 def _drop_files(conn, sold_id: int, photo_id: int) -> None:
@@ -317,8 +442,6 @@ def _drop_files(conn, sold_id: int, photo_id: int) -> None:
 
 def photo_delete(conn, photo_id: int) -> dict:
     car = _photo_car(conn, photo_id)
-    if car["showing"] and len(_photos(conn, car["id"])) == 1:
-        raise ValueError("A car on the website needs at least one photo. Add another first, or hide the car.")
     _drop_files(conn, car["id"], photo_id)
     with conn:
         conn.execute("DELETE FROM sold_car_photos WHERE id = ?", (photo_id,))
@@ -379,18 +502,69 @@ def register(app, db) -> None:
         run(delete, conn, sold_id)
         return {"message": "Deleted."}
 
-    @app.post("/api/dealer/sold-cars/{sold_id}/photos")
-    def post_photo(sold_id: int, file: UploadFile = File(...), conn=Depends(db)):
-        run(photo_add, conn, sold_id, file.filename or "photo", file.file.read(car_photos.MAX_BYTES + 1))
-        return get(conn, sold_id)
+    # The same routes a stock car's Website tab uses (listings.py), for the same tab here.
+    at = "/api/dealer/sold-cars/{sold_id}/listing"
 
-    @app.post("/api/dealer/sold-cars/photos/{photo_id}/main")
-    def post_main(photo_id: int, conn=Depends(db)):
-        return run(photo_main, conn, photo_id)
+    @app.get(at)
+    def get_listing(sold_id: int, conn=Depends(db)):
+        return run(listing, conn, sold_id)
+
+    @app.patch(at)
+    def patch_listing(sold_id: int, body: dict, conn=Depends(db)):
+        now = run(save, conn, body, sold_id)
+        return {**listing(conn, sold_id), "message": "Listing saved" + (" and the website updated." if now["showing"] else ".")}
+
+    @app.post(at + "/publish")
+    def post_publish(sold_id: int, body: dict | None = None, conn=Depends(db)):
+        if body:
+            run(save, conn, body, sold_id)
+        run(show, conn, sold_id)
+        return {**listing(conn, sold_id), "message": "On the website, shown as sold."}
+
+    @app.post(at + "/unpublish")
+    def post_unpublish(sold_id: int, conn=Depends(db)):
+        run(hide, conn, sold_id)
+        return {**listing(conn, sold_id), "message": "Taken off the website."}
+
+    # And the ones its Photos tab uses (car_photos.py).
+    @app.get("/api/dealer/sold-cars/{sold_id}/photos")
+    def get_photos(sold_id: int, conn=Depends(db)):
+        run(_row, conn, sold_id)
+        return {"photos": list_photos(conn, sold_id), "labels": car_photos.LABELS, "shots": car_photos.SHOTS}
+
+    @app.post("/api/dealer/sold-cars/{sold_id}/photos")
+    def post_photos(sold_id: int, files: list[UploadFile] = File(...), label: str = Form(""), conn=Depends(db)):
+        for f in files:
+            run(photo_add, conn, sold_id, f.filename or "photo", f.file.read(car_photos.MAX_BYTES + 1), label or None)
+        return {"photos": list_photos(conn, sold_id), "message": f"Added {len(files)} photo{'s' if len(files) != 1 else ''}."}
+
+    @app.put("/api/dealer/sold-cars/{sold_id}/photos/order")
+    def put_order(sold_id: int, body: dict, conn=Depends(db)):
+        return {"photos": run(photo_order, conn, sold_id, body.get("ids")), "message": "Photo order saved."}
+
+    @app.post("/api/dealer/sold-cars/{sold_id}/photos/several")
+    def post_several(sold_id: int, body: dict, conn=Depends(db)):
+        return {"message": run(photo_several, conn, sold_id, body)}
+
+    @app.get("/api/dealer/sold-cars/{sold_id}/photos.zip")
+    def get_zip(sold_id: int, conn=Depends(db)):
+        name, data = run(photo_zip, conn, sold_id)
+        return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.post("/api/dealer/sold-cars/photos/{photo_id}/turn")
+    def post_turn(photo_id: int, body: dict, conn=Depends(db)):
+        return {**run(photo_turn, conn, photo_id, body.get("way")), "message": "Photo turned."}
+
+    @app.patch("/api/dealer/sold-cars/photos/{photo_id}")
+    def patch_photo(photo_id: int, body: dict, conn=Depends(db)):
+        p = run(photo_update, conn, photo_id, body)
+        return {**p, "message": "Main photo set." if p["is_main"] and (body.get("main") or body.get("label") == "Main")
+                else f"Labelled {p['label']}."}
 
     @app.delete("/api/dealer/sold-cars/photos/{photo_id}")
     def delete_photo(photo_id: int, conn=Depends(db)):
-        return run(photo_delete, conn, photo_id)
+        run(photo_delete, conn, photo_id)
+        return {"ok": True, "message": "Photo deleted."}
 
     @app.get("/api/dealer/sold-cars/photos/{photo_id}/{size}")
     def get_photo(photo_id: int, size: str, conn=Depends(db)):

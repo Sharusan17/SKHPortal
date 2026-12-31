@@ -8,7 +8,7 @@ import CarHistory from "../../components/CarHistory.jsx";
 import MakeModel from "../../components/MakeModel.jsx";
 import { BillTotal, useVatEntry, VatSwitch } from "../../components/VatEntry.jsx";
 import VatMissing from "../../components/VatMissing.jsx";
-import { DisplayAsSold } from "../dealer/SoldCars.jsx";
+import AddSold from "../dealer/AddSold.jsx";
 import { useApp } from "../../context.js";
 import { detailRows, Flags, LookupCost, PaidButton, useSaved, VehicleDetails } from "../../components/VehicleData.jsx";
 import { money, todayIso, ukDate } from "../../format.js";
@@ -381,7 +381,7 @@ export default function AddCar({ onClose }) {
     return (
       <Card title="Add a car" icon={Plus} actions={close}>
         {kind}
-        <DisplayAsSold reg={car.reg} onClose={() => setSold(false)} onDone={() => { refresh(); onClose(); }} />
+        <AddSold reg={car.reg} onClose={() => setSold(false)} />
       </Card>
     );
   }

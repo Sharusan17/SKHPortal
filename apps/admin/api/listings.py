@@ -260,10 +260,14 @@ def get(conn, car_id: int) -> dict:
         "reg": _plate(car["reg"]),
         "suggest": suggestions(json.loads(_val(car, "vehicle_details") or "{}"), _val(car, "fuel_type"),
                                _val(car, "engine_cc")),
-        "options": {"body": BODY_TYPES, "fuel": FUELS, "gearbox": GEARBOXES,
-                    "features": [{"group": g, "items": [{"key": k, "label": lab} for k, lab in items]}
-                                 for g, items in FEATURE_GROUPS]},
+        "options": options(),
     }
+
+
+def options() -> dict:
+    """The choices the Website tab offers."""
+    return {"body": BODY_TYPES, "fuel": FUELS, "gearbox": GEARBOXES,
+            "features": [{"group": g, "items": [{"key": k, "label": lab} for k, lab in items]} for g, items in FEATURE_GROUPS]}
 
 
 def _clean(data: dict) -> dict:

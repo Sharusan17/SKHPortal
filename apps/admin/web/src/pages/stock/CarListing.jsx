@@ -13,6 +13,7 @@ import MainPacks, { autoPacks, useSpec } from "./MainPacks.jsx";
 
 const KEYS = ["title", "brand", "body", "fuel", "gearbox", "year", "mileage", "price", "monthly", "description", "featured", "show_reg",
   "colour", "engine_cc", "mpg", "seats"];
+const PRICES = ["price", "monthly"];
 const str = (v) => (v === null || v === undefined ? "" : String(v));
 
 function formFrom(l) {
@@ -21,25 +22,30 @@ function formFrom(l) {
   f.features = [...(l.features || [])];
   f.feature_info = l.feature_info || NO_INFO;
   f.packs = l.packs || null; // null: never saved, so what the reg gives is filled in
+  f.reg = str(l.reg);
   return f;
 }
 
 // Website tab: the car's advert on the Prestige Motors site. Photos come from the Photos tab.
 // `startAt` ({ at: "price" | "description" }) goes straight to that box: ACE's Edit vehicle menu.
-export default function CarListing({ car, onPhotos, startAt }) {
+// `display` is the address of a display-as-sold car, which isn't in the stock book: the same tab with the
+// reg to type in here, and no prices.
+export default function CarListing({ car, onPhotos, startAt, display }) {
   const { version, refresh, meta } = useApp();
-  const load = useLoad(() => api.get(`/admin/api/dealer/listings/${car.id}`), [car.id, version], { quiet: false });
+  const at = display ? `${display}/listing` : `/admin/api/dealer/listings/${car.id}`;
+  const load = useLoad(() => api.get(at), [at, version], { quiet: false });
   // This car's website numbers (views, enquiries, days in stock). Optional: the car page works without them.
-  const stats = useLoad(() => api.get("/admin/api/dealer/listings/stats").catch(() => null), [car.id, version]);
+  const stats = useLoad(() => (display ? Promise.resolve(null) : api.get("/admin/api/dealer/listings/stats").catch(() => null)), [at, version]);
   const [form, setForm] = useState(null);
   const [act, busy] = useAction();
   const [copied, setCopied] = useState(false);
   const [trim, setTrim] = useState(""); // from a reg check run here
   const l = load.data;
-  const stat = stats.data?.cars?.[car.id];
-  const [spec, setSpec] = useSpec(l?.reg); // the model's equipment, from a lookup here or one saved before
+  const stat = display ? l?.stat : stats.data?.cars?.[car.id];
+  const reg = display ? form?.reg.trim() : l?.reg;
+  const [spec, setSpec] = useSpec(reg); // the model's equipment, from a lookup here or one saved before
 
-  useEffect(() => { setTrim(""); }, [car.id, l?.reg]);
+  useEffect(() => { setTrim(""); }, [car.id, reg]);
 
   useEffect(() => { if (l) setForm(formFrom(l)); }, [l]);
   const shown = !!form;
@@ -63,7 +69,11 @@ export default function CarListing({ car, onPhotos, startAt }) {
   const model = spec?.plate_retained ? null : spec; // a plate on another car: not this one's packs
   const auto = autoPacks(trim || l.suggest?.trim, model);
   const packs = form.packs || auto;
-  const body = () => ({ ...form, packs: form.packs || (auto.length ? auto : null) });
+  const body = () => {
+    const out = { ...form, packs: form.packs || (auto.length ? auto : null) };
+    (display ? PRICES : ["reg"]).forEach((k) => delete out[k]); // the reg is the stock book's, or there are no prices
+    return out;
+  };
 
   const copyLink = async () => {
     try {
@@ -75,11 +85,11 @@ export default function CarListing({ car, onPhotos, startAt }) {
   };
 
   const after = (res) => { if (res) { load.reload(); stats.reload(); refresh(); } };
-  const save = async () => after(await act(() => api.patch(`/admin/api/dealer/listings/${car.id}`, body())));
-  const publish = async () => after(await act(() => api.post(`/admin/api/dealer/listings/${car.id}/publish`, body())));
+  const save = async () => after(await act(() => api.patch(at, body())));
+  const publish = async () => after(await act(() => api.post(`${at}/publish`, body())));
   const unpublish = async () => {
     if (!window.confirm("Take this car off the website?")) return;
-    after(await act(() => api.post(`/admin/api/dealer/listings/${car.id}/unpublish`, {})));
+    after(await act(() => api.post(`${at}/unpublish`, {})));
   };
 
   const status = l.published
@@ -94,7 +104,7 @@ export default function CarListing({ car, onPhotos, startAt }) {
             listing here but not publish it.</Alert>
         )}
         {l.sold && !l.published && (
-          <Alert tone="info">This car is sold. Published, it shows on the website as sold, with no
+          <Alert tone="info">{display ? "This car isn't in your stock." : "This car is sold."} Published, it shows on the website as sold, with no
             price and no way to reserve it.</Alert>
         )}
         {l.show_sold && !l.sold && (
@@ -104,7 +114,7 @@ export default function CarListing({ car, onPhotos, startAt }) {
         {l.published && (
           <div className="stack-sm">
             <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-              <span className="small muted">Live since {ukDate(l.published_at)}.</span>
+              {l.published_at && <span className="small muted">Live since {ukDate(l.published_at)}.</span>}
               {l.url && (
                 <a className="btn btn-secondary btn-sm" href={l.url} target="_blank" rel="noopener noreferrer">
                   <ExternalLink size={16} /><span>View on website</span>
@@ -123,8 +133,13 @@ export default function CarListing({ car, onPhotos, startAt }) {
           </div>
         )}
 
-        <FillFromCar key={car.id} carId={car.id} reg={l.reg} suggest={l.suggest} form={form} setForm={setForm} onTrim={setTrim} />
+        <FillFromCar key={car.id} carId={car.id} display={!!display} reg={reg} suggest={l.suggest} form={form} setForm={setForm} onTrim={setTrim} />
         <div className="grid-2">
+          {display && (
+            <Field label="Reg" hint="Only shown on the website if you switch it on below.">
+              <Input maxLength={10} autoCapitalize="characters" spellCheck={false} value={form.reg} onChange={(e) => put("reg")(e.target.value.toUpperCase())} />
+            </Field>
+          )}
           <Field label="Title" hint="As buyers see it, e.g. Audi RS Q8 4.0 TFSI Vorsprung">
             <Input {...inp("title")} />
           </Field>
@@ -146,10 +161,14 @@ export default function CarListing({ car, onPhotos, startAt }) {
           </Field>
           <Field label="MPG" hint="Leave blank to hide it."><Input inputMode="decimal" {...inp("mpg")} /></Field>
           <Field label="Seats"><Input inputMode="numeric" {...inp("seats")} /></Field>
-          <Field className="at-price" label="Price"><MoneyInput value={form.price} onChange={put("price")} /></Field>
-          <Field label="From per month" hint="The finance figure shown on the advert. Leave blank to show none.">
-            <MoneyInput value={form.monthly} onChange={put("monthly")} />
-          </Field>
+          {!display && (
+            <>
+              <Field className="at-price" label="Price"><MoneyInput value={form.price} onChange={put("price")} /></Field>
+              <Field label="From per month" hint="The finance figure shown on the advert. Leave blank to show none.">
+                <MoneyInput value={form.monthly} onChange={put("monthly")} />
+              </Field>
+            </>
+          )}
         </div>
         <Field className="at-description" label="Description" hint="Spec, history, condition: what a buyer wants to know.">
           <Textarea rows={8} {...inp("description")} />
@@ -159,14 +178,14 @@ export default function CarListing({ car, onPhotos, startAt }) {
           <Toggle
             checked={form.show_reg}
             onChange={put("show_reg")}
-            disabled={!l.reg}
-            label={l.reg ? `Show the reg on the website (${l.reg})` : "Show the reg on the website (add a reg to the car first)"}
+            disabled={!reg}
+            label={reg ? `Show the reg on the website (${reg})` : "Show the reg on the website (add a reg to the car first)"}
           />
           <p className="small muted" style={{ margin: 0 }}>Shown as a number plate next to the car's name. Off by default.</p>
         </div>
 
         {meta.lookups?.vdg && (
-          <SpecSuggest reg={l.reg} form={form} setForm={setForm} onSpec={setSpec} />
+          <SpecSuggest reg={reg} form={form} setForm={setForm} onSpec={setSpec} />
         )}
 
         <MainPacks value={packs} onChange={put("packs")} auto={auto} optional={model?.packs?.optional}
@@ -204,10 +223,12 @@ export default function CarListing({ car, onPhotos, startAt }) {
 
 const FILL = [["fuel", "Fuel"], ["gearbox", "Gearbox"], ["body", "Body"], ["engine_cc", "Engine", (v) => `${v}cc`],
   ["mpg", "MPG"], ["seats", "Seats"]];
+// A stock car's draft starts with these from the stock book. A display-as-sold car's come from the check too.
+const FILL_DISPLAY = [["year", "Year"], ["mileage", "Mileage"], ["colour", "Colour"], ...FILL];
 
 // Fills the empty advert boxes from the reg check: the details saved on the car, or a check run here.
 // Nothing goes on the website until the dealer has looked it over and saved.
-function FillFromCar({ carId, reg, suggest, form, setForm, onTrim }) {
+function FillFromCar({ carId, display, reg, suggest, form, setForm, onTrim }) {
   const { meta } = useApp();
   const [run, busy] = useAction();
   const [found, setFound] = useState(null); // the reply to a check run from here
@@ -215,14 +236,22 @@ function FillFromCar({ carId, reg, suggest, form, setForm, onTrim }) {
   const saved = useSaved(reg, "");
   const canCheck = paid || meta.lookups?.dvla || meta.lookups?.mot;
   const known = { ...suggest, ...(found?.plate_retained ? {} : found?.listing) };
+  const boxes = display ? FILL_DISPLAY : FILL;
   const electric = (form.fuel || known.fuel) === "Electric"; // no engine size or MPG to find
-  const empty = FILL.filter(([k]) => form[k] === "" && !(electric && (k === "engine_cc" || k === "mpg")));
+  const empty = boxes.filter(([k]) => form[k] === "" && !(electric && (k === "engine_cc" || k === "mpg")));
   const ready = empty.filter(([k]) => known[k]);
   const missing = empty.filter(([k]) => !known[k]);
   if (!empty.length && !found) return null;
 
   // The app isn't refreshed after the check: that would reload this form and lose anything typed.
   const check = async () => {
+    if (display) {
+      const r = await run(() => api.get(`/admin/api/vehicle-${paid ? "everything" : "lookup"}`, { reg, ...(paid ? { parts: "details" } : {}) }));
+      if (!r) return;
+      setFound({ ...r, details: null, listing: { ...r.listing, year: (r.first_reg || "").slice(0, 4), mileage: r.last_mot_miles, colour: r.colour } });
+      if (!r.plate_retained) onTrim(r.listing?.trim || "");
+      return;
+    }
     const res = await run(() => api.post(`/admin/api/cars/${carId}/check`));
     if (!res?.result) return;
     setFound(res.result);
@@ -260,7 +289,7 @@ function FillFromCar({ carId, reg, suggest, form, setForm, onTrim }) {
           {canCheck && (paid ? <PaidButton cost="check" free={saved.details?.pence === 0} busy={busy} disabled={!reg} onClick={check}>Check the reg</PaidButton>
             : <Button size="sm" busy={busy} disabled={!reg} onClick={check}>Check the reg</Button>)}
           <span className="small muted">
-            {!reg ? "Add a reg to the car first, then the reg check can fill these in"
+            {!reg ? (display ? "Type the reg below, then the reg check can fill these in" : "Add a reg to the car first, then the reg check can fill these in")
               : `${canCheck ? "To find" : "Not known yet"}: ${names(missing)}`}
           </span>
         </div>
