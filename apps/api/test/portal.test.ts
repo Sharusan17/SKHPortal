@@ -132,3 +132,21 @@ test("SKH's emails still have a sender when only ALERT_FROM is set", () => {
     }
   }
 });
+
+test("an Autocare booking has its own switch and its own words", () => {
+  const ace = senderFor("ace");
+  assert.equal(readEmailSettings({}, ace).alertOn.autocare, true);
+  const off = readEmailSettings({ alert_autocare: "off" }, ace).alertOn;
+  assert.deepEqual([off.autocare, off.enquiry], [false, true]);
+  const mail = buildConfirmation(ace, "autocare", "Sam", [], readEmailSettings({}, ace));
+  assert.match(mail.subject, /booking request/);
+  assert.match(JSON.stringify(mail), /isn't booked until we've spoken to you|isn&#39;t booked until|isn’t booked until/);
+  assert.ok(!/SKH/.test(JSON.stringify(mail)));
+});
+
+test("an Autocare booking with a photo is kept for ACE", { skip }, async () => {
+  const r = await post("/api/enquiries?business=ace", { name: "Sam", email: "s@test.local", phone: "1", division: "autocare", message: "Autocare booking request", photos: ["data:image/jpeg;base64,/9j/4AAQSkZJRg=="] });
+  assert.equal(r.status, 201);
+  assert.equal(await ace.enquiry.count({ where: { division: "autocare" } }), 1);
+  assert.equal(await skh.enquiry.count({ where: { division: "autocare" } }), 0);
+});

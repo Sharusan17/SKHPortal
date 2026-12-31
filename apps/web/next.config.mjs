@@ -22,6 +22,7 @@ const ADMIN_URL = (process.env.ADMIN_URL || "http://127.0.0.1:8501").replace(/\/
 // live under /prestige too.
 const HOME = "";
 const PAGES = ["/stock", "/stock/:slug", "/sell-your-car", "/source-a-car", "/after-sale", "/contact", "/valuation"];
+const ACE_PAGES = [...PAGES, "/autocare", "/autocare/:page"]; // Autocare is ACE's alone
 
 // ACE's domain, with or without the www
 const onAce = ACE_URL && [{ type: "host", value: `(?:www\\.)?${bare(ACE_URL).replace(/\./g, "\\.")}` }];
@@ -38,7 +39,7 @@ const nextConfig = {
       // the inside address of the car pages, only ever reached through the rewrites below
       { source: "/site/:path*", destination: "/", permanent: false },
       ...(ACE_URL ? [
-        ...[HOME, ...PAGES].map((p) => ({ source: `/prestige${p}`, destination: `${ACE_URL}${p}`, permanent: false })),
+        ...[HOME, ...ACE_PAGES].map((p) => ({ source: `/prestige${p}`, destination: `${ACE_URL}${p}`, permanent: false })),
       ] : []),
     ];
   },
@@ -46,14 +47,14 @@ const nextConfig = {
     return {
       beforeFiles: [
         ...(ACE_URL ? [
-          ...[HOME, ...PAGES].map((p) => ({ source: p || "/", has: onAce, destination: `/site/ace${p}` })),
+          ...[HOME, ...ACE_PAGES].map((p) => ({ source: p || "/", has: onAce, destination: `/site/ace${p}` })),
           // SKH's group pages and its preview aren't part of ACE's site: "page not found" there
           ...["divisions", "skh-preview"].map((p) => ({ source: `/${p}/:path*`, has: onAce, destination: "/none" })),
           // SKH's home page stays the group page, so only the car pages are added
           ...PAGES.map((p) => ({ source: p, missing: onAce, destination: `/site/skh${p}` })),
         ] : []),
         // the ACE look on SKH's domain (forwarded above once ACE has its own), and the admin's previews
-        ...["prestige", "skh-preview", "ace-preview"].flatMap((s) => [HOME, ...PAGES].map((p) => ({ source: `/${s}${p}`, destination: `/site/${s}${p}` }))),
+        ...["prestige", "skh-preview", "ace-preview"].flatMap((s) => [HOME, ...(s === "skh-preview" ? PAGES : ACE_PAGES)].map((p) => ({ source: `/${s}${p}`, destination: `/site/${s}${p}` }))),
       ],
       afterFiles: [
         { source: "/admin", destination: `${ADMIN_URL}/admin` },

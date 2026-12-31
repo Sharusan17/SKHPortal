@@ -3,10 +3,11 @@ import { siteOf } from "../businesses";
 import { notify, type AlertType } from "../alerts";
 import { push } from "../push";
 
-const KIND: Record<string, string> = { valuation: "Valuation request", aftersale: "Aftersale request", sourcing: "Car sourcing request", car: "Car enquiry" };
+const KIND: Record<string, string> = { valuation: "Valuation request", aftersale: "Aftersale request", sourcing: "Car sourcing request", autocare: "Autocare booking request", car: "Car enquiry" };
 
 // The same words as the admin's own notifications (NEW_TITLES in apps/admin/api/web_inbox.py)
-const NEW_TITLE: Record<string, string> = { valuation: "New valuation request", aftersale: "New aftersale request", sourcing: "New car sourcing request" };
+const NEW_TITLE: Record<string, string> = { valuation: "New valuation request", aftersale: "New aftersale request", sourcing: "New car sourcing request", autocare: "New Autocare booking" };
+const OWN_ALERT: AlertType[] = ["valuation", "aftersale", "sourcing", "autocare"]; // the rest count as enquiries
 
 const router = Router();
 
@@ -64,7 +65,7 @@ router.post("/", async (req, res) => {
     // Email the dealer (only if alerts are set up); never holds up the customer.
     const car = vehicleId ? await prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { name: true, price: true, status: true } }).catch(() => null) : null;
     const kind = KIND[enquiry.division] ?? (car ? "Car enquiry" : "Website enquiry");
-    const type: AlertType = enquiry.division === "valuation" ? "valuation" : enquiry.division === "aftersale" ? "aftersale" : enquiry.division === "sourcing" ? "sourcing" : "enquiry";
+    const type: AlertType = OWN_ALERT.find((t) => t === enquiry.division) ?? "enquiry";
     const carLine = car ? `${car.name} (${car.status === "SOLD" ? "sold" : `£${car.price.toLocaleString("en-GB")}`})` : undefined;
     const title = NEW_TITLE[enquiry.division] ?? (enquiry.vehicleId ? "New car enquiry" : "New website message");
     void push(site, "messages", {
