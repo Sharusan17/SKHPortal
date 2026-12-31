@@ -194,3 +194,15 @@ def test_reservation_keeps_car_in_step(conn):
                                "phone": "07000000000", "vehicleId": "v2", "status": "pending"})
     wi.set_reservation(conn, "r5", "confirmed")
     assert _status(conn, "v2") == "SOLD"  # a sold car is never changed by a reservation
+
+
+def test_autocare_bookings_have_their_own_tab_and_words(conn):
+    _add(conn, "Enquiry", {"id": "a1", "name": "Sam", "email": "s@x.test", "division": "autocare", "message": "Autocare booking request"})
+    _add(conn, "Enquiry", {"id": "e1", "name": "Ali", "email": "a@x.test", "message": "Hi"})
+    out = wi.messages(conn, "autocare")
+    assert [(m["id"], m["kind"], m["label"], m["status_label"]) for m in out["items"]] == [("a1", "autocare", "Autocare", "New")]
+    assert out["counts"]["by_kind"]["autocare"] == 1
+    assert wi.set_enquiry(conn, "a1", "viewing")["message"] == "Marked as booked in."
+    assert wi.messages(conn, "autocare")["items"][0]["status_label"] == "Booked in"
+    assert wi.set_enquiry(conn, "a1", "sold")["message"] == "Marked as work done."
+    assert wi.set_enquiry(conn, "e1", "sold")["message"] == wi.ENQUIRY_MESSAGES["sold"]

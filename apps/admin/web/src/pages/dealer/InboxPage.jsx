@@ -14,6 +14,7 @@ const KINDS = [
   { value: "valuation", label: "Valuations" },
   { value: "aftersale", label: "Aftersale" },
   { value: "sourcing", label: "Sourcing" },
+  { value: "autocare", label: "Autocare", ace: true },
   { value: "car", label: "Car enquiries" },
   { value: "reservation", label: "Reservations" },
   { value: "general", label: "General" },
@@ -30,7 +31,9 @@ const ENQUIRY_STATUS = [
   { value: "sold", label: "Sold" },
   { value: "lost", label: "Lost" },
 ];
-const TONE = { valuation: "#0E7490", aftersale: "#7C3AED", sourcing: "#BE185D", car: "#B45309", reservation: "#15803D", general: "#475569" };
+// the same statuses, in words that suit a car booked in for work
+export const AUTOCARE_STATUS = ENQUIRY_STATUS.map((s) => ({ ...s, label: { viewing: "Booked in", sold: "Work done", lost: "Cancelled" }[s.value] || s.label }));
+const TONE = { autocare: "#1D4ED8", valuation: "#0E7490", aftersale: "#7C3AED", sourcing: "#BE185D", car: "#B45309", reservation: "#15803D", general: "#475569" };
 
 const CSS = `
   .ib { display: flex; flex-direction: column; gap: 18px; }
@@ -106,6 +109,9 @@ export function replyText(m, us = "ACE Prestige Motors", signature = us) {
   if (m.kind === "sourcing") {
     return `${hi} thanks for asking ${us} to find a car for you. We've started searching and will send you what we find. Is there anything else on your wish list we should know?${sign}`;
   }
+  if (m.kind === "autocare") {
+    return `${hi} thanks for your booking request with ${us}. We're checking the diary and will confirm the day and price with you.${sign}`;
+  }
   if (m.kind === "aftersale") {
     return `${hi} thanks for getting in touch about your car with ${us}. Tell us what you need and we'll sort it out for you.${sign}`;
   }
@@ -117,6 +123,7 @@ export function replySubject(m, us = "ACE Prestige Motors") {
   if (m.kind === "car") return `Your enquiry about the ${m.vehicle?.name || "car"}`;
   if (m.kind === "valuation") return `Your car valuation with ${us}`;
   if (m.kind === "sourcing") return `Your car sourcing request with ${us}`;
+  if (m.kind === "autocare") return `Your Autocare booking with ${us}`;
   return `Your enquiry with ${us}`;
 }
 
@@ -171,7 +178,7 @@ function Message({ m, onState, onReply, busy }) {
         </a>
         {m.type === "enquiry" && (
           <Select className="input ib-status" aria-label={`Status of ${m.name}'s message`} value={statusValue}
-            disabled={busy} options={ENQUIRY_STATUS} onChange={(v) => onState(m, v)} />
+            disabled={busy} options={m.kind === "autocare" ? AUTOCARE_STATUS : ENQUIRY_STATUS} onChange={(v) => onState(m, v)} />
         )}
         {m.type === "reservation" && m.status === "pending" && (
           <>
@@ -187,12 +194,10 @@ function Message({ m, onState, onReply, busy }) {
   );
 }
 
-export default function InboxPage() {
-  const [kind, setKind] = useState("all");
-  const [show, setShow] = useState("open");
+// Changing a message's status, here and on the Autocare page.
+export function useMessageActions(data) {
   const [busyId, setBusyId] = useState(null);
   const toast = useToast();
-  const data = useLoad(() => api.get("/admin/api/dealer/inbox", { kind, show }), [kind, show]);
 
   async function setState(m, status) {
     setBusyId(m.id);
@@ -220,6 +225,15 @@ export default function InboxPage() {
     }
   }
 
+  return { setState, onReply, busyId };
+}
+
+export default function InboxPage() {
+  const [kind, setKind] = useState("all");
+  const [show, setShow] = useState("open");
+  const data = useLoad(() => api.get("/admin/api/dealer/inbox", { kind, show }), [kind, show]);
+  const { setState, onReply, busyId } = useMessageActions(data);
+
   const d = data.data;
   const byKind = d?.counts?.by_kind || {};
   const ace = useApp().site?.business === "ace"; // ACE: the kinds are tabs, SKH keeps its round buttons
@@ -236,7 +250,7 @@ export default function InboxPage() {
 
       <div className={ace ? "ib-bar ibx-bar" : "ib-bar"}>
         <div className={ace ? "ibx-tabs" : "ib-kinds"} role="tablist" aria-label="Kind of message">
-          {KINDS.map((k) => {
+          {KINDS.filter((k) => ace || !k.ace).map((k) => {
             const n = k.value === "all" ? d?.counts?.open : byKind[k.value];
             return (
               <button key={k.value} role="tab" aria-selected={kind === k.value} className={`${ace ? "ibx-tab" : "ib-kind"} ${kind === k.value ? "on" : ""}`}

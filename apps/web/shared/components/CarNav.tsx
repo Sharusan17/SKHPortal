@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import BrandLogo from "@/shared/components/BrandLogo";
@@ -12,14 +13,19 @@ import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { openState } from "@/shared/lib/settings";
 import { directionsTo } from "@/shared/lib/brand";
 import { pageWithin, type Site } from "@/shared/lib/site";
+import { Lockup } from "@/sites/ace/autocare/Lockup";
 import { WhatsAppIcon } from "@/shared/components/SocialIcons";
 
-const linksFor = (site: Site): { label: string; href: string; match?: string }[] => [
+const AutocareMenu = dynamic(() => import("@/sites/ace/autocare/AutocareMenu")); // ACE only, so SKH never loads it
+
+const linksFor = (site: Site, autocare: boolean): { label: string; href: string; match?: string }[] => [
   { label: "Find a car", href: site.href("/stock"), match: "/stock" },
   { label: "Source a car", href: site.href("/source-a-car"), match: "/source-a-car" },
   { label: "Finance", href: site.href("#finance") },
   { label: "Sell your car", href: site.href("/sell-your-car"), match: "/sell-your-car" },
-  { label: "Services", href: site.href("#services") },
+  autocare
+    ? { label: "Autocare", href: site.href("/autocare"), match: "/autocare" }
+    : { label: "Services", href: site.href("#services") },
   { label: "Aftersale", href: site.href("/after-sale"), match: "/after-sale" },
   { label: "Contact", href: site.href("/contact"), match: "/contact" },
 ];
@@ -44,9 +50,9 @@ const Mail = () => (
 export default function CarNav() {
   const site = useSite();
   const { brand } = site;
-  const links = linksFor(site);
   const directions = directionsTo(brand);
   const info = useSettings();
+  const links = linksFor(site, info.autocare);
   const { phone: PHONE, tel: TEL, facebook: FACEBOOK, instagram: INSTAGRAM, tiktok: TIKTOK, youtube: YOUTUBE } = info;
   const hours = info.hoursLines.join(" · ");
   // "Open now · closes 20:00": worked out in the browser (UK time), refreshed every minute
@@ -91,6 +97,8 @@ export default function CarNav() {
 
   useEffect(() => setOpen(false), [pathname]);
 
+  // ACE Autocare's pages carry its own name and button. Never on SKH, whose "page not found" can have any address.
+  const inAutocare = brand.key === "ace" && (info.autocare || site.preview) && pathname.startsWith("/autocare");
   const isActive = (m?: string) => !!m && pathname.startsWith(m);
 
   return (
@@ -115,8 +123,8 @@ export default function CarNav() {
       </div>
 
       <div className="wrap pn-bar">
-        <Link className="pn-logo" href={site.href()} aria-label={`${brand.name} home`}>
-          <BrandLogo />
+        <Link className="pn-logo" href={site.href(inAutocare ? "/autocare" : "")} aria-label={inAutocare ? "ACE Autocare" : `${brand.name} home`}>
+          {inAutocare ? <Lockup /> : <BrandLogo />}
         </Link>
 
         <nav className="pn-links" aria-label="Main">
@@ -127,6 +135,7 @@ export default function CarNav() {
               </Link>
             );
             if (l.label === "Find a car") return <FindCarMenu key={l.href} active={isActive(l.match)} />;
+            if (l.label === "Autocare") return <AutocareMenu key={l.href}>{link}</AutocareMenu>;
             if (l.label !== "Contact") return link;
             // Contact: hover or focus shows the details; a click goes to the Contact page
             return (
@@ -159,7 +168,9 @@ export default function CarNav() {
             <span className="pn-call-icon"><Phone /></span>
             <span className="pn-call-txt"><small>Call us</small>{PHONE}</span>
           </a>
-          <Link className="pn-cta" href={site.href("/stock")}>View stock</Link>
+          {inAutocare
+            ? <Link className="pn-cta" href={site.href("/autocare/book")}>Book in</Link>
+            : <Link className="pn-cta" href={site.href("/stock")}>View stock</Link>}
           <button
             className="pn-toggle"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -181,7 +192,9 @@ export default function CarNav() {
           ))}
           <div className="pn-menu-cta">
             <a className="pn-cta big" href={TEL}><Phone /> Call {PHONE}</a>
-            <Link className="pn-ghost" href={site.href("/stock")} onClick={() => setOpen(false)}>View all stock</Link>
+            {inAutocare
+              ? <Link className="pn-ghost" href={site.href("/autocare/book")} onClick={() => setOpen(false)}>Book your car in</Link>
+              : <Link className="pn-ghost" href={site.href("/stock")} onClick={() => setOpen(false)}>View all stock</Link>}
           </div>
           <div className="pn-menu-social">
             {FACEBOOK && <a href={FACEBOOK} target="_blank" rel="noopener noreferrer"><FacebookIcon size={18} /> Facebook</a>}

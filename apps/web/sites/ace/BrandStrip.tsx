@@ -2,7 +2,8 @@ import Link from "next/link";
 import { siAudi, siBentley, siBmw, siFerrari, siLamborghini, siPorsche, siRollsroyce } from "simple-icons";
 import { useSite } from "@/shared/components/SiteProvider";
 
-// Prestige makes as a dark strip of logo tiles; each opens the stock page for that make.
+// Prestige makes as a dark strip of logo tiles. Each opens the stock page for that make, or on the Autocare page
+// its own care page (`link`; null leaves that make out).
 // Logos come from simple-icons. It has no Mercedes-Benz or Land Rover mark, so those two are drawn here.
 type Brand = { make: string; path?: string; draw?: JSX.Element };
 
@@ -32,13 +33,21 @@ const BRANDS: Brand[] = [
   { make: "BMW", path: siBmw.path },
 ];
 
-export default function BrandStrip() {
+export default function BrandStrip({ label = "Shop by make", link }: {
+  label?: string; link?: (make: string) => { href: string; label: string } | null;
+}) {
   const site = useSite();
+  const stock = (make: string) => ({ href: site.href(`/stock?make=${encodeURIComponent(make)}`), label: `${make} in stock` });
+  const tiles = BRANDS.flatMap((b) => {
+    const to = (link ?? stock)(b.make);
+    return to ? [{ ...b, to }] : [];
+  });
+  if (!tiles.length) return null;
   return (
-    <section className="ph-brands" aria-label="Shop by make">
+    <section className="ph-brands" aria-label={label}>
       <div className="ph-brands-row">
-        {BRANDS.map((b) => (
-          <Link key={b.make} prefetch={false} className="ph-brand" href={site.href(`/stock?make=${encodeURIComponent(b.make)}`)} aria-label={`${b.make} in stock`} title={b.make}>
+        {tiles.map((b) => (
+          <Link key={b.make} prefetch={false} className="ph-brand" href={b.to.href} aria-label={b.to.label} title={b.make}>
             <span className={"ph-brand-logo" + (b.make === "Land Rover" ? " wide" : "")}>
               {b.draw ?? (
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={b.path} /></svg>

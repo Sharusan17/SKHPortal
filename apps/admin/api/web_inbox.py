@@ -33,7 +33,9 @@ ENQUIRY_MESSAGES = {"new": "Moved back to new.", "replied": "Marked as replied."
                     "sold": "Marked as sold.", "lost": "Marked as lost.", "done": "Marked as replied."}
 RESERVATION_STATUSES = ("pending", "confirmed", "cancelled")
 RESERVATION_LABELS = {"pending": "Pending", "confirmed": "Confirmed", "cancelled": "Cancelled"}
-KINDS = ("all", "valuation", "aftersale", "sourcing", "car", "general", "reservation")
+KINDS = ("all", "valuation", "aftersale", "sourcing", "autocare", "car", "general", "reservation")
+# The same statuses, in words that suit a car booked in for work.
+AUTOCARE_LABELS = {**ENQUIRY_LABELS, "viewing": "Booked in", "sold": "Work done", "lost": "Cancelled"}
 SHOW = ("open", "done", "all")
 
 # How the website's division field reads in the inbox.
@@ -41,6 +43,7 @@ LABELS = {
     "valuation": "Valuation",
     "aftersale": "After sale",
     "sourcing": "Car sourcing",
+    "autocare": "Autocare",
     "car": "Car enquiry",
     "general": "General",
     "reservation": "Reservation",
@@ -84,7 +87,7 @@ def photo(conn, photo_id: str) -> tuple[str, bytes]:
 
 def _kind(division: str | None, vehicle_id: str | None) -> str:
     d = (division or "general").lower()
-    if d in ("valuation", "aftersale", "sourcing"):
+    if d in ("valuation", "aftersale", "sourcing", "autocare"):
         return d
     if vehicle_id:
         return "car"
@@ -116,7 +119,7 @@ def _enquiries(conn) -> list[dict]:
         out.append({
             "type": "enquiry", "id": r["id"], "kind": kind, "label": LABELS.get(kind, kind.title()),
             "created_at": _when(r["created"]), "name": r["name"], "email": r["email"], "phone": r["phone"],
-            "message": r["message"], "status": status, "status_label": ENQUIRY_LABELS.get(status, status.title()),
+            "message": r["message"], "status": status, "status_label": (AUTOCARE_LABELS if kind == "autocare" else ENQUIRY_LABELS).get(status, status.title()),
             "open": status in OPEN_ENQUIRY, "vehicle": _vehicle(conn, r),
             "photos": pics.get(r["id"], []),
         })
@@ -158,7 +161,7 @@ def counts(conn) -> dict:
 
 
 NEW_TITLES = {"valuation": "New valuation request", "aftersale": "New aftersale request",
-              "sourcing": "New car sourcing request", "car": "New car enquiry"}
+              "sourcing": "New car sourcing request", "autocare": "New Autocare booking", "car": "New car enquiry"}
 
 
 def _utc(v) -> str | None:
@@ -225,10 +228,13 @@ def set_enquiry(conn, enquiry_id: str, status: str) -> dict:
         raise ValueError("Status must be new, replied, viewing, sold or lost.")
     if not ready(conn):
         raise LookupError("The website's inbox isn't in this database.")
-    r = conn.execute(f'UPDATE {_t(conn, "Enquiry")} SET status = ? WHERE id = ? RETURNING id', (status, enquiry_id)).fetchone()
+    r = conn.execute(f'UPDATE {_t(conn, "Enquiry")} SET status = ? WHERE id = ? RETURNING id, division', (status, enquiry_id)).fetchone()
     if not r:
         raise LookupError("Message not found.")
-    return {"id": enquiry_id, "status": status}
+    message = ENQUIRY_MESSAGES[status]
+    if status != "new" and (r["division"] or "").lower() == "autocare":
+        message = f"Marked as {AUTOCARE_LABELS[status].lower()}."
+    return {"id": enquiry_id, "status": status, "message": message}
 
 
 def set_reservation(conn, reservation_id: str, status: str) -> dict:
@@ -295,8 +301,7 @@ def register(app, db) -> None:
 
     @app.post("/api/dealer/inbox/enquiry/{enquiry_id}/state")
     def post_enquiry_state(enquiry_id: str, body: dict, conn=Depends(db)):
-        out = run(set_enquiry, conn, enquiry_id, str(body.get("status", "")))
-        return {**out, "message": ENQUIRY_MESSAGES[out["status"]]}
+        return run(set_enquiry, conn, enquiry_id, str(body.get("status", "")))
 
     @app.post("/api/dealer/inbox/reservation/{reservation_id}/state")
     def post_reservation_state(reservation_id: str, body: dict, conn=Depends(db)):

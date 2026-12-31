@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import BrandLogo from "./BrandLogo";
 import DealerJsonLd from "./DealerJsonLd";
 import "./car-footer.css";
 
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { splitHours } from "@/shared/lib/settings";
+import { pageWithin } from "@/shared/lib/site";
 import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon, WA_PATH } from "./SocialIcons";
 
 export function WaIcon({ size }: { size: number }) {
@@ -24,6 +26,7 @@ export default function CarFooter() {
   const info = useSettings();
   const { phone: PHONE, tel: TEL, whatsapp: WHATSAPP, email: EMAIL } = info;
   const { brand } = site;
+  const autocare = brand.key === "ace" && (info.autocare || site.preview) && pageWithin(usePathname() ?? "").startsWith("/autocare");
   const socials = [
     { href: info.tiktok, label: "TikTok", icon: <TikTokIcon size={18} /> },
     { href: info.facebook, label: "Facebook", icon: <FacebookIcon size={18} /> },
@@ -38,8 +41,8 @@ export default function CarFooter() {
         <div className="af-cta" id="contact-box">
           <div>
             <span className="af-kicker">Contact us</span>
-            <h2>Questions about a car? Message us.</h2>
-            <p>{info.whatsapp && "WhatsApp is quickest. "}Send us the car you’re after, your part exchange or any question and we’ll reply during opening hours.</p>
+            <h2>{autocare ? "Not sure what it needs? Send us a photo." : "Questions about a car? Message us."}</h2>
+            <p>{info.whatsapp && "WhatsApp is quickest. "}{autocare ? "Show us the car or the damage and we’ll reply during opening hours." : "Send us the car you’re after, your part exchange or any question and we’ll reply during opening hours."}</p>
           </div>
           <div className="af-cta-btns">
             {info.whatsapp && <a className="af-btn wa" href={WHATSAPP} target="_blank" rel="noopener noreferrer">
@@ -70,6 +73,7 @@ export default function CarFooter() {
             <Link href={site.href("/source-a-car")}>Source a car</Link>
             <Link href={site.href("#finance")}>Finance</Link>
             <Link href={site.href("/sell-your-car")}>Sell your car</Link>
+            {info.autocare && <Link href={site.href("/autocare")}>Autocare</Link>}
             <Link href={site.href("/after-sale")}>Aftersale</Link>
             <Link href={site.href("/contact")}>Contact</Link>
           </nav>

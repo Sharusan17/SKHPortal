@@ -1,0 +1,34 @@
+/* ACE's Autocare page: cars booked in from the website, as cards. */
+.ac-page { display: flex; flex-direction: column; gap: 18px; }
+.ac-head { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 16px; }
+.ac-head-ic { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 14px; background: var(--cy); color: var(--on-cy); }
+.ac-head h1 { margin: 0; font-size: 28px; }
+.ac-head > div:not(.ac-live) { flex: 1 1 200px; min-width: 0; }
+.ac-head p { margin: 2px 0 0; color: var(--muted); }
+.ac-live { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; margin-left: auto; }
+.ac-live p b { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.ac-live p b::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.ac-live p b.is-on::before { background: var(--good); }
+.ac-live p span { font-size: 13.5px; }
+.ac-live > div { display: flex; gap: 8px; }
+.acb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; align-items: start; }
+.acb { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.acb header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; }
+.acb header > div:not(:has(select)) { flex: 1 1 120px; min-width: 0; }
+.acb h2 { margin: 0; font-size: 16.5px; overflow-wrap: anywhere; }
+.acb header .muted { font-size: 13px; }
+.acb-reg { flex: none; padding: 5px 10px; border-radius: 6px; background: #FFD307; color: #0B0B0B; font-weight: 800; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
+:root[data-theme] .acb .acb-status { width: 132px; flex: none; }
+.acb-day { display: flex; align-items: center; gap: 11px; margin: 0; padding: 11px 13px; border-radius: 11px; background: var(--panel-2); color: var(--ink); font-weight: 600; }
+.acb-day svg { flex: none; }
+.acb-day small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.acb-work { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.acb-work li { padding: 5px 10px; border: 1px solid var(--border-strong); border-radius: 8px; font-size: 13.5px; }
+.acb-notes { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.acb-pics { display: flex; flex-wrap: wrap; gap: 8px; }
+.acb-pics a { width: 84px; height: 64px; border-radius: 9px; overflow: hidden; }
+.acb-pics a:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.acb-pics img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.acb footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.acb footer a { text-decoration: none; }
+@media (max-width: 700px) { .ac-live { width: 100%; margin: 0; justify-content: space-between; } .acb footer .btn { flex: 1 1 auto; min-height: 44px; } }

@@ -50,13 +50,13 @@ export function Welcome({ groupPhoto, vehicles }: { groupPhoto: string | null; v
 }
 
 /* ---------- showroom map + Instagram ---------- */
-export function Visit() {
+export function Visit({ title = "Visit our showroom" }: { title?: string }) {
   const info = useSettings();
   const hours = info.hoursLines;
   return (
     <section className="ph-section ph-visit" id="visit">
       <div className="wrap">
-        <h2 className="ph-h2 center">Visit our showroom</h2>
+        <h2 className="ph-h2 center">{title}</h2>
         <div className="ph-visit-grid">
           <div className="ph-map">
             <iframe

@@ -47,7 +47,11 @@ DEFAULTS = {
     "alert_valuation": "on",
     "alert_aftersale": "on",
     "alert_sourcing": "on",
+    "alert_autocare": "on",
     "customer_emails": "on",
+    # ACE Autocare: whether its pages show, and the services ACE doesn't do (their ids, with commas between)
+    "autocare": "off",
+    "autocare_hidden": "",
 }
 # SKH's own car site starts from the details on SKH's home page. Anything it hasn't got yet is blank,
 # and the website leaves blank ones out.
@@ -74,8 +78,9 @@ LABELS = {
     "announcement_until": "Announcement end",
     "alert_email": "Send alerts to", "alert_enquiry": "Enquiry alerts", "alert_reservation": "Reservation alerts",
     "alert_valuation": "Valuation alerts", "alert_aftersale": "Aftersale alerts", "alert_sourcing": "Sourcing alerts", "customer_emails": "Customer emails",
+    "alert_autocare": "Autocare alerts", "autocare": "Autocare", "autocare_hidden": "Autocare services",
 }
-SWITCHES = ("alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "alert_sourcing", "customer_emails")
+SWITCHES = ("alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "alert_sourcing", "alert_autocare", "customer_emails", "autocare")
 LINKS = ("instagram", "facebook", "tiktok", "youtube")
 REQUIRED = ("hours", "phone", "email")  # the website can't show these blank
 MAX_LENGTH = 200
@@ -87,6 +92,7 @@ _HTTPS = re.compile(r"https://\S{3,}")
 _PATH = re.compile(r"/(?!/)\S*")  # a page on the website: starts with one slash
 _TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_IDS = re.compile(r"[a-z-]+(,[a-z-]+)*")
 
 
 def _date(v: str, label: str) -> str:
@@ -174,7 +180,7 @@ def clean(data: dict, defaults: dict = DEFAULTS) -> dict:
         if not isinstance(raw, str):
             raise ValueError(f"{label} must be text.")
         v = raw.strip()
-        limit = MAX_ANNOUNCEMENT if key == "announcement" else 4000 if key in ("hours", "closed_dates") else MAX_LENGTH
+        limit = MAX_ANNOUNCEMENT if key == "announcement" else 4000 if key in ("hours", "closed_dates", "autocare_hidden") else MAX_LENGTH
         if len(v) > limit:
             raise ValueError(f"{label} must be {limit} characters or fewer.")
         if not v and key in REQUIRED:
@@ -187,6 +193,8 @@ def clean(data: dict, defaults: dict = DEFAULTS) -> dict:
             raise ValueError(f"{label} must be a full link starting https://, or left blank.")
         if v and key == "announcement_link" and not (_PATH.fullmatch(v) or _HTTPS.fullmatch(v)):
             raise ValueError("The announcement link must be a page on the website (starting /) or a full https:// link.")
+        if v and key == "autocare_hidden" and not _IDS.fullmatch(v):
+            raise ValueError("The Autocare services didn't come through properly. Reload the page and try again.")
         if key == "hours":
             v = _clean_hours(v)
         elif key == "closed_dates":

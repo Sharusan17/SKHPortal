@@ -2,8 +2,10 @@
 may change them."""
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import replace
+from pathlib import Path
 
 import json
 
@@ -52,6 +54,8 @@ def test_clean_accepts_and_trims():
     ({"alert_email": "not-an-email"}, "email"),
     ({"alert_enquiry": "yes"}, "on or off"),
     ({"customer_emails": ""}, "on or off"),
+    ({"autocare": "yes"}, "on or off"),
+    ({"autocare_hidden": "remap, <b>"}, "didn't come through"),
     ({"announcement_from": "2026-12-27", "announcement_until": "2026-12-20"}, "end date"),
 ])
 def test_clean_rejects(data, text):
@@ -158,3 +162,24 @@ def test_email_settings():
     out = ss.clean({"alert_email": " me@example.com ", "alert_valuation": "off", "customer_emails": "on"})
     assert out == {"alert_email": "me@example.com", "alert_valuation": "off", "customer_emails": "on"}
     assert ss.clean({"alert_email": ""}) == {"alert_email": ""}  # blank: alerts go to the contact email
+
+
+def test_autocare_starts_off_and_saves(conn):
+    assert ss.DEFAULTS["autocare"] == "off" and ss.DEFAULTS["autocare_hidden"] == ""
+    ss.save(conn, {"autocare": "on", "autocare_hidden": "remap,ppf-full"})
+    rows = {r["key"]: r["value"] for r in conn.execute(f'SELECT key, value FROM "{conn.biz.site_schema}"."SiteSetting"').fetchall()}
+    assert rows == {"autocare": "on", "autocare_hidden": "remap,ppf-full"}
+    ss.save(conn, {"autocare": "off", "autocare_hidden": ""})
+    assert not conn.execute(f'SELECT 1 FROM "{conn.biz.site_schema}"."SiteSetting"').fetchall()
+
+
+def test_the_admin_and_the_website_list_the_same_autocare_services():
+    apps = Path(__file__).resolve().parents[2]
+    web = apps / "web/sites/ace/autocare/services.ts"
+    if not web.exists():
+        pytest.skip("only the admin is here")
+    site = re.findall(r'^    s\("([a-z-]+)", "([^"]+)"', web.read_text(encoding="utf-8"), re.M)
+    admin = re.findall(r'^    \["([a-z-]+)", "([^"]+)"\]', (apps / "admin/web/src/pages/dealer/autocare.js").read_text(encoding="utf-8"), re.M)
+    assert site == admin and len(site) == len(dict(site)) == 30
+    everything = ",".join(i for i, _ in site)
+    assert ss.clean({"autocare_hidden": everything}) == {"autocare_hidden": everything}

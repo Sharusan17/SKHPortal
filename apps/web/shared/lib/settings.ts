@@ -1,5 +1,6 @@
 // A business's contact details, hours, socials and announcement: edited in the admin (Website page),
 // stored by the API as site settings. Anything not set uses the brand's defaults (sites/<name>/brand.ts).
+import { SERVICES } from "@/sites/ace/autocare/services";
 import type { Brand } from "./brand";
 
 export type Day = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
@@ -29,6 +30,8 @@ export type SiteSettings = {
   announcement: string; // "" = no announcement bar (also "" outside its start/end dates)
   announcementLink: string;
   announcementStyle: "dark" | "cyan" | "red";
+  autocare: boolean; // ACE only: whether its Autocare pages show
+  autocareHidden: string[]; // services ACE has switched off there (ids in sites/ace/autocare/services.ts)
 };
 
 /** What a brand must bring; anything else is blank until it is set in the admin. */
@@ -37,6 +40,7 @@ export type SettingDefaults = { hours: Week; phone: string; email: string; whats
 const BLANK = {
   facebook: "", tiktok: "", youtube: "",
   announcement: "", announcement_link: "", announcement_style: "dark", announcement_from: "", announcement_until: "",
+  autocare: "off", autocare_hidden: "",
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -119,6 +123,7 @@ export function toSettings(brand: Brand, raw: Record<string, string> = {}, at = 
   const until = v("announcement_until");
   const showing = (!from || today >= from) && (!until || today <= until);
   const style = v("announcement_style");
+  const hidden = v("autocare_hidden").split(",").filter(Boolean);
   return {
     week,
     hoursLines: weekLines(week),
@@ -135,6 +140,8 @@ export function toSettings(brand: Brand, raw: Record<string, string> = {}, at = 
     announcement: showing ? v("announcement") : "",
     announcementLink: v("announcement_link"),
     announcementStyle: style === "cyan" || style === "red" ? style : "dark",
+    autocare: brand.key === "ace" && v("autocare") === "on" && SERVICES.some((x) => !hidden.includes(x.id)),
+    autocareHidden: hidden,
   };
 }
 

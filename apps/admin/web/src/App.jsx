@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2, CalendarClock, CalendarCheck, CalendarX, CheckCircle2, Circle, Car, ArrowLeftRight,
   BarChart3, Calculator, ClipboardCheck, Flag, Globe, HandCoins, PoundSterling, LayoutDashboard, LayoutGrid, Loader2, Menu, X, Wallet,
-  ReceiptPoundSterling, ReceiptText, ClipboardList, ShieldCheck, Truck, Users, Wrench, Inbox,
+  ReceiptPoundSterling, ReceiptText, ClipboardList, ShieldCheck, Sparkles, Truck, Users, Wrench, Inbox,
 } from "lucide-react";
 import { api, setBusiness as showBusiness } from "./api.js";
 import { brandOf, wearBrand } from "./brand.js";
@@ -35,6 +35,7 @@ import BuyPage from "./pages/dealer/BuyPage.jsx";
 import CustomersPage from "./pages/dealer/CustomersPage.jsx";
 import DeliveriesPage from "./pages/dealer/DeliveriesPage.jsx";
 import AftersalesPage from "./pages/dealer/AftersalesPage.jsx";
+import AutocarePage from "./pages/dealer/AutocarePage.jsx";
 import InboxPage from "./pages/dealer/InboxPage.jsx";
 import WebsitePage from "./pages/dealer/WebsitePage.jsx";
 import JobsPage from "./pages/dealer/JobsPage.jsx";
@@ -65,6 +66,8 @@ const DEALER_PAGES = [
   { id: "customers", label: "Customers", icon: Users, Component: CustomersPage },
   { id: "deliveries", label: "Deliveries", icon: Truck, Component: DeliveriesPage },
   { id: "aftersales", label: "Services and MOT", icon: Wrench, Component: AftersalesPage },
+  // ACE Autocare: opened from the list under Dealer in the top bar, not listed in the sidebar.
+  { id: "autocare", label: "Autocare", icon: Sparkles, Component: AutocarePage, aceOnly: true, hidden: true },
 ];
 
 const SIDES = {
@@ -188,17 +191,17 @@ const KIND_SHORT = { quarter: "Quarter", year: "Year", tax_year: "Tax year", fin
 
 // Open jobs or new website messages, for the number in the menu. Checked every minute and after any change.
 const useInboxCount = (on) => useOpenCount(on, "inbox");
-function useOpenCount(on, what) {
+function useOpenCount(on, what, kind) {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!on) return undefined;
     let live = true;
-    const load = () => api.get(`/admin/api/dealer/${what}/count`).then((d) => live && setN(d.open || 0)).catch(() => {});
+    const load = () => api.get(`/admin/api/dealer/${what}/count`).then((d) => live && setN((kind ? d.by_kind?.[kind] : d.open) || 0)).catch(() => {});
     load();
-    const t = setInterval(load, 60000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 60000);
     window.addEventListener(`${what}-changed`, load);
     return () => { live = false; clearInterval(t); window.removeEventListener(`${what}-changed`, load); };
-  }, [on, what]);
+  }, [on, what, kind]);
   return n;
 }
 
@@ -206,6 +209,8 @@ function useOpenCount(on, what) {
 function AceFrame({ active, side, quarter, periods, period, version, me, ...rest }) {
   const inboxCount = useInboxCount(side === "dealer" && allowed(me, "inbox"));
   const jobCount = useOpenCount(side === "dealer" && allowed(me, "jobs"), "jobs");
+  const care = allowed(me, "autocare");
+  const careCount = useOpenCount(care, "inbox", "autocare");
   const isAdmin = me.role === "admin";
   const nav = SIDES[side].pages.filter((p) => !p.hidden && allowed(me, p.id)).map((p) => ({
     id: p.id, icon: p.icon, label: p.id === "approvals" && !isAdmin ? "My requests" : p.label,
@@ -214,7 +219,10 @@ function AceFrame({ active, side, quarter, periods, period, version, me, ...rest
     ...(p.id === "approvals" ? { count: me.pending_requests, countLabel: `${me.pending_requests} waiting` } : {}),
   }));
   return (
-    <AceShell {...rest} active={active} nav={nav} sides={SIDES} side={side} period={period} periods={periods} me={me} isAdmin={isAdmin}
+    <AceShell {...rest} active={active} nav={nav} sides={SIDES} side={side} dealerMenu={care ? [
+      { id: "dealer", label: "Showroom", text: "Cars, customers and invoices", icon: Car },
+      { id: "autocare", label: "Autocare", text: "Bookings for customers' cars", icon: Sparkles, count: careCount },
+    ] : null} period={period} periods={periods} me={me} isAdmin={isAdmin}
       kinds={Object.entries(KIND_SHORT).filter(([k]) => (periods.options[k] || []).length)}
       status={period.kind === "quarter" ? <QuarterStatus quarter={quarter} /> : null}
       checklist={isAdmin ? <><strong>Checklist · {quarter.label}</strong><Checklist quarter={quarter} version={version} /></> : null}

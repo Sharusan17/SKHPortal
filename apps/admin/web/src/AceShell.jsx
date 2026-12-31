@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronsUpDown, Building2, Ellipsis, Flag, Globe, ListChecks, Moon, Settings2, Sun, Users, X } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, Building2, Ellipsis, Flag, Globe, ListChecks, Moon, Settings2, Sun, Users, X } from "lucide-react";
 import aceMark from "./assets/ace-mark.png";
 import { brandOf, currentTheme, setTheme } from "./brand.js";
 import Reminders from "./components/Reminders.jsx";
@@ -33,9 +33,10 @@ function phoneNav(nav) {
 // phone) and a top bar with everything the other sidebar holds. App.jsx decides what may be shown.
 //   nav       the pages in the menu: [{ id, label, icon, count, countLabel }]
 //   sides     { key: { label, home } }, side: the one showing
+//   dealerMenu  what the Dealer button opens: [{ id, label, text, icon, count }], or null for a plain button
 //   kinds     [[kind, label]] of period to offer
 //   status    this quarter's badge; checklist: the quarter checklist (admins), either may be null
-export default function AceShell({ page, active, nav, sides, side, business, period, periods, kinds, setPeriodId, status, checklist,
+export default function AceShell({ page, active, nav, sides, side, dealerMenu, business, period, periods, kinds, setPeriodId, status, checklist,
   me, isAdmin, showWebsite, search, setSearch, children }) {
   const name = business.trading_name || business.company_name;
   const logo = brandOf("ace");
@@ -90,7 +91,9 @@ export default function AceShell({ page, active, nav, sides, side, business, per
         <div className="ace-top-bar">
           {phone && <a href={sides[side].home} className="ace-phone-logo" aria-label={`${name}, home`}><img src={(theme === "light" && logo.logoLight) || logo.logo} alt="" width={logo.width} height={logo.height} /></a>}
           <div className="ace-side" role="group" aria-label="Choose side">
-            {Object.entries(sides).map(([key, s]) => (
+            {Object.entries(sides).map(([key, s]) => key === "dealer" && dealerMenu ? (
+              <DealerMenu key={key} label={s.label} on={side === key} page={page} items={dealerMenu} />
+            ) : (
               <button key={key} type="button" className={side === key ? "active" : ""} aria-pressed={side === key}
                 onClick={() => { if (side !== key) navigate(s.home); }}>{s.label}</button>
             ))}
@@ -149,6 +152,52 @@ export default function AceShell({ page, active, nav, sides, side, business, per
             </div>
           )}
         </Sheet>
+      )}
+    </div>
+  );
+}
+
+// Dealer in the top bar: a button that opens a short list, the showroom and Autocare. Escape, a click outside and
+// picking one close it; the arrow keys move through it.
+function DealerMenu({ label, on, page, items }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const byKey = useRef(false); // opened from the keyboard: start on the first one
+  const current = on ? (items.find((i) => i.id === page) || items[0]).id : null;
+  const waiting = items.reduce((n, i) => n + (i.count || 0), 0);
+  useEffect(() => { setOpen(false); }, [page]);
+  useEffect(() => {
+    if (!open) return undefined;
+    if (byKey.current) box.current.querySelector(".ace-dd-list a")?.focus();
+    const outside = (e) => { if (!box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  const keys = (e) => {
+    if (e.key === "Escape" && open) { setOpen(false); box.current.querySelector("button").focus(); }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    if (!open) { byKey.current = true; setOpen(true); return; }
+    const all = [...box.current.querySelectorAll(".ace-dd-list a")];
+    all[(all.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus();
+  };
+  return (
+    <div className="ace-dd" ref={box} onKeyDown={keys} onBlur={(e) => { if (e.relatedTarget && !box.current.contains(e.relatedTarget)) setOpen(false); }}>
+      <button type="button" className={on ? "active" : ""} aria-expanded={open} aria-controls="dealer-menu"
+        aria-label={waiting ? `${label}, ${waiting} new Autocare bookings` : undefined} onClick={(e) => { byKey.current = e.detail === 0; setOpen(!open); }}>
+        {label}<ChevronDown size={16} aria-hidden="true" />
+        {waiting > 0 && <span className="ace-dd-dot" aria-hidden="true" />}
+      </button>
+      {open && (
+        <nav className="ace-dd-list" id="dealer-menu" aria-label={label}>
+          {items.map((i) => (
+            <a key={i.id} href={`/admin/${i.id}`} className={current === i.id ? "active" : ""} aria-current={page === i.id ? "page" : undefined} onClick={() => setOpen(false)}>
+              <span className="ic"><i.icon size={20} aria-hidden="true" /></span>
+              <span><b>{i.label}</b><small>{i.text}</small></span>
+              {i.count > 0 ? <em aria-label={`${i.count} new`}>{i.count}</em> : current === i.id && <Check size={18} aria-hidden="true" />}
+            </a>
+          ))}
+        </nav>
       )}
     </div>
   );

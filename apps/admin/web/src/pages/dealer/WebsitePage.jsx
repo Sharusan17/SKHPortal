@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CalendarX, Clock, ExternalLink, Mail, Megaphone, Monitor, Phone, Plus, RotateCw, Save, Share2, Smartphone, Trash2, Undo2,
+  CalendarX, Clock, ExternalLink, Mail, Megaphone, Monitor, Phone, Plus, RotateCw, Save, Share2, Smartphone, Trash2, Undo2, Wrench,
 } from "lucide-react";
 import { api } from "../../api.js";
 import { useApp } from "../../context.js";
+import { AUTOCARE } from "./autocare.js";
 import {
   Alert, Button, Card, Field, Input, PageHeader, Segmented, Select, Textarea, Toggle, useAction, useLoad,
 } from "../../components/ui.jsx";
@@ -47,9 +48,17 @@ const ALERT_TYPES = [
   { key: "alert_valuation", label: "Valuations", hint: "Sell my car and part exchange requests." },
   { key: "alert_aftersale", label: "Aftersale", hint: "Warranty, servicing and MOT, help with a car." },
   { key: "alert_sourcing", label: "Car sourcing", hint: "Someone asks you to find a car for them." },
+  { key: "alert_autocare", label: "Autocare bookings", hint: "Someone asks to book their car in.", ace: true },
 ];
 
+const ALL_CARE = AUTOCARE.flatMap((g) => g.services.map(([id]) => id));
+
 const CSS = `
+  .web-care { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px 22px; }
+  .web-care fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .web-care legend { padding: 0; margin-bottom: 4px; font-weight: 600; font-size: 14px; }
+  .web-care label { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; cursor: pointer; }
+  .web-care input { width: 18px; height: 18px; flex: none; accent-color: #0E7490; margin: 0; }
   .web-switches { display: grid; gap: 6px; }
   .web-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px;
     border-radius: 10px; background: var(--panel-2, #f6f6f6); }
@@ -196,6 +205,7 @@ function Preview({ version, draft }) {
           { value: `${base}/stock`, label: "Stock" },
           { value: `${base}/valuation`, label: "Valuation" },
           { value: `${base}/after-sale`, label: "After sale" },
+          ...(site.business === "ace" ? [{ value: `${base}/autocare`, label: "Autocare" }, { value: `${base}/autocare/services`, label: "Autocare services" }] : []),
         ]} />
         <div className="web-frame">
           <div className="web-frame-bar"><i /><i /><i /><span>{window.location.host.replace(/^www\./, "")}{path}</span></div>
@@ -231,6 +241,12 @@ export default function WebsitePage() {
     setAnnouncementOn(!!d.settings.announcement);
   }, [d]);
 
+  // "Change services" on the Autocare page opens this one at its Autocare box.
+  const loaded = !!form;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#autocare") document.getElementById("autocare")?.closest(".card")?.scrollIntoView({ block: "start" });
+  }, [loaded]);
+
   const week = useMemo(() => (form ? parse(form.hours, {}) : {}), [form]);
   const closed = useMemo(() => (form ? parse(form.closed_dates, []) : []), [form]);
 
@@ -239,6 +255,7 @@ export default function WebsitePage() {
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const defaults = d.defaults;
+  const notOffered = (form.autocare_hidden || "").split(",").filter(Boolean);
   const setWeek = (next) => set("hours", JSON.stringify(next));
   const setDay = (day, value) => setWeek({ ...week, [day]: value });
   const copyMonday = () => setWeek(Object.fromEntries(DAYS.map(([k]) => [k, ["sat", "sun"].includes(k) ? week[k] : week.mon])));
@@ -413,6 +430,39 @@ export default function WebsitePage() {
             </div>
           </Card>
 
+          {ace && (
+            <Card title="Autocare" icon={Wrench}>
+              <div className="stack" id="autocare">
+                <div className="web-switch">
+                  <div>
+                    <strong>Show Autocare on the website</strong>
+                    <span className="small muted">Off: customers can't see it. Pick Autocare in the website preview to look first.</span>
+                  </div>
+                  <Toggle checked={form.autocare === "on"} label={form.autocare === "on" ? "On" : "Off"}
+                    onChange={(on) => set("autocare", on ? "on" : "off")} disabled={!d.ready} />
+                </div>
+                <span className="small muted">Tick the services you offer. The rest aren't listed and can't be booked.</span>
+                <div className="web-care">
+                  {AUTOCARE.map((g) => (
+                    <fieldset key={g.name} disabled={!d.ready}>
+                      <legend>{g.name}</legend>
+                      {g.services.map(([id, name]) => (
+                        <label key={id}>
+                          <input type="checkbox" checked={!notOffered.includes(id)}
+                            onChange={(e) => set("autocare_hidden", ALL_CARE.filter((x) => (x === id ? !e.target.checked : notOffered.includes(x))).join(","))} />
+                          {name}
+                        </label>
+                      ))}
+                    </fieldset>
+                  ))}
+                </div>
+                {form.autocare === "on" && notOffered.length === ALL_CARE.length && (
+                  <Alert tone="warning" title="No services ticked">Tick at least one, or customers who open Autocare will find nothing there.</Alert>
+                )}
+              </div>
+            </Card>
+          )}
+
           <Card title="Emails" icon={Mail}>
             <div className="stack">
               <Field label="Send alerts to"
@@ -423,7 +473,7 @@ export default function WebsitePage() {
               <div className="stack-sm">
                 <span className="small muted">Email me when someone sends</span>
                 <div className="web-switches">
-                  {ALERT_TYPES.map((t) => (
+                  {ALERT_TYPES.filter((t) => ace || !t.ace).map((t) => (
                     <div key={t.key} className="web-switch">
                       <div><strong>{t.label}</strong><span className="small muted">{t.hint}</span></div>
                       <Toggle checked={form[t.key] !== "off"} label={form[t.key] !== "off" ? "On" : "Off"}
@@ -435,7 +485,7 @@ export default function WebsitePage() {
               <div className="web-switch">
                 <div>
                   <strong>Confirmation emails to customers</strong>
-                  <span className="small muted">"Thanks, we've got it" with what happens next, after every enquiry, reservation, valuation, aftersale and sourcing request. Their replies come to your contact email.</span>
+                  <span className="small muted">"Thanks, we've got it" with what happens next, after every enquiry, reservation, valuation, aftersale and sourcing request{ace ? ", and every Autocare booking" : ""}. Their replies come to your contact email.</span>
                 </div>
                 <Toggle checked={form.customer_emails !== "off"} label={form.customer_emails !== "off" ? "On" : "Off"}
                   onChange={(on) => set("customer_emails", on ? "on" : "off")} disabled={!d.ready} />

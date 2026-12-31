@@ -7,6 +7,7 @@ import FinanceCalc from "@/shared/components/FinanceCalc";
 import { useRouter } from "next/navigation";
 import Star from "@/shared/components/Star";
 import { Visit, Welcome } from "./HomeExtras";
+import AutocareTeaser from "./autocare/Teaser";
 import BrandStrip from "./BrandStrip";
 import InstagramGrid from "./InstagramGrid";
 import type { InstaPost } from "@/shared/lib/api";
@@ -402,6 +403,7 @@ export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [
     <div className="phome">
       <Hero vehicles={vehicles} onSearch={goToStock} />
       <BrandStrip />
+      <AutocareTeaser />
       <Welcome groupPhoto={groupPhoto} vehicles={spotlight.slice(0, 6)} />
       <Spotlight cars={spotlight} />
       <RecentlySold cars={gone} />

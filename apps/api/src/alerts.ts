@@ -15,7 +15,7 @@ import type { Look, Site } from "./businesses";
 
 /** Settings the dealer kit saves that are about email. Never sent to the public website. */
 export const PRIVATE_SETTINGS = [
-  "alert_email", "alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "alert_sourcing", "customer_emails",
+  "alert_email", "alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "alert_sourcing", "alert_autocare", "customer_emails",
 ];
 
 /** Whose name goes on the emails, and the contact details used when the dealer kit hasn't set any (the same as
@@ -37,7 +37,7 @@ export async function storedSettings(site: Site): Promise<Record<string, string>
     .map((r) => [own ? r.key.slice(4) : r.key, r.value]));
 }
 
-export type AlertType = "enquiry" | "reservation" | "valuation" | "aftersale" | "sourcing";
+export type AlertType = "enquiry" | "reservation" | "valuation" | "aftersale" | "sourcing" | "autocare";
 export type AlertRow = [label: string, value: unknown];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -80,6 +80,7 @@ export function readEmailSettings(stored: Record<string, string>, from: Sender):
       valuation: v("alert_valuation") !== "off",
       aftersale: v("alert_aftersale") !== "off",
       sourcing: v("alert_sourcing") !== "off",
+      autocare: v("alert_autocare") !== "off",
     },
     customerEmails: v("customer_emails") !== "off",
     contactEmail,
@@ -165,6 +166,15 @@ const NEXT: Record<AlertType, { subject: string; title: string; steps: string[] 
       "We start searching trusted trade sources and auctions for the car you described.",
       "We'll call or message you with the cars we find, with photos and history.",
       "Found the one? A 10% deposit secures it, and you pay the balance on collection.",
+    ],
+  },
+  autocare: {
+    subject: "We've got your booking request",
+    title: "Thanks, we've got your booking request",
+    steps: [
+      "We check the diary and what your car needs.",
+      "We'll call you to agree a time. Your day isn't booked until we've spoken to you.",
+      "You bring the car in, and we agree the price before any work starts.",
     ],
   },
 };

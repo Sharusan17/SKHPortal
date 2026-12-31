@@ -233,7 +233,7 @@ def who(conn, auth: admin_auth.Auth, email: str | None) -> dict | None:
 
 # Pages a user sees (the rest are hidden and refused).
 USER_PAGES = ["home", "stock", "invoices", "expenses", "flags", "reports",
-              "dealer", "inbox", "website", "jobs", "buy", "customers", "deliveries", "aftersales"]
+              "dealer", "inbox", "website", "jobs", "buy", "customers", "deliveries", "aftersales", "autocare"]
 
 # All a marketer may do, whatever is switched on for users: (method, path pattern). Nothing else.
 MARKETER_PAGES = ["photos"]
