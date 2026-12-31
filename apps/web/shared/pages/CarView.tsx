@@ -17,8 +17,7 @@ import ShareCar from "@/shared/components/ShareCar";
 import { shownFirst, shownPacks } from "@/shared/lib/features";
 import RegPlate from "@/shared/components/RegPlate";
 import CarFeatures from "@/shared/components/CarFeatures";
-import CarFacts, { makeLine } from "@/shared/components/CarFacts";
-import { ArrowLeftRight, Check, Phone } from "lucide-react";
+import { Check } from "lucide-react";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -83,18 +82,15 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
     document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  // Arriving from a stock card's button: ?journey=reserve opens the reserve form, ?journey=enquire (sold and reserved cars) the enquiry form.
+  // Arriving from a stock card's Reserve button (?journey=reserve): open the reserve form straight away.
   // Example listings can be reserved too, to try it out (they stay on sale afterwards).
   const reservable = car.status === "AVAILABLE";
   useEffect(() => {
-    const journey = new URLSearchParams(window.location.search).get("journey");
-    if (journey === "reserve" && reservable) setStage("reserving");
-    else if (journey === "enquire") setStage("enquiring");
-    else return;
+    if (!reservable || new URLSearchParams(window.location.search).get("journey") !== "reserve") return;
+    setStage("reserving");
     setTimeout(() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
   }, [reservable]);
 
-  const call = <a href={info.tel} aria-label={`Call ${info.phone}`}><Phone size={17} aria-hidden="true" />{info.phone}</a>;
   const packs = car.packs ?? [];
   // beside its status: its packs, or up to three of its best features when it has none
   const badges = packs.length ? shownPacks(car).map((p) => p.name) : shownFirst(car).slice(0, 3).map((f) => f.label);
@@ -212,7 +208,20 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
 
             {/* ---- price box ---- */}
             <aside className="cv-box" id="cv-box">
-              {/* status and packs, the name, the facts once, then the price */}
+              <div className="cv-titlerow">
+                <h1 className="cv-title">{car.name}</h1>
+                {car.reg && <RegPlate reg={car.reg} />}
+              </div>
+              <p className="sc-sub">{car.brand} · {car.year} {car.body}</p>
+              <div className="sc-chips">
+                <span>{car.year}</span>
+                <span>{fmtMiles(car.mileage)}</span>
+                <span>{car.fuel}</span>
+                <span>{car.gearbox}</span>
+                <span>{car.body}</span>
+              </div>
+
+              {/* split price: cash on dark, monthly on cyan; status tag above */}
               <div className="cv-tags">
                 <span className="cv-price-tag">{sold ? "Sold" : example ? "Example listing · not for sale" : car.status === "RESERVED" ? "Reserved · ask to be next in line" : priceCut(car) ? "Price reduced" : isJustArrived(car) ? "Just arrived" : "Available now"}</span>
                 {badges.map((b) => {
@@ -220,19 +229,19 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                   return packs.length ? <a key={b} className="cv-has" href="#packs">{tick}{b}</a> : <span key={b} className="cv-has">{tick}{b}</span>;
                 })}
               </div>
-              <div className="cv-titlerow">
-                <h1 className="cv-title">{car.name}</h1>
-                {car.reg && <RegPlate reg={car.reg} />}
+              <div className={"cv-split" + (!sold && car.monthly > 0 ? "" : " one")}>
+                <div className="cv-split-cash">
+                  <span>{sold ? "This car has found a new home" : priceCut(car) ? <>Was <s>{fmt(priceCut(car)!)}</s></> : "Pay in full"}</span>
+                  <strong>{sold ? "Sold" : fmt(car.price)}</strong>
+                </div>
+                {!sold && car.monthly > 0 && (
+                  <div className="cv-split-mo">
+                    <span>Per month*</span>
+                    <strong>{fmt(car.monthly)}</strong>
+                  </div>
+                )}
               </div>
-              {makeLine(car) && <p className="sc-sub">{makeLine(car)}</p>}
-              <CarFacts car={car} body />
-
-              <div className="cv-price">
-                <strong>{sold ? "Sold" : fmt(car.price)}</strong>
-                {!sold && priceCut(car) && <span>Was <s>{fmt(priceCut(car)!)}</s></span>}
-                <span className="end">{sold ? "This car has found a new home" : car.monthly > 0 ? <><b>{fmt(car.monthly)}</b> per month*</> : "Pay in full"}</span>
-              </div>
-              {!sold && car.monthly > 0 && <p className="cv-price-fine">*Illustrative example only, not a financial promotion.</p>}
+              {!sold && car.monthly > 0 && <p className="cv-split-fine">*Illustrative example only, not a financial promotion.</p>}
 
               {stage === "view" && example && (
                 <>
@@ -249,7 +258,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                       <a className="cv-btn outline" href={site.href("/stock")}>See all stock</a>
                     )}
                   </div>
-                  <div className="cv-links">{call}</div>
+                  <a className="cv-call" href={info.tel}>Or call {info.phone}</a>
                 </>
               )}
 
@@ -265,10 +274,8 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                       </button>
                     )}
                   </div>
-                  <div className="cv-links">
-                    {call}
-                    {available && <a href={site.href(`/sell-your-car?car=${car.slug}`)} aria-label="Part exchange your car against this one"><ArrowLeftRight size={17} aria-hidden="true" />Part exchange</a>}
-                  </div>
+                  <a className="cv-call" href={info.tel}>Or call {info.phone}</a>
+                  {available && <a className="cv-call" href={site.href(`/sell-your-car?car=${car.slug}`)}>Part exchange your car against this one</a>}
                   {!sold && car.monthly > 0 && (
                     <p className="cdp-note">*Monthly figures are illustrative examples only and not a financial promotion. {site.brand.short} is not yet FCA-authorised; no live finance is offered until authorisation is in place.</p>
                   )}
@@ -313,11 +320,11 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               {stage === "enquiring" && (
                 <form className="cd-form cv-form" onSubmit={submitEnquiry}>
                   <span className="cd-eyebrow">Enquire · {car.name}</span>
-                  <p className="cd-sub">{sold ? "This one has sold. Leave your details and we’ll look for one like it." : "Ask us anything: spec, history, finance or part-exchange."}</p>
+                  <p className="cd-sub">Ask us anything: spec, history, finance or part-exchange.</p>
                   <label className="cd-field"><span>Full name</span><input required type="text" placeholder="Your name" value={form.name} onChange={set("name")} /></label>
                   <label className="cd-field"><span>Email</span><input required type="email" placeholder="you@email.com" value={form.email} onChange={set("email")} /></label>
                   <label className="cd-field"><span>Phone (optional)</span><input type="tel" placeholder="07…" value={form.phone} onChange={set("phone")} /></label>
-                  <label className="cd-field"><span>Message</span><input type="text" placeholder={sold ? "Any colour, budget or miles you have in mind?" : "Is this still available?"} value={form.message} onChange={set("message")} /></label>
+                  <label className="cd-field"><span>Message</span><input type="text" placeholder="Is this still available?" value={form.message} onChange={set("message")} /></label>
                   {error && <p className="cd-error">{error}</p>}
                   <div className="cd-actions">
                     <button className="cv-btn solid" type="submit" disabled={busy}>{busy ? "Sending…" : "Send enquiry"}</button>

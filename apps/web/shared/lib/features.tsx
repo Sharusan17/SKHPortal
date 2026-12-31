@@ -70,13 +70,6 @@ export function highlights(car: Pick<Vehicle, "packs" | "features" | "featureInf
   return line || [car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ");
 }
 
-/** The strip on a stock card: its two best features, then any pack its photo tag doesn't name. With nothing more to say, its body style. */
-export function cardStrip(car: Pick<Vehicle, "packs" | "features" | "featureInfo" | "body">): string {
-  const best = bestPack(car);
-  const more = [...shownFirst(car).map((f) => f.label), ...shownPacks(car).map((p) => p.name).filter((n) => n !== best)];
-  return more.slice(0, 2).join(" | ") || car.body;
-}
-
 /** The one pack shown on a car's photo: the one with the most in it. On a tie a named pack beats the trim, then the first listed. */
 export function bestPack(car: Pick<Vehicle, "packs">): string | undefined {
   return shownPacks(car).sort((a, b) => packScore(b) - packScore(a))[0]?.name;
