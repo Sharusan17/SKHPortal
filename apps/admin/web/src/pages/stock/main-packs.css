@@ -28,3 +28,4 @@
   .mp-add svg { margin-top: 0; }
 }
 .mp-add:disabled { opacity: .5; cursor: default; }
+.mp:focus { outline: none; }

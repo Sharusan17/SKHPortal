@@ -27,6 +27,16 @@ export function useSpec(reg) {
   return [spec, setSpec];
 }
 
+// What's wrong with the packs, if anything, as the server would say it (packs.py clean).
+export function packsProblem(packs) {
+  for (const p of packs || []) {
+    const price = String(p.price ?? "").replace(/[£,\s]/g, "");
+    if (price && !(/^\d{1,7}(\.\d{1,2})?$/.test(price) && +price >= 1 && +price <= 100000)) return `Check the price of ${p.name || "your new pack"}`;
+    if (!p.name.trim() && (price || p.includes.some((t) => t.trim()))) return "Give your new pack a name";
+  }
+  return "";
+}
+
 // The packs filled in without asking: the car's trim, then the ones every car of its model has.
 export function autoPacks(trim, spec) {
   const standard = spec?.packs?.standard || [];
@@ -59,7 +69,7 @@ export default function MainPacks({ value, onChange, auto = [], optional = [], e
     </button>
   );
   return (
-    <div className="mp" role="group" aria-label="Main packs">
+    <div className="mp" id="main-packs" tabIndex={-1} role="group" aria-label="Main packs">
       <div>
         <b>Main packs</b>
         <p className="small muted">Shown above the price on the car's page, and in its Packs tab. Check them against the car.</p>
