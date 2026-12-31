@@ -109,7 +109,7 @@
 .sc-status.feat { background:#fff; color: var(--sr-accent); }
 .sc-strap { background: var(--sr-grey-tint); border-bottom:1px solid var(--sr-line); text-align:center; font-size:.72rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color: var(--tx-soft); padding:7px 10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* the car's best pack, across from the town; a long name takes a second line to keep off the photo dots */
-.sc-pack { position:absolute; right:10px; bottom:10px; z-index:2; max-width:calc(50% - 48px); background:var(--c-accent); color:var(--c-ink); font-size:.74rem; font-weight:700; line-height:1.25; text-align:center; padding:4px 9px; border-radius:6px; overflow-wrap:anywhere; }
+.sc-pack { position:absolute; right:10px; bottom:10px; z-index:2; max-width:calc(50% - 48px); background:var(--c-tag); color:var(--c-tag-ink); font-size:.74rem; font-weight:700; line-height:1.25; text-align:center; padding:4px 9px; border-radius:6px; overflow-wrap:anywhere; }
 .sc-body { padding:16px 16px 18px; display:flex; flex-direction:column; gap:8px; flex:1; }
 .sc-name { font-size:1.08rem; line-height:1.25; margin:0; }
 .sc-link { color: var(--ink); }
@@ -157,12 +157,12 @@
 .cv-box { position:sticky; top:88px; background:#fff; border:1px solid var(--sr-line); border-radius:14px; padding: clamp(18px,2.4vw,26px); display:flex; flex-direction:column; gap:10px; scroll-margin-top:96px; }
 @media (max-width:960px){ .cv-box{ position:static; } }
 .cv-title { font-size: clamp(1.5rem,2.8vw,2rem); line-height:1.15; margin:0; }
-/* packs (or key features) above the price: dark badges, ticks in the business's colour */
+/* packs (or key features) above the price: badges in the business's colours */
 .cv-has { border-top:1px solid var(--sr-line); padding-top:14px; margin:4px 0; }
 .cv-has h2 { margin:0 0 10px; font: 700 1rem/1.3 var(--font-body); letter-spacing:0; color:#1f2a2d; }
 .cv-has ul { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
-.cv-has li { display:flex; align-items:center; gap:7px; min-width:0; padding:7px 12px; border-radius:8px; background:#0d1012; color:#fff; font-weight:600; font-size:.88rem; line-height:1.3; overflow-wrap:anywhere; }
-.cv-has li svg { flex:none; color:var(--c-accent); }
+.cv-has li { display:flex; align-items:center; gap:7px; min-width:0; padding:7px 12px; border-radius:8px; background:var(--c-pack); color:#fff; font-weight:600; font-size:.88rem; line-height:1.3; overflow-wrap:anywhere; }
+.cv-has li svg { flex:none; color:var(--c-tick); }
 /* split price (style 2): cash price on dark, monthly on solid cyan */
 .cv-price-tag { align-self:flex-start; display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:4px 10px; border-radius:999px;
   background:var(--c-tint); color:var(--c-deep); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }

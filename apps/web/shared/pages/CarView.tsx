@@ -14,7 +14,7 @@ import { waLink } from "@/shared/lib/settings";
 import { WaIcon } from "@/shared/components/CarFooter";
 import { createReservation, createEnquiry, recordView } from "@/shared/lib/api";
 import ShareCar from "@/shared/components/ShareCar";
-import { featureGroups } from "@/shared/lib/features";
+import { featureGroups, shownPacks } from "@/shared/lib/features";
 import RegPlate from "@/shared/components/RegPlate";
 import { Check, PackageCheck } from "lucide-react";
 
@@ -93,7 +93,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   const features = featureGroups(car.features);
   const packs = car.packs ?? [];
   // above the price: its packs, or up to three ticked features when it has none
-  const badges = packs.length ? packs.map((p) => p.name) : features.flatMap((g) => g.items.map((i) => i.label)).slice(0, 3);
+  const badges = packs.length ? shownPacks(car).map((p) => p.name) : features.flatMap((g) => g.items.map((i) => i.label)).slice(0, 3);
   const specs: [string, string | number][] = [
     ["Make", car.brand],
     ["Model", car.name],

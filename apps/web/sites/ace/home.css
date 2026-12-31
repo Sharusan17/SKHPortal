@@ -84,7 +84,7 @@
 /* packs and features under the photo, on one line */
 .ph-strip { padding: 8px 12px; background: var(--ph-panel-2); border-bottom: 1px solid var(--ph-line); color: var(--ph-tx); text-align:center; text-transform:uppercase; letter-spacing:.06em; font-size:.76rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* the car's best pack; it makes way for the View car button */
-.ph-pack { position:absolute; right:12px; bottom:12px; max-width:calc(100% - 24px); background: var(--ph-accent); color: var(--ph-on-accent); font-size:.8rem; font-weight:700; line-height:1.25; padding:4px 10px; transition: opacity .2s ease; }
+.ph-pack { position:absolute; right:12px; bottom:12px; max-width:calc(100% - 24px); background: #0E7F9C; color:#fff; font-size:.8rem; font-weight:700; line-height:1.25; padding:4px 10px; transition: opacity .2s ease; }
 @media (hover: hover) { .ph-card:hover .ph-pack, .ph-card:focus-visible .ph-pack { opacity:0; } }
 .ph-badge { position:absolute; left:12px; top:12px; background: var(--ph-accent); color: var(--ph-on-accent); font-family: var(--font-logo); text-transform:uppercase; letter-spacing:.12em; font-size:.78rem; font-weight:700; padding: 4px 10px; }
 .ph-card-body { padding: 24px 22px 22px; text-align:center; display:flex; flex-direction:column; align-items:center; gap: 10px; flex:1; }
