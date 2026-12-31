@@ -14,7 +14,7 @@ import { waLink } from "@/shared/lib/settings";
 import { WaIcon } from "@/shared/components/CarFooter";
 import { createReservation, createEnquiry, recordView } from "@/shared/lib/api";
 import ShareCar from "@/shared/components/ShareCar";
-import { highlights } from "@/shared/lib/features";
+import { featureGroups, highlights } from "@/shared/lib/features";
 import RegPlate from "@/shared/components/RegPlate";
 import CarFeatures from "@/shared/components/CarFeatures";
 
@@ -186,7 +186,9 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 {sold && <span className="sold-banner big">Sold</span>}
                 {!example && !sold && !available && <span className="sc-status">Reserved</span>}
               </div>
-              <div className="sc-strap">{highlights(car)}</div>
+              {car.packs?.length || featureGroups(car).length ? (
+                <ul className="sc-strap cv-strap" aria-label="Packs and features">{highlights(car).split(" | ").map((t) => <li key={t}>{t}</li>)}</ul>
+              ) : <div className="sc-strap">{highlights(car)}</div>}
               {images.length > 1 && (
                 <div className="cv-thumbs">
                   {images.map((img, i) => (
