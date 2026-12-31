@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { useSettings, useSite } from "@/shared/components/SiteProvider";
+import { useSite } from "@/shared/components/SiteProvider";
 import { pagePath } from "./data";
 import { Lockup } from "./Lockup";
 import { BookLink, Pic, useOffered } from "./parts";
@@ -12,15 +13,34 @@ const TILES: [slug: string, img: string, word: string][] = [
   ["wraps-and-tints", "wrap", "Wrap"], ["body-and-paint", "booth", "Repair"],
 ];
 
-/** Autocare on ACE's home page. Shows once Autocare is switched on in the admin. */
+/** Glides a section's parts in one after another, once, as it scrolls into view. Only hides them if they're still
+ *  below the screen, so nothing blinks, and does nothing for people who ask for less motion. */
+function useGlideIn() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    el.classList.add("wait");
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      el.classList.replace("wait", "in");
+      io.disconnect();
+    }, { rootMargin: "0px 0px -18% 0px" });
+    io.observe(el);
+    return () => { io.disconnect(); el.classList.remove("wait"); };
+  }, []);
+  return ref;
+}
+
+/** Autocare on ACE's home page, under the band. Home shows it once Autocare is switched on in the admin. */
 export default function AutocareTeaser() {
   const site = useSite();
-  const { autocare } = useSettings();
   const { pages } = useOffered();
-  if (!autocare) return null;
+  const box = useGlideIn();
   const tiles = TILES.filter(([slug]) => pages.some((p) => p.slug === slug)).slice(0, 4);
   return (
-    <section className="ph-section" id="autocare">
+    <section className="ph-section" id="autocare" ref={box}>
       <div className="wrap ac-home">
         <div>
           <Lockup />

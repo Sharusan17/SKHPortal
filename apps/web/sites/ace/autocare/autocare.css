@@ -195,7 +195,15 @@
 
 /* ---------- on the ACE home page ---------- */
 .ac-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(28px,5vw,64px);align-items:center}
-.ac-home .ac-lock{align-items:flex-start;margin-bottom:22px}.ac-home .ac-lock img{height:52px}.ac-home .ac-lock span{font-size:1.32rem}
+/* the band's blue runs on behind Autocare and fades into the page, with no edge between them */
+.ac-flow{background:linear-gradient(180deg,rgba(11,11,12,0) 22%,rgba(11,11,12,.1) 34%,rgba(11,11,12,.32) 46%,rgba(11,11,12,.62) 58%,rgba(11,11,12,.86) 70%,rgba(11,11,12,.97) 80%,#0b0b0c 88%),linear-gradient(135deg,var(--ph-band-a),var(--ph-band-b))}
+.ac-flow .ph-band{background:none;padding-bottom:clamp(36px,4vw,52px)}
+.ac-home .brand-logo{display:block;height:auto;width:clamp(190px,20vw,250px);margin-bottom:26px}
+#autocare.in .ac-home>div:first-child>*,#autocare.in .ac-mos a{animation:ac-glide .8s cubic-bezier(.22,.8,.3,1) both}
+#autocare.wait .ac-home>div:first-child>*,#autocare.wait .ac-mos a{opacity:0}
+#autocare.in .ac-home>div:first-child>:nth-child(2){animation-delay:.08s}#autocare.in .ac-home>div:first-child>:nth-child(3){animation-delay:.16s}#autocare.in .ac-home>div:first-child>:nth-child(4){animation-delay:.24s}
+#autocare.in .ac-mos a:nth-child(1){animation-delay:.14s}#autocare.in .ac-mos a:nth-child(2){animation-delay:.24s}#autocare.in .ac-mos a:nth-child(3){animation-delay:.34s}#autocare.in .ac-mos a:nth-child(4){animation-delay:.44s}
+@keyframes ac-glide{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
 .ac-home .ac-lead{margin:14px 0 24px}
 .ac-mos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ac-mos a{position:relative;overflow:hidden;aspect-ratio:3/2;display:flex;align-items:flex-end}
