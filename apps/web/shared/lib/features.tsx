@@ -45,10 +45,8 @@ export function shownFirst(car: Featured): Feature[] {
   return [...order].flatMap((k) => all.get(k) ?? []).slice(0, SHOWN_FIRST);
 }
 
-/** The line under a car's photo: its packs, then ticked features to make three. With neither, its body, fuel and gearbox. */
-export function highlights(car: Pick<Vehicle, "packs" | "features" | "featureInfo" | "body" | "fuel" | "gearbox">): string {
-  const packs = (car.packs ?? []).map((p) => p.name);
-  const features = featureGroups(car).flatMap((g) => g.items.map((i) => i.label));
-  const line = [...packs, ...features.slice(0, Math.max(0, 3 - packs.length))].join(" | ");
-  return line || [car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ");
+/** The one pack shown on a car's photo: the one with the most in it. On a tie a named pack beats the trim, then the first listed. */
+export function bestPack(car: Pick<Vehicle, "packs">): string | undefined {
+  const score = (p: { name: string; includes: string[] }) => p.includes.length * 2 + (/\bpack(age)?\b/i.test(p.name) ? 1 : 0);
+  return [...(car.packs ?? [])].sort((a, b) => score(b) - score(a))[0]?.name;
 }

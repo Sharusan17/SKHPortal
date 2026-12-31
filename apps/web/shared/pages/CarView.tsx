@@ -14,9 +14,10 @@ import { waLink } from "@/shared/lib/settings";
 import { WaIcon } from "@/shared/components/CarFooter";
 import { createReservation, createEnquiry, recordView } from "@/shared/lib/api";
 import ShareCar from "@/shared/components/ShareCar";
-import { featureGroups, highlights } from "@/shared/lib/features";
+import { shownFirst } from "@/shared/lib/features";
 import RegPlate from "@/shared/components/RegPlate";
 import CarFeatures from "@/shared/components/CarFeatures";
+import { Check } from "lucide-react";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -90,6 +91,9 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
     setTimeout(() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
   }, [reservable]);
 
+  const packs = car.packs ?? [];
+  // above the price: its packs, or up to three of its best features when it has none
+  const badges = packs.length ? packs.map((p) => p.name) : shownFirst(car).slice(0, 3).map((f) => f.label);
   const specs: [string, string | number][] = [
     ["Make", car.brand],
     ["Model", car.name],
@@ -185,9 +189,6 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 {sold && <span className="sold-banner big">Sold</span>}
                 {!example && !sold && !available && <span className="sc-status">Reserved</span>}
               </div>
-              {car.packs?.length || featureGroups(car).length ? (
-                <ul className="sc-strap cv-strap" aria-label="Packs and features">{highlights(car).split(" | ").map((t, i) => <li key={t}>{i < (car.packs?.length ?? 0) ? <a href="#packs">{t}</a> : t}</li>)}</ul>
-              ) : <div className="sc-strap">{highlights(car)}</div>}
               {images.length > 1 && (
                 <div className="cv-thumbs">
                   {images.map((img, i) => (
@@ -222,6 +223,15 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
 
               {/* split price: cash on dark, monthly on cyan; status tag above */}
               <span className="cv-price-tag">{sold ? "Sold" : example ? "Example listing · not for sale" : car.status === "RESERVED" ? "Reserved · ask to be next in line" : priceCut(car) ? "Price reduced" : isJustArrived(car) ? "Just arrived" : "Available now"}</span>
+              {badges.length > 0 && (
+                <div className="cv-has">
+                  <h2>{packs.length ? "Packs on this car" : "Key features"}</h2>
+                  <ul>{badges.map((b) => {
+                    const tick = <Check size={16} strokeWidth={2.6} aria-hidden="true" />;
+                    return <li key={b}>{packs.length ? <a href="#packs">{tick}{b}</a> : <span>{tick}{b}</span>}</li>;
+                  })}</ul>
+                </div>
+              )}
               <div className={"cv-split" + (!sold && car.monthly > 0 ? "" : " one")}>
                 <div className="cv-split-cash">
                   <span>{sold ? "This car has found a new home" : priceCut(car) ? <>Was <s>{fmt(priceCut(car)!)}</s></> : "Pay in full"}</span>
