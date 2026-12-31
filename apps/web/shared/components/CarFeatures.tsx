@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Check, ChevronDown, Star } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import FeatureIcon from "@/shared/components/FeatureIcon";
 import MakeLogo from "@/shared/components/MakeLogo";
 import { iconFor, pounds, splitPacks } from "@/shared/lib/packs";
@@ -9,7 +9,8 @@ import { featureGroups, shownFirst } from "@/shared/lib/features";
 import type { Pack, Vehicle } from "@/shared/lib/cars";
 import "./car-features.css";
 
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** Boxes to a row, so the last row is as full as it can be. */
+const perRow = (n: number) => (n <= 5 ? n : n === 6 ? 3 : n <= 8 ? 4 : 5);
 
 /** What's in a pack, one to a line. */
 const Items = ({ pack }: { pack: Pack }) => pack.includes.length === 0 ? null : (
@@ -37,7 +38,7 @@ export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [stri
     tabs.push({
       id: "highlights", label: "Highlights", body: (
         <>
-          <ul className="cf-grid">
+          <ul className="cf-grid" style={{ "--n": perRow(first.length) } as CSSProperties}>
             {first.map((f) => <li key={f.key}><FeatureIcon name={f.key} /><span>{f.label}</span></li>)}
           </ul>
           {rest.length > 0 && (
@@ -59,32 +60,20 @@ export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [stri
       ),
     });
   }
-  if (trim || packs.length > 0) {
+  const listed = trim?.includes.length ? [trim, ...packs] : packs;
+  if (listed.length > 0) {
     tabs.push({
       id: "packs", label: "Packs", body: (
         <div className="cf-packs">
-          <div className="cf-trim">
-            <MakeLogo make={trim?.name.startsWith("AMG") ? "AMG" : car.brand} size={trim?.name.startsWith("AMG") ? 84 : 52} />
-            <div>
-              <h3>{trim ? `${car.brand} ${trim.name}` : `Packs on this ${car.brand}`}</h3>
-              {(trim || worth.length > 1) && (
-                <p>{[trim ? "This car's trim" : "", worth.length > 1 ? `${pounds(worth.reduce((a, n) => a + n))} of packs when new`
-                  : trim?.price ? `${pounds(trim.price)} when new` : ""].filter(Boolean).join(" · ")}</p>
-              )}
-            </div>
-            {trim && <Items pack={trim} />}
-          </div>
-          {packs.length > 0 && <div className="cf-pack-grid">
-          {packs.map((p) => (
+          {listed.map((p) => (
             <section key={p.name} className="cf-pack">
               <div className="cf-pack-head">
                 <h3>{p.name}</h3>
-                {p.price ? <span>{pounds(p.price)} when new</span> : null}
+                {p === trim ? <span>This car&apos;s trim</span> : p.price ? <span>{pounds(p.price)} when new</span> : null}
               </div>
               <Items pack={p} />
             </section>
           ))}
-          </div>}
         </div>
       ),
     });
@@ -108,42 +97,55 @@ export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [stri
     buttons.current[tabs[to].id]?.focus();
   };
 
-  // A link to #packs anywhere on the page opens the Packs tab.
-  const hasPacks = tabs.some((t) => t.id === "packs");
+  // A link to #packs anywhere on the page comes here, and opens the Packs tab if there is one.
+  const hasPacks = Boolean(trim) || packs.length > 0;
+  const hasTab = listed.length > 0;
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!hasPacks) return undefined;
-    const show = () => { setOpen("packs"); root.current?.scrollIntoView(); };
+    const show = () => { if (hasTab) setOpen("packs"); root.current?.scrollIntoView(); };
     const onClick = (e: MouseEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || !(e.target as Element).closest?.('a[href="#packs"]')) return;
       e.preventDefault();
       show();
-      buttons.current.packs?.focus({ preventScroll: true });
+      (buttons.current.packs ?? root.current)?.focus({ preventScroll: true });
     };
     if (window.location.hash === "#packs") show();
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
-  }, [hasPacks]);
+  }, [hasPacks, hasTab]);
 
-  if (tabs.length === 1) {
-    return <div className="cv-card cf"><h2 className="cv-h2">Specification</h2>{tabs[0].body}</div>;
-  }
-  const has = [trim ? `${trim.name} trim` : "", packs.length ? count(packs.length, "pack") : "", total ? count(total, "feature") : ""].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
+  const amg = trim?.name.startsWith("AMG");
+  const make = amg ? "AMG" : car.brand;
+  const about = [
+    trim ? "This car's trim" : "",
+    worth.length > 1 ? `${pounds(worth.reduce((a, n) => a + n))} of packs when new` : trim?.price ? `${pounds(trim.price)} when new` : "",
+  ].filter(Boolean).join(" · ");
   return (
-    <div className="cv-card cf" ref={root}>
-      <div className="cf-head">
-        <h2 className="cv-h2">Features</h2>
-        <div className="cf-tabs" role="tablist" aria-label="About this car" onKeyDown={onKey}>
-          {tabs.map((t) => (
-            <button key={t.id} ref={(el) => { buttons.current[t.id] = el; }} type="button" role="tab" id={`cf-tab-${t.id}`} aria-controls={`cf-${t.id}`}
-              aria-selected={open === t.id} tabIndex={open === t.id ? 0 : -1} onClick={() => setOpen(t.id)}>{t.label}</button>
-          ))}
+    <div className="cv-card cf" ref={root} tabIndex={-1}>
+      {hasPacks && (
+        <div className="cf-banner">
+          <MakeLogo make={make} size={amg ? 104 : 60} />
+          <div>
+            <p className="cf-banner-name">{trim ? `${car.brand} ${trim.name}` : `Packs on this ${car.brand}`}</p>
+            {about && <p className="cf-banner-about">{about}</p>}
+          </div>
+          <span className={amg ? "cf-banner-mark whole" : "cf-banner-mark"} aria-hidden="true"><MakeLogo make={make} size={300} /></span>
         </div>
+      )}
+      <div className="cf-head">
+        <h2 className="cv-h2">{tabs.length > 1 ? "Features" : "Specification"}</h2>
+        {tabs.length > 1 && (
+          <div className="cf-tabs" role="tablist" aria-label="About this car" onKeyDown={onKey}>
+            {tabs.map((t) => (
+              <button key={t.id} ref={(el) => { buttons.current[t.id] = el; }} type="button" role="tab" id={`cf-tab-${t.id}`} aria-controls={`cf-${t.id}`}
+                aria-selected={open === t.id} tabIndex={open === t.id ? 0 : -1} onClick={() => setOpen(t.id)}>{t.label}</button>
+            ))}
+          </div>
+        )}
       </div>
-      <p className="cf-note"><Star size={16} fill="currentColor" aria-hidden="true" />
-        This {car.brand} {car.status === "SOLD" ? "came" : "comes"} with {has}</p>
       {/* every tab is on the page, so search engines read them all */}
-      {tabs.map((t) => (
+      {tabs.length === 1 ? <div>{tabs[0].body}</div> : tabs.map((t) => (
         <div key={t.id} id={`cf-${t.id}`} role="tabpanel" aria-labelledby={`cf-tab-${t.id}`} hidden={open !== t.id}>{t.body}</div>
       ))}
     </div>
