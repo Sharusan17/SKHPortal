@@ -14,6 +14,7 @@ import { detailRows, Flags, LookupCost, PaidButton, useSaved, VehicleDetails } f
 import { money, todayIso, ukDate } from "../../format.js";
 import { navigate } from "../../router.js";
 import { ALL, LookupChoices, LOOKUPS, savedChoice } from "./LookupChoices.jsx";
+import { NO_INFO, withSpec } from "./FeatureTicks.jsx";
 import MainPacks, { autoPacks } from "./MainPacks.jsx";
 import "./add-car.css";
 
@@ -292,7 +293,7 @@ export default function AddCar({ onClose }) {
       const chosen = packs || autoPacks(match.listing?.trim, match.spec);
       if (all && draft && (Object.keys(match.listing || {}).length || ticks.length || chosen.length)) {
         await tryTo("Website draft", () => api.patch(`/admin/api/dealer/listings/${id}`,
-          { ...match.listing, features: ticks, packs: packs || (chosen.length ? chosen : null) }));
+          { ...match.listing, features: ticks, feature_info: withSpec(NO_INFO, match.spec), packs: packs || (chosen.length ? chosen : null) }));
       }
     }
     return problems;

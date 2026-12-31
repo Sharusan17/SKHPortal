@@ -14,9 +14,9 @@ import { waLink } from "@/shared/lib/settings";
 import { WaIcon } from "@/shared/components/CarFooter";
 import { createReservation, createEnquiry, recordView } from "@/shared/lib/api";
 import ShareCar from "@/shared/components/ShareCar";
-import { featureGroups, highlights } from "@/shared/lib/features";
+import { highlights } from "@/shared/lib/features";
 import RegPlate from "@/shared/components/RegPlate";
-import { PackageCheck } from "lucide-react";
+import CarFeatures from "@/shared/components/CarFeatures";
 
 type Stage = "view" | "reserving" | "reserved" | "enquiring" | "enquired";
 
@@ -91,8 +91,6 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
     setTimeout(() => document.getElementById("cv-box")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
   }, [reservable]);
 
-  const features = featureGroups(car.features);
-  const packs = car.packs ?? [];
   const specs: [string, string | number][] = [
     ["Make", car.brand],
     ["Model", car.name],
@@ -348,43 +346,8 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
             </aside>
           </div>
 
-          {/* ---- main packs: the trim and the packs it came with ---- */}
-          {packs.length > 0 && (
-            <div className="cv-card cv-packs-card">
-              <h2 className="cv-h2">Main packs</h2>
-              <ul className="cv-packs">
-                {packs.map((p) => (
-                  <li key={p.name}>
-                    <PackageCheck size={20} strokeWidth={2} aria-hidden="true" />
-                    <div>
-                      <h3>{p.name}</h3>
-                      {p.includes.length > 0 && <p>{p.includes.join(", ")}</p>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* ---- features: full width, the groups side by side ---- */}
-          {features.length > 0 && (
-            <div className="cv-card cv-feat-card">
-              <h2 className="cv-h2">Features &amp; comfort</h2>
-              <div className="cv-feat">
-                {features.map((g) => (
-                  <section key={g.group} className={"cv-feat-g " + g.tone} aria-label={g.group}>
-                    <h3>{g.group}<span>{g.items.length}</span></h3>
-                    <ul>
-                      {g.items.map((f) => (
-                        <li key={f.key}><span className="cv-feat-ic">{f.icon}</span>{f.label}</li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            </div>
-          )}
-
+          {/* ---- features, packs and specification ---- */}
+          <CarFeatures car={car} specs={specs} />
 
           {/* ---- details ---- */}
           <div className="cv-lower">
@@ -405,15 +368,6 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 <ul className="cv-trust">
                   {TRUST.map((t) => <li key={t}>{t}</li>)}
                 </ul>
-              </div>
-
-              <div className="cv-card">
-                <h2 className="cv-h2">Specification</h2>
-                <div className="cv-spec">
-                  {specs.map(([k, v]) => (
-                    <div key={k}><span>{k}</span><strong>{v}</strong></div>
-                  ))}
-                </div>
               </div>
 
               {!sold && (

@@ -48,7 +48,7 @@ export default function MainPacks({ value, onChange, auto = [], optional = [], e
     <div className="mp" role="group" aria-label="Main packs">
       <div>
         <b>Main packs</b>
-        <p className="small muted">Shown near the top of the car's page on the website.</p>
+        <p className="small muted">Shown under the car's photo, and in the Packs tab on its page.</p>
       </div>
       {value.length > 0 ? (
         <ul className="mp-on">

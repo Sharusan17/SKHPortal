@@ -37,24 +37,26 @@ SPEC_LIMITS = {"engine_cc": ("engine size", 10000), "seats": ("number of seats",
 MAX_DESCRIPTION = 4000
 
 # "Features & comfort" on the car page: key -> label, in groups for the tick-list. The website has
-# the same keys (apps/web/lib/features.ts) with an icon for each; unknown keys are ignored there.
+# the same keys (apps/web/shared/lib/features.tsx) with an icon for each; unknown keys are ignored there.
 FEATURE_GROUPS = [
     ("Comfort", [("heated_seats", "Heated seats"), ("ventilated_seats", "Cooled seats"),
                  ("heated_wheel", "Heated steering wheel"), ("leather", "Leather seats"),
                  ("electric_seats", "Electric seats"), ("climate", "Climate control"),
                  ("keyless", "Keyless entry and start"), ("cruise", "Cruise control"),
-                 ("adaptive_cruise", "Adaptive cruise control")]),
+                 ("adaptive_cruise", "Adaptive cruise control"),
+                 ("memory_seats", "Memory seats"), ("sports_seats", "Sports seats"), ("heated_screen", "Heated windscreen"),
+                 ("ambient_lights", "Ambient lighting"), ("paddle_shift", "Paddle shift")]),
     ("Tech", [("sat_nav", "Sat nav"), ("carplay", "Apple CarPlay"), ("android_auto", "Android Auto"),
               ("bluetooth", "Bluetooth"), ("premium_audio", "Premium sound system"),
               ("wireless_charging", "Wireless phone charging"), ("head_up", "Head-up display"),
-              ("digital_dash", "Digital dashboard")]),
+              ("digital_dash", "Digital dashboard"), ("dab", "Digital radio")]),
     ("Safety and parking", [("rear_camera", "Reversing camera"), ("camera_360", "360° camera"),
                             ("parking_sensors", "Parking sensors"), ("park_assist", "Self parking"),
                             ("lane_assist", "Lane assist"), ("blind_spot", "Blind spot monitor"),
                             ("isofix", "ISOFIX child seat points")]),
     ("Exterior", [("panoramic_roof", "Panoramic roof"), ("sunroof", "Sunroof"), ("led_lights", "LED headlights"),
                   ("alloys", "Alloy wheels"), ("power_tailgate", "Electric tailgate"), ("tow_bar", "Tow bar"),
-                  ("privacy_glass", "Privacy glass")]),
+                  ("privacy_glass", "Privacy glass"), ("sports_exhaust", "Sports exhaust")]),
 ]
 FEATURES = {k: label for _, items in FEATURE_GROUPS for k, label in items}
 
@@ -66,6 +68,35 @@ def _features(raw) -> list[str]:
     except (TypeError, ValueError):
         keys = set()
     return [k for k in FEATURES if k in keys]
+
+
+MAX_TOP, MAX_AUDIO, WHEELS = 10, 40, (12, 26)
+
+
+def _clean_info(raw) -> dict:
+    """What goes with the ticked features: {"top": keys to show first, in order, "audio": the sound system's
+    brand, "wheels": the wheel size in inches}."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("top") or [], list):
+        raise ValueError("The feature details aren't in the right form.")
+    top = list(dict.fromkeys(k for k in raw.get("top") or [] if isinstance(k, str) and k in FEATURES))
+    if len(top) > MAX_TOP:
+        raise ValueError(f"Pick up to {MAX_TOP} features to show first.")
+    audio = " ".join(str(raw.get("audio") or "").split())
+    if len(audio) > MAX_AUDIO:
+        raise ValueError("The sound system's name is too long.")
+    size = re.sub(r"\s*(\"|”|''|-?\s*in(ch(es)?)?)?\s*$", "", str(raw.get("wheels") or "").strip(), flags=re.I)
+    if size and not (re.fullmatch(r"\d{2}", size) and WHEELS[0] <= int(size) <= WHEELS[1]):
+        raise ValueError(f"The wheel size should be a number from {WHEELS[0]} to {WHEELS[1]}, like 19.")
+    return {"top": top, "audio": audio, "wheels": int(size) if size else None}
+
+
+def _info(raw, features: list[str]) -> dict:
+    """The saved feature details. A feature that has since been unticked isn't shown first."""
+    try:
+        info = _clean_info(json.loads(raw) if raw else {})
+    except (TypeError, ValueError):
+        info = _clean_info({})
+    return {**info, "top": [k for k in info["top"] if k in features]}
 
 
 def _plate(reg) -> str:
@@ -166,7 +197,8 @@ def defaults(car) -> dict:
     cc = re.sub(r"[^\d]", "", str(_val(car, "engine_cc") or ""))
     return {"title": mm, "brand": make_of(mm), "body": "", "fuel": "", "gearbox": "",
             "year": year, "mileage": int(miles) if miles else None, "price": sold_for, "monthly": None,
-            "description": "", "featured": False, "features": [], "packs": None, "show_reg": False,
+            "description": "", "featured": False, "features": [], "feature_info": _info(None, []), "packs": None,
+            "show_reg": False,
             "colour": str(car["colour"] or "").strip().capitalize(), "engine_cc": int(cc) or None if cc else None,
             "mpg": None, "seats": None}
 
@@ -214,6 +246,7 @@ def get(conn, car_id: int) -> dict:
         base["mpg"] = _val(r, "mpg")
         base["featured"] = bool(r["featured"])
         base["features"] = _features(_val(r, "features"))
+        base["feature_info"] = _info(_val(r, "feature_info"), base["features"])
         base["packs"] = packs.stored(_val(r, "packs"))
         base["show_reg"] = bool(_val(r, "show_reg"))
         base["show_sold"] = bool(_val(r, "show_sold"))
@@ -281,6 +314,8 @@ def _clean(data: dict) -> dict:
         if unknown:
             raise ValueError(f"Unknown feature: {unknown[0]}.")
         out["features"] = json.dumps([k for k in FEATURES if k in set(raw)])
+    if data.get("feature_info") is not None:
+        out["feature_info"] = json.dumps(_clean_info(data["feature_info"]))
     if data.get("packs") is not None:  # None: nothing has been picked, so it stays that way
         out["packs"] = json.dumps(packs.clean(data["packs"]))
     return out
@@ -302,7 +337,7 @@ def save(conn, car_id: int, data: dict) -> dict:
                              "WHERE car_id = ?", [*fields.values(), now, car_id])
         else:
             first = {**{k: v for k, v in known.items()
-                        if k not in ("featured", "features", "packs", "show_reg")}, **fields}
+                        if k not in ("featured", "features", "feature_info", "packs", "show_reg")}, **fields}
             first.setdefault("featured", 0)
             first["featured"] = 1 if first["featured"] else 0
             conn.execute(f"INSERT INTO car_listings (car_id, {', '.join(first)}, published, updated_at) "
@@ -438,6 +473,8 @@ def push(conn, car_id: int) -> None:
         values["reg"] = _plate(car["reg"]) or None if _val(r, "show_reg") else None
     if _has_column(conn, "Vehicle", "features"):
         values["features"] = _features(_val(r, "features"))
+    if _has_column(conn, "Vehicle", "featureInfo"):
+        values["featureInfo"] = json.dumps(_info(_val(r, "feature_info"), _features(_val(r, "features"))))
     if _has_column(conn, "Vehicle", "packs"):
         values["packs"] = json.dumps(packs.stored(_val(r, "packs")) or [])
     if _has_column(conn, "Vehicle", "engineCc"):  # colour, mpg and seats came in the same migration

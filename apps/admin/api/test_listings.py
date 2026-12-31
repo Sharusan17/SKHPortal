@@ -1,9 +1,11 @@
 """Website listings: validation, who can use the routes, and publishing into the website's tables."""
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import replace
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -72,7 +74,7 @@ CREATE TABLE "{s}"."Vehicle" (
   status "{s}"."VehicleStatus" NOT NULL DEFAULT 'AVAILABLE', featured BOOLEAN NOT NULL DEFAULT false,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP(3) NOT NULL,
   "wasPrice" INTEGER, views INTEGER NOT NULL DEFAULT 0, reg TEXT, features TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
-  packs JSONB NOT NULL DEFAULT '[]', colour TEXT, "engineCc" INTEGER, mpg DOUBLE PRECISION, seats INTEGER);
+  packs JSONB NOT NULL DEFAULT '[]', "featureInfo" JSONB NOT NULL DEFAULT '{{}}', colour TEXT, "engineCc" INTEGER, mpg DOUBLE PRECISION, seats INTEGER);
 CREATE TABLE "{s}"."VehicleImage" (
   id TEXT PRIMARY KEY, "vehicleId" TEXT NOT NULL REFERENCES "{s}"."Vehicle"(id) ON DELETE CASCADE,
   url TEXT NOT NULL, alt TEXT, position INTEGER NOT NULL DEFAULT 0, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now());
@@ -164,6 +166,40 @@ def test_main_packs_reach_the_website(conn):
     assert ls.save(conn, car, {"price": "79000"})["packs"] == want  # saving something else leaves them
     assert ls.save(conn, car, {"packs": []})["packs"] == []  # taken off by the dealer, so not filled in again
     assert _site(conn, "Vehicle")[0]["packs"] == []
+
+
+def test_feature_details_reach_the_website(conn):
+    car = core.add_car(conn, "ab12cde", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="50000")
+    assert ls.get(conn, car)["feature_info"] == {"top": [], "audio": "", "wheels": None}
+    ls.publish(conn, car, {**FULL, "features": ["alloys", "dab", "premium_audio"],
+                           "feature_info": {"top": ["dab", "alloys", "dab"], "audio": " Harman  Kardon ", "wheels": '19"'}})
+    want = {"top": ["dab", "alloys"], "audio": "Harman Kardon", "wheels": 19}
+    assert ls.get(conn, car)["feature_info"] == want == _site(conn, "Vehicle")[0]["featureInfo"]
+    assert ls.save(conn, car, {"price": "79000"})["feature_info"] == want  # saving something else leaves them
+    ls.save(conn, car, {"features": ["alloys"]})  # an unticked one isn't shown first any more
+    assert _site(conn, "Vehicle")[0]["featureInfo"]["top"] == ["alloys"]
+
+
+def test_feature_details_are_checked():
+    for ok in ("19", "19 inch", "19-inch", 19, '19"'):
+        assert ls._clean_info({"wheels": ok})["wheels"] == 19
+    for bad in ({"wheels": "big"}, {"wheels": 90}, {"audio": "x" * 41}, {"top": "dab"}, {"top": list(ls.FEATURES)[:11]}, []):
+        with pytest.raises(ValueError):
+            ls._clean({"feature_info": bad})
+    assert ls._clean_info({"top": ["nope", "dab"]})["top"] == ["dab"]
+
+
+def test_the_website_knows_every_feature():
+    """The tick-list and the website keep the same keys, names and order."""
+    web = (Path(__file__).parents[2] / "web/shared/lib/features.tsx").read_text(encoding="utf-8")
+    assert re.findall(r'\["(\w+)", "([^"]+)"\]', web) == list(ls.FEATURES.items())
+
+
+def test_a_website_without_feature_details_still_gets_the_car(conn):
+    conn.executescript(f'ALTER TABLE "{ls.website_schema(conn)}"."Vehicle" DROP COLUMN "featureInfo"')
+    car = core.add_car(conn, "ab12cde", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="50000")
+    ls.publish(conn, car, {**FULL, "features": ["dab"], "feature_info": {"top": ["dab"]}})
+    assert _site(conn, "Vehicle")[0]["features"] == ["dab"]
 
 
 def test_a_website_without_packs_still_gets_the_car(conn):

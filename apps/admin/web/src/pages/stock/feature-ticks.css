@@ -1,0 +1,15 @@
+/* The Features & comfort tick-list. */
+.lf-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.lf-group { border: 1px solid var(--border, #e3e7ea); border-radius: 10px; padding: 10px 12px 12px; margin: 0; min-width: 0; }
+.lf-group legend { padding: 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #667); }
+.lf-item { display: flex; align-items: center; border-radius: 7px; font-size: 14px; }
+.lf-item:hover { background: var(--hover, rgba(0, 0, 0, .04)); }
+.lf-item.on { font-weight: 600; }
+.lf-item label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px; cursor: pointer; }
+.lf-item input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent, #0E7490); }
+.lf-star { flex: none; display: grid; place-items: center; width: 32px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: none;
+  color: var(--muted, #667); cursor: pointer; }
+.lf-star.on { color: #E0A100; }
+.lf-star:disabled { opacity: .35; cursor: default; }
+.lf-star:focus-visible { outline: none; box-shadow: var(--focus-ring, 0 0 0 3px rgba(14, 165, 183, .35)); }
+@media (max-width: 860px) { .lf-item label { padding: 9px 6px; } .lf-star { width: 44px; height: 40px; } }

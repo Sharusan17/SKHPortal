@@ -406,7 +406,7 @@ FEATURE_MATCH = {
     "carplay": r"carplay",
     "android_auto": r"android auto",
     "bluetooth": r"bluetooth",
-    "premium_audio": r"harman|bang ?(&|and) ?olufsen|\bb&o\b|bose|burmester|meridian|bowers|naim|premium (sound|audio)",
+    "premium_audio": r"harman|bang ?(&|and) ?olufsen|\bb&o\b|bose|burmester|meridian|bowers|naim|\bjbl\b|mark levinson|premium (sound|audio)",
     "wireless_charging": r"wireless (phone |smartphone )?charg|inductive charg",
     "head_up": r"head.?up",
     "digital_dash": r"virtual cockpit|digital (instrument|dash|cockpit|driver display)|live cockpit",
@@ -424,7 +424,20 @@ FEATURE_MATCH = {
     "power_tailgate": r"(electric|power(ed)?|automatic|hands.?free) (tailgate|boot)",
     "tow_bar": r"tow ?bar|tow hitch|towing (bracket|hitch)",
     "privacy_glass": r"privacy glass|tinted (rear )?(glass|windows)",
+    "memory_seats": r"seat memory|memory (front |driver'?s? )?seats?|seats? .{0,30}\bmemory",
+    "sports_seats": r"sports? (front |bucket )?seats?|bucket seats?|recaro",
+    "heated_screen": r"heated (front )?(windscreen|windshield)|quickclear",
+    "ambient_lights": r"ambient(e)? (interior )?light|mood light",
+    "paddle_shift": r"paddle.?shift|(gear)?shift paddles?|steering wheel (mounted )?paddles?",
+    "dab": r"\bdab\b|digital (audio )?radio",
+    "sports_exhaust": r"(sports?|active|performance|valved) exhaust",
 }
+# The sound system's brand, as it's written on the website.
+_AUDIO = [(re.compile(rx, re.I), name) for rx, name in [
+    (r"harman.?kardon", "Harman Kardon"), (r"bang ?(&|and) ?olufsen|\bb&o\b", "Bang & Olufsen"), (r"\bbose\b", "Bose"),
+    (r"burmester", "Burmester"), (r"meridian", "Meridian"), (r"bowers ?(&|and) ?wilkins", "Bowers & Wilkins"),
+    (r"\bnaim\b", "Naim"), (r"\bjbl\b", "JBL"), (r"mark levinson", "Mark Levinson"), (r"\bbeats\b", "Beats")]]
+_WHEEL_SIZE = re.compile(r"\b(1[4-9]|2[0-4])\s*(?:\"|”|''|-?\s*in(?:ch)?\b)", re.I)
 _FEATURE_RX = {k: re.compile(v, re.I) for k, v in FEATURE_MATCH.items()}
 
 
@@ -609,6 +622,20 @@ def _match_features(items: list[dict]) -> list[dict]:
     return sorted(found.values(), key=lambda f: order.index(f["key"]))
 
 
+def _sound_and_wheels(items: list[dict]) -> dict:
+    """The sound system's brand and the wheel size the model has as standard. Blank when the list names
+    more than one, as we can't tell which this car has."""
+    brands, sizes = set(), set()
+    for it in items or []:
+        if not isinstance(it, dict) or not str(it.get("Fitment") or "").lower().startswith("standard"):
+            continue
+        text = " ".join(str(it.get(k) or "") for k in ("Name", "Description"))
+        brands.update(name for rx, name in _AUDIO if rx.search(text))
+        if re.search(r"alloy", text, re.I):
+            sizes.update(int(n) for n in _WHEEL_SIZE.findall(text))
+    return {"audio": brands.pop() if len(brands) == 1 else "", "wheels": sizes.pop() if len(sizes) == 1 else None}
+
+
 def _sentence(reason) -> str:
     return f" ({reason})" if reason else ""
 
@@ -636,7 +663,7 @@ def vdg_spec(reg: str) -> dict:
         "year": int(year) if year.isdigit() else None,
         "standard": [f for f in features if f["standard"]],
         "optional": [f for f in features if not f["standard"]],
-        "packs": packs.from_equipment(items),
+        "packs": packs.from_equipment(items), **_sound_and_wheels(flat),
         "equipment_count": len(items), "plate_retained": reply["retained"], "warning": reply["warning"], "billing": _bill(reply),
     }
 
