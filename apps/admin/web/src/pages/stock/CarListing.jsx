@@ -7,7 +7,7 @@ import {
 import { useApp } from "../../context.js";
 import { ukDate } from "../../format.js";
 import { LookupCost, PaidButton, useSaved } from "../../components/VehicleData.jsx";
-import FeatureTicks from "./FeatureTicks.jsx";
+import FeatureTicks, { NO_INFO, withSpec } from "./FeatureTicks.jsx";
 import { ListingChips } from "./ListingChips.jsx";
 import MainPacks, { autoPacks, useSpec } from "./MainPacks.jsx";
 
@@ -19,6 +19,7 @@ function formFrom(l) {
   const f = {};
   for (const k of KEYS) f[k] = k === "featured" || k === "show_reg" ? !!l[k] : str(l[k]);
   f.features = [...(l.features || [])];
+  f.feature_info = l.feature_info || NO_INFO;
   f.packs = l.packs || null; // null: never saved, so what the reg gives is filled in
   return f;
 }
@@ -172,8 +173,9 @@ export default function CarListing({ car, onPhotos, startAt }) {
           empty={!meta.lookups?.vdg ? "" : model ? "No packs are listed for this model."
             : "None found yet. Suggest features from the reg looks for this model's packs too."} />
 
-        <Field label="Features & comfort" hint="Tick what the car has. They show as an icon grid on the car page.">
-          <FeatureTicks groups={l.options.features} value={form.features} onChange={put("features")} />
+        <Field label="Features & comfort" hint="Tick what the car has. They show as big icons on the car's page.">
+          <FeatureTicks groups={l.options.features} value={form.features} onChange={put("features")}
+            info={form.feature_info} onInfo={put("feature_info")} />
         </Field>
         <p className="small muted" style={{ margin: 0 }}>
           {l.photos
@@ -291,6 +293,7 @@ function SpecSuggest({ reg, form, setForm, onSpec }) {
       const r = await api.get("/admin/api/vehicle-spec", { reg, ...(spec ? { again: true } : {}) });
       setSpec(r);
       onSpec(r);
+      if (!r.plate_retained) setForm((f) => ({ ...f, feature_info: withSpec(f.feature_info, r) }));
     } catch (e) {
       setError(e.message);
     } finally {

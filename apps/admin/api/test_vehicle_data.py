@@ -75,10 +75,26 @@ def test_spec_suggests_features(vdg):
     r = lk.vdg_spec("ab12 cde")
     assert vdg.seen[0]["Vrm"] == "AB12CDE" and vdg.packages == ["SpecAndOptionsDetails"]
     assert (r["make"], r["model"], r["year"]) == ("Audi", "A4 Avant", 2021)
-    assert [f["key"] for f in r["standard"]] == ["carplay", "android_auto", "alloys"]
+    assert [f["key"] for f in r["standard"]] == ["carplay", "android_auto", "dab", "alloys"]
     # "Option" and "Optional" both mean optional; what's inside a pack counts too
     assert {f["key"] for f in r["optional"]} == {"heated_seats", "panoramic_roof", "sunroof", "rear_camera"}
     assert r["equipment_count"] == 7 and r["billing"]["cost"] == 0.2
+
+
+def test_sound_brand_and_wheel_size():
+    std = lambda *names: [{"Name": n, "Fitment": "Standard"} for n in names]  # noqa: E731
+    assert lk._sound_and_wheels(std("Harman/Kardon surround sound", '19" M double-spoke alloy wheels')) == {"audio": "Harman Kardon", "wheels": 19}
+    assert lk._sound_and_wheels(std("18in alloy wheels", "Alloy wheels 19in", "Bose audio", "Burmester sound")) == {"audio": "", "wheels": None}
+    assert lk._sound_and_wheels([{"Name": "Bose, 20-inch alloys", "Fitment": "Option"}]) == {"audio": "", "wheels": None}
+    assert lk._sound_and_wheels(std("12.3 inch display", "Metallic paint")) == {"audio": "", "wheels": None}
+
+
+def test_new_features_are_matched():
+    want = {"Seat memory": "memory_seats", "Front sports seats": "sports_seats", "Heated windscreen": "heated_screen",
+            "Ambient interior lighting": "ambient_lights", "Gearshift paddles": "paddle_shift", "DAB radio": "dab",
+            "M Sport exhaust system": "sports_exhaust"}
+    for name, key in want.items():
+        assert key in {f["key"] for f in lk._match_features([{"Name": name, "Fitment": "Standard"}])}, name
 
 
 def test_same_day_repeat_is_free(vdg):

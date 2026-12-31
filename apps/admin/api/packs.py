@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import re
 
-MAX_PACKS, MAX_INCLUDES, MAX_NAME, MAX_ITEM = 12, 20, 80, 120
+import vehicle_facts as facts
+
+MAX_PACKS, MAX_INCLUDES, MAX_NAME, MAX_ITEM, MAX_PRICE = 12, 20, 80, 120, 100_000
 
 # What a trim looks like in the model's full name -> how it's shown. The first that fits wins, so the
 # longer names come first.
@@ -47,6 +49,37 @@ def _text(v, most: int) -> str:
     return " ".join(str(v or "").split())[:most].strip()
 
 
+def _tidy(name: str) -> str:
+    """"COMFORT PACK" -> "Comfort Pack". Short names in capitals (AMG, LED, S) stay as they are."""
+    if name.isupper():
+        name = " ".join(w if len(w) < 4 or re.search(r"\d", w) else w.capitalize() for w in name.split())
+    return re.sub(r"\bpack(age)?(s?)\b", lambda m: f"Pack{m[1] or ''}{m[2]}", name)
+
+
+def _items(raw) -> list[str]:
+    """What's in a pack, once each however it's typed."""
+    once: dict[str, str] = {}
+    for x in raw:
+        t = _text(x, MAX_ITEM)
+        if t:
+            once.setdefault(t.lower(), t)
+    return list(once.values())[:MAX_INCLUDES]
+
+
+def _price(raw) -> int | None:
+    """What a pack cost when the car was new, in whole pounds."""
+    text = str(raw if raw is not None else "").replace("£", "").replace(",", "").strip()
+    if not text:
+        return None
+    if not re.fullmatch(r"\d{1,7}(\.\d{1,2})?", text) or not 0 < round(float(text)) <= MAX_PRICE:
+        raise ValueError("A pack's price when new must be a number of pounds, such as 1315. Leave it blank if you don't know.")
+    return round(float(text))
+
+
+def _pack(name: str, includes: list[str], price: int | None) -> dict:
+    return {"name": name, "includes": includes, **({"price": price} if price else {})}
+
+
 def _key(name) -> str:
     """"M Sport Package" and "m sport" are the same thing said twice."""
     return re.sub(r"[^a-z0-9]", "", _PACK.sub("", str(name).lower()))
@@ -54,7 +87,8 @@ def _key(name) -> str:
 
 def from_equipment(items) -> dict:
     """The packs in a model's equipment list: {"standard": [...], "optional": [...]}, each
-    {"name", "includes"}. Standard beats optional when a pack is listed as both."""
+    {"name", "includes"} and, for an optional one, its "price" when new if the list gives it. Standard beats
+    optional when a pack is listed as both."""
     found: dict[str, dict] = {}
     for it in items if isinstance(items, list) else []:
         if not isinstance(it, dict):
@@ -63,17 +97,20 @@ def from_equipment(items) -> dict:
         inside = it.get("PackageContentList") if isinstance(it.get("PackageContentList"), list) else []
         if not name or not (inside or _PACK.search(name)) or _NOT_A_PACK.search(name):
             continue
-        parts = (_text(c.get("Description") or c.get("Name"), MAX_ITEM) for c in inside if isinstance(c, dict))
-        includes = list(dict.fromkeys(p for p in parts if p))[:MAX_INCLUDES]
+        name = _tidy(name)
+        includes = _items(c.get("Description") or c.get("Name") for c in inside if isinstance(c, dict))
+        cost = facts.number(it.get("Price"))
+        price = round(cost) if cost and 0 < cost <= MAX_PRICE else None
         standard = str(it.get("Fitment") or "").lower().startswith("standard")
         key = _key(name) or name.lower()
         cur = found.get(key)
         if not cur or (standard and not cur["standard"]):
-            found[key] = {"name": name, "includes": includes or (cur or {}).get("includes", []), "standard": standard}
-        elif includes and not cur["includes"]:
-            cur["includes"] = includes
+            found[key] = {"name": name, "includes": includes or (cur or {}).get("includes", []), "price": price, "standard": standard}
+        else:
+            cur["includes"] = cur["includes"] or includes
+            cur["price"] = cur["price"] or (None if standard else price)
     ordered = sorted(found.values(), key=lambda p: not _MAIN.search(p["name"]))
-    pick = lambda std: [{"name": p["name"], "includes": p["includes"]} for p in ordered if p["standard"] is std]  # noqa: E731
+    pick = lambda std: [_pack(p["name"], p["includes"], None if std else p["price"]) for p in ordered if p["standard"] is std]  # noqa: E731
     return {"standard": pick(True), "optional": pick(False)}
 
 
@@ -83,13 +120,16 @@ def clean(raw) -> list[dict]:
         raise ValueError("Main packs must be a list.")
     out: dict[str, dict] = {}
     for p in raw:
-        name = _text(p.get("name"), MAX_NAME)
-        if name:
-            includes = [t for t in (_text(x, MAX_ITEM) for x in p.get("includes") or []) if t]
-            out.setdefault(_key(name) or name.lower(), {"name": name, "includes": includes[:MAX_INCLUDES]})
+        name, includes, price = _text(p.get("name"), MAX_NAME), _items(p.get("includes") or []), _price(p.get("price"))
+        if not name:
+            if includes or price:
+                raise ValueError("Give each pack a name.")
+            continue
+        same = out.setdefault(_key(name) or name.lower(), {"name": name, "includes": includes, "price": price})
+        same["includes"], same["price"] = same["includes"] or includes, same["price"] or price
     if len(out) > MAX_PACKS:
         raise ValueError(f"Pick up to {MAX_PACKS} main packs.")
-    return list(out.values())
+    return [_pack(**p) for p in out.values()]
 
 
 def stored(raw) -> list[dict] | None:

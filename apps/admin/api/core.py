@@ -190,6 +190,7 @@ _MIGRATIONS = [
     ("transactions", "flagged", "INTEGER"),  # 1 = flagged to look at again (expenses)
     ("car_listings", "features", "TEXT"),  # JSON list of feature keys (listings.FEATURES)
     ("car_listings", "packs", "TEXT"),  # JSON list of main packs (packs.clean); NULL = never saved
+    ("car_listings", "feature_info", "TEXT"),  # JSON: what to show first, sound brand, wheel size (listings._info)
     ("car_listings", "show_reg", "INTEGER"),  # 1 = show the stock book reg on the website
     ("car_listings", "colour", "TEXT"), ("car_listings", "engine_cc", "INTEGER"),
     ("car_listings", "show_sold", "INTEGER"),  # 1 = the website shows it as sold; the stock book doesn't change

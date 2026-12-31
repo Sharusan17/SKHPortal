@@ -273,6 +273,20 @@ def test_taking_a_car_out_of_stock_needs_the_stock_permission():
                 users.decide({"role": role}, "POST", "/api/dealer/listings/3/publish", p)[0]
 
 
+def test_feature_details(conn):
+    c = sc.save(conn, {**CAR, "features": ["alloys", "dab"], "feature_info": {"top": ["dab"], "wheels": "19"}})
+    want = {"top": ["dab"], "audio": "", "wheels": 19}
+    assert c["feature_info"] == want
+    sc.photo_add(conn, c["id"], "a.jpg", _jpeg())
+    sc.show(conn, c["id"])
+    assert _site(conn, "Vehicle")[0]["featureInfo"] == want
+    # From a stock car: they come over with the features.
+    car = core.add_car(conn, "ab12cde", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="50000")
+    ls.save(conn, car, {"features": ["alloys", "dab"], "feature_info": want})
+    d = sc.from_car(conn, car)
+    assert sc.copy_from(conn, {**CAR, "features": d["features"], "feature_info": d["feature_info"], "from_car": car, "photos": []})["feature_info"] == want
+
+
 def test_main_packs(conn):
     want = [{"name": "M Sport", "includes": []}, {"name": "Technology pack", "includes": ["Head-up display"]}]
     c = sc.save(conn, CAR)
