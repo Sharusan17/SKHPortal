@@ -5,7 +5,7 @@ import Link from "next/link";
 import ComingSoon from "@/shared/components/ComingSoon";
 import "@/shared/components/sold.css";
 import { fmt, fmtMiles, isExample, isJustArrived, priceCut, type Vehicle } from "@/shared/lib/cars";
-import { highlights } from "@/shared/lib/features";
+import { bestPack, highlights } from "@/shared/lib/features";
 import { photoProps } from "@/shared/lib/photo";
 import { useSite } from "@/shared/components/SiteProvider";
 
@@ -19,6 +19,7 @@ export default function CarCard({ car }: { car: Vehicle }) {
   const example = isExample(car);
   const was = priceCut(car);
   const fresh = isJustArrived(car);
+  const pack = bestPack(car);
   const slides = car.images.slice(0, MAX_SLIDES);
   const [i, setI] = useState(0);
   const href = site.href(`/stock/${car.slug}`);
@@ -52,6 +53,7 @@ export default function CarCard({ car }: { car: Vehicle }) {
           </>
         )}
         {site.brand.town && <span className="sc-loc">{site.brand.town}</span>}
+        {pack && <span className="sc-pack">{pack}</span>}
         {sold && <span className="sold-banner">Sold</span>}
         {reserved && <span className="sc-status">Reserved</span>}
         {example && !sold && !reserved && <span className="sc-status example">Example</span>}

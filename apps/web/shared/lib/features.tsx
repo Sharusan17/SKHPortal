@@ -49,3 +49,9 @@ export function highlights(car: Pick<Vehicle, "packs" | "features" | "body" | "f
   const line = [...packs, ...features.slice(0, Math.max(0, 3 - packs.length))].join(" | ");
   return line || [car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ");
 }
+
+/** The one pack shown on a car's photo: the one with the most in it. On a tie a named pack beats the trim, then the first listed. */
+export function bestPack(car: Pick<Vehicle, "packs">): string | undefined {
+  const score = (p: { name: string; includes: string[] }) => p.includes.length * 2 + (/\bpack(age)?\b/i.test(p.name) ? 1 : 0);
+  return [...(car.packs ?? [])].sort((a, b) => score(b) - score(a))[0]?.name;
+}

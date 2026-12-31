@@ -14,7 +14,7 @@ import BodyTypes from "@/shared/pages/BodyTypes";
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { fmt, fmtMiles, isJustArrived, priceCut, stockQuery, type Filters, type Vehicle } from "@/shared/lib/cars";
 import { photoProps } from "@/shared/lib/photo";
-import { highlights } from "@/shared/lib/features";
+import { bestPack, highlights } from "@/shared/lib/features";
 import "@/shared/components/sold.css";
 
 
@@ -81,6 +81,7 @@ function Hero({ vehicles, onSearch }: { vehicles: Vehicle[]; onSearch: (f: Parti
 function SpotlightCard({ car }: { car: Vehicle }) {
   const site = useSite();
   const img = photoOf(car);
+  const pack = bestPack(car);
   const sold = car.status === "SOLD"; // then a SOLD banner and no price
   return (
     <Link className="ph-card" href={site.href(`/stock/${car.slug}`)}>
@@ -96,6 +97,7 @@ function SpotlightCard({ car }: { car: Vehicle }) {
         {car.slug.startsWith("example-") && car.status === "AVAILABLE" && <span className="ph-badge">Example</span>}
         {car.status === "AVAILABLE" && priceCut(car) && <span className="ph-badge cut">Price reduced</span>}
         {car.status === "AVAILABLE" && !priceCut(car) && isJustArrived(car) && <span className="ph-badge new">Just arrived</span>}
+        {pack && <span className="ph-pack">{pack}</span>}
         <span className="ph-card-cta" aria-hidden="true">View car <span>→</span></span>
       </div>
       <div className="ph-strip">{highlights(car)}</div>
