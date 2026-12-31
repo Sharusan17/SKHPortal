@@ -308,8 +308,8 @@ function Band() {
       <div className="wrap ph-band-inner">
         <h2 className="ph-band-title">More than a car lot</h2>
         <p>
-          Every car is inspected, road-tested and professionally detailed before it reaches you, with a 14-day
-          money-back guarantee and straight answers throughout.
+          Every car is inspected, road-tested and professionally detailed before it reaches you, with straight
+          answers throughout.
         </p>
         <div className="ph-band-actions">
           <Link className="ph-outline light" href={site.href("/stock")}>Browse stock</Link>

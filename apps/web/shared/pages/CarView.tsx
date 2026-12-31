@@ -26,7 +26,6 @@ const PREPARED = {
   ace: ["120-point mechanical inspection and road test", "Showroom-grade valet & detail"],
 };
 const INCLUDED = [
-  "14-day money-back guarantee",
   "HPI-clear history, finance-ready paperwork",
   "£99 fully-refundable online reservation",
   "Nationwide delivery available",
