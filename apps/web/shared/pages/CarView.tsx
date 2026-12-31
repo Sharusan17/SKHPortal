@@ -14,7 +14,7 @@ import { waLink } from "@/shared/lib/settings";
 import { WaIcon } from "@/shared/components/CarFooter";
 import { createReservation, createEnquiry, recordView } from "@/shared/lib/api";
 import ShareCar from "@/shared/components/ShareCar";
-import { shownFirst } from "@/shared/lib/features";
+import { shownFirst, shownPacks } from "@/shared/lib/features";
 import RegPlate from "@/shared/components/RegPlate";
 import CarFeatures from "@/shared/components/CarFeatures";
 import { Check } from "lucide-react";
@@ -92,8 +92,8 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   }, [reservable]);
 
   const packs = car.packs ?? [];
-  // above the price: its packs, or up to three of its best features when it has none
-  const badges = packs.length ? packs.map((p) => p.name) : shownFirst(car).slice(0, 3).map((f) => f.label);
+  // beside its status: its packs, or up to three of its best features when it has none
+  const badges = packs.length ? shownPacks(car).map((p) => p.name) : shownFirst(car).slice(0, 3).map((f) => f.label);
   const specs: [string, string | number][] = [
     ["Make", car.brand],
     ["Model", car.name],
@@ -222,16 +222,13 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
               </div>
 
               {/* split price: cash on dark, monthly on cyan; status tag above */}
-              <span className="cv-price-tag">{sold ? "Sold" : example ? "Example listing · not for sale" : car.status === "RESERVED" ? "Reserved · ask to be next in line" : priceCut(car) ? "Price reduced" : isJustArrived(car) ? "Just arrived" : "Available now"}</span>
-              {badges.length > 0 && (
-                <div className="cv-has">
-                  <h2>{packs.length ? "Packs on this car" : "Key features"}</h2>
-                  <ul>{badges.map((b) => {
-                    const tick = <Check size={16} strokeWidth={2.6} aria-hidden="true" />;
-                    return <li key={b}>{packs.length ? <a href="#packs">{tick}{b}</a> : <span>{tick}{b}</span>}</li>;
-                  })}</ul>
-                </div>
-              )}
+              <div className="cv-tags">
+                <span className="cv-price-tag">{sold ? "Sold" : example ? "Example listing · not for sale" : car.status === "RESERVED" ? "Reserved · ask to be next in line" : priceCut(car) ? "Price reduced" : isJustArrived(car) ? "Just arrived" : "Available now"}</span>
+                {badges.map((b) => {
+                  const tick = <Check size={15} strokeWidth={2.8} aria-hidden="true" />;
+                  return packs.length ? <a key={b} className="cv-has" href="#packs">{tick}{b}</a> : <span key={b} className="cv-has">{tick}{b}</span>;
+                })}
+              </div>
               <div className={"cv-split" + (!sold && car.monthly > 0 ? "" : " one")}>
                 <div className="cv-split-cash">
                   <span>{sold ? "This car has found a new home" : priceCut(car) ? <>Was <s>{fmt(priceCut(car)!)}</s></> : "Pay in full"}</span>

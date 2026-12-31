@@ -45,9 +45,26 @@ export function shownFirst(car: Featured): Feature[] {
   return [...order].flatMap((k) => all.get(k) ?? []).slice(0, SHOWN_FIRST);
 }
 
+// What a maker adds to a pack's name for the bigger version of the same pack.
+const STEP_UP = new Set(["pro", "professional", "plus", "premium", "ultimate"]);
+type Pack = NonNullable<Vehicle["packs"]>[number];
+const packWords = (name: string) => name.toLowerCase().replace(/\+/g, " plus ").split(/[^a-z0-9]+/).filter((w) => w && !/^pack(age)?s?$/.test(w));
+const packScore = (p: Pack) => p.includes.length * 2 + (/\bpack(age)?\b/i.test(p.name) ? 1 : 0);
+
+/** The packs worth naming: "M Sport" goes when there's an "M Sport Pro pack", and one listed twice shows once. */
+export function shownPacks(car: Pick<Vehicle, "packs">): Pack[] {
+  const packs = (car.packs ?? []).map((p) => ({ p, words: packWords(p.name) }));
+  return packs.filter((a, i) => !packs.some((b, j) => {
+    if (i === j || !a.words.length || !a.words.every((w, n) => b.words[n] === w)) return false;
+    const extra = b.words.slice(a.words.length);
+    if (extra.length) return extra.every((w) => STEP_UP.has(w));
+    return packScore(b.p) > packScore(a.p) || (packScore(b.p) === packScore(a.p) && j < i);
+  })).map((x) => x.p);
+}
+
 /** The line under a car's photo: its packs, then its best features to make three. With neither, its body, fuel and gearbox. */
 export function highlights(car: Pick<Vehicle, "packs" | "features" | "featureInfo" | "body" | "fuel" | "gearbox">): string {
-  const packs = (car.packs ?? []).map((p) => p.name);
+  const packs = shownPacks(car).map((p) => p.name);
   const features = shownFirst(car).map((f) => f.label);
   const line = [...packs, ...features.slice(0, Math.max(0, 3 - packs.length))].join(" | ");
   return line || [car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ");
@@ -55,6 +72,5 @@ export function highlights(car: Pick<Vehicle, "packs" | "features" | "featureInf
 
 /** The one pack shown on a car's photo: the one with the most in it. On a tie a named pack beats the trim, then the first listed. */
 export function bestPack(car: Pick<Vehicle, "packs">): string | undefined {
-  const score = (p: { name: string; includes: string[] }) => p.includes.length * 2 + (/\bpack(age)?\b/i.test(p.name) ? 1 : 0);
-  return [...(car.packs ?? [])].sort((a, b) => score(b) - score(a))[0]?.name;
+  return shownPacks(car).sort((a, b) => packScore(b) - packScore(a))[0]?.name;
 }
