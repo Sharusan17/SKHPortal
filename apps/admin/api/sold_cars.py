@@ -13,6 +13,7 @@ main details are copied, then it's deleted from the stock book. Its routes sit u
 """
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -24,10 +25,11 @@ import car_photos
 import core
 import jobs
 import listings
+import packs
 
 TEXTS = ("title", "brand", "body", "fuel", "gearbox", "colour", "description")
 NUMBERS = ("year", "mileage", "engine_cc", "mpg", "seats")
-FIELDS = (*TEXTS, *NUMBERS, "features")
+FIELDS = (*TEXTS, *NUMBERS, "features", "packs")
 SIZES = car_photos.SIZES
 
 SCHEMA = """
@@ -47,8 +49,15 @@ CREATE INDEX IF NOT EXISTS sold_car_photos_car ON sold_car_photos (sold_car_id);
 """
 
 
+def _has_packs(conn) -> bool:
+    return bool(conn.execute("SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() "
+                             "AND table_name = 'sold_cars' AND column_name = 'packs'").fetchone())
+
+
 def ensure(conn) -> None:
     conn.executescript(SCHEMA)
+    if not _has_packs(conn):  # added later: JSON list of main packs (packs.clean); NULL = never saved
+        conn.executescript("ALTER TABLE sold_cars ADD COLUMN IF NOT EXISTS packs TEXT;")
 
 
 def _now() -> str:
@@ -74,7 +83,7 @@ def _path(conn, sold_id: int, photo_id: int, size: str) -> Path:
 
 def _out(conn, r) -> dict:
     return {**{k: r[k] for k in ("id", *TEXTS, *NUMBERS)}, "features": listings._features(r["features"]),
-            "showing": bool(r["showing"]), "photos": _photos(conn, r["id"]),
+            "packs": packs.stored(r["packs"]), "showing": bool(r["showing"]), "photos": _photos(conn, r["id"]),
             "url": listings.page_url(conn, r["slug"]) if r["showing"] else None}
 
 
@@ -159,6 +168,8 @@ def push(conn, sold_id: int) -> None:
          "gearbox": r["gearbox"], "year": r["year"], "mileage": r["mileage"], "price": 0, "monthly": 0,
          "description": r["description"], "features": listings._features(r["features"]), "colour": r["colour"],
          "engineCc": r["engine_cc"], "mpg": r["mpg"], "seats": r["seats"]}
+    if listings._has_column(conn, "Vehicle", "packs"):
+        v["packs"] = json.dumps(packs.stored(r["packs"]) or [])
     vid = r["vehicle_id"]
     if vid and conn.execute(f'SELECT 1 FROM {t("Vehicle")} WHERE id = ?', (vid,)).fetchone():
         conn.execute(f'UPDATE {t("Vehicle")} SET {", ".join(f"{q(k)} = ?" for k in v)}, "updatedAt" = now() WHERE id = ?',
@@ -204,6 +215,7 @@ def from_car(conn, car_id: int) -> dict:
     """The form filled in from a stock car: its website listing, then what was looked up for it."""
     d = listings.get(conn, car_id)
     return {**{k: d.get(k) or d["suggest"].get(k) for k in (*TEXTS, *NUMBERS)}, "features": d["features"], "reg": d["reg"],
+            "packs": d["packs"], "trim": d["suggest"].get("trim") or "",
             "photos": [p["id"] for p in car_photos.list_photos(conn, car_id)], "why_not": why_not(conn, car_id)}
 
 

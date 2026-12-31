@@ -1,5 +1,6 @@
 // "Features & comfort" on the car page, in the dealer kit's groups. The keys match the dealer kit's
 // tick-list (apps/admin/api/listings.py FEATURE_GROUPS); a key the website doesn't know is skipped.
+import type { Vehicle } from "@/shared/lib/cars";
 import type { ReactNode } from "react";
 import {
   AirVent, Armchair, ArrowUpFromLine, Baby, BatteryCharging, Bluetooth, Camera, CircleGauge, Disc3, Eye, EyeOff,
@@ -39,4 +40,12 @@ export function featureGroups(keys?: string[] | null): FeatureGroup[] {
       return { key, label, icon: <Icon size={17} strokeWidth={2} aria-hidden="true" /> };
     }),
   })).filter((g) => g.items.length > 0);
+}
+
+/** The line under a car's photo: its packs, then ticked features to make three. With neither, its body, fuel and gearbox. */
+export function highlights(car: Pick<Vehicle, "packs" | "features" | "body" | "fuel" | "gearbox">): string {
+  const packs = (car.packs ?? []).map((p) => p.name);
+  const features = featureGroups(car.features).flatMap((g) => g.items.map((i) => i.label));
+  const line = [...packs, ...features.slice(0, Math.max(0, 3 - packs.length))].join(" | ");
+  return line || [car.body, car.fuel, car.gearbox].filter(Boolean).join(" · ");
 }
