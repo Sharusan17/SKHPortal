@@ -14,7 +14,8 @@ import { detailRows, Flags, LookupCost, PaidButton, useSaved, VehicleDetails } f
 import { money, todayIso, ukDate } from "../../format.js";
 import { navigate } from "../../router.js";
 import { ALL, LookupChoices, LOOKUPS, savedChoice } from "./LookupChoices.jsx";
-import MainPacks, { autoPacks } from "./MainPacks.jsx";
+import { NO_INFO, withSpec } from "./FeatureTicks.jsx";
+import MainPacks, { autoPacks, packsProblem } from "./MainPacks.jsx";
 import "./add-car.css";
 
 const FILE_TYPES = ["pdf", "png", "jpg", "jpeg", "heic"];
@@ -268,6 +269,7 @@ export default function AddCar({ onClose }) {
     [!car.scheme, "Say if the invoice shows VAT", "ac-novat"],
     [vatShown && !(amount("vat") > 0), "Add the VAT on the invoice", "ac-vat"],
     [vatShown && amount("vat") >= amount("price"), "The VAT must be less than the price", "ac-vat"],
+    [draft && packsProblem(packs), packsProblem(packs), "main-packs"],
   ].find(([is]) => is);
 
   // The extras go on once the car exists. The car is already saved, so a problem here is only reported.
@@ -292,7 +294,7 @@ export default function AddCar({ onClose }) {
       const chosen = packs || autoPacks(match.listing?.trim, match.spec);
       if (all && draft && (Object.keys(match.listing || {}).length || ticks.length || chosen.length)) {
         await tryTo("Website draft", () => api.patch(`/admin/api/dealer/listings/${id}`,
-          { ...match.listing, features: ticks, packs: packs || (chosen.length ? chosen : null) }));
+          { ...match.listing, features: ticks, feature_info: withSpec(NO_INFO, match.spec), packs: packs || (chosen.length ? chosen : null) }));
       }
     }
     return problems;

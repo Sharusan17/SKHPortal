@@ -29,7 +29,7 @@ import packs
 
 TEXTS = ("title", "brand", "body", "fuel", "gearbox", "colour", "description")
 NUMBERS = ("year", "mileage", "engine_cc", "mpg", "seats")
-FIELDS = (*TEXTS, *NUMBERS, "features", "packs")
+FIELDS = (*TEXTS, *NUMBERS, "features", "feature_info", "packs")
 SIZES = car_photos.SIZES
 
 SCHEMA = """
@@ -49,15 +49,22 @@ CREATE INDEX IF NOT EXISTS sold_car_photos_car ON sold_car_photos (sold_car_id);
 """
 
 
-def _has_packs(conn) -> bool:
-    return bool(conn.execute("SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() "
-                             "AND table_name = 'sold_cars' AND column_name = 'packs'").fetchone())
+# Added later, both JSON: main packs (packs.clean, NULL = never saved) and feature details (listings._clean_info).
+LATER = ("packs", "feature_info")
+
+
+def _columns(conn) -> set[str]:
+    return {r["column_name"] for r in conn.execute(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() "
+        "AND table_name = 'sold_cars'").fetchall()}
 
 
 def ensure(conn) -> None:
     conn.executescript(SCHEMA)
-    if not _has_packs(conn):  # added later: JSON list of main packs (packs.clean); NULL = never saved
-        conn.executescript("ALTER TABLE sold_cars ADD COLUMN IF NOT EXISTS packs TEXT;")
+    have = _columns(conn)
+    for name in LATER:
+        if name not in have:
+            conn.executescript(f"ALTER TABLE sold_cars ADD COLUMN IF NOT EXISTS {name} TEXT;")
 
 
 def _now() -> str:
@@ -82,7 +89,9 @@ def _path(conn, sold_id: int, photo_id: int, size: str) -> Path:
 
 
 def _out(conn, r) -> dict:
-    return {**{k: r[k] for k in ("id", *TEXTS, *NUMBERS)}, "features": listings._features(r["features"]),
+    features = listings._features(r["features"])
+    return {**{k: r[k] for k in ("id", *TEXTS, *NUMBERS)}, "features": features,
+            "feature_info": listings._info(r["feature_info"], features),
             "packs": packs.stored(r["packs"]), "showing": bool(r["showing"]), "photos": _photos(conn, r["id"]),
             "url": listings.page_url(conn, r["slug"]) if r["showing"] else None}
 
@@ -170,6 +179,8 @@ def push(conn, sold_id: int) -> None:
          "engineCc": r["engine_cc"], "mpg": r["mpg"], "seats": r["seats"]}
     if listings._has_column(conn, "Vehicle", "packs"):
         v["packs"] = json.dumps(packs.stored(r["packs"]) or [])
+    if listings._has_column(conn, "Vehicle", "featureInfo"):
+        v["featureInfo"] = json.dumps(listings._info(r["feature_info"], v["features"]))
     vid = r["vehicle_id"]
     if vid and conn.execute(f'SELECT 1 FROM {t("Vehicle")} WHERE id = ?', (vid,)).fetchone():
         conn.execute(f'UPDATE {t("Vehicle")} SET {", ".join(f"{q(k)} = ?" for k in v)}, "updatedAt" = now() WHERE id = ?',
@@ -215,7 +226,7 @@ def from_car(conn, car_id: int) -> dict:
     """The form filled in from a stock car: its website listing, then what was looked up for it."""
     d = listings.get(conn, car_id)
     return {**{k: d.get(k) or d["suggest"].get(k) for k in (*TEXTS, *NUMBERS)}, "features": d["features"], "reg": d["reg"],
-            "packs": d["packs"], "trim": d["suggest"].get("trim") or "",
+            "feature_info": d["feature_info"], "packs": d["packs"], "trim": d["suggest"].get("trim") or "",
             "photos": [p["id"] for p in car_photos.list_photos(conn, car_id)], "why_not": why_not(conn, car_id)}
 
 

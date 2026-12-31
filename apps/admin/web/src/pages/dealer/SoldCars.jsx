@@ -6,7 +6,7 @@ import { titleOf, titleParts } from "../../components/MakeModel.jsx";
 import { useApp } from "../../context.js";
 import { plural } from "../../format.js";
 import RegFill from "./RegFill.jsx";
-import FeatureTicks from "../stock/FeatureTicks.jsx";
+import FeatureTicks, { NO_INFO, withSpec } from "../stock/FeatureTicks.jsx";
 import MainPacks, { autoPacks, useSpec } from "../stock/MainPacks.jsx";
 import "../stock/add-car.css";
 
@@ -24,6 +24,7 @@ const toSend = (form, start) => {
   return { ...rest, title: same ? form.title : titleOf(form.brand, model) };
 };
 const wordsOf = (car) => ({ ...Object.fromEntries(KEYS.map((k) => [k, car?.[k] == null ? "" : String(car[k])])), features: [...(car?.features || [])],
+  feature_info: car?.feature_info || NO_INFO,
   packs: car?.packs || null }); // null: never saved, so what the reg gives is filled in
 const photo = (id) => `${URL_}/photos/${id}/thumb`;
 const stockPhoto = (id) => `/admin/api/photos/${id}/thumb`;
@@ -149,7 +150,7 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
 
   // What the reg look-up found goes in the empty boxes; anything typed or ticked by hand is kept.
   // What it filled in for a different reg goes first.
-  const filled = useRef({ plate: "", fields: {}, features: [] });
+  const filled = useRef({ plate: "", fields: {}, features: [], info: NO_INFO });
   const latest = useRef(form); // the form can be typed in while the look-up runs
   latest.current = form;
   const fill = (found) => {
@@ -168,6 +169,11 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
     const added = found.features.filter((k) => !next.features.includes(k));
     next.features = [...next.features, ...added];
     mine.features = [...mine.features, ...added];
+    // The sound brand and wheel size: the last reg's go, then this one's fill what's empty.
+    const kept = { ...now.feature_info };
+    if (other) for (const k of ["audio", "wheels"]) if (kept[k] && String(kept[k]) === String(old.info[k])) kept[k] = NO_INFO[k];
+    next.feature_info = withSpec(kept, found.spec);
+    mine.info = found.spec ? withSpec(NO_INFO, found.spec) : other ? NO_INFO : old.info;
     filled.current = mine;
     setLooked((was) => ({ trim: found.trim || (other ? "" : was.trim), spec: found.spec || (other ? null : was.spec) }));
     setForm(next);
@@ -280,7 +286,8 @@ function SoldCarForm({ start, reg, carId, keep = false, stockPhotos = [], data, 
 
       <div className="stack-sm">
         <strong className="small">Features & comfort (optional)</strong>
-        <FeatureTicks groups={data.options.features} value={form.features} onChange={put("features")} />
+        <FeatureTicks groups={data.options.features} value={form.features} onChange={put("features")}
+          info={form.feature_info} onInfo={put("feature_info")} />
       </div>
 
       {error && <Alert tone="error">{error}</Alert>}

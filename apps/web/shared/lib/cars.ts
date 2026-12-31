@@ -25,8 +25,9 @@ export type Vehicle = {
   featured: boolean;
   wasPrice?: number | null; // the price before the last cut ("Price reduced"), set by the dealer kit
   reg?: string | null; // number plate, only when the dealer shows it
-  features?: string[]; // "Features & comfort" keys (lib/features.tsx)
-  packs?: { name: string; includes: string[] }[]; // "Main packs", set by the dealer kit
+  features?: string[]; // feature keys (lib/features.tsx)
+  featureInfo?: { top?: string[]; audio?: string; wheels?: number | null }; // goes with features, set by the dealer kit
+  packs?: Pack[]; // "Main packs", set by the dealer kit
   // Extra specification from the dealer kit; blank ones aren't shown.
   colour?: string | null;
   engineCc?: number | null;
@@ -36,6 +37,9 @@ export type Vehicle = {
   createdAt: string;
   updatedAt: string;
 };
+
+/** A pack: what's in it, and what it cost when the car was new (whole pounds). */
+export type Pack = { name: string; includes: string[]; price?: number };
 
 export type PriceBand = { label: string; value: number };
 
