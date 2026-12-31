@@ -72,7 +72,7 @@ export default function MainPacks({ value, onChange, auto = [], optional = [], e
     <div className="mp" id="main-packs" tabIndex={-1} role="group" aria-label="Main packs">
       <div>
         <b>Main packs</b>
-        <p className="small muted">Shown above the price on the car's page, and in its Packs tab. Check them against the car.</p>
+        <p className="small muted">Shown beside the car's status on its page, and in the Packs tab. Check them against the car.</p>
       </div>
       {value.length > 0 ? (
         <ul className="mp-on">
