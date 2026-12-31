@@ -9,6 +9,7 @@ const Head = ({ title, lead }: { title: string; lead: string }) => (
 );
 
 function Pick({ s }: { s: Extract<Section, { kind: "pick" }> }) {
+  const { has } = useOffered();
   const [at, setAt] = useState(0);
   const c = s.items[at];
   return (
@@ -24,7 +25,7 @@ function Pick({ s }: { s: Extract<Section, { kind: "pick" }> }) {
           <div className="ac-opt-out" aria-live="polite">
             <h3 className="ph-h3">{c.name}</h3>
             <ul className="ac-ticks">{c.list.map((x) => <li key={x}>{x}</li>)}</ul>
-            <p>{c.note}</p>
+            {(!c.noteIds || c.noteIds.some(has)) && <p>{c.note}</p>}
             <BookLink id={s.id}>Ask for a price</BookLink>
           </div>
         </div>
@@ -41,7 +42,7 @@ function Block({ s }: { s: Section }) {
         <section className="ph-section"><div className="wrap">
           <Head title={s.title} lead={s.lead} />
           <div className="ac-vs">
-            {s.cols.map((c) => (
+            {s.cols.filter((c) => !c.ids || c.ids.some(has)).map((c) => (
               <article key={c.name} className={c.on ? "on" : ""}>
                 <h3>{c.name}</h3>
                 <dl>{s.heads.map((h, i) => <div key={h}><dt>{h}</dt><dd>{c.cells[i]}</dd></div>)}</dl>

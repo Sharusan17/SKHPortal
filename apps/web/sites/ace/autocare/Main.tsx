@@ -14,8 +14,8 @@ const TILES: Record<string, string> = {
   "paint-protection-film": "Clear film that takes the stone chips.",
   servicing: "Done to the maker’s schedule.",
   detailing: "Inside, outside, or both.",
-  "wraps-and-tints": "New colour, darker glass.",
-  "body-and-paint": "Scratches, dents and alloys.",
+  "wraps-and-tints": "A different look you can undo.",
+  "body-and-paint": "The smallest repair that does the job.",
 };
 const TILE_PIC: Record<string, string> = { "paint-protection-film": "ppf" };
 
@@ -29,7 +29,7 @@ function Hero() {
     <section className="ac-hero">
       <div className="wrap ac-hero-copy">
         <h1>Prestige care,<br />done properly.</h1>
-        <p>Detailing, protection, servicing and upgrades in Ilford. Pick a part of the car to see what we can do.</p>
+        <p>Looking after cars in Ilford, inside, outside and underneath. Pick a part of the car to see what we can do.</p>
         <div className="ac-chips">
           {spots.map((x) => <button key={x.id} type="button" aria-pressed={x === spot} onClick={() => setId(x.id)}>{x.label}</button>)}
         </div>
@@ -107,7 +107,7 @@ export default function Main() {
           <div className="wrap">
             <div className="in">
               <h2 className="ph-h2">Want more from it?</h2>
-              <p>Remaps, exhausts, brakes and suspension, set up for the way you drive. We’ll also tell you what isn’t worth the money.</p>
+              <p>Upgrades set up for the way you drive. We’ll also tell you what isn’t worth the money.</p>
               <Link className="ph-solid" href={site.href(pagePath("upgrades"))}>See upgrades</Link>
             </div>
           </div>

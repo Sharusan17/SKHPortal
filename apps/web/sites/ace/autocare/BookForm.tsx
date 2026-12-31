@@ -34,7 +34,7 @@ export default function BookForm({ start }: { start?: string }) {
   const [all, setAll] = useState(false);
   const days = useMemo(() => openDays(info), [info]);
   const [choice, setChoice] = useState("");
-  const day = choice === "any" || days.includes(choice) ? choice : days[0] ?? "any";
+  const day = choice === "any" || days.includes(choice) ? choice : "any";
   const [time, setTime] = useState("morning");
   const [f, setF] = useState({ reg: "", name: "", phone: "", email: "", notes: "" });
   const [photos, setPhotos] = useState<string[]>([]);

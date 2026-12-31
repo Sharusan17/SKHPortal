@@ -198,7 +198,7 @@ function useOpenCount(on, what, kind) {
     let live = true;
     const load = () => api.get(`/admin/api/dealer/${what}/count`).then((d) => live && setN((kind ? d.by_kind?.[kind] : d.open) || 0)).catch(() => {});
     load();
-    const t = setInterval(load, 60000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 60000);
     window.addEventListener(`${what}-changed`, load);
     return () => { live = false; clearInterval(t); window.removeEventListener(`${what}-changed`, load); };
   }, [on, what, kind]);

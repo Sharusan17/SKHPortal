@@ -441,7 +441,7 @@ export default function WebsitePage() {
                   <Toggle checked={form.autocare === "on"} label={form.autocare === "on" ? "On" : "Off"}
                     onChange={(on) => set("autocare", on ? "on" : "off")} disabled={!d.ready} />
                 </div>
-                <span className="small muted">Tick the services you offer. The rest don't show anywhere on the website.</span>
+                <span className="small muted">Tick the services you offer. The rest aren't listed and can't be booked.</span>
                 <div className="web-care">
                   {AUTOCARE.map((g) => (
                     <fieldset key={g.name} disabled={!d.ready}>

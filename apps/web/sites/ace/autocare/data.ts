@@ -13,14 +13,14 @@ export const SPOTS: { id: string; x: number; y: number; left?: boolean; label: s
   { id: "engine", x: 83, y: 53, label: "Engine and exhaust", text: "A service, a warning light or a bit more noise.", go: ["servicing", "diagnostics", "exhaust"] },
 ];
 
-/** `id`: only asked while ACE offers that service */
+/** `id`: only shown while ACE offers that service */
 export type Faq = [question: string, answer: string, id?: string][];
 export type Column = { name: string; sub: string; items: string[]; on?: boolean; id?: string; book?: string };
 export type Section =
-  | { kind: "compare"; title: string; lead: string; heads: string[]; cols: { name: string; cells: string[]; on?: boolean }[] }
+  | { kind: "compare"; title: string; lead: string; heads: string[]; cols: { name: string; cells: string[]; on?: boolean; ids?: string[] }[] }
   | { kind: "columns"; title: string; lead: string; stairs?: boolean; cols: Column[] }
   | { kind: "steps"; title: string; lead: string; items: [img: string, title: string, text: string][] }
-  | { kind: "pick"; title: string; id: string; items: { label: string; hint: string; name: string; list: string[]; note: string }[] }
+  | { kind: "pick"; title: string; id: string; items: { label: string; hint: string; name: string; list: string[]; note: string; noteIds?: string[] }[] }
   | { kind: "keep"; title: string; img: string; alt: string; list: string[]; id: string; book: string }
   | { kind: "jobs"; title: string; items: [img: string, id: string, title: string, text: string][] };
 
@@ -44,13 +44,13 @@ export const PAGES: Page[] = [
     slug: "ceramic-coating", name: "Ceramic coating", h1: "Ceramic coating", img: "polish", alt: "Polishing the bonnet of a dark car", right: true,
     intro: "A hard, clear layer that bonds to your paint. Water runs off, dirt lets go, and the shine stays for years instead of weeks.",
     ids: ["ceramic"], book: "Book it in",
-    meta: "Ceramic coating in Ilford from ACE Autocare: machine polished first, then coated by hand. See how it compares with wax and paint protection film.",
+    meta: "Ceramic coating in Ilford from ACE Autocare: machine polished first, then coated by hand. See how it compares and what’s involved.",
     sections: [
-      { kind: "compare", title: "Wax, coating or film?", lead: "They do different jobs. Lots of people have film on the front and coating everywhere else.",
+      { kind: "compare", title: "How it compares", lead: "They do different jobs, so it depends what you want from it.",
         heads: ["Best for", "How long it lasts", "Stops chips and scratches?", "Price"], cols: [
           { name: "Wax", cells: ["A quick shine for a show or a sale", "Weeks to a few months", "No", "Lowest cost"] },
           { name: "Ceramic coating", cells: ["Lasting gloss and easy washing", "Years, if it’s looked after", "Only light wash marks", "In the middle"], on: true },
-          { name: "Paint protection film", cells: ["Stopping stone chips", "Years. A damaged panel can be redone", "Yes, that’s its job", "Highest cost"] },
+          { name: "Paint protection film", cells: ["Stopping stone chips", "Years. A damaged panel can be redone", "Yes, that’s its job", "Highest cost"], ids: ["ppf-front", "ppf-full"] },
         ] },
       { kind: "steps", title: "Most of the work is before the coating", lead: "It locks in whatever is underneath, so the paint has to be right first.", items: [
         ["wash", "Wash and strip", "Dirt, tar and old wax come off safely."],
@@ -59,15 +59,15 @@ export const PAGES: Page[] = [
         ["inspect", "Check and cure", "We check it under bright lights, then leave it to harden."],
       ] },
       { kind: "pick", title: "Which sounds like your car?", id: "ceramic", items: [
-        { label: "It’s new, or nearly new", hint: "Protect it before the marks start", name: "New car", list: ["Safe wash and decontamination", "Light polish for any delivery marks", "Coating on all paintwork", "Coating on the wheels"], note: "Goes well with film on the front end." },
-        { label: "I drive it every day", hint: "It has swirls and a few scratches", name: "Daily driver", list: ["Safe wash and decontamination", "Machine polish to take out most swirls", "Coating on all paintwork", "Windscreen coating"], note: "Deeper scratches may need touching in. We’ll show you which." },
+        { label: "It’s new, or nearly new", hint: "Protect it before the marks start", name: "New car", list: ["Safe wash and decontamination", "Light polish for any delivery marks", "Coating on all paintwork", "Coating on the wheels"], note: "Goes well with film on the front end.", noteIds: ["ppf-front"] },
+        { label: "I drive it every day", hint: "It has swirls and a few scratches", name: "Daily driver", list: ["Safe wash and decontamination", "Machine polish to take out most swirls", "Coating on all paintwork", "Coating on the wheels"], note: "Deeper scratches may need touching in. We’ll show you which." },
         { label: "It’s my pride and joy", hint: "I want it as close to perfect as it gets", name: "Show car", list: ["Safe wash and decontamination", "Several stages of machine polishing", "Coating on paint, wheels, glass and trim", "Leather and cabin protection"], note: "Takes the longest, so book ahead." },
       ] },
       { kind: "keep", title: "Keeping it that way", img: "foam", alt: "Black car covered in snow foam", id: "valet", book: "Book a safe wash",
         list: ["Use two buckets and a soft mitt", "Pick a shampoo without wax in it", "Rinse bird mess off the same day", "Stay away from brush car washes"] },
     ],
     faqTitle: "Straight answers", faq: [
-      ["Does it stop scratches and stone chips?", "No. It helps against light wash marks, but it’s far too thin to stop a stone. For that you want paint protection film, and the two work well together."],
+      ["Does it stop scratches and stone chips?", "No. It helps against light wash marks, but it’s far too thin to stop a stone."],
       ["Do I still need to wash the car?", "Yes, but it’s quicker. Dirt doesn’t stick as hard, so it comes off with less rubbing."],
       ["Is it worth it on an older car?", "Yes, if the paint is sound. We polish it first, because the coating locks in whatever is underneath."],
       ["Can I wash it straight after?", "Keep it dry for the first day and leave shampoo for about a week, while the coating hardens."],
@@ -103,7 +103,7 @@ export const PAGES: Page[] = [
     slug: "detailing", name: "Detailing", h1: "Detailing", img: "seat", alt: "Tan leather car seat", right: true,
     intro: "A proper clean, inside and out, done by hand. Then we fix what washing alone can’t.",
     ids: ["valet", "interior", "polish", "leather", "headlights"], book: "Book it in",
-    meta: "Car detailing in Ilford from ACE Autocare: full valets, interior deep cleans, machine polishing, leather care and headlight restoration.",
+    meta: "Car detailing in Ilford from ACE Autocare, inside and out and done by hand. See what’s included and book in online.",
     sections: [
       { kind: "columns", title: "Inside, outside or both", lead: "Tell us how the car is used and we’ll say which one makes sense.", cols: [
         { name: "Full valet", sub: "The whole car, clean again.", items: ["Safe hand wash and dry", "Wheels, arches and door shuts", "Carpets and seats vacuumed", "Glass and trim cleaned"], on: true, id: "valet", book: "Book a valet" },
@@ -125,9 +125,9 @@ export const PAGES: Page[] = [
   },
   {
     slug: "servicing", name: "Servicing and repair", h1: "Servicing and repair", img: "workshop", alt: "Mechanic working on a Mercedes in a workshop",
-    intro: "Servicing, MOT preparation, brakes, tyres and warning lights. We explain what’s needed and what can wait.",
+    intro: "Looked after to the maker’s schedule. We explain what’s needed now and what can wait.",
     ids: ["servicing", "mot", "brakes", "diagnostics", "suspension", "tyres", "aircon"], book: "Book it in",
-    meta: "Car servicing and repair in Ilford from ACE Autocare: full and interim services, MOT preparation, brakes, diagnostics, suspension, tyres and air conditioning.",
+    meta: "Car servicing and repair in Ilford from ACE Autocare. The work is explained and the price agreed before anything starts.",
     sections: [
       DUE,
       { kind: "jobs", title: "Something not right?", items: [
@@ -147,9 +147,9 @@ export const PAGES: Page[] = [
   },
   {
     slug: "wraps-and-tints", name: "Wraps and tints", h1: "Wraps and tints", img: "tint", alt: "Side windows of a black car", right: true,
-    intro: "A new colour, a blacked-out roof or darker glass. Your own paint stays safe underneath.",
+    intro: "A different look without touching your own paint, and most of it can be undone when you sell.",
     ids: ["wrap", "partwrap", "tint"], book: "Book it in",
-    meta: "Car wraps and window tints in Ilford from ACE Autocare: full colour changes, roof wraps, chrome delete and road-legal window tints.",
+    meta: "Change how your car looks with ACE Autocare in Ilford, and keep it road legal. See the options and book in online.",
     sections: [
       { kind: "columns", title: "How far do you want to go?", lead: "Start small if you’re not sure. You can always add more later.", cols: [
         { name: "Tints", sub: "Privacy and less heat.", items: ["Rear glass in the shade you like", "Front windows kept legal", "Blocks most UV light"], id: "tint", book: "Book tints" },
@@ -168,9 +168,9 @@ export const PAGES: Page[] = [
   },
   {
     slug: "body-and-paint", name: "Body and paint", h1: "Body and paint", img: "booth", alt: "Car masked up in a paint booth", right: true,
-    intro: "Scratches, dents, kerbed wheels and accident repairs. We use the smallest repair that does the job.",
+    intro: "We look at how deep the damage goes, then use the smallest repair that does the job.",
     ids: ["scratch", "panel", "accident", "alloys", "calipers"], book: "Book it in",
-    meta: "Car body and paint repair in Ilford from ACE Autocare: scratches, dents, panel painting, accident repair, alloy wheel refurbishment and caliper painting.",
+    meta: "Car body and paint repair in Ilford from ACE Autocare. Send us photos of the damage and book in online.",
     sections: [
       { kind: "jobs", title: "What needs fixing?", items: [
         ["inspect", "scratch", "Scratches and dents", "If your nail doesn’t catch in it, it may polish out."],
@@ -196,7 +196,7 @@ export const PAGES: Page[] = [
     slug: "upgrades", name: "Upgrades", h1: "More sound. More grip. More go.", img: "exhaust", alt: "Twin sport exhaust tips",
     intro: "Upgrades that suit your car and how you use it, fitted and set up by us.",
     ids: ["remap", "exhaust", "bigbrakes", "coilovers", "kit"], book: "Talk about your car",
-    meta: "Car upgrades in Ilford from ACE Autocare: remapping, sport exhausts, brake upgrades, coilovers, body kits and carbon parts, with Stage 1, 2 and 3 explained.",
+    meta: "Car upgrades in Ilford from ACE Autocare, chosen to suit your car and how you drive it. Book in online.",
     sections: [
       { kind: "columns", stairs: true, title: "What the stages mean", lead: "You’ll hear Stage 1, 2 and 3 a lot. Each one builds on the last, and most road cars are best left at Stage 1.", cols: [
         { name: "Stage 1", sub: "Software only. The car keeps its standard parts.", items: ["Engine remap", "Health check first"], id: "remap" },
@@ -226,8 +226,8 @@ export type Make = {
   jobs: [img: string, id: string, title: string, text: string][]; faq: Faq;
 };
 const NOT_LISTED: Faq[number] = ["My model isn’t listed. Can you help?", "Most likely. Send us the reg and tell us what it needs."];
-const HISTORY: Faq[number] = ["Will you stamp the service book?", "Yes, if it has a paper one. You also get an invoice listing what was done, which is worth keeping when you sell."];
-const ONE_VISIT: Faq[number] = ["Can you do bodywork and a service in one visit?", "Yes. Tell us everything you want done and we’ll plan it as one booking."];
+const HISTORY: Faq[number] = ["Will you stamp the service book?", "Yes, if it has a paper one. You also get an invoice listing what was done, which is worth keeping when you sell.", "servicing"];
+const ONE_VISIT: Faq[number] = ["Can you do several jobs in one visit?", "Yes. Tell us everything you want done and we’ll plan it as one booking."];
 
 export const MAKES: Make[] = [
   { slug: "rolls-royce", make: "Rolls-Royce", img: "polish", alt: "Hand polishing dark paintwork", right: true,
@@ -241,7 +241,7 @@ export const MAKES: Make[] = [
     jobs: [["film", "ppf-front", "Front end film", "A low nose meets every stone. Film takes the hit."], ["ferrari", "calipers", "Calipers and wheels", "Brake dust cleaned off, colours brought back."], ["machine", "polish", "Paint correction", "Swirls out, depth back in the colour."], ["seat", "interior", "Cabin care", "Leather and Alcantara cleaned the right way."]],
     faq: [["Is it safe to lift or load a car this low?", "Tell us the model when you book, so we can plan how it comes in."], NOT_LISTED] },
   { slug: "lamborghini", make: "Lamborghini", img: "ppf", alt: "Fitting clear film to a dark purple panel", right: true,
-    intro: "Sharp edges and bold colours. Wrapped, filmed and polished with the time it needs.",
+    intro: "Sharp edges and bold colours, looked after with the time they need.",
     models: ["Urus", "Huracán", "Aventador", "Gallardo"],
     jobs: [["wrap", "wrap", "Colour wraps", "Satin, matte or gloss, and back to standard when you like."], ["film", "ppf-front", "Front end film", "Clear film on the parts that take the stones."], ["exhaust", "exhaust", "Exhausts", "Valved systems you can turn down for the neighbours."], ["cloth", "ceramic", "Ceramic coating", "Works on matte paint too, with the right product."]],
     faq: [["Can you look after matte paint?", "Yes. Matte paint can’t be polished, so we clean and protect it with products made for it."], NOT_LISTED] },
@@ -254,33 +254,33 @@ export const MAKES: Make[] = [
     intro: "Weekend 911 or everyday Macan, looked after the way you’d do it yourself.",
     models: ["911", "Cayenne", "Macan", "Panamera", "Boxster", "Cayman"],
     jobs: [["wheel", "brakes", "Brakes", "Pads, discs and fluid, for the road or a track day."], ["film", "ppf-front", "Front end film", "Bumper, bonnet and the arches behind the wheels."], ["workshop", "servicing", "Servicing", "Done to the maker’s schedule, with an invoice for the file."], ["carbon", "ceramic", "Ceramic coating", "Paint, wheels and carbon parts."]],
-    faq: [HISTORY, ["Can you set it up for track days?", "Yes. Start with brake fluid, pads and tyres. We’ll go from there."], NOT_LISTED] },
+    faq: [HISTORY, ["Can you set it up for track days?", "Yes. Start with brake fluid, pads and tyres. We’ll go from there.", "brakes"], NOT_LISTED] },
   { slug: "range-rover", make: "Range Rover", img: "rr", alt: "Black Range Rover in a detailing bay",
-    intro: "Servicing, air suspension, bodywork and detailing for Range Rover and Land Rover, all in one place.",
+    intro: "Range Rover and Land Rover, looked after by people who know what usually goes wrong with them.",
     models: ["Range Rover", "Sport", "Velar", "Evoque", "Defender", "Discovery"],
     jobs: [["lift", "suspension", "Air suspension", "Sitting low, leaning, or a suspension warning on the dash."], ["diag", "diagnostics", "Warning lights", "We find the cause before we change a part."], ["rrl", "ppf-front", "Front end film", "That big flat nose collects stone chips."], ["rrin", "interior", "Family-proof cabins", "Mud, crumbs and dog hair, gone."], ["brake", "brakes", "Brakes", "Heavy cars wear pads and discs faster."], ["def", "partwrap", "Black pack looks", "Chrome delete and a black roof, Defender included."]],
-    faq: [["My Range Rover sits low on one corner. Is that serious?", "It usually means the air suspension is losing air. Get it looked at soon, because the pump can wear out trying to keep up."], ONE_VISIT, NOT_LISTED] },
+    faq: [["My Range Rover sits low on one corner. Is that serious?", "It usually means the air suspension is losing air. Get it looked at soon, because the pump can wear out trying to keep up.", "suspension"], ONE_VISIT, NOT_LISTED] },
   { slug: "mercedes-benz", make: "Mercedes-Benz", img: "mercedes", alt: "Outline of a Mercedes in the dark",
-    intro: "From an A-Class service to an AMG brake job, with the reasons explained.",
+    intro: "From an A-Class to an AMG, with the reasons explained before any work starts.",
     models: ["A-Class", "C-Class", "E-Class", "S-Class", "GLC", "GLE", "G-Class", "AMG"],
-    jobs: [["workshop", "servicing", "Servicing", "Service A or Service B, to the maker’s schedule."], ["diag", "diagnostics", "Warning lights", "We test before we replace."], ["wheel", "alloys", "Kerbed alloys", "Repaired and refinished, diamond cut included."], ["tint", "tint", "Window tints", "Darker at the back, legal at the front."]],
-    faq: [["What’s the difference between Service A and Service B?", "A is the smaller one: oil, filter and checks. B adds more, such as the cabin filter and brake fluid when they’re due."], HISTORY, NOT_LISTED] },
+    jobs: [["workshop", "servicing", "Servicing", "Service A or Service B, to the maker’s schedule."], ["diag", "diagnostics", "Warning lights", "We test before we replace."], ["wheel", "alloys", "Kerbed alloys", "Repaired and refinished."], ["tint", "tint", "Window tints", "Darker at the back, legal at the front."]],
+    faq: [["What’s the difference between Service A and Service B?", "A is the smaller one: oil, filter and checks. B adds more, such as the cabin filter and brake fluid when they’re due.", "servicing"], HISTORY, NOT_LISTED] },
   { slug: "audi", make: "Audi", img: "audi", alt: "Dark green Audi RS6 in a showroom",
-    intro: "A3 to RS6: serviced, sorted and made to look the way you want.",
+    intro: "A3 to RS6, kept running and looking the way you want.",
     models: ["A3", "A4", "A5", "A6", "Q5", "Q7", "Q8", "RS models"],
     jobs: [["workshop", "servicing", "Servicing", "Engine and gearbox oil when each is due."], ["turbo", "remap", "Remapping", "Popular on turbo models. We check the car first."], ["def", "partwrap", "Black trim", "Chrome delete, badges and roof."], ["wheel", "alloys", "Kerbed alloys", "Repaired and refinished."]],
-    faq: [["Does an S tronic gearbox need servicing?", "Many do, at set mileages. Send us the reg and we’ll check what yours needs."], HISTORY, NOT_LISTED] },
+    faq: [["Does an S tronic gearbox need servicing?", "Many do, at set mileages. Send us the reg and we’ll check what yours needs.", "servicing"], HISTORY, NOT_LISTED] },
   { slug: "bmw", make: "BMW", img: "bmw", alt: "Front of a grey BMW M4",
-    intro: "1 Series to M cars. Serviced on time, fixed properly and upgraded if you like.",
+    intro: "1 Series to M cars. Looked after properly, with no guesswork.",
     models: ["1 Series", "3 Series", "4 Series", "5 Series", "X3", "X5", "M cars"],
     jobs: [["oil", "servicing", "Servicing", "Oil and filters, and a proper check over."], ["m4", "remap", "Remapping", "More pull, once we know the engine is healthy."], ["exhaust", "exhaust", "Exhausts", "A better sound without the drone."], ["film", "headlights", "Headlights", "Cloudy lenses made clear again."]],
-    faq: [["The car tells me when a service is due. Can I wait for that?", "You can, but lots of owners change the oil sooner, especially with short trips. We’ll tell you what suits your miles."], HISTORY, NOT_LISTED] },
+    faq: [["The car tells me when a service is due. Can I wait for that?", "You can, but lots of owners change the oil sooner, especially with short trips. We’ll tell you what suits your miles.", "servicing"], HISTORY, NOT_LISTED] },
 ];
 
 export const MAIN_FAQ: Faq = [
   ["How much will it cost?", "It depends on the car and its condition, so we look first and give you a price before any work starts. Send a few photos with your booking for a rough idea."],
   ["Does my car have to be a prestige car?", "No. We look after everyday cars with the same care."],
-  ["How long will you need the car?", "A valet or service is usually done in a day. Coatings, film and wraps take longer because they need time to set. We’ll tell you when you book."],
+  ["How long will you need the car?", "Smaller jobs are usually done in a day. Anything that has to cure or set takes longer. We’ll tell you when you book."],
   ["Do I pay when I book?", "No. Booking online is a request. We ring you to agree the time and the price first."],
 ];
 
@@ -305,8 +305,8 @@ export function offered(hidden: string[]) {
 export function pageInfo(slug: string, hidden: string[]): { title: string; description: string } | null {
   const now = offered(hidden);
   if (!now.groups.length) return null;
-  if (!slug) return { title: "ACE Autocare | Detailing, servicing and upgrades in Ilford", description: "Detailing, paint protection, servicing, bodywork and upgrades in Ilford from ACE Prestige Motors. Pick what your car needs and book it in online." };
-  if (slug === "services") return { title: "All services | ACE Autocare, Ilford", description: "Every ACE Autocare service in one list, from a full valet to paint protection film, servicing and body repairs. Search it and book in online." };
+  if (!slug) return { title: "ACE Autocare | Car care in Ilford", description: "Car care in Ilford from ACE Prestige Motors. Pick what your car needs, see how it’s done and book it in online." };
+  if (slug === "services") return { title: "All services | ACE Autocare, Ilford", description: "Every ACE Autocare service in one list. Search for what your car needs and book in online." };
   if (slug === "book") return { title: "Book your car in | ACE Autocare, Ilford", description: "Book your car in with ACE Autocare in Ilford. Send your reg, what you’d like done and a day that suits, and we’ll ring to confirm." };
   const page = now.pages.find((p) => p.slug === slug);
   if (page) return { title: `${page.name} in Ilford | ACE Autocare`, description: page.meta };

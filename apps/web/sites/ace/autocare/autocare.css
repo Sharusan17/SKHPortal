@@ -122,7 +122,7 @@
 @media(max-width:800px){.ac-group{grid-template-columns:minmax(0,1fr)}.ac-group-h{position:static}.ac-rows li{padding:15px 0}}
 
 /* ---------- ceramic coating ---------- */
-.ac-vs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ac-vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
 .ac-vs article{background:#18181a;padding:28px 26px;display:flex;flex-direction:column;gap:14px}
 .ac-vs article.on{background:#2CD4E6;color:#06171a}
 .ac-vs h3{font:700 1.8rem/1.05 var(--font-logo);text-transform:uppercase;letter-spacing:.03em;color:inherit}
