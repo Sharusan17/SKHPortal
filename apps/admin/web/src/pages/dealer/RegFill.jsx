@@ -11,14 +11,15 @@ const plate = (v) => (v || "").replace(/[^a-z0-9]/gi, "").toUpperCase();
 // The look-up writes every name like "Bmw", and customers see this one.
 const proper = (name) => (name || "").replace(/^(bmw|mg|ds|byd|gwm|kgm|tvr|ldv|gmc)\b/i, (x) => x.toUpperCase());
 
-// Fills in the Display as sold form from the reg. The reg is only used for this: it isn't saved with the car.
-// onFound({ plate, fields, features, trim, spec }) gets what was found, and the form fills its empty boxes.
-export default function RegFill({ start = "", options, onFound }) {
+// Finds a display-as-sold car from its reg. onReg gets the reg as it's typed.
+// onFound({ plate, fields, features, trim, spec }) gets what was found, which AddSold saves with the car.
+export default function RegFill({ start = "", options, onFound, onReg }) {
   const { meta } = useApp();
   const paid = !!meta.lookups?.vdg;
   const canLookUp = !!(paid || meta.lookups?.dvla || meta.lookups?.mot);
   const prices = meta.lookups?.vdg_pence || {};
-  const [reg, setReg] = useState(start);
+  const [reg, setRegOnly] = useState(start);
+  const setReg = (v) => { setRegOnly(v); onReg?.(v); };
   const [want, setWant] = useState(() => {
     const last = savedChoice().filter((k) => PARTS.includes(k));
     return last.length ? last : PARTS;
@@ -99,17 +100,18 @@ export default function RegFill({ start = "", options, onFound }) {
           <>
             {same.r.warning && <Alert tone="warning">{same.r.warning}</Alert>}
             <p className="small">
-              Filled in below. Check the model, as the DVLA shortens model names. {have.includes("details") && "The mileage is from the last MOT. "}
+              Found. Check the make and model below, as the DVLA shortens model names. The rest is filled in on the car's page.{" "}
+              {have.includes("details") && "The mileage is from the last MOT. "}
               {have.includes("spec") && "Features are for the model, so untick any this car doesn't have."}
             </p>
-            {same.extras.length > 0 && <p className="small muted">It may also have: {same.extras.join(", ")}. Tick them below if it does.</p>}
+            {same.extras.length > 0 && <p className="small muted">It may also have: {same.extras.join(", ")}. Tick them on the next page if it does.</p>}
             {same.r.errors?.length > 0 && <p className="small muted">{same.r.errors.join(" ")}</p>}
           </>
         )}
         {same && <LookupCost billing={same.r.billing} />}
         <p className="small muted">
           {paid ? "Prices are about right and before VAT. Anything already saved for the reg is free. " : "Free. "}
-          The reg is only for looking it up: it isn't shown on the website. Or leave it blank and type the details in below.
+          The reg isn't shown on the website unless you switch it on. Or skip this and type the make and model in below.
         </p>
       </div>
     </div>

@@ -34,7 +34,8 @@ def conn(site_conn):  # noqa: F811
 
 def test_staff_may_use_it_and_photos_are_open():
     user, perms = {"role": "user"}, {k: True for k in users.PERMISSIONS}
-    for method, path in (("GET", ""), ("POST", ""), ("PATCH", "/3"), ("POST", "/3/show"), ("DELETE", "/3"), ("POST", "/3/photos")):
+    for method, path in (("GET", ""), ("POST", ""), ("PATCH", "/3"), ("POST", "/3/show"), ("DELETE", "/3"), ("POST", "/3/photos"),
+                         ("PUT", "/3/photos/order"), ("PATCH", "/photos/3"), ("PATCH", "/3/listing"), ("POST", "/3/listing/publish")):
         assert users.decide(user, method, f"/api/dealer/sold-cars{path}", perms) == ("allow", ""), path
         if method != "GET":
             assert users.decide(user, method, f"/api/dealer/sold-cars{path}", {**perms, "dealer": False})[0] == "deny", path
@@ -45,7 +46,7 @@ def test_from_adding_to_deleting(conn):
         sc.save(conn, {"brand": "Audi"})
     c = sc.save(conn, {"title": "Audi RS Q8", "price": "79995", "features": ["sat_nav"]})
     assert "price" not in c and not c["showing"] and c["url"] is None and _site(conn, "Vehicle") == []
-    with pytest.raises(ValueError, match="the make.*at least one photo"):
+    with pytest.raises(ValueError, match="the make"):
         sc.show(conn, c["id"])
     sc.save(conn, CAR, c["id"])
     sc.photo_add(conn, c["id"], "a.jpg", _jpeg())
@@ -66,8 +67,6 @@ def test_from_adding_to_deleting(conn):
     sc.save(conn, {"title": "Audi RS Q8 Black Edition"}, c["id"])
     assert _site(conn, "Vehicle")[0]["name"] == "Audi RS Q8 Black Edition"
     sc.photo_delete(conn, a)
-    with pytest.raises(ValueError, match="at least one photo"):
-        sc.photo_delete(conn, b)
 
     # The stock book's own tidy-up leaves it alone.
     ls.sweep(conn)
@@ -141,8 +140,8 @@ def test_swapping_a_stock_car(conn):
     assert len(_site(conn, "Vehicle")) == 1 and core._car(conn, car)  # nothing has moved yet
 
     # Something missing: nothing changes at all.
-    empty = sc.copy_from(conn, {"title": "No photos", "from_car": car, "photos": []})
-    with pytest.raises(ValueError, match="at least one photo"):
+    empty = sc.copy_from(conn, {"title": "No details", "from_car": car, "photos": []})
+    with pytest.raises(ValueError, match="the body type"):
         sc.swap(conn, car, empty["id"])
     assert core._car(conn, car) and _site(conn, "Vehicle")[0]["status"] == "AVAILABLE"
     sc.delete(conn, empty["id"])
@@ -314,3 +313,59 @@ def test_packs_are_added_to_a_table_made_before_them(conn):
     conn.executescript("ALTER TABLE sold_cars DROP COLUMN packs;")
     sc.ensure(conn)
     assert sc.save(conn, {"title": "Audi", "packs": []})["packs"] == []
+
+
+def test_the_website_tab_is_a_stock_cars_without_prices(conn):
+    stock = ls.get(conn, core.add_car(conn, "AA11 AAA", "BMW M3", purchase_date=date(2026, 11, 1), purchase_price="40000"))
+    c = sc.save(conn, {"title": "Audi RS Q8", "reg": "ab12cde"})
+    d = sc.listing(conn, c["id"])
+    assert set(stock) - set(d) == {"car_id", "saved", "slug", "price", "monthly"}
+    assert d["options"] == stock["options"] and d["sold"] and not d["published"] and d["reg"] == "AB12 CDE"
+    assert not d["featured"] and not d["show_reg"] and d["stat"] is None
+
+    sc.save(conn, {**CAR, "featured": True}, c["id"])
+    sc.show(conn, c["id"])  # with no photo, as a stock car can: the website shows the logo
+    v = _site(conn, "Vehicle")[0]
+    assert v["featured"] is True and v["reg"] is None  # the reg is only shown when it's switched on
+    sc.save(conn, {"show_reg": True, "featured": False}, c["id"])
+    v = _site(conn, "Vehicle")[0]
+    assert v["featured"] is False and v["reg"] == "AB12 CDE"
+    d = sc.listing(conn, c["id"])
+    assert d["published"] and d["published_at"] and d["stat"]["status"] == "SOLD"
+    with pytest.raises(ValueError, match="too long"):
+        sc.save(conn, {"reg": "ABCDEFGHIJKLM"}, c["id"])
+
+
+def test_the_photos_tab_does_what_a_stock_cars_does(conn):
+    c = sc.save(conn, CAR)["id"]
+    sc.show(conn, c)
+    a, b, d = (sc.photo_add(conn, c, f"{n}.jpg", _jpeg(colour=n)) for n in ("red", "blue", "green"))
+    look = lambda: [(p["id"], p["label"], p["is_main"]) for p in sc.list_photos(conn, c)]  # noqa: E731
+    assert look() == [(a, "Main", True), (b, "Other", False), (d, "Other", False)]
+    sc.photo_order(conn, c, [d, 999, a])  # one that's gone is skipped, one left out goes last
+    assert look() == [(d, "Other", True), (a, "Other", False), (b, "Other", False)]
+    sc.photo_update(conn, b, {"label": "Main"})
+    assert look() == [(b, "Main", True), (d, "Other", False), (a, "Other", False)]
+    assert sc.photo_several(conn, c, {"ids": [a, d], "label": "Interior"}) == "2 photos labelled Interior."
+    imgs = sorted(_site(conn, "VehicleImage"), key=lambda i: i["position"])
+    assert [i["alt"].split(" - ")[1] for i in imgs] == ["Main", "Interior", "Interior"]
+    new = sc.photo_turn(conn, b, "left")
+    assert new["is_main"] and new["label"] == "Main" and new["id"] != b and not sc._path(conn, c, b, "full").exists()
+    name, data = sc.photo_zip(conn, c)
+    assert name.endswith("photos.zip") and data[:2] == b"PK"
+    last = sc.photo_add(conn, c, "e.jpg", _jpeg(), "Main")  # a new one added as the main photo
+    assert look()[0] == (last, "Main", True) and look()[1][1] == "Other"
+    assert sc.photo_several(conn, c, {"ids": [i for i, *_ in look()], "delete": True}) == "4 photos deleted."
+    assert look() == [] and _site(conn, "VehicleImage") == []
+    for bad in ({"ids": []}, {"ids": [a], "label": "Front"}):
+        with pytest.raises(ValueError):
+            sc.photo_several(conn, c, bad)
+
+
+def test_cars_from_before_the_page_keep_their_photos(conn):
+    conn.executescript("ALTER TABLE sold_car_photos DROP COLUMN label; ALTER TABLE sold_cars DROP COLUMN reg, DROP COLUMN featured;")
+    c = conn.execute("INSERT INTO sold_cars (title, showing, created_at, updated_at) VALUES ('Audi', 0, 'x', 'x')").lastrowid
+    a, b = (conn.execute("INSERT INTO sold_car_photos (sold_car_id, position) VALUES (?, ?)", (c, n)).lastrowid for n in (1, 2))
+    sc.ensure(conn)
+    assert [(p["id"], p["label"]) for p in sc.list_photos(conn, c)] == [(a, "Main"), (b, "Other")]
+    assert sc.listing(conn, c)["reg"] == "" and not sc.listing(conn, c)["featured"]

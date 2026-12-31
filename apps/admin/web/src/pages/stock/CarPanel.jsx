@@ -17,7 +17,7 @@ import MakeModel from "../../components/MakeModel.jsx";
 import { BillTotal, useVatEntry, VatSwitch } from "../../components/VatEntry.jsx";
 import VatMissing from "../../components/VatMissing.jsx";
 import CarHistory, { useHistory } from "../../components/CarHistory.jsx";
-import { DisplayAsSold } from "../dealer/SoldCars.jsx";
+import DisplayAsSold from "../dealer/DisplayAsSold.jsx";
 import CarOverview, { CarPrice, EditMenu, HistoryDrawer, ReservedBar } from "../dealer/CarOverview.jsx";
 
 const TABS = [
@@ -76,6 +76,17 @@ function payload(form, keys) {
 }
 
 const STAGE_TONE = { completed: "green", sold: "blue" };
+
+// The head and columns of a car's page. A display-as-sold car's page uses them too.
+export const CAR_PAGE_CSS = `
+  .car-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+  .car-page.is-overview { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 1000px) { .car-page { grid-template-columns: minmax(0, 1fr); } }
+  .car-hero { padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; cursor: pointer;
+    width: 168px; aspect-ratio: 4 / 3; flex: none; background: var(--panel-2); }
+  .car-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  @media (max-width: 600px) { .car-hero { width: 104px; } }
+`;
 
 // Side drawer for one car (full width on a phone). Each section saves its own fields.
 export default function CarPanel({ car, onClose, page = false }) {
@@ -144,7 +155,8 @@ export default function CarPanel({ car, onClose, page = false }) {
 
   const sections = asSold ? (
     <Card title="Display as sold" icon={BadgeCheck}>
-      <DisplayAsSold carId={car.id} onClose={() => setAsSold(false)} onDone={(kept) => { if (kept) setAsSold(false); else onClose(); refresh(); }} />
+      <DisplayAsSold car={car} onClose={() => setAsSold(false)} onKept={() => { setAsSold(false); refresh(); }}
+        onWebsite={() => { setAsSold(false); setTab("website"); }} />
     </Card>
   ) : (
     <>
@@ -316,15 +328,7 @@ export default function CarPanel({ car, onClose, page = false }) {
           <div className="stack" style={{ minWidth: 0 }}>{sections}</div>
           {tab !== "overview" && !asSold && <CarSummary car={car} form={form} />}
         </div>
-        <style>{`
-          .car-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
-          .car-page.is-overview { grid-template-columns: minmax(0, 1fr); }
-          @media (max-width: 1000px) { .car-page { grid-template-columns: minmax(0, 1fr); } }
-          .car-hero { padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; cursor: pointer;
-            width: 168px; aspect-ratio: 4 / 3; flex: none; background: var(--panel-2); }
-          .car-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
-          @media (max-width: 600px) { .car-hero { width: 104px; } }
-        `}</style>
+        <style>{CAR_PAGE_CSS}</style>
       </div>
     );
   }

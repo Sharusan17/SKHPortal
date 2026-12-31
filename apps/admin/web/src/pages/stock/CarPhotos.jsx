@@ -5,7 +5,8 @@ import { Alert, Button, Card, Field, Select, useAction, useLoad, useToast } from
 import { useApp } from "../../context.js";
 import { plural } from "../../format.js";
 
-export const photoUrl = (id, size = "thumb") => `/admin/api/photos/${id}/${size}`;
+const PHOTOS = "/admin/api/photos";
+export const photoUrl = (id, size = "thumb") => `${PHOTOS}/${id}/${size}`;
 
 // The car's main photo as a small square, or nothing when it has none.
 export function CarThumb({ car, size = 44, radius = 8 }) {
@@ -20,9 +21,10 @@ const ACCEPT = "image/*,.heic,.heif"; // iPhone photos too, which some computers
 
 // Photos tab: upload (several at once, or the phone camera), label, put in order, pick the main one,
 // turn, delete, download; several at once with Select. The first photo is the main one, and the website shows them in this order.
-export default function CarPhotos({ car }) {
+// `at` is where the car is and `photosAt` where its photos are: a display-as-sold car has its own.
+export default function CarPhotos({ car, at = `/admin/api/cars/${car.id}`, photosAt = PHOTOS }) {
   const { version, refresh } = useApp();
-  const load = useLoad(() => api.get(`/admin/api/cars/${car.id}/photos`), [car.id, version]);
+  const load = useLoad(() => api.get(`${at}/photos`), [at, version]);
   const [label, setLabel] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [view, setView] = useState(null); // index of the photo shown large
@@ -74,7 +76,7 @@ export default function CarPhotos({ car }) {
       fd.append("files", job.file);
       fd.append("label", job.label);
       try {
-        await api.post(`/admin/api/cars/${car.id}/photos`, fd);
+        await api.post(`${at}/photos`, fd);
         added += 1;
         drop(job);
         if (here.current) load.reload();
@@ -103,18 +105,18 @@ export default function CarPhotos({ car }) {
 
   const several = async (body) => {
     if (body.delete && !window.confirm(`Delete ${plural(ticked.length, "photo")}? This can't be undone.`)) return;
-    const res = await change(() => api.post(`/admin/api/cars/${car.id}/photos/several`, { ids: ticked, ...body }));
+    const res = await change(() => api.post(`${at}/photos/several`, { ids: ticked, ...body }));
     if (res) { setPicked(null); load.reload(); refresh(); }
   };
   const tick = (id) => setPicked((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
 
   const turn = async (p, way) => {
-    const res = await change(() => api.post(`/admin/api/photos/${p.id}/turn`, { way }), { quiet: true });
+    const res = await change(() => api.post(`${photosAt}/${p.id}/turn`, { way }), { quiet: true });
     if (res) { load.reload(); if (p.is_main) refresh(); }
   };
 
   const patch = async (p, body) => {
-    const res = await change(() => api.patch(`/admin/api/photos/${p.id}`, body), { quiet: true });
+    const res = await change(() => api.patch(`${photosAt}/${p.id}`, body), { quiet: true });
     if (res) { load.reload(); refresh(); }
   };
 
@@ -125,7 +127,7 @@ export default function CarPhotos({ car }) {
     if (changing || from < 0 || to < 0 || to >= ids.length || from === to) return;
     ids.splice(to, 0, ids.splice(from, 1)[0]);
     setOrder(ids);
-    const res = await change(() => api.put(`/admin/api/cars/${car.id}/photos/order`, { ids }), { quiet: true });
+    const res = await change(() => api.put(`${at}/photos/order`, { ids }), { quiet: true });
     if (!res) { setOrder(null); load.reload(); return; }
     load.reload();
     if (from === 0 || to === 0) refresh(); // a new main photo
@@ -164,14 +166,14 @@ export default function CarPhotos({ car }) {
 
   const remove = async (p) => {
     if (!window.confirm(`Delete this ${p.label.toLowerCase()} photo? This can't be undone.`)) return;
-    const res = await change(() => api.del(`/admin/api/photos/${p.id}`), { quiet: true });
+    const res = await change(() => api.del(`${photosAt}/${p.id}`), { quiet: true });
     if (res) { toast("success", "Photo deleted."); setView(null); load.reload(); refresh(); }
   };
 
   return (
     <Card title="Photos" icon={Camera} actions={photos.length > 0 && (
       <>
-        <a className="btn btn-secondary btn-sm" href={`/admin/api/cars/${car.id}/photos.zip`} download><Download size={16} /> <span>Download all</span></a>
+        <a className="btn btn-secondary btn-sm" href={`${at}/photos.zip`} download><Download size={16} /> <span>Download all</span></a>
         <Button size="sm" icon={picked ? X : Check} onClick={() => setPicked(picked ? null : new Set())}>{picked ? "Cancel" : "Select"}</Button>
       </>
     )}>
@@ -259,7 +261,7 @@ export default function CarPhotos({ car }) {
               <button type="button" className="cp-img" onPointerDown={(e) => startDrag(e, p.id)}
                 onClick={(e) => { if (picked) tick(p.id); else if (e.detail === 0 || !dragged.current) setView(i); }}
                 aria-pressed={picked ? picked.has(p.id) : undefined} aria-label={`${picked ? "Select" : "View"} ${p.label} photo ${i + 1}`}>
-                <img src={photoUrl(p.id)} alt={`${car.reg || "Car"} ${p.label}`} loading="lazy" draggable={false} />
+                <img src={`${photosAt}/${p.id}/thumb`} alt={`${car.reg || "Car"} ${p.label}`} loading="lazy" draggable={false} />
                 {(order ? i === 0 : p.is_main) && <span className="cp-main"><Star size={12} fill="currentColor" /> Main</span>}
                 {picked && <span className="cp-tick" aria-hidden="true">{picked.has(p.id) && <Check size={16} />}</span>}
               </button>
@@ -292,14 +294,14 @@ export default function CarPhotos({ car }) {
         {photos.length === 0 && load.loading && <p className="small muted">Loading…</p>}
       </div>
       {view !== null && photos[view] && (
-        <Viewer photos={photos} index={view} onIndex={setView} onClose={() => setView(null)}
+        <Viewer photosAt={photosAt} photos={photos} index={view} onIndex={setView} onClose={() => setView(null)}
           onMain={(p) => patch(p, { main: true })} onTurn={turn} busy={changing} />
       )}
     </Card>
   );
 }
 
-function Viewer({ photos, index, onIndex, onClose, onMain, onTurn, busy }) {
+function Viewer({ photosAt, photos, index, onIndex, onClose, onMain, onTurn, busy }) {
   const p = photos[index];
   const go = (d) => onIndex((index + d + photos.length) % photos.length);
   useEffect(() => {
@@ -314,14 +316,14 @@ function Viewer({ photos, index, onIndex, onClose, onMain, onTurn, busy }) {
   return (
     <div className="cp-view" role="dialog" aria-modal="true" aria-label={`${p.label} photo`} onClick={onClose}>
       <div className="cp-view-in" onClick={(e) => e.stopPropagation()}>
-        <img src={photoUrl(p.id, "full")} alt={p.label} />
+        <img src={`${photosAt}/${p.id}/full`} alt={p.label} />
         <div className="cp-view-bar">
           <span>{p.label}{p.is_main ? " · Main photo" : ""} · {index + 1} of {photos.length}</span>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             <Button size="sm" icon={RotateCcw} disabled={busy} onClick={() => onTurn(p, "left")}>Turn left</Button>
             <Button size="sm" icon={RotateCw} disabled={busy} onClick={() => onTurn(p, "right")}>Turn right</Button>
             {!p.is_main && <Button size="sm" icon={Star} busy={busy} onClick={() => onMain(p)}>Make main</Button>}
-            <a className="btn btn-sm btn-ghost" href={photoUrl(p.id, "full")} download={`${p.label}.jpg`}>Download</a>
+            <a className="btn btn-sm btn-ghost" href={`${photosAt}/${p.id}/full`} download={`${p.label}.jpg`}>Download</a>
           </div>
         </div>
         {photos.length > 1 && (

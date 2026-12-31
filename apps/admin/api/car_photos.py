@@ -209,22 +209,27 @@ def several(conn, car_id: int, data: dict) -> str:
     return f"{count} labelled {label}."
 
 
-def turn(conn, photo_id: int, way: str) -> dict:
-    """Turn a photo a quarter left or right. It's saved as a new photo in the old one's place, so nobody
-    (the website included) keeps showing the copy their browser remembers."""
+def turned(path: Path, way: str) -> dict[str, bytes]:
+    """The photo a quarter turn left or right, at each size."""
     from PIL import Image
 
-    p = _get(conn, photo_id)
     if way not in ("left", "right"):
         raise ValueError("Turn it left or right.")
-    path = _path(conn, p["car_id"], photo_id, "full")
-    if not path.exists():
-        raise LookupError("Photo file missing.")
     with Image.open(path) as img:
         img = img.transpose(Image.Transpose.ROTATE_90 if way == "left" else Image.Transpose.ROTATE_270)
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=95)
-    sized = _shrink(buf.getvalue())
+    return _shrink(buf.getvalue())
+
+
+def turn(conn, photo_id: int, way: str) -> dict:
+    """Turn a photo a quarter left or right. It's saved as a new photo in the old one's place, so nobody
+    (the website included) keeps showing the copy their browser remembers."""
+    p = _get(conn, photo_id)
+    path = _path(conn, p["car_id"], photo_id, "full")
+    if not path.exists():
+        raise LookupError("Photo file missing.")
+    sized = turned(path, way)
     with conn:
         pid = conn.execute("INSERT INTO car_photos (car_id, label, is_main, position, filename, uploaded_at) "
                            "VALUES (?, ?, 0, ?, ?, ?)", (p["car_id"], p["label"], p["position"], p["filename"],
@@ -242,16 +247,20 @@ def as_zip(conn, car_id: int) -> tuple[str, bytes]:
     car = conn.execute("SELECT make_model FROM cars WHERE id = ?", (car_id,)).fetchone()
     if not car:
         raise LookupError("Car not found.")
+    return zipped(car["make_model"], [(_path(conn, car_id, p["id"], "full"), p["label"]) for p in list_photos(conn, car_id)])
+
+
+def zipped(car_name: str | None, photos: list[tuple[Path, str]]) -> tuple[str, bytes]:
+    """The photos (file, label) numbered in their order: (file name, zip)."""
     buf, n = io.BytesIO(), 0
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:  # JPEGs don't shrink any further
-        for p in list_photos(conn, car_id):
-            path = _path(conn, car_id, p["id"], "full")
+        for path, label in photos:
             if path.exists():
                 n += 1
-                z.write(path, f"{n:02d} {p['label']}.jpg")
+                z.write(path, f"{n:02d} {label}.jpg")
     if not n:
         raise LookupError("This car has no photos yet.")
-    name = re.sub(r"[^A-Za-z0-9]+", " ", car["make_model"] or "").strip()[:80] or "Car"
+    name = re.sub(r"[^A-Za-z0-9]+", " ", car_name or "").strip()[:80] or "Car"
     return f"{name} photos.zip", buf.getvalue()
 
 

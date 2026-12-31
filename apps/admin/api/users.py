@@ -284,6 +284,7 @@ _USER_WRITES = [
     ("DELETE", r"/api/payments/\d+", "invoices"),
     ("POST", r"/api/dealer/.*", "dealer"), ("PATCH", r"/api/dealer/.*", "dealer"),
     ("DELETE", r"/api/dealer/.*", "dealer"), ("PUT", r"/api/dealer/website/settings", "dealer"),
+    ("PUT", r"/api/dealer/sold-cars/\d+/photos/order", "dealer"),
     ("GET", r"/api/business-profiles(/.*)?", "dealer"), ("POST", r"/api/business-profiles(/\d+/logo)?", "dealer"),
     ("PATCH", r"/api/business-profiles/\d+", "dealer"), ("DELETE", r"/api/business-profiles/\d+(/logo)?", "dealer"),
 ]
