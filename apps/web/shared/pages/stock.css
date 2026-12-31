@@ -107,6 +107,7 @@
 .sc-loc { position:absolute; left:10px; bottom:10px; z-index:2; background: var(--ink); color:#fff; font-size:.72rem; font-weight:600; padding:4px 9px; border-radius:6px; }
 .sc-status { position:absolute; right:10px; top:10px; z-index:2; background: var(--ink); color:#fff; font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:5px 10px; border-radius:6px; }
 .sc-status.feat { background:#fff; color: var(--sr-accent); }
+.sc-strap { background: var(--sr-grey-tint); border-bottom:1px solid var(--sr-line); text-align:center; font-size:.72rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color: var(--tx-soft); padding:7px 10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* the car's best pack, across from the town; a long name takes a second line to keep off the photo dots */
 .sc-pack { position:absolute; right:10px; bottom:10px; z-index:2; max-width:calc(50% - 48px); background:var(--c-accent); color:var(--c-ink); font-size:.74rem; font-weight:700; line-height:1.25; text-align:center; padding:4px 9px; border-radius:6px; overflow-wrap:anywhere; }
 .sc-body { padding:16px 16px 18px; display:flex; flex-direction:column; gap:8px; flex:1; }
