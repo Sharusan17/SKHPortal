@@ -1,19 +1,32 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, PackageCheck, Star } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Check, ChevronDown, Star } from "lucide-react";
 import FeatureIcon from "@/shared/components/FeatureIcon";
+import MakeLogo from "@/shared/components/MakeLogo";
+import { iconFor, pounds, splitPacks } from "@/shared/lib/packs";
 import { featureGroups, shownFirst } from "@/shared/lib/features";
-import type { Vehicle } from "@/shared/lib/cars";
+import type { Pack, Vehicle } from "@/shared/lib/cars";
 import "./car-features.css";
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** What's in a pack, one to a line. */
+const Items = ({ pack }: { pack: Pack }) => pack.includes.length === 0 ? null : (
+  <ul>
+    {pack.includes.map((t) => {
+      const icon = iconFor(t);
+      return <li key={t}>{icon ? <FeatureIcon name={icon} size={28} /> : <Check size={20} strokeWidth={2.5} aria-hidden="true" />}<span>{t}</span></li>;
+    })}
+  </ul>
+);
 
 /** The car's features, packs and specification, in tabs. A tab with nothing in it is left out. */
 export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [string, string | number][] }) {
   const groups = featureGroups(car);
   const first = shownFirst(car);
-  const packs = car.packs ?? [];
+  const { trim, packs } = splitPacks(car.packs);
+  const worth = [trim, ...packs].flatMap((p) => p?.price ?? []);
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   const shown = new Set(first.map((f) => f.key));
   const rest = groups.map((g) => ({ ...g, items: g.items.filter((f) => !shown.has(f.key)) })).filter((g) => g.items.length > 0);
@@ -46,20 +59,33 @@ export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [stri
       ),
     });
   }
-  if (packs.length > 0) {
+  if (trim || packs.length > 0) {
     tabs.push({
       id: "packs", label: "Packs", body: (
-        <ul className="cf-packs">
+        <div className="cf-packs">
+          <div className="cf-trim">
+            <MakeLogo make={trim?.name.startsWith("AMG") ? "AMG" : car.brand} size={trim?.name.startsWith("AMG") ? 84 : 52} />
+            <div>
+              <h3>{trim ? `${car.brand} ${trim.name}` : `Packs on this ${car.brand}`}</h3>
+              {(trim || worth.length > 1) && (
+                <p>{[trim ? "This car's trim" : "", worth.length > 1 ? `${pounds(worth.reduce((a, n) => a + n))} of packs when new`
+                  : trim?.price ? `${pounds(trim.price)} when new` : ""].filter(Boolean).join(" · ")}</p>
+              )}
+            </div>
+            {trim && <Items pack={trim} />}
+          </div>
+          {packs.length > 0 && <div className="cf-pack-grid">
           {packs.map((p) => (
-            <li key={p.name}>
-              <PackageCheck size={22} strokeWidth={2} aria-hidden="true" />
-              <div>
+            <section key={p.name} className="cf-pack">
+              <div className="cf-pack-head">
                 <h3>{p.name}</h3>
-                {p.includes.length > 0 && <p>{p.includes.join(", ")}</p>}
+                {p.price ? <span>{pounds(p.price)} when new</span> : null}
               </div>
-            </li>
+              <Items pack={p} />
+            </section>
           ))}
-        </ul>
+          </div>}
+        </div>
       ),
     });
   }
@@ -82,12 +108,29 @@ export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [stri
     buttons.current[tabs[to].id]?.focus();
   };
 
+  // A link to #packs anywhere on the page opens the Packs tab.
+  const hasPacks = tabs.some((t) => t.id === "packs");
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!hasPacks) return undefined;
+    const show = () => { setOpen("packs"); root.current?.scrollIntoView(); };
+    const onClick = (e: MouseEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || !(e.target as Element).closest?.('a[href="#packs"]')) return;
+      e.preventDefault();
+      show();
+      buttons.current.packs?.focus({ preventScroll: true });
+    };
+    if (window.location.hash === "#packs") show();
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [hasPacks]);
+
   if (tabs.length === 1) {
     return <div className="cv-card cf"><h2 className="cv-h2">Specification</h2>{tabs[0].body}</div>;
   }
-  const has = [packs.length ? count(packs.length, "pack") : "", total ? count(total, "feature") : ""].filter(Boolean).join(" and ");
+  const has = [trim ? `${trim.name} trim` : "", packs.length ? count(packs.length, "pack") : "", total ? count(total, "feature") : ""].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
   return (
-    <div className="cv-card cf">
+    <div className="cv-card cf" ref={root}>
       <div className="cf-head">
         <h2 className="cv-h2">Features</h2>
         <div className="cf-tabs" role="tablist" aria-label="About this car" onKeyDown={onKey}>

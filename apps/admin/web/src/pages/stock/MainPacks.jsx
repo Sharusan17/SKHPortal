@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 import { api } from "../../api.js";
+import { Button, Field, Input, Textarea } from "../../components/ui.jsx";
 import { useSaved } from "../../components/VehicleData.jsx";
 import "./main-packs.css";
 
@@ -29,42 +30,71 @@ export function useSpec(reg) {
 // The packs filled in without asking: the car's trim, then the ones every car of its model has.
 export function autoPacks(trim, spec) {
   const standard = spec?.packs?.standard || [];
-  return [...without(trim ? [{ name: trim, includes: [] }] : [], standard), ...standard].slice(0, MOST);
+  if (!trim) return standard.slice(0, MOST);
+  const same = standard.find((p) => keyOf(p.name) === keyOf(trim)); // "M Sport Package" on an M Sport is its trim
+  return [{ name: trim, includes: same?.includes || [] }, ...standard.filter((p) => p !== same)].slice(0, MOST);
 }
+
+const About = ({ p }) => {
+  const inside = p.includes.filter((t) => t.trim()).join(", ");
+  return (
+    <span>
+      <b>{p.name || "New pack"}</b>{p.price ? <span className="mp-price"> {/^£/.test(p.price) ? "" : "£"}{(+p.price || p.price).toLocaleString("en-GB")} new</span> : null}
+      {inside && <small>{inside}</small>}
+    </span>
+  );
+};
 
 // The advert's Main packs. `value` is what will show on the website, `auto` what was filled in from the reg
 // and `optional` what the model could be bought with: tapped on only if this car has it.
 export default function MainPacks({ value, onChange, auto = [], optional = [], empty }) {
+  const [editing, setEditing] = useState(-1); // the row that's open
+  const change = (i, part) => onChange(value.map((p, at) => (at === i ? { ...p, ...part } : p)));
   const back = without(auto, value); // filled in, then taken off
   const more = without(without(optional, value), auto);
-  if (!value.length && !back.length && !more.length && !empty) return null;
   const add = (p) => (
-    <button key={p.name} type="button" className="mp-add" disabled={value.length >= MOST} onClick={() => onChange([...value, p])}>
+    <button key={p.name} type="button" className="mp-add" disabled={value.length >= MOST} onClick={() => { setEditing(-1); onChange([...value, p]); }}>
       <Plus size={15} aria-hidden="true" />
-      <span><b>{p.name}</b>{p.includes.length > 0 && <small>{p.includes.join(", ")}</small>}</span>
+      <About p={p} />
     </button>
   );
   return (
     <div className="mp" role="group" aria-label="Main packs">
       <div>
         <b>Main packs</b>
-        <p className="small muted">Shown under the car's photo, and in the Packs tab on its page.</p>
+        <p className="small muted">Shown under the car's photo, and in the Packs tab on its page. Check them against the car.</p>
       </div>
       {value.length > 0 ? (
         <ul className="mp-on">
-          {value.map((p) => (
-            <li key={p.name}>
-              <span><b>{p.name}</b>{p.includes.length > 0 && <small>{p.includes.join(", ")}</small>}</span>
-              <button type="button" aria-label={`Take off ${p.name}`} title="Take off"
-                onClick={() => onChange(value.filter((x) => x !== p))}><X size={17} /></button>
+          {value.map((p, i) => (
+            <li key={i}>
+              <About p={p} />
+              <button type="button" aria-label={`Change ${p.name || "this pack"}`} title="Change" aria-expanded={editing === i}
+                onClick={() => setEditing(editing === i ? -1 : i)}><Pencil size={16} /></button>
+              <button type="button" aria-label={`Take off ${p.name || "this pack"}`} title="Take off"
+                onClick={() => { setEditing(-1); onChange(value.filter((x) => x !== p)); }}><X size={17} /></button>
+              {editing === i && (
+                <div className="mp-edit">
+                  <Field label="Name"><Input autoFocus={!p.name} maxLength={80} value={p.name} onChange={(e) => change(i, { name: e.target.value })} /></Field>
+                  <Field label="Price when new (optional)" hint="In pounds. Shows on the website if filled in.">
+                    <Input inputMode="decimal" maxLength={10} value={p.price ?? ""} onChange={(e) => change(i, { price: e.target.value })} />
+                  </Field>
+                  <Field label="What's in it" hint="One thing on each line.">
+                    <Textarea rows={Math.max(4, p.includes.length + 1)} value={p.includes.join("\n")} onChange={(e) => change(i, { includes: e.target.value.split("\n") })} />
+                  </Field>
+                </div>
+              )}
             </li>
           ))}
         </ul>
-      ) : <p className="small muted">{back.length || more.length ? "None picked, so the section won't show." : empty}</p>}
+      ) : <p className="small muted">{back.length || more.length ? "None picked, so the section won't show." : empty || "None yet."}</p>}
       {back.length > 0 && <div className="mp-more"><span className="small">On this model</span>{back.map(add)}</div>}
       {more.length > 0 && (
-        <div className="mp-more"><span className="small">Optional packs: tap only the ones this car has</span>{more.map(add)}</div>
+        <div className="mp-more"><span className="small">Optional packs: tap only the ones this car has. A price is the maker's list price for the model</span>{more.map(add)}</div>
       )}
+      <div>
+        <Button size="sm" icon={Plus} disabled={value.length >= MOST} onClick={() => { setEditing(value.length); onChange([...value, { name: "", includes: [] }]); }}>Add your own pack</Button>
+      </div>
     </div>
   );
 }

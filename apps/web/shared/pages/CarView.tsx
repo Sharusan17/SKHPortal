@@ -187,7 +187,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
                 {!example && !sold && !available && <span className="sc-status">Reserved</span>}
               </div>
               {car.packs?.length || featureGroups(car).length ? (
-                <ul className="sc-strap cv-strap" aria-label="Packs and features">{highlights(car).split(" | ").map((t) => <li key={t}>{t}</li>)}</ul>
+                <ul className="sc-strap cv-strap" aria-label="Packs and features">{highlights(car).split(" | ").map((t, i) => <li key={t}>{i < (car.packs?.length ?? 0) ? <a href="#packs">{t}</a> : t}</li>)}</ul>
               ) : <div className="sc-strap">{highlights(car)}</div>}
               {images.length > 1 && (
                 <div className="cv-thumbs">

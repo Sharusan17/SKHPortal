@@ -2,7 +2,7 @@
 .fi { flex: none; overflow: visible; fill: none; stroke: var(--c-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fi .b { stroke: var(--c-mark); }
 .fi .f { fill: var(--c-mark); stroke: none; }
-.cf { margin-top: 24px; }
+.cf { margin-top: 24px; scroll-margin-top: 96px; }
 .cf [hidden] { display: none; }
 .cf-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; }
 .cf-head .cv-h2 { margin: 0; }
@@ -29,12 +29,27 @@
 .cf-more:hover { background: var(--c-tint-3); }
 .cf-more svg { transition: transform .15s ease; }
 .cf-more[aria-expanded="true"] svg { transform: rotate(180deg); }
-.cf-packs { list-style: none; margin: 0; padding: 24px 0 4px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
-.cf-packs li { display: flex; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--c-accent); background: var(--c-tint-3); color: var(--c-ink); }
-.cf-packs svg { flex: none; box-sizing: content-box; margin: -5px 0; padding: 7px; border-radius: 9px; background: var(--c-accent); }
-.cf-packs li > div { min-width: 0; overflow-wrap: anywhere; }
-.cf-packs h3 { margin: 0; font: 700 1rem/1.4 var(--font-body); color: var(--ink); }
-.cf-packs p { margin: 4px 0 0; font-size: .9rem; line-height: 1.5; color: #47555a; }
+.cf-packs { display: grid; gap: 16px; padding: 24px 0 4px; }
+.cf-pack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.cf-packs h3 { margin: 0; font: 700 1.05rem/1.35 var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
+.cf-packs ul { list-style: none; margin: 0; padding: 0; }
+.cf-packs li { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: .95rem; font-weight: 500; line-height: 1.35; color: var(--ink); }
+.cf-packs li span { min-width: 0; overflow-wrap: anywhere; }
+.cf-packs li > svg:not(.fi) { flex: none; margin: 4px; color: var(--c-deep); }
+.cf-trim { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 18px; padding: 16px 20px; border-radius: 12px; background: var(--c-ink); color: #fff; }
+.cf-trim > svg { flex: none; }
+.cf-trim > div { flex: 1; min-width: 0; }
+.cf-trim h3 { font-size: 1.2rem; color: #fff; }
+.cf-trim p { margin: 3px 0 0; font-size: .92rem; font-weight: 600; line-height: 1.4; color: var(--c-accent); }
+.cf-trim ul { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 24px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .18); }
+.cf-packs .cf-trim li, .cf-packs .cf-trim li > svg:not(.fi) { color: #fff; }
+.cf-trim .fi { stroke: #fff; }
+.cf-trim .fi .b { stroke: var(--c-accent); }
+.cf-trim .fi .f { fill: var(--c-accent); }
+.cf-pack { min-width: 0; padding: 16px 20px; border: 1px solid var(--c-tint-line); border-radius: 12px; }
+.cf-pack-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 14px; }
+.cf-pack-head span { font-size: .9rem; font-weight: 600; color: var(--c-deep); }
+.cf-pack ul { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--sr-line); }
 .cf-head ~ div > .cv-spec { padding-top: 16px; }
 @media (max-width: 900px) { .cf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
