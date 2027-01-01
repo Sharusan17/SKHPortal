@@ -201,7 +201,7 @@ body.pn-menu-open .af-float { display:none; }
 @media (max-width: 1180px) { .pn-mega { grid-template-columns: 1fr 1.2fr 1fr; } .pn-mega-side { grid-column: 1 / -1; flex-direction: row; border-top: 1px solid rgba(255,255,255,0.07); } .pn-mega-side > a { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { .pn-mega, .pn-mega a, .pn-mega svg { transition: none; } }
 /* ACE Autocare: the panel under its link in the menu bar */
-.ac-mega{position:absolute;top:calc(100% + 10px);left:50%;width:640px;transform:translate(-50%,6px);z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:4px 18px;padding:22px;background:#0d1012;border:1px solid rgba(255,255,255,.09);border-top:2px solid #2CD4E6;border-radius:0 0 16px 16px;box-shadow:0 28px 60px -22px rgba(0,0,0,.75);opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility 0s .18s}
+.ac-mega{position:absolute;top:calc(100% + 10px);left:50%;width:640px;transform:translate(-50%,6px);z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:4px 18px;padding:22px;background:#0d1012;border:1px solid rgba(255,255,255,.09);border-top:2px solid var(--pn-cyan);border-radius:0 0 16px 16px;box-shadow:0 28px 60px -22px rgba(0,0,0,.75);opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility 0s .18s}
 .ac-mega::before{content:"";position:absolute;left:0;right:0;top:-13px;height:13px}
 .pn-dd:hover .ac-mega,.pn-dd:focus-within .ac-mega{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .18s,transform .18s}
 .pn-links .ac-mega a{white-space:normal;padding:9px 10px;color:rgba(240,244,246,.86)}
@@ -209,3 +209,12 @@ body.pn-menu-open .af-float { display:none; }
 .pn-links .ac-mega a.big{grid-column:1/-1;display:flex;justify-content:space-between;margin-top:8px;background:#2CD4E6;color:#06171a;font-weight:700;padding:12px 14px}
 @media(prefers-reduced-motion:reduce){.ac-mega{transition:none}}
 .pn-dd.shut .ac-mega{opacity:0;visibility:hidden;transition:none}
+
+/* ---- ACE Autocare's pages: the logo's vivid blue for ACE's cyan. Exact blue on filled parts, a lighter shade for small words and icons. ---- */
+.pn-autocare { --c-accent:#4D7CFF;--c-accent-rgb:77,124,255;--c-accent-hi:#2A5BFF;--c-ink:#fff;--c-ink-rgb:255,255,255; }
+.pn-autocare :is(.pn-cta, .pn-mega-switch button.on, .pn-links .ac-mega a.big, .pn-links .pn-panel-btns a:first-child, .pn-links .pn-panel-btns a:hover, .pn-call:hover .pn-call-icon) { background: #0038FF; color: #fff; }
+.pn-autocare .pn-links .pn-mega-card.main { background: #0038FF; }
+.pn-autocare :is(.pn-cta, .pn-links .ac-mega a.big, .pn-links .pn-panel-btns a:first-child, .pn-links .pn-mega-card.main):hover { background: #2A5BFF; }
+.pn-autocare .pn-mega-card.main :is(small, span) { color: #fff; }
+.pn-autocare .pn-mega-card.main i { background: #06102E; }
+.pn-autocare .pn-links a::after { background: #0038FF; }

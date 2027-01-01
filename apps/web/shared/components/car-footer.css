@@ -82,3 +82,8 @@ html:has(footer.af) { background:#0a0b0d; }
   .af-brand p { margin-left:auto; margin-right:auto; }
   .af-social { justify-content:center; }
 }
+
+/* ACE Autocare's footer: vivid blue for ACE's cyan */
+.af.af-autocare { --c-accent:#4D7CFF;--c-accent-rgb:77,124,255;--c-accent-hi:#2A5BFF;--c-ink:#fff;--c-ink-rgb:255,255,255; }
+.af.af-autocare::before { background: linear-gradient(90deg, transparent, #0038FF 30%, #0038FF 70%, transparent); opacity: 1; }
+.af-autocare :is(.af-btn.solid, .af-social a:hover) { background: #0038FF; color: #fff; }
