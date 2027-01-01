@@ -200,17 +200,12 @@ body.pn-menu-open .af-float { display:none; }
 .pn-mega-card.main i { align-self: flex-start; display: inline-flex; gap: 6px; margin-top: 12px; padding: 7px 12px; border-radius: 8px; background: var(--c-ink); color: #fff; font-style: normal; font-size: .82rem; font-weight: 700; }
 @media (max-width: 1180px) { .pn-mega { grid-template-columns: 1fr 1.2fr 1fr; } .pn-mega-side { grid-column: 1 / -1; flex-direction: row; border-top: 1px solid rgba(255,255,255,0.07); } .pn-mega-side > a { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { .pn-mega, .pn-mega a, .pn-mega svg { transition: none; } }
-/* ACE Autocare: its name in the menu bar and the panel under its link */
+/* ACE Autocare: the panel under its link in the menu bar */
 .ac-mega{position:absolute;top:calc(100% + 10px);left:50%;width:640px;transform:translate(-50%,6px);z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:4px 18px;padding:22px;background:#0d1012;border:1px solid rgba(255,255,255,.09);border-top:2px solid #2CD4E6;border-radius:0 0 16px 16px;box-shadow:0 28px 60px -22px rgba(0,0,0,.75);opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility 0s .18s}
 .ac-mega::before{content:"";position:absolute;left:0;right:0;top:-13px;height:13px}
 .pn-dd:hover .ac-mega,.pn-dd:focus-within .ac-mega{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .18s,transform .18s}
 .pn-links .ac-mega a{white-space:normal;padding:9px 10px;color:rgba(240,244,246,.86)}
 .pn-links .ac-mega a::after{display:none}
 .pn-links .ac-mega a.big{grid-column:1/-1;display:flex;justify-content:space-between;margin-top:8px;background:#2CD4E6;color:#06171a;font-weight:700;padding:12px 14px}
-.ac-lock{display:inline-flex;flex-direction:column;align-items:center;gap:5px;line-height:1}
-.ac-lock img{height:34px;width:auto}
-.ac-lock span{font:700 .86rem/1 var(--font-logo);letter-spacing:.42em;margin-right:-.42em;color:#fff;text-transform:uppercase}
-.pn-scrolled .ac-lock img{height:28px}
-.pn-logo .ac-lock{padding-top:2px}
 @media(prefers-reduced-motion:reduce){.ac-mega{transition:none}}
 .pn-dd.shut .ac-mega{opacity:0;visibility:hidden;transition:none}

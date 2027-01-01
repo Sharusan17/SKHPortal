@@ -389,6 +389,7 @@ function Reviews() {
 /* ---------- home ---------- */
 export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [] }: { vehicles: Vehicle[]; sold?: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[] }) {
   const site = useSite();
+  const { autocare } = useSettings();
   const router = useRouter();
   // Only cars for sale, featured ones first. Sold ones have their own row underneath.
   const spotlight = useMemo(() => {
@@ -403,13 +404,13 @@ export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [
     <div className="phome">
       <Hero vehicles={vehicles} onSearch={goToStock} />
       <BrandStrip />
-      <AutocareTeaser />
       <Welcome groupPhoto={groupPhoto} vehicles={spotlight.slice(0, 6)} />
       <Spotlight cars={spotlight} />
       <RecentlySold cars={gone} />
       <BodyTypes vehicles={vehicles} />
       <Stats vehicles={vehicles} />
-      <Band />
+      {/* Autocare carries straight on from the band, so the two share one background */}
+      {autocare ? <div className="ac-flow"><Band /><AutocareTeaser /></div> : <Band />}
       <FinanceAndPx />
       <Reviews />
       <InstagramGrid posts={instagram} />

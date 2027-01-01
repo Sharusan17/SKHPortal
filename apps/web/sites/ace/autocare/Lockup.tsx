@@ -1,8 +1,5 @@
-/** The ACE Autocare name, set like the logo: ACE's letters with the word under them. */
+/** The ACE Autocare logo: ACE's own, line and all, with "Autocare" where "Prestige Motors" was. */
 export const Lockup = () => (
-  <span className="ac-lock">
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src="/logos/ace-word.webp" alt="ACE" width={343} height={96} />
-    <span>Autocare</span>
-  </span>
+  // eslint-disable-next-line @next/next/no-img-element
+  <img className="brand-logo" src="/logos/ace-autocare.webp" alt="ACE Autocare" width={725} height={307} />
 );
