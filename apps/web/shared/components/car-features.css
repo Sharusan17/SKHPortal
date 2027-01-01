@@ -2,7 +2,8 @@
 .fi { flex: none; overflow: visible; fill: none; stroke: var(--c-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fi .b { stroke: var(--c-mark); }
 .fi .f { fill: var(--c-mark); stroke: none; }
-.cf { margin-top: 24px; scroll-margin-top: 96px; }
+.cf { margin-top: 24px; scroll-margin-top: 96px; overflow: hidden; }
+.cf:focus { outline: none; }
 .cf [hidden] { display: none; }
 .cf-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; }
 .cf-head .cv-h2 { margin: 0; }
@@ -12,13 +13,22 @@
 .cf-tabs button:hover { color: var(--ink); }
 .cf-tabs button[aria-selected="true"] { color: var(--c-deep); border-bottom-color: var(--c-mark); }
 .cf button:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 2px; border-radius: 4px; }
-.cf-note { display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 7px 14px 7px 10px; border-radius: 8px;
-  background: var(--c-tint); color: var(--c-deep); font-size: .92rem; font-weight: 600; line-height: 1.35; }
-.cf-note svg { flex: none; }
-.cf-grid { list-style: none; margin: 0; padding: 32px 0 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 36px 16px; }
-.cf-grid li { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; font-size: .95rem; font-weight: 600;
+/* The black box: right across the top of the card, whichever tab is open. Its margins undo .cv-card's padding. */
+.cf-banner { --pad: clamp(20px, 2.6vw, 28px); position: relative; display: flex; align-items: center; gap: 24px; min-height: 128px; overflow: hidden;
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) var(--pad); padding: 24px var(--pad);
+  background: linear-gradient(100deg, var(--c-ink) 45%, var(--c-ink-2)); border-bottom: 3px solid var(--c-accent); color: #fff; }
+.cf-banner > svg { flex: none; margin-block: -24px; }
+.cf-banner > div { position: relative; min-width: 0; }
+.cf-banner p { margin: 0; overflow-wrap: anywhere; }
+.cf-banner-name { font: 700 1.6rem/1.2 var(--font-display, var(--font-body)); letter-spacing: -.01em; color: #fff; }
+.cf-banner .cf-banner-about { margin-top: 6px; font-size: .98rem; font-weight: 600; line-height: 1.4; color: var(--c-accent); }
+.cf-banner-mark { position: absolute; right: -24px; top: 50%; transform: translateY(-50%); line-height: 0; opacity: .1; pointer-events: none; }
+.cf-banner-mark.whole { right: 28px; }
+.cf-grid { --gap: 12px; list-style: none; margin: 0; padding: 24px 0 4px; display: flex; flex-wrap: wrap; gap: var(--gap); }
+.cf-grid li { flex: 1 0 calc((100% - (var(--n) - 1) * var(--gap)) / var(--n) - .1px); min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 22px 12px; border: 1px solid var(--c-tint-line); border-radius: 12px; background: var(--c-tint-3); text-align: center; font-size: .95rem; font-weight: 600;
   line-height: 1.3; color: var(--ink); }
-.cf-grid span { overflow-wrap: anywhere; }
+.cf-grid span { max-width: 100%; overflow-wrap: anywhere; }
 .cf-rest { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 24px 28px; margin-top: 28px; padding-top: 24px;
   border-top: 1px solid var(--sr-line); }
 .cf-rest h3 { margin: 0 0 8px; font: 700 .95rem var(--font-body); color: var(--c-deep); }
@@ -29,33 +39,25 @@
 .cf-more:hover { background: var(--c-tint-3); }
 .cf-more svg { transition: transform .15s ease; }
 .cf-more[aria-expanded="true"] svg { transform: rotate(180deg); }
-.cf-packs { display: grid; gap: 16px; padding: 24px 0 4px; }
-.cf-pack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.cf-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; padding: 24px 0 4px; }
 .cf-packs h3 { margin: 0; font: 700 1.05rem/1.35 var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
 .cf-packs ul { list-style: none; margin: 0; padding: 0; }
 .cf-packs li { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: .95rem; font-weight: 500; line-height: 1.35; color: var(--ink); }
 .cf-packs li span { min-width: 0; overflow-wrap: anywhere; }
 .cf-packs li > svg:not(.fi) { flex: none; margin: 4px; color: var(--c-deep); }
-.cf-trim { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 18px; padding: 16px 20px; border-radius: 12px; background: var(--c-ink); color: #fff; }
-.cf-trim > svg { flex: none; }
-.cf-trim > div { flex: 1; min-width: 0; }
-.cf-trim h3 { font-size: 1.2rem; color: #fff; }
-.cf-trim p { margin: 3px 0 0; font-size: .92rem; font-weight: 600; line-height: 1.4; color: var(--c-accent); }
-.cf-trim ul { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 24px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .18); }
-.cf-packs .cf-trim li, .cf-packs .cf-trim li > svg:not(.fi) { color: #fff; }
-.cf-trim .fi { stroke: #fff; }
-.cf-trim .fi .b { stroke: var(--c-accent); }
-.cf-trim .fi .f { fill: var(--c-accent); }
 .cf-pack { min-width: 0; padding: 16px 20px; border: 1px solid var(--c-tint-line); border-radius: 12px; }
 .cf-pack-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 14px; }
 .cf-pack-head span { font-size: .9rem; font-weight: 600; color: var(--c-deep); }
 .cf-pack ul { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--sr-line); }
 .cf-head ~ div > .cv-spec { padding-top: 16px; }
-@media (max-width: 900px) { .cf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
   .cf-head { flex-direction: column; align-items: stretch; }
   .cf-tabs button { flex: 1 1 auto; padding: 8px 6px; }
-  .cf-note { display: flex; }
-  .cf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; padding-top: 26px; }
+  .cf-banner { gap: 16px; min-height: 104px; padding-block: 20px; }
+  .cf-banner > svg { width: 64px; height: 64px; }
+  .cf-banner-name { font-size: 1.25rem; }
+  .cf-banner-mark { display: none; }
+  .cf-grid { --n: 2 !important; --gap: 10px; padding-top: 20px; }
+  .cf-grid li { padding: 18px 8px; }
   .cf-more { width: 100%; justify-content: center; }
 }
