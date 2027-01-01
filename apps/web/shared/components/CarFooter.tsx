@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import BrandLogo from "./BrandLogo";
 import DealerJsonLd from "./DealerJsonLd";
+import { Lockup } from "@/sites/ace/autocare/Lockup";
 import "./car-footer.css";
 
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
@@ -35,7 +36,7 @@ export default function CarFooter() {
   ].filter((x) => x.href);
   const hours = info.hoursLines.map(splitHours);
   return (
-    <footer className="af">
+    <footer className={"af" + (autocare ? " af-light" : "")}>
       <DealerJsonLd site={site} settings={info} />
       <div className="wrap">
         <div className="af-cta" id="contact-box">
@@ -56,8 +57,8 @@ export default function CarFooter() {
 
         <div className="af-grid">
           <div className="af-brand">
-            <Link href={site.href()} aria-label={`${brand.name} home`}>
-              <BrandLogo className="af-logo" />
+            <Link href={site.href(autocare ? "/autocare" : "")} aria-label={autocare ? "ACE Autocare" : `${brand.name} home`}>
+              {autocare ? <Lockup className="af-logo" /> : <BrandLogo className="af-logo" />}
             </Link>
             <p>Hand-picked prestige cars, 120-point inspected and {brand.town ? `prepared at our ${brand.town} showroom` : "prepared before you collect"}.</p>
             <div className="af-social">

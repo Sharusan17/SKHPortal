@@ -82,3 +82,11 @@ html:has(footer.af) { background:#0a0b0d; }
   .af-brand p { margin-left:auto; margin-right:auto; }
   .af-social { justify-content:center; }
 }
+
+/* ACE Autocare's pages are light, in its dark blue */
+.af.af-light { --c-accent:#143A80;--c-accent-rgb:20,58,128;--c-accent-hi:#0B2657;--c-ink:#fff;--c-ink-rgb:255,255,255; --af-line: rgba(15,34,68,0.14); --af-tx: #44526A; background: #E9EFF6; color: #0D1B33; }
+.af-light .af-cta { background: #fff; }
+.af-light :is(.af-cta h2, .af-btn.outline, .af-hours strong, .af-grid .af-phone, .af-grid a.af-strong, .af-grid a:hover, .af-legal a:hover) { color: #0D1B33; }
+.af-light :is(.af-muted, .af-legal, .af-legal a) { color: #4A5870; }
+.af-light .af-grid :is(a.af-find, a.af-strong:hover, .af-phone:hover) { color: var(--c-accent); }
+html:has(footer.af-light) { background: #E9EFF6; }

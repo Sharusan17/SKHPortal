@@ -40,7 +40,7 @@ export default function AutocareTeaser() {
   const box = useGlideIn();
   const tiles = TILES.filter(([slug]) => pages.some((p) => p.slug === slug)).slice(0, 4);
   return (
-    <section className="ph-section" id="autocare" ref={box}>
+    <section className="ph-section ac-light" id="autocare" ref={box}>
       <div className="wrap ac-home">
         <div>
           <Lockup />
