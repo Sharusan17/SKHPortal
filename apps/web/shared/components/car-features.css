@@ -49,7 +49,14 @@
 .cf-pack-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 14px; }
 .cf-pack-head span { font-size: .9rem; font-weight: 600; color: var(--c-deep); }
 .cf-pack ul { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--sr-line); }
-.cf-head ~ div > .cv-spec { padding-top: 16px; }
+.cf-specs { display: grid; gap: 28px; padding: 24px 0 4px; }
+.cf-specs h3 { margin: 0 0 6px; font: 700 1rem var(--font-body); color: var(--c-deep); }
+.cf-specs dl { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; }
+.cf-specs dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--sr-line); }
+.cf-specs dt { color: var(--tx-soft); font-size: .92rem; }
+.cf-specs dd { margin: 0; min-width: 0; color: var(--ink); font-size: .95rem; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .cf-specs dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .cf-specs dl { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
   .cf-head { flex-direction: column; align-items: stretch; }
   .cf-tabs button { flex: 1 1 auto; padding: 8px 6px; }
