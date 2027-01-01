@@ -36,6 +36,8 @@
 .ac-spot:hover span,.ac-spot[aria-pressed=true] span{background:#0038FF;color:#fff}
 .ac-spot[aria-pressed=true]::before{box-shadow:0 0 0 5px #0038FF,0 0 0 12px rgba(255,255,255,.3)}
 .ac-spot.left{transform:translate(calc(-100% + 19px),-50%);flex-direction:row-reverse}
+/* on a narrow screen "Engine and exhaust" reaches as far as Paint, so Paint sits on the other side of its dot */
+@media(max-width:1360px){.ac-spot[data-spot=paint]{transform:translate(calc(-100% + 19px),-50%);flex-direction:row-reverse}}
 .ac-pick{position:relative;margin-top:40px;background:#fff;border-top:1px solid var(--ph-line);border-bottom:1px solid var(--ph-line)}
 .ac-pick .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.5fr) auto;gap:14px 36px;align-items:center;min-height:112px;padding:16px 0}
 .ac-pick h2{font:700 1.7rem/1.05 var(--font-logo);text-transform:uppercase;letter-spacing:.03em;color:var(--ph-accent)}
