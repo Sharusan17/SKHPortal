@@ -255,3 +255,5 @@ button.ac-link{background:none;border:0;padding:0;margin-top:8px;font:700 1rem v
 .autocare .ph-visit-info{background:#fff;border-color:var(--ph-line)}
 .autocare .ph-map{background:#E3EAF3;box-shadow:0 0 0 1px var(--ph-line)}
 .autocare .ph-insta{color:#0D1B33;border-color:var(--ph-line)}.autocare .ph-insta span:last-child{color:#44526A}
+/* the "we've got your request" panel */
+.autocare{--c-deep:#143A80;--c-tint:#E3EAF3;--c-ink-4:#0D1B33}.autocare .sp-next li b{background:#143A80;color:#fff}
