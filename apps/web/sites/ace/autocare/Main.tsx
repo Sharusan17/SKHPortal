@@ -37,7 +37,7 @@ function Hero() {
       <div className="ac-car">
         <Pic name="hero" alt="Black Porsche 911 in a dark studio" eager />
         {spots.map((x) => (
-          <button key={x.id} type="button" className={`ac-spot${x.left ? " left" : ""}`} style={{ left: `${x.x}%`, top: `${x.y}%` }}
+          <button key={x.id} type="button" data-spot={x.id} className={`ac-spot${x.left ? " left" : ""}`} style={{ left: `${x.x}%`, top: `${x.y}%` }}
             aria-pressed={x === spot} onClick={() => setId(x.id)}><span>{x.label}</span></button>
         ))}
       </div>
