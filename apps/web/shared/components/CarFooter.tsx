@@ -36,7 +36,7 @@ export default function CarFooter() {
   ].filter((x) => x.href);
   const hours = info.hoursLines.map(splitHours);
   return (
-    <footer className={"af" + (autocare ? " af-light" : "")}>
+    <footer className={"af" + (autocare ? " af-autocare" : "")}>
       <DealerJsonLd site={site} settings={info} />
       <div className="wrap">
         <div className="af-cta" id="contact-box">

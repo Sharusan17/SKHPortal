@@ -204,25 +204,36 @@
 @media(max-width:520px){.ac-fields{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- on the ACE home page ---------- */
-.ac-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(28px,5vw,64px);align-items:center}
-/* the band's blue runs on behind the top of Autocare and fades into white, then out of it again into the dark page below, with no edges */
-.ac-flow{background:linear-gradient(135deg,var(--ph-band-a),var(--ph-band-b))}
-.ac-flow::after{content:"";display:block;height:230px;background:linear-gradient(180deg,#fff 0,rgba(255,255,255,.92) 24px,rgba(255,255,255,.66) 58px,rgba(255,255,255,.3) 94px,rgba(255,255,255,0) 130px),linear-gradient(180deg,rgba(11,11,12,0) 70px,rgba(11,11,12,.35) 120px,rgba(11,11,12,.8) 178px,#0b0b0c 230px)}
-.phome .ac-flow .ac-light{padding-top:clamp(150px,17vw,230px);padding-bottom:clamp(28px,3vw,40px);background:linear-gradient(180deg,rgba(255,255,255,0) 0,rgba(255,255,255,.08) 30px,rgba(255,255,255,.3) 70px,rgba(255,255,255,.66) 110px,rgba(255,255,255,.9) 145px,#fff 180px)}
-.ac-flow .ph-band{background:none;padding-bottom:clamp(36px,4vw,52px)}
-.ac-home .brand-logo{display:block;height:auto;width:clamp(190px,20vw,250px);margin-bottom:26px}
-#autocare.in .ac-home>div:first-child>*,#autocare.in .ac-mos a{animation:ac-glide .8s cubic-bezier(.22,.8,.3,1) both}
-#autocare.wait .ac-home>div:first-child>*,#autocare.wait .ac-mos a{opacity:0}
-#autocare.in .ac-home>div:first-child>:nth-child(2){animation-delay:.08s}#autocare.in .ac-home>div:first-child>:nth-child(3){animation-delay:.16s}#autocare.in .ac-home>div:first-child>:nth-child(4){animation-delay:.24s}
-#autocare.in .ac-mos a:nth-child(1){animation-delay:.14s}#autocare.in .ac-mos a:nth-child(2){animation-delay:.24s}#autocare.in .ac-mos a:nth-child(3){animation-delay:.34s}#autocare.in .ac-mos a:nth-child(4){animation-delay:.44s}
+/* its own light panel between the blue band and the dark page, cut on a slope at both ends */
+.ac-flow{--cut:clamp(30px,5.5vw,88px);background:#0b0b0c}
+.ac-flow .ph-band{padding-bottom:calc(clamp(64px,8vw,96px) + var(--cut))}
+.phome .ac-home{position:relative;margin-top:calc(var(--cut)*-1);padding-bottom:calc(var(--cut) + clamp(32px,3.5vw,52px));clip-path:polygon(0 var(--cut),100% 0,100% calc(100% - var(--cut)),0 100%)}
+.ac-home-top{position:relative;display:flex;align-items:center;min-height:clamp(520px,44vw,720px);padding-top:var(--cut)}
+.ac-home-pic{position:absolute;inset:0 0 0 auto;width:54%;overflow:hidden;background:#0E2C68;clip-path:polygon(24% 0,100% 0,100% 100%,0 100%)}
+.ac-home-pic img{width:100%;height:100%;object-fit:cover;object-position:42% 50%;transition:transform .8s ease}.ac-home-pic:hover img{transform:scale(1.02)}
+.ac-home-copy{position:relative;max-width:min(500px,37vw);padding:28px 0}
+.ac-plaque{display:inline-block;margin-bottom:28px;padding:20px 60px 18px 24px;background:#0A1224;clip-path:polygon(0 0,100% 0,calc(100% - 38px) 100%,0 100%)}
+.ac-plaque .brand-logo{display:block;height:auto;width:clamp(170px,17vw,230px)}
+.ac-home .ac-lead{margin:14px 0 26px}
+.ac-quick{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:14px;margin-top:clamp(28px,3vw,44px)}
+.ac-quick a{display:flex;align-items:center;gap:14px;min-height:96px;padding-right:18px;background:var(--ph-panel);color:var(--ph-tx);transition:background .2s,color .2s,transform .2s}
+.ac-quick span{flex:none;align-self:stretch;width:46%;overflow:hidden;clip-path:polygon(0 0,100% 0,82% 100%,0 100%)}
+.ac-quick img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.ac-quick b{font:700 1.4rem/1.1 var(--font-logo);text-transform:uppercase;letter-spacing:.03em}
+.ac-quick i{margin-left:auto;font-style:normal;font-weight:700;color:var(--ph-accent);transition:transform .2s,color .2s}
+.ac-quick a:hover{background:var(--ph-accent);color:#fff;transform:translateY(-2px)}.ac-quick a:hover i{color:#fff;transform:translateX(4px)}.ac-quick a:hover img{transform:scale(1.04)}
+#autocare.in :is(.ac-home-copy>*,.ac-quick a){animation:ac-glide .8s cubic-bezier(.22,.8,.3,1) both}
+#autocare.wait :is(.ac-home-copy>*,.ac-quick a){opacity:0}
+#autocare.in :is(.ac-home-copy>:nth-child(2),.ac-quick a:nth-child(1)){animation-delay:.08s}#autocare.in :is(.ac-home-copy>:nth-child(3),.ac-quick a:nth-child(2)){animation-delay:.16s}#autocare.in :is(.ac-home-copy>:nth-child(4),.ac-quick a:nth-child(3)){animation-delay:.24s}#autocare.in .ac-quick a:nth-child(4){animation-delay:.32s}
 @keyframes ac-glide{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
-.ac-home .ac-lead{margin:14px 0 24px}
-.ac-mos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ac-mos a{background:#0E2C68;position:relative;overflow:hidden;aspect-ratio:3/2;display:flex;align-items:flex-end}
-.ac-mos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}.ac-mos a:hover img{transform:scale(1.03)}
-.ac-mos a::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(8,9,11,.88))}
-.ac-mos b{color:#fff;position:relative;z-index:1;padding:14px 16px;font:700 1.3rem/1.1 var(--font-logo);text-transform:uppercase;letter-spacing:.03em}
-@media(max-width:860px){.ac-home{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1100px){.ac-quick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){
+ .ac-home-top{display:block;min-height:0;padding-top:calc(var(--cut) + 28px)}
+ .ac-home-copy{max-width:none;padding:0 0 30px}
+ .ac-home-pic{position:relative;width:100%;aspect-ratio:16/10;clip-path:polygon(0 9%,100% 0,100% 100%,0 100%)}
+ .ac-quick{gap:10px;margin-top:10px}
+}
+@media(max-width:520px){.ac-quick a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:0 0 4px}.ac-quick span{grid-column:1/-1;width:auto;aspect-ratio:16/9;clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}.ac-quick b{padding:10px 0 10px 14px;font-size:1.25rem}.ac-quick i{padding-right:14px}}
 @media(max-width:600px){.phome .ph-section{padding:48px 0}.ph-head{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.phome *,.ac-mega{transition:none!important;animation:none!important}}
 

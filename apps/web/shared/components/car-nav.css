@@ -210,34 +210,12 @@ body.pn-menu-open .af-float { display:none; }
 @media(prefers-reduced-motion:reduce){.ac-mega{transition:none}}
 .pn-dd.shut .ac-mega{opacity:0;visibility:hidden;transition:none}
 
-/* ---- ACE Autocare's pages are light, in its dark blue. Only the colours change. ---- */
-.pn-light { --c-accent:#143A80;--c-accent-rgb:20,58,128;--c-accent-hi:#0B2657;--c-ink:#fff;--c-ink-rgb:255,255,255; }
-.pn-light .pn { --pn-bg: rgba(255,255,255,0.95); --pn-line: rgba(15,34,68,0.13); --pn-tx: #33415A; color: #0D1B33; }
-.pn-light.pn-wrap:not(.pn-wrap-folded) { background: #fff; }
-.pn-light .pn.pn-scrolled { box-shadow: 0 12px 30px -20px rgba(15,34,68,0.5); }
-.pn-light .pn-strip { background: #EFF3F8; color: #4A5870; }
-.pn-light .pn-open:not(.on):not(.pn) { color: #B3242A; }
-.pn-light :is(.pn-strip a, .pn-links a:hover, .pn-links a.on, .pn-call, .pn-menu-in > a, .pn-ghost, .pn-menu-social a, .pn-links .pn-panel-btns a) { color: #0D1B33; }
-.pn-light :is(.pn-strip a:hover, .pn-menu-in > a.on, .pn-links .pn-panel-more:hover, .pn-links .pn-mega-more:hover) { color: var(--c-accent); }
-.pn-light .pn-strip-in .pn-social { color: var(--c-accent); }
-.pn-light .pn-strip-in .pn-social:hover { color: #fff; }
-.pn-light .pn-links a:hover { background: rgba(20,58,128,0.07); }
-.pn-light :is(.pn-panel, .pn-mega, .ac-mega) { background: #fff; color: #0D1B33; border-color: rgba(15,34,68,0.13); }
-.pn-light .pn-panel { box-shadow: 0 28px 60px -22px rgba(15,34,68,0.45), inset 0 3px 0 var(--pn-cyan); }
-.pn-light :is(.pn-mega, .ac-mega) { border-top-color: var(--c-accent); box-shadow: 0 28px 60px -22px rgba(15,34,68,0.45); }
-.pn-light :is(.pn-panel p, .pn-panel-list, .pn-call-txt small, .pn-menu-note, .pn-mega-makes a span, .pn-mega-budget a span, .pn-mega-note, .pn-mega-card small, .pn-mega-switch button) { color: #4A5870; }
-.pn-light :is(.pn-links .pn-panel-btns a, .pn-mega-switch, .pn-mega-budget a span, .pn-links .pn-mega-shapes a) { background: #EFF3F8; }
-.pn-light .pn-links .pn-panel-btns a:is(:hover, :first-child), .pn-light .pn-mega-switch button.on { background: var(--c-accent); color: #fff; }
-.pn-light .pn-links .pn-panel-btns a:first-child:hover { background: var(--c-accent-hi); }
-.pn-light :is(.pn-links .pn-panel-more, .pn-mega-side) { border-top-color: rgba(15,34,68,0.13); }
-.pn-light .pn-mega-col { border-right-color: rgba(15,34,68,0.13); }
-.pn-light .pn-links :is(.pn-mega-makes a, .pn-mega-budget a, .pn-mega-shapes a, .pn-mega-card:not(.main), .ac-mega a) { color: #0D1B33; }
-.pn-light .pn-links :is(.pn-mega-shapes a, .pn-mega-card:not(.main)) { border-color: rgba(15,34,68,0.13); }
-.pn-light .pn-links .pn-mega-card.main { color: #fff; }
-.pn-light .pn-mega-card.main :is(small, span) { color: rgba(255,255,255,0.86); }
-.pn-light .pn-mega-card.main i { background: #fff; color: #0D1B33; }
-.pn-light .pn-links .ac-mega a.big { background: var(--c-accent); color: #fff; }
-.pn-light .pn-links .ac-mega a.big:hover { background: var(--c-accent-hi); }
-.pn-light .pn-menu { background: #fff; }
-.pn-light :is(.pn-toggle, .pn-ghost, .pn-menu-social a) { border-color: rgba(15,34,68,0.4); }
-.pn-light .pn-toggle span { background: #0D1B33; }
+/* ---- ACE Autocare's pages are light under a dark blue menu, with blue where ACE has cyan. Only the colours change. ---- */
+.pn-autocare { --c-accent:#6FA3FA;--c-accent-rgb:111,163,250;--c-accent-hi:#9CC0FF;--c-ink:#081329;--c-ink-rgb:8,19,41; }
+.pn-autocare .pn { --pn-bg: rgba(10,18,36,0.96); }
+.pn-autocare.pn-wrap:not(.pn-wrap-folded), .pn-autocare .pn-strip { background: #070D1B; }
+.pn-autocare .pn-menu, .pn-autocare :is(.pn-panel, .pn-mega, .ac-mega) { background: #0A1224; }
+.pn-autocare .ac-mega { border-top-color: var(--c-accent); }
+.pn-autocare :is(.pn-cta, .pn-links .ac-mega a.big, .pn-links .pn-mega-card.main) { background: linear-gradient(165deg,#2F68C2,#1B4797 45%,#143A80); color: #fff; }
+.pn-autocare :is(.pn-cta, .pn-links .ac-mega a.big):hover { background: #2F68C2; }
+.pn-autocare .pn-mega-card.main :is(small, span) { color: rgba(255,255,255,0.88); }
