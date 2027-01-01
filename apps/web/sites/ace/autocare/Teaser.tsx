@@ -40,23 +40,18 @@ export default function AutocareTeaser() {
   const box = useGlideIn();
   const tiles = TILES.filter(([slug]) => pages.some((p) => p.slug === slug)).slice(0, 4);
   return (
-    <section className="ac-light ac-home" id="autocare" ref={box}>
-      <div className="ac-home-top">
-        <div className="wrap">
-          <div className="ac-home-copy">
-            <div><span className="ac-plaque"><Lockup /></span></div>
-            <h2 className="ph-h2">We look after them too</h2>
-            <p className="ac-lead">Whether you bought it from us or not, bring your car in and we’ll look after it.</p>
-            <div className="ac-btns"><Link className="ph-solid" href={site.href(pagePath())}>See Autocare</Link><BookLink className="ph-outline">Book in</BookLink></div>
-          </div>
+    <section className="ph-section" id="autocare" ref={box}>
+      <div className="wrap ac-home">
+        <div>
+          <Lockup />
+          <h2 className="ph-h2">We look after them too</h2>
+          <p className="ac-lead">Whether you bought it from us or not, bring your car in and we’ll look after it.</p>
+          <div className="ac-btns"><Link className="ph-solid" href={site.href(pagePath())}>See Autocare</Link><BookLink className="ph-outline">Book in</BookLink></div>
         </div>
-        <div className="ac-home-pic"><Pic name="hero" alt="Dark blue Porsche 911 in a studio" /></div>
+        <div className="ac-mos">
+          {tiles.map(([slug, img, word]) => <Link key={slug} href={site.href(pagePath(slug))}><Pic name={img} /><b>{word}</b></Link>)}
+        </div>
       </div>
-      {tiles.length > 0 && (
-        <div className="wrap ac-quick" style={tiles.length < 4 ? { ["--n" as string]: tiles.length } : undefined}>
-          {tiles.map(([slug, img, word]) => <Link key={slug} href={site.href(pagePath(slug))}><span><Pic name={img} /></span><b>{word}</b><i aria-hidden="true">→</i></Link>)}
-        </div>
-      )}
     </section>
   );
 }

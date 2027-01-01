@@ -209,13 +209,3 @@ body.pn-menu-open .af-float { display:none; }
 .pn-links .ac-mega a.big{grid-column:1/-1;display:flex;justify-content:space-between;margin-top:8px;background:#2CD4E6;color:#06171a;font-weight:700;padding:12px 14px}
 @media(prefers-reduced-motion:reduce){.ac-mega{transition:none}}
 .pn-dd.shut .ac-mega{opacity:0;visibility:hidden;transition:none}
-
-/* ---- ACE Autocare's pages are light under a dark blue menu, with blue where ACE has cyan. Only the colours change. ---- */
-.pn-autocare { --c-accent:#7F9DFF;--c-accent-rgb:127,157,255;--c-accent-hi:#A9BDFF;--c-ink:#081329;--c-ink-rgb:8,19,41; }
-.pn-autocare .pn { --pn-bg: rgba(10,18,36,0.96); }
-.pn-autocare.pn-wrap:not(.pn-wrap-folded), .pn-autocare .pn-strip { background: #070D1B; }
-.pn-autocare .pn-menu, .pn-autocare :is(.pn-panel, .pn-mega, .ac-mega) { background: #0A1224; }
-.pn-autocare .ac-mega { border-top-color: var(--c-accent); }
-.pn-autocare :is(.pn-cta, .pn-links .ac-mega a.big, .pn-links .pn-mega-card.main) { background: linear-gradient(165deg,#2A5BFF,#2049D6 50%,#1A3BB0); color: #fff; }
-.pn-autocare :is(.pn-cta, .pn-links .ac-mega a.big):hover { background: #2A5BFF; }
-.pn-autocare .pn-mega-card.main :is(small, span) { color: #fff; }

@@ -10,7 +10,7 @@ export const SPOTS: { id: string; x: number; y: number; left?: boolean; label: s
   { id: "cabin", x: 65.5, y: 45, label: "Cabin", text: "Cleaned properly, right down to the vents.", go: ["interior", "leather"] },
   { id: "paint", x: 55, y: 58, label: "Paint", text: "Get the shine back first, then keep it there.", go: ["ceramic", "polish", "wrap"] },
   { id: "wheels", x: 37.2, y: 60.5, left: true, label: "Wheels and brakes", text: "They work the hardest and show it first.", go: ["alloys", "brakes", "calipers"] },
-  { id: "engine", x: 83, y: 53, left: true, label: "Engine and exhaust", text: "Keep it running right, or find out why it isn’t.", go: ["servicing", "diagnostics", "exhaust"] },
+  { id: "engine", x: 83, y: 53, label: "Engine and exhaust", text: "Keep it running right, or find out why it isn’t.", go: ["servicing", "diagnostics", "exhaust"] },
 ];
 
 /** `id`: only shown while ACE offers that service */

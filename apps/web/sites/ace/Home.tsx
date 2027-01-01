@@ -409,7 +409,7 @@ export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [
       <RecentlySold cars={gone} />
       <BodyTypes vehicles={vehicles} />
       <Stats vehicles={vehicles} />
-      {/* Autocare is its own light panel, cut into the band above it on a slope */}
+      {/* Autocare carries straight on from the band, so the two share one background */}
       {autocare ? <div className="ac-flow"><Band /><AutocareTeaser /></div> : <Band />}
       <FinanceAndPx />
       <Reviews />
