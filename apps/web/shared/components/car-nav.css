@@ -218,4 +218,4 @@ body.pn-menu-open .af-float { display:none; }
 .pn-autocare .ac-mega { border-top-color: var(--c-accent); }
 .pn-autocare :is(.pn-cta, .pn-links .ac-mega a.big, .pn-links .pn-mega-card.main) { background: linear-gradient(165deg,#2A5BFF,#2049D6 50%,#1A3BB0); color: #fff; }
 .pn-autocare :is(.pn-cta, .pn-links .ac-mega a.big):hover { background: #2A5BFF; }
-.pn-autocare .pn-mega-card.main :is(small, span) { color: rgba(255,255,255,0.88); }
+.pn-autocare .pn-mega-card.main :is(small, span) { color: #fff; }
