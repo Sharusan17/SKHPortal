@@ -23,16 +23,16 @@
 @media(max-width:800px){.ac-top{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- main page: point at the car ---------- */
-.ac-hero{position:relative;overflow:hidden;background:linear-gradient(180deg,#fff,#EAF0F7);min-height:calc(40.5vw + 112px);display:flex;flex-direction:column;justify-content:space-between}
-.ac-car{position:absolute;right:-5vw;top:0;width:72vw;aspect-ratio:16/9}
-.ac-car img{width:100%;height:100%;object-fit:cover;background:#0b0b0c;clip-path:polygon(22% 0,100% 0,100% 100%,2% 100%)}
+.ac-hero{position:relative;overflow:hidden;background:radial-gradient(46vw 30vw at 68% 40%,rgba(255,255,255,.95),transparent 75%),linear-gradient(105deg,#fff 34%,#DFE7F2 78%,#D3DEEC);min-height:calc(38vw + 112px);display:flex;flex-direction:column;justify-content:space-between}
+.ac-car{position:absolute;right:-3vw;top:6.5vw;width:74vw;aspect-ratio:1790/738}
+.ac-car img{display:block;width:100%;height:100%}
 .ac-hero-copy{position:relative;z-index:1;padding:clamp(36px,6vh,72px) 0 0;pointer-events:none}
 .ac-hero-copy>*{pointer-events:auto}
 .ac-hero h1{font:700 clamp(2.9rem,4.6vw,4.4rem)/.95 var(--font-logo);text-transform:uppercase;letter-spacing:.03em;color:var(--ph-tx)}
 .ac-hero-copy p{max-width:min(18em,27vw);margin:18px 0 24px;color:var(--ph-soft)}
 .ac-spot{position:absolute;transform:translate(-19px,-50%);display:flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;color:#0D1B33;font:700 .9rem/1 var(--font-body);cursor:pointer;white-space:nowrap}
 .ac-spot::before{content:"";flex:none;width:16px;height:16px;margin:11px;border-radius:50%;background:#fff;box-shadow:0 0 0 7px rgba(255,255,255,.3);transition:background .2s,box-shadow .2s}
-.ac-spot span{padding:8px 12px;border-radius:8px;background:#fff;transition:background .2s,color .2s}
+.ac-spot span{padding:8px 12px;border-radius:8px;background:#fff;box-shadow:0 2px 10px rgba(13,27,51,.18);transition:background .2s,color .2s}
 .ac-spot:hover span,.ac-spot[aria-pressed=true] span{background:#0038FF;color:#fff}
 .ac-spot[aria-pressed=true]::before{box-shadow:0 0 0 5px #0038FF,0 0 0 12px rgba(255,255,255,.3)}
 .ac-spot.left{transform:translate(calc(-100% + 19px),-50%);flex-direction:row-reverse}
@@ -50,8 +50,7 @@
 @media(max-width:820px){
  .ac-hero{min-height:0}
  .ac-hero-copy{padding-top:34px}.ac-hero-copy p{max-width:24em}
- .ac-car{position:relative;right:auto;width:128vw;margin:26px 0 0 -12vw}
- .ac-car img{clip-path:polygon(0 9%,100% 0,100% 100%,0 100%)}
+ .ac-car{position:relative;right:auto;top:auto;width:114vw;margin:22px 0 0 -7vw}
  .ac-spot span{display:none}
  .ac-chips{display:flex;flex-wrap:wrap;gap:8px;position:relative;margin-bottom:0}
  .ac-chips button{min-height:44px;padding:0 13px;background:var(--ph-panel);border:1px solid var(--ph-edge);color:var(--ph-tx);font:600 .95rem var(--font-body);cursor:pointer}
