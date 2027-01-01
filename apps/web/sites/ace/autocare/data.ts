@@ -3,14 +3,14 @@
 // would hide them): swap a file there for ACE's own of the same name.
 import { GROUPS, SERVICES } from "./services";
 
-// Places on the car in the main page's picture: x and y are percentages of the photo (public/autocare-photos/hero.webp).
+// Places on the car in the main page's picture: x and y are percentages of the photo (public/autocare-photos/hero-studio.webp: the car cut out of hero.webp, see-through around it).
 export const SPOTS: { id: string; x: number; y: number; left?: boolean; label: string; text: string; go: string[] }[] = [
-  { id: "front", x: 30, y: 37, label: "Front end", text: "Stones and road dirt land here first, so it’s the part to look after.", go: ["ppf-front", "headlights"] },
-  { id: "glass", x: 51, y: 36, label: "Glass", text: "Less heat and glare, and a better view out.", go: ["tint", "glass"] },
-  { id: "cabin", x: 65.5, y: 45, label: "Cabin", text: "Cleaned properly, right down to the vents.", go: ["interior", "leather"] },
-  { id: "paint", x: 55, y: 58, label: "Paint", text: "Get the shine back first, then keep it there.", go: ["ceramic", "polish", "wrap"] },
-  { id: "wheels", x: 37.2, y: 60.5, left: true, label: "Wheels and brakes", text: "They work the hardest and show it first.", go: ["alloys", "brakes", "calipers"] },
-  { id: "engine", x: 83, y: 53, left: true, label: "Engine and exhaust", text: "Keep it running right, or find out why it isn’t.", go: ["servicing", "diagnostics", "exhaust"] },
+  { id: "front", x: 28.2, y: 24.5, label: "Front end", text: "Stones and road dirt land here first, so it’s the part to look after.", go: ["ppf-front", "headlights"] },
+  { id: "glass", x: 51.5, y: 16, label: "Glass", text: "Less heat and glare, and a better view out.", go: ["tint", "glass"] },
+  { id: "cabin", x: 68.2, y: 24.8, label: "Cabin", text: "Cleaned properly, right down to the vents.", go: ["interior", "leather"] },
+  { id: "paint", x: 57.6, y: 48, label: "Paint", text: "Get the shine back first, then keep it there.", go: ["ceramic", "polish", "wrap"] },
+  { id: "wheels", x: 38, y: 57.6, left: true, label: "Wheels and brakes", text: "They work the hardest and show it first.", go: ["alloys", "brakes", "calipers"] },
+  { id: "engine", x: 89.8, y: 41.5, left: true, label: "Engine and exhaust", text: "Keep it running right, or find out why it isn’t.", go: ["servicing", "diagnostics", "exhaust"] },
 ];
 
 /** `id`: only shown while ACE offers that service */
