@@ -99,6 +99,31 @@ def _info(raw, features: list[str]) -> dict:
     return {**info, "top": [k for k in info["top"] if k in features]}
 
 
+# What the website shows from the reg check saved on the car (vehicle_facts.DETAIL_KEYS). Left in the dealer
+# kit: previous keepers, and road tax, ULEZ and the maker's warranty, which are only guides.
+WEB_SPECS = ("variant", "gears", "drive", "doors", "power_bhp", "torque_nm", "zero_sixty", "top_speed", "co2", "euro",
+             "ev_range", "battery_kwh", "charge_kw", "charge_minutes", "length_mm", "width_mm", "height_mm",
+             "weight_kg", "tow_kg", "ncap")
+
+
+def web_info(car, r) -> dict:
+    """The website's featureInfo: the feature details, and the specs from the car's saved reg check."""
+    info = _info(_val(r, "feature_info"), _features(_val(r, "features")))
+    try:
+        d = json.loads(_val(car, "vehicle_details") or "{}")
+    except ValueError:
+        d = {}
+    specs = {k: d[k] for k in WEB_SPECS if d.get(k) not in (None, "")}
+    electric = _val(r, "fuel") == "Electric"
+    if not electric and not specs.get("co2"):
+        specs.pop("co2", None)  # 0 is only real on an electric car
+    # Blank on the advert: the reg check's own figure. An engine size of 0 was cleared by the dealer.
+    for k in ("engine_cc", "mpg", "seats"):
+        if d.get(k) and _val(r, k) is None and not (electric and k != "seats"):
+            specs[k] = d[k]
+    return {**info, **({"specs": specs} if specs else {})}
+
+
 def _plate(reg) -> str:
     """A stock book reg as it goes on a plate: capitals, one space before the last three (AB12 CDE)."""
     s = re.sub(r"[^A-Z0-9]", "", str(reg or "").upper())
@@ -478,7 +503,7 @@ def push(conn, car_id: int) -> None:
     if _has_column(conn, "Vehicle", "features"):
         values["features"] = _features(_val(r, "features"))
     if _has_column(conn, "Vehicle", "featureInfo"):
-        values["featureInfo"] = json.dumps(_info(_val(r, "feature_info"), _features(_val(r, "features"))))
+        values["featureInfo"] = json.dumps(web_info(car, r))
     if _has_column(conn, "Vehicle", "packs"):
         values["packs"] = json.dumps(packs.stored(_val(r, "packs")) or [])
     if _has_column(conn, "Vehicle", "engineCc"):  # colour, mpg and seats came in the same migration
@@ -522,6 +547,18 @@ def sweep(conn) -> None:
                 conn.execute("DELETE FROM car_listings WHERE car_id = ?", (r["car_id"],))
         else:
             push(conn, r["car_id"])
+
+
+def fill_specs(conn) -> None:
+    """Give cars already on the website the specs from their saved reg checks. Only changed ones are written."""
+    if not website_ready(conn) or not _has_column(conn, "Vehicle", "featureInfo"):
+        return
+    with conn:
+        for r in conn.execute("SELECT l.*, c.vehicle_details FROM car_listings l JOIN cars c ON c.id = l.car_id "
+                              "WHERE l.published = 1 AND l.vehicle_id IS NOT NULL AND c.vehicle_details IS NOT NULL").fetchall():
+            info = json.dumps(web_info(r, r))
+            conn.execute(f'UPDATE {_t(conn, "Vehicle")} SET "featureInfo" = ?::jsonb '
+                         'WHERE id = ? AND "featureInfo" IS DISTINCT FROM ?::jsonb', (info, r["vehicle_id"], info))
 
 
 def live_car_ids(conn) -> set[int]:

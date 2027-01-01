@@ -180,6 +180,24 @@ def test_feature_details_reach_the_website(conn):
     assert _site(conn, "Vehicle")[0]["featureInfo"]["top"] == ["alloys"]
 
 
+def test_the_saved_reg_checks_specs_reach_the_website(conn):
+    car = core.add_car(conn, "ab12cde", "Audi RS Q8", purchase_date=date(2026, 11, 1), purchase_price="50000")
+    ls.publish(conn, car, {**FULL, "seats": "4"})
+    site_info = lambda: _site(conn, "Vehicle")[0]["featureInfo"]  # noqa: E731
+    assert "specs" not in site_info()
+    core.save_vehicle_details(conn, car, {"variant": "35 TFSI", "doors": 5, "power_bhp": 148, "co2": 0, "mpg": 52.3, "seats": 5,
+                                          "engine_cc": 1498, "keepers": 3, "road_tax": 195, "ulez": "yes",
+                                          "warranty_until": "2028-01-01"})
+    want = {"variant": "35 TFSI", "doors": 5, "power_bhp": 148, "mpg": 52.3, "engine_cc": 1498}
+    ls.fill_specs(conn)  # as the admin starts
+    assert site_info()["specs"] == want  # the advert's own seats win; keepers, tax, ULEZ and warranty stay here
+    ls.sweep(conn)
+    assert site_info()["specs"] == want
+    ls.save(conn, car, {"fuel": "Electric"})
+    assert site_info()["specs"] == {"variant": "35 TFSI", "doors": 5, "power_bhp": 148, "co2": 0}
+    assert "specs" not in ls.get(conn, car)["feature_info"]
+
+
 def test_feature_details_are_checked():
     for ok in ("19", "19 inch", "19-inch", 19, '19"'):
         assert ls._clean_info({"wheels": ok})["wheels"] == 19

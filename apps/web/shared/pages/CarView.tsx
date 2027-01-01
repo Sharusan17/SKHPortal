@@ -94,20 +94,6 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
   const packs = car.packs ?? [];
   // beside its status: its packs, or up to three of its best features when it has none
   const badges = packs.length ? shownPacks(car).map((p) => p.name) : shownFirst(car).slice(0, 3).map((f) => f.label);
-  const specs: [string, string | number][] = [
-    ["Make", car.brand],
-    ["Model", car.name],
-    ["Year", car.year],
-    ["Mileage", fmtMiles(car.mileage)],
-    ["Fuel", car.fuel],
-    ["Gearbox", car.gearbox],
-    ["Body style", car.body],
-    ...(car.colour ? [["Colour", car.colour] as [string, string]] : []),
-    ...(car.engineCc ? [["Engine size", `${(car.engineCc / 1000).toFixed(1)}L`] as [string, string]] : []),
-    ...(car.mpg ? [["MPG", car.mpg] as [string, number]] : []),
-    ...(car.seats ? [["Seats", car.seats] as [string, number]] : []),
-    ["Price", sold ? "Sold" : fmt(car.price)],
-  ];
 
   async function submitReservation(e: React.FormEvent) {
     e.preventDefault();
@@ -355,7 +341,7 @@ export default function CarView({ car, related }: { car: Vehicle; related: Vehic
           </div>
 
           {/* ---- features, packs and specification ---- */}
-          <CarFeatures car={car} specs={specs} />
+          <CarFeatures car={car} />
 
           {/* ---- details ---- */}
           <div className="cv-lower">

@@ -38,7 +38,7 @@ model Vehicle {
   reg         String? // number plate, only when the dealer shows it
   features    String[]      @default([]) // "Features & comfort" keys (web shared/lib/features.tsx)
   packs       Json          @default("[]") // "Main packs": [{ name, includes: [text] }], set by the dealer kit
-  featureInfo Json          @default("{}") // goes with features: { top: [keys], audio: "Bose", wheels: 19 }
+  featureInfo Json          @default("{}") // goes with features: { top: [keys], audio: "Bose", wheels: 19, specs: { power_bhp: 148 } }
   colour      String?
   engineCc    Int? // engine size in cc
   mpg         Float?

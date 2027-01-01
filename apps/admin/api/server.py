@@ -190,6 +190,10 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     service_invoices.ensure(conn)
     sold_cars.ensure(conn)
     car_history.ensure(conn)
+    try:
+        listings.fill_specs(conn)
+    except Exception as e:  # the admin must start even if the website's tables can't be written
+        print(f"website specs failed: {e}", flush=True)
     saved_lookups = lookup_store.Store(conn)
     # Page requests each borrow one of a few connections, so they run side by side.
     pool = dbconn.Pool(conn, size=max(1, int(os.environ.get("ADMIN_DB_POOL", "4"))))
