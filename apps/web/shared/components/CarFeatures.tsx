@@ -6,6 +6,7 @@ import FeatureIcon from "@/shared/components/FeatureIcon";
 import MakeLogo from "@/shared/components/MakeLogo";
 import { iconFor, pounds, splitPacks } from "@/shared/lib/packs";
 import { featureGroups, shownFirst } from "@/shared/lib/features";
+import { specGroups } from "@/shared/lib/specs";
 import type { Pack, Vehicle } from "@/shared/lib/cars";
 import "./car-features.css";
 
@@ -23,7 +24,7 @@ const Items = ({ pack }: { pack: Pack }) => pack.includes.length === 0 ? null : 
 );
 
 /** The car's features, packs and specification, in tabs. A tab with nothing in it is left out. */
-export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [string, string | number][] }) {
+export default function CarFeatures({ car }: { car: Vehicle }) {
   const groups = featureGroups(car);
   const first = shownFirst(car);
   const { trim, packs } = splitPacks(car.packs);
@@ -69,7 +70,7 @@ export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [stri
             <section key={p.name} className="cf-pack">
               <div className="cf-pack-head">
                 <h3>{p.name}</h3>
-                {p === trim ? <span>This car&apos;s trim</span> : p.price ? <span>{pounds(p.price)} when new</span> : null}
+                {p.price ? <span>{pounds(p.price)} when new</span> : null}
               </div>
               <Items pack={p} />
             </section>
@@ -80,8 +81,13 @@ export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [stri
   }
   tabs.push({
     id: "specification", label: "Specification", body: (
-      <div className="cv-spec">
-        {specs.map(([k, v]) => <div key={k}><span>{k}</span><strong>{v}</strong></div>)}
+      <div className="cf-specs">
+        {specGroups(car).map((g) => (
+          <section key={g.title} aria-label={g.title}>
+            <h3>{g.title}</h3>
+            <dl>{g.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          </section>
+        ))}
       </div>
     ),
   });
@@ -117,10 +123,7 @@ export default function CarFeatures({ car, specs }: { car: Vehicle; specs: [stri
 
   const amg = trim?.name.startsWith("AMG");
   const make = amg ? "AMG" : car.brand;
-  const about = [
-    trim ? "This car's trim" : "",
-    worth.length > 1 ? `${pounds(worth.reduce((a, n) => a + n))} of packs when new` : trim?.price ? `${pounds(trim.price)} when new` : "",
-  ].filter(Boolean).join(" · ");
+  const about = worth.length > 1 ? `${pounds(worth.reduce((a, n) => a + n))} of packs when new` : trim?.price ? `${pounds(trim.price)} when new` : "";
   return (
     <div className="cv-card cf" ref={root} tabIndex={-1}>
       {hasPacks && (

@@ -211,11 +211,6 @@ a.cv-has:focus-visible { outline:2px solid var(--c-deep); outline-offset:2px; }
 @media (max-width:560px){ .cv-trust{ grid-template-columns:1fr; } }
 .cv-trust li { display:flex; gap:10px; font-size:.9rem; color: var(--tx); line-height:1.4; }
 .cv-trust li::before { content:"✓"; flex:none; width:20px; height:20px; border-radius:50%; background: var(--sr-tint); color: var(--sr-accent); font-size:.72rem; font-weight:800; display:flex; align-items:center; justify-content:center; }
-.cv-spec { display:grid; grid-template-columns: 1fr 1fr; gap:0 28px; }
-@media (max-width:560px){ .cv-spec{ grid-template-columns:1fr; } }
-.cv-spec div { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid var(--sr-line); }
-.cv-spec span { color: var(--tx-soft); font-size:.9rem; }
-.cv-spec strong { color: var(--ink); font-weight:600; font-size:.92rem; text-align:right; }
 .cv-viewing { display:flex; flex-direction:column; gap:10px; }
 .cv-viewing .cv-h2 { margin-bottom:0; }
 .cv-viewing p { color: var(--tx-soft); margin:0 0 4px; line-height:1.55; font-size:.94rem; }

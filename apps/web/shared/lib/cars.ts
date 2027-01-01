@@ -26,7 +26,7 @@ export type Vehicle = {
   wasPrice?: number | null; // the price before the last cut ("Price reduced"), set by the dealer kit
   reg?: string | null; // number plate, only when the dealer shows it
   features?: string[]; // feature keys (lib/features.tsx)
-  featureInfo?: { top?: string[]; audio?: string; wheels?: number | null }; // goes with features, set by the dealer kit
+  featureInfo?: { top?: string[]; audio?: string; wheels?: number | null; specs?: Specs }; // set by the dealer kit
   packs?: Pack[]; // "Main packs", set by the dealer kit
   // Extra specification from the dealer kit; blank ones aren't shown.
   colour?: string | null;
@@ -37,6 +37,11 @@ export type Vehicle = {
   createdAt: string;
   updatedAt: string;
 };
+
+/** From the reg check saved in the dealer kit (apps/admin/api/listings.py WEB_SPECS). */
+export type Specs = { variant?: string; drive?: string; euro?: string } & { [K in "gears" | "doors" | "seats" | "engine_cc" | "power_bhp" | "torque_nm"
+  | "zero_sixty" | "top_speed" | "mpg" | "co2" | "ev_range" | "battery_kwh" | "charge_kw" | "charge_minutes" | "length_mm" | "width_mm" | "height_mm"
+  | "weight_kg" | "tow_kg" | "ncap"]?: number };
 
 /** A pack: what's in it, and what it cost when the car was new (whole pounds). */
 export type Pack = { name: string; includes: string[]; price?: number };

@@ -159,7 +159,7 @@ export default function CarListing({ car, onPhotos, startAt, display }) {
           <Field label="Engine size (cc)" hint="e.g. 1984, shown as 2.0L. Leave blank for electric.">
             <Input inputMode="numeric" {...inp("engine_cc")} />
           </Field>
-          <Field label="MPG" hint="Leave blank to hide it."><Input inputMode="decimal" {...inp("mpg")} /></Field>
+          <Field label="MPG" hint={display ? "Leave blank to hide it." : "Left blank, the website shows the saved reg check's figure, if there is one."}><Input inputMode="decimal" {...inp("mpg")} /></Field>
           <Field label="Seats"><Input inputMode="numeric" {...inp("seats")} /></Field>
           {!display && (
             <>
