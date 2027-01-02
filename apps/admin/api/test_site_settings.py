@@ -56,14 +56,6 @@ def test_clean_accepts_and_trims():
     ({"customer_emails": ""}, "on or off"),
     ({"autocare": "yes"}, "on or off"),
     ({"autocare_hidden": "remap, <b>"}, "didn't come through"),
-    ({"reviews": "not json"}, "didn't come through"),
-    ({"reviews": '["text"]'}, "didn't come through"),
-    ({"reviews": '[{"name": "Jo", "stars": 5, "text": " "}]'}, "Review 1 needs"),
-    ({"reviews": '[{"name": "", "stars": 5, "text": "Good"}]'}, "Review 1 needs"),
-    ({"reviews": '[{"name": "Jo", "stars": 6, "text": "Good"}]'}, "1 to 5 stars"),
-    ({"reviews": '[{"name": "Jo", "stars": true, "text": "Good"}]'}, "1 to 5 stars"),
-    ({"reviews": json.dumps([{"name": "Jo", "stars": 5, "text": "x" * 601}])}, "600"),
-    ({"reviews": json.dumps([{"name": "Jo", "stars": 5, "text": "x"}] * 31)}, "30 reviews"),
     ({"announcement_from": "2026-12-27", "announcement_until": "2026-12-20"}, "end date"),
 ])
 def test_clean_rejects(data, text):
@@ -164,16 +156,6 @@ def test_hours_and_closed_dates_are_normalised():
         {"date": "2026-12-26", "note": " Boxing Day "}, {"date": "2026-12-25", "note": "Christmas Day"},
         {"date": "2026-12-25", "note": "again"}])})["closed_dates"]
     assert json.loads(closed) == [{"date": "2026-12-25", "note": "Christmas Day"}, {"date": "2026-12-26", "note": "Boxing Day"}]
-
-
-def test_reviews_start_empty_and_save_in_order(conn):
-    assert ss.current(conn)["reviews"] == "[]"  # nothing made up: the website hides the section until there is one
-    sent = [{"name": " Zoë ", "stars": 4, "text": "Straight answers "}, {"name": "Al", "stars": 5, "text": "Great"}]
-    saved = ss.save(conn, {"reviews": json.dumps(sent)})["reviews"]
-    assert saved == '[{"name":"Zoë","stars":4,"text":"Straight answers"},{"name":"Al","stars":5,"text":"Great"}]'
-    assert _rows(conn) == {"reviews": saved}
-    ss.save(conn, {"reviews": "[]"})
-    assert _rows(conn) == {}
 
 
 def test_email_settings():

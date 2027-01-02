@@ -155,6 +155,7 @@
 .ph-more:hover { text-decoration:underline; }
 .ph-more:focus-visible { outline:2px solid var(--ph-accent); outline-offset:3px; }
 .ph-review figcaption { color: var(--ph-tx); font-weight:600; margin-top:auto; padding-top:6px; overflow-wrap:anywhere; }
+.ph-review figcaption span { display:block; margin-top:2px; color: var(--ph-dim); font-weight:400; font-size:.95rem; }
 .ph-contact { display:flex; gap: 14px; justify-content:center; flex-wrap:wrap; }
 
 @keyframes ph-rise { from { opacity:0; transform: translateY(18px); } to { opacity:1; transform:none; } }

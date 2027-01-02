@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSite } from "@/shared/components/SiteProvider";
 import BrandStrip from "../BrandStrip";
 import { Visit } from "../HomeExtras";
+import ReviewRow from "../ReviewRow";
+import { AUTOCARE_REVIEWS } from "../reviews";
 import { bookPath, MAIN_FAQ, MAKES, pagePath } from "./data";
 import { BookLink, Pic, Questions, useOffered, useServiceHref } from "./parts";
 import { serviceName, SERVICES } from "./services";
@@ -114,6 +116,11 @@ export default function Main() {
               <Link className="ph-solid" href={site.href(pagePath("upgrades"))}>See upgrades</Link>
             </div>
           </div>
+        </section>
+      )}
+      {AUTOCARE_REVIEWS.length > 0 && (
+        <section className="ph-section ac-reviews">
+          <div className="wrap"><ReviewRow title="What customers say" reviews={AUTOCARE_REVIEWS} /></div>
         </section>
       )}
       <section className="ac-owner">
