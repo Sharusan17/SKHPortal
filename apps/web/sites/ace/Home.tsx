@@ -12,8 +12,7 @@ import BrandStrip from "./BrandStrip";
 import Carousel from "./Carousel";
 import InstagramGrid from "./InstagramGrid";
 import ReviewRow from "./ReviewRow";
-import { HOME_REVIEWS } from "./reviews";
-import type { InstaPost } from "@/shared/lib/api";
+import type { InstaPost, Review } from "@/shared/lib/api";
 import BodyTypes from "@/shared/pages/BodyTypes";
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { fmt, fmtMiles, isJustArrived, priceCut, stockQuery, type Filters, type Vehicle } from "@/shared/lib/cars";
@@ -266,13 +265,13 @@ function FinanceAndPx() {
 
 /* ---------- reviews ---------- */
 // With no reviews yet, only the buttons show.
-function Reviews() {
+function Reviews({ reviews }: { reviews: Review[] }) {
   const site = useSite();
   const { phone: PHONE, tel: TEL } = useSettings();
   return (
-    <section className="ph-section" id="contact" aria-label={HOME_REVIEWS.length ? undefined : "Get in touch"}>
+    <section className="ph-section" id="contact" aria-label={reviews.length ? undefined : "Get in touch"}>
       <div className="wrap">
-        <ReviewRow title="Our customers" reviews={HOME_REVIEWS} />
+        <ReviewRow title="Our customers" reviews={reviews} />
         <div className="ph-contact">
           <a className="ph-solid" href={TEL}>Call {PHONE}</a>
           <Link className="ph-outline" href={site.href("/stock")}>Browse all stock</Link>
@@ -283,7 +282,7 @@ function Reviews() {
 }
 
 /* ---------- home ---------- */
-export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [] }: { vehicles: Vehicle[]; sold?: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[] }) {
+export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [], reviews = [] }: { vehicles: Vehicle[]; sold?: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[]; reviews?: Review[] }) {
   const site = useSite();
   const { autocare } = useSettings();
   const router = useRouter();
@@ -308,7 +307,7 @@ export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [
       {/* Autocare carries straight on from the band, so the two share one background */}
       {autocare ? <div className="ac-flow"><Band /><AutocareTeaser /></div> : <Band />}
       <FinanceAndPx />
-      <Reviews />
+      <Reviews reviews={reviews} />
       <InstagramGrid posts={instagram} />
       <Visit />
     </div>

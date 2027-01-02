@@ -1,0 +1,36 @@
+/* "Leave us a review": one column in ACE's dark showroom colours */
+.phome .lr{max-width:720px;padding-top:calc(clamp(36px,5vw,60px));padding-bottom:clamp(56px,7vw,90px)}
+.lr h1{font:700 clamp(2.6rem,7vw,4.2rem)/.95 var(--font-logo);text-transform:uppercase;letter-spacing:.03em;color:var(--ph-tx);margin:0}
+.lr-lead,.lr-sent p{color:var(--ph-soft);font-size:1.08rem;margin:14px 0 0}
+.lr-sent p{margin-bottom:28px;max-width:46ch}
+.lr form{display:grid;gap:30px;margin-top:36px}
+.lr fieldset{border:0;margin:0;padding:0;min-width:0}
+.lr legend,.lr-field{padding:0;font-weight:600;font-size:1.05rem;color:var(--ph-tx)}
+.lr-who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.lr-who label{position:relative;display:grid;gap:4px;padding:18px;background:var(--ph-panel);border:1px solid rgba(255,255,255,.28);cursor:pointer}
+.lr-who strong{font:700 1.3rem/1.1 var(--font-logo);text-transform:uppercase;letter-spacing:.03em}
+.lr-who span{color:var(--ph-soft)}
+.lr-who input,.lr-stars input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.lr-who label:hover{border-color:var(--ph-accent)}
+.lr-who label:has(:checked){border-color:var(--ph-accent);box-shadow:inset 0 0 0 1px var(--ph-accent)}
+.lr-who label:has(:focus-visible),.lr-stars label:has(:focus-visible){outline:2px solid #fff;outline-offset:3px}
+.lr-stars{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:8px 0 0 -6px}
+.lr-stars label{position:relative;width:52px;height:52px;display:grid;place-items:center;font-size:2.5rem;line-height:1;color:rgba(255,255,255,.26);transition:color .15s}
+.lr-stars label.on{color:var(--ph-accent)}
+.lr-stars output{margin-left:10px;color:var(--ph-soft)}
+.lr-field{display:grid;gap:8px;align-content:start}
+.lr-field :is(input,textarea,select){width:100%;min-height:52px;padding:12px 15px;background:var(--ph-panel);border:1px solid rgba(255,255,255,.28);border-radius:2px;color:var(--ph-tx);font:500 1.05rem/1.5 var(--font-body)}
+.lr-field select{color-scheme:dark}
+.lr-field textarea{resize:vertical}
+.lr-field ::placeholder{color:rgba(244,242,238,.55);opacity:1}
+.lr-field :is(input,textarea,select):focus-visible{outline:2px solid var(--ph-accent);outline-offset:2px}
+.lr small{font-size:.92rem;font-weight:400;color:var(--ph-soft)}
+.lr-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.lr-trap{position:absolute;left:-9999px}
+.lr-agree{display:flex;gap:12px;align-items:flex-start;line-height:1.5;cursor:pointer}
+.lr-agree input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--ph-accent)}
+.lr-agree input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.lr-error{margin:0;padding:12px 14px;background:#FCEBEC;color:#9B1C22;font-weight:600}
+.lr form .ph-solid{justify-self:start;min-width:240px}
+.lr-note{margin:0;color:var(--ph-soft)}.lr-note a{color:var(--ph-accent);text-decoration:underline}
+@media(max-width:600px){.lr-who,.lr-two{grid-template-columns:minmax(0,1fr)}.lr form .ph-solid{width:100%}.lr-stars output{flex-basis:100%;margin:4px 0 0 6px}}

@@ -22,7 +22,7 @@ const ADMIN_URL = (process.env.ADMIN_URL || "http://127.0.0.1:8501").replace(/\/
 // live under /prestige too.
 const HOME = "";
 const PAGES = ["/stock", "/stock/:slug", "/sell-your-car", "/source-a-car", "/after-sale", "/contact", "/valuation"];
-const ACE_PAGES = [...PAGES, "/autocare", "/autocare/:page"]; // Autocare is ACE's alone
+const ACE_PAGES = [...PAGES, "/autocare", "/autocare/:page", "/leave-a-review"]; // ACE's alone
 
 // ACE's domain, with or without the www
 const onAce = ACE_URL && [{ type: "host", value: `(?:www\\.)?${bare(ACE_URL).replace(/\./g, "\\.")}` }];

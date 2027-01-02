@@ -123,6 +123,26 @@ model Reservation {
   @@index([vehicleId])
 }
 
+// ── Customer reviews (ACE's "Leave us a review" page) ──────
+// The words are the customer's own and nothing changes them: the dealer kit only shows or hides a review.
+// contact is private: it never leaves the database except to the dealer kit.
+
+model Review {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  area      String   // motors | autocare
+  service   String?  // Autocare: what was done
+  name      String   // as the customer wants it shown
+  stars     Int      // 1 to 5
+  text      String
+  contact   String   // phone or email
+  agreedAt  DateTime @default(now()) // when they ticked that it may be shown
+  status    String   @default("new") // new | shown | hidden
+
+  @@index([status])
+  @@index([contact])
+}
+
 // ── Website settings, edited in the dealer kit (Website page) ──
 // key: hours_weekday, hours_sunday, phone, email, whatsapp, instagram, facebook, tiktok, youtube,
 // announcement, announcement_link. A missing key means the website's built-in default.

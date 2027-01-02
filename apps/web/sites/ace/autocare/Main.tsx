@@ -6,7 +6,7 @@ import { useSite } from "@/shared/components/SiteProvider";
 import BrandStrip from "../BrandStrip";
 import { Visit } from "../HomeExtras";
 import ReviewRow from "../ReviewRow";
-import { AUTOCARE_REVIEWS } from "../reviews";
+import type { Review } from "@/shared/lib/api";
 import { bookPath, MAIN_FAQ, MAKES, pagePath } from "./data";
 import { BookLink, Pic, Questions, useOffered, useServiceHref } from "./parts";
 import { serviceName, SERVICES } from "./services";
@@ -60,7 +60,7 @@ function Hero() {
   );
 }
 
-export default function Main() {
+export default function Main({ reviews }: { reviews: Review[] }) {
   const site = useSite();
   const { pages, makes } = useOffered();
   const tiles = pages.filter((p) => TILES[p.slug]);
@@ -118,9 +118,9 @@ export default function Main() {
           </div>
         </section>
       )}
-      {AUTOCARE_REVIEWS.length > 0 && (
+      {reviews.length > 0 && (
         <section className="ph-section ac-reviews">
-          <div className="wrap"><ReviewRow title="What customers say" reviews={AUTOCARE_REVIEWS} /></div>
+          <div className="wrap"><ReviewRow title="What customers say" reviews={reviews} /></div>
         </section>
       )}
       <section className="ac-owner">

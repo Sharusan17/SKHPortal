@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Carousel from "./Carousel";
-import type { Review } from "./reviews";
+import type { Review } from "@/shared/lib/api";
 
 // A long review is cut to five lines until it is opened, so it can't make the whole row tall.
 function ReviewCard({ name, stars, text, service }: Review) {
@@ -24,7 +24,7 @@ export default function ReviewRow({ title, reviews }: { title: string; reviews: 
   return (
     <div className="ph-reviews">
       <h2 className="ph-h2 center">{title}</h2>
-      <Carousel label="Customer reviews" noun="review" roll={false} slides={reviews.map((r, i) => ({ key: String(i), node: <ReviewCard {...r} /> }))} />
+      <Carousel label="Customer reviews" noun="review" roll={false} slides={reviews.map((r) => ({ key: r.id, node: <ReviewCard {...r} /> }))} />
     </div>
   );
 }

@@ -42,6 +42,7 @@ import live
 import site_info as site
 import site_settings
 import sold_cars
+import reviews
 import web_inbox
 import service_invoices
 
@@ -1484,6 +1485,7 @@ def create_app(db_path: str | None = None, auth: "admin_auth.Auth | None" = None
     listings.register(app, db)
     sold_cars.register(app, db)
     web_inbox.register(app, db)
+    reviews.register(app, db)
     live.register(app, db, me, changes)
     alerts.register(app, db, me, live.history)
     site_settings.register(app, db)

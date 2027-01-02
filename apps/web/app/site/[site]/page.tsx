@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import CarNav from "@/shared/components/CarNav";
 import CarFooter from "@/shared/components/CarFooter";
 import AceHome from "@/sites/ace/Home";
-import { getInstagramPosts, getVehicles } from "@/shared/lib/api";
+import { getInstagramPosts, getReviews, getVehicles } from "@/shared/lib/api";
 import { pageMeta, pageSite } from "@/shared/lib/page";
 import "@/shared/pages/prestige.css";
 import "@/sites/ace/home.css";
@@ -25,7 +25,7 @@ export function generateMetadata({ params }: Props): Metadata {
 export default async function SiteHome({ params }: Props) {
   const site = pageSite(params);
   if (site.brand.key !== "ace") redirect(site.href("/stock"));
-  const [vehicles, instagram] = await Promise.all([getVehicles(site, { sold: true }), getInstagramPosts(site)]);
+  const [vehicles, instagram, reviews] = await Promise.all([getVehicles(site, { sold: true }), getInstagramPosts(site), getReviews(site, "motors")]);
   // The editor's group photo of the cars: drop it in public/prestige/showroom.jpg to use it.
   const groupPhoto = fs.existsSync(path.join(process.cwd(), "public", "prestige", "showroom.jpg"))
     ? "/prestige/showroom.jpg"
@@ -34,7 +34,7 @@ export default async function SiteHome({ params }: Props) {
   return (
     <>
       <CarNav />
-      <AceHome vehicles={vehicles.filter((v) => v.status !== "SOLD")} sold={vehicles.filter((v) => v.status === "SOLD")} groupPhoto={groupPhoto} instagram={instagram} />
+      <AceHome vehicles={vehicles.filter((v) => v.status !== "SOLD")} sold={vehicles.filter((v) => v.status === "SOLD")} groupPhoto={groupPhoto} instagram={instagram} reviews={reviews} />
       <CarFooter />
     </>
   );

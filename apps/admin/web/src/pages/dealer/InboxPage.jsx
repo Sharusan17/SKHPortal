@@ -3,6 +3,7 @@ import { Car, Check, ExternalLink, Inbox, Mail, MessageCircle, Phone, RotateCcw,
 import { Alert, Button, Empty, Segmented, Select, useLoad, useToast } from "../../components/ui.jsx";
 import { useApp } from "../../context.js";
 import { api } from "../../api.js";
+import ReviewsTab from "./ReviewsTab.jsx";
 import "../../ace/inbox.css";
 
 // Website inbox: valuations, aftersale and sourcing requests, car enquiries and £99 reservations sent from the
@@ -17,6 +18,7 @@ const KINDS = [
   { value: "autocare", label: "Autocare", ace: true },
   { value: "car", label: "Car enquiries" },
   { value: "reservation", label: "Reservations" },
+  { value: "review", label: "Reviews", ace: true },
   { value: "general", label: "General" },
 ];
 const SHOW = [
@@ -77,7 +79,7 @@ const CSS = `
   }
 `;
 
-const when = (iso) => {
+export const when = (iso) => {
   if (!iso) return "";
   const d = new Date(iso);
   return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -229,14 +231,15 @@ export function useMessageActions(data) {
 }
 
 export default function InboxPage() {
-  const [kind, setKind] = useState("all");
+  const ace = useApp().site?.business === "ace"; // ACE: the kinds are tabs, SKH keeps its round buttons
+  const [kind, setKind] = useState(() => (ace && new URLSearchParams(window.location.search).get("kind") === "review" ? "review" : "all"));
   const [show, setShow] = useState("open");
-  const data = useLoad(() => api.get("/admin/api/dealer/inbox", { kind, show }), [kind, show]);
+  const reviews = kind === "review"; // kept apart from the messages, but counted with them
+  const data = useLoad(() => api.get("/admin/api/dealer/inbox", { kind: reviews ? "all" : kind, show }), [kind, show]);
   const { setState, onReply, busyId } = useMessageActions(data);
 
   const d = data.data;
   const byKind = d?.counts?.by_kind || {};
-  const ace = useApp().site?.business === "ace"; // ACE: the kinds are tabs, SKH keeps its round buttons
   return (
     <div className="ib">
       <style>{CSS}</style>
@@ -251,7 +254,7 @@ export default function InboxPage() {
       <div className={ace ? "ib-bar ibx-bar" : "ib-bar"}>
         <div className={ace ? "ibx-tabs" : "ib-kinds"} role="tablist" aria-label="Kind of message">
           {KINDS.filter((k) => ace || !k.ace).map((k) => {
-            const n = k.value === "all" ? d?.counts?.open : byKind[k.value];
+            const n = k.value === "all" ? (d?.counts?.open || 0) - (byKind.review || 0) : byKind[k.value];
             return (
               <button key={k.value} role="tab" aria-selected={kind === k.value} className={`${ace ? "ibx-tab" : "ib-kind"} ${kind === k.value ? "on" : ""}`}
                 onClick={() => setKind(k.value)}>
@@ -260,19 +263,20 @@ export default function InboxPage() {
             );
           })}
         </div>
-        <Segmented options={SHOW} value={show} onChange={setShow} ariaLabel="Show" />
+        {!reviews && <Segmented options={SHOW} value={show} onChange={setShow} ariaLabel="Show" />}
       </div>
 
       {data.error && <Alert tone="error" title="Couldn't load the inbox">{data.error.message}</Alert>}
-      {d && !d.ready && (
+      {reviews && <ReviewsTab onChange={data.reload} />}
+      {!reviews && d && !d.ready && (
         <Alert tone="info" title="Website not connected">The website's messages aren't in this database, so there's nothing to show here.</Alert>
       )}
-      {d && d.ready && d.items.length === 0 && (
+      {!reviews && d && d.ready && d.items.length === 0 && (
         <Empty icon={Inbox} title={show === "open" ? "No open messages" : "Nothing here"}>
           {show === "open" ? "You're all caught up. New website messages appear here." : "Try another filter."}
         </Empty>
       )}
-      {d && d.items.length > 0 && (
+      {!reviews && d && d.items.length > 0 && (
         <div className="ib-list">
           {d.items.map((m) => (
             <Message key={`${m.type}-${m.id}`} m={m} onState={setState} onReply={onReply} busy={busyId === m.id} />
