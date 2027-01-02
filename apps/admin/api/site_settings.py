@@ -24,6 +24,8 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DEFAULT_HOURS = {d: ["08:00", "20:00"] for d in DAYS[:6]} | {"sun": ["10:00", "16:00"]}
 ANNOUNCEMENT_STYLES = ("dark", "cyan", "red")
 MAX_CLOSED_DATES = 40
+MAX_REVIEWS = 30
+MAX_REVIEW_TEXT = 600
 
 DEFAULTS = {
     "hours": json.dumps(DEFAULT_HOURS, separators=(",", ":")),
@@ -52,6 +54,8 @@ DEFAULTS = {
     # ACE Autocare: whether its pages show, and the services ACE doesn't do (their ids, with commas between)
     "autocare": "off",
     "autocare_hidden": "",
+    # Customer reviews on ACE's home page: JSON list of {"name": "Jo", "stars": 5, "text": "..."}, in the order shown
+    "reviews": "[]",
 }
 # SKH's own car site starts from the details on SKH's home page. Anything it hasn't got yet is blank,
 # and the website leaves blank ones out.
@@ -79,6 +83,7 @@ LABELS = {
     "alert_email": "Send alerts to", "alert_enquiry": "Enquiry alerts", "alert_reservation": "Reservation alerts",
     "alert_valuation": "Valuation alerts", "alert_aftersale": "Aftersale alerts", "alert_sourcing": "Sourcing alerts", "customer_emails": "Customer emails",
     "alert_autocare": "Autocare alerts", "autocare": "Autocare", "autocare_hidden": "Autocare services",
+    "reviews": "Reviews",
 }
 SWITCHES = ("alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "alert_sourcing", "alert_autocare", "customer_emails", "autocare")
 LINKS = ("instagram", "facebook", "tiktok", "youtube")
@@ -155,6 +160,31 @@ def _clean_closed(v: str) -> str:
     return json.dumps(out, separators=(",", ":"))
 
 
+def _clean_reviews(v: str) -> str:
+    """Customer reviews sent as JSON: [{"name": "Jo", "stars": 5, "text": "..."}], kept in the order sent."""
+    try:
+        items = json.loads(v or "[]")
+    except ValueError:
+        items = None
+    if not isinstance(items, list) or not all(isinstance(it, dict) for it in items):
+        raise ValueError("The reviews didn't come through properly. Reload the page and try again.")
+    if len(items) > MAX_REVIEWS:
+        raise ValueError(f"Keep it to {MAX_REVIEWS} reviews or fewer.")
+    out = []
+    for n, it in enumerate(items, 1):
+        name, stars, text = str(it.get("name") or "").strip(), it.get("stars"), str(it.get("text") or "").strip()
+        if not name or not text:
+            raise ValueError(f"Review {n} needs the customer's name and their words.")
+        if len(name) > 60:
+            raise ValueError(f"Keep the name on review {n} to 60 characters.")
+        if len(text) > MAX_REVIEW_TEXT:
+            raise ValueError(f"Keep review {n} to {MAX_REVIEW_TEXT} characters.")
+        if type(stars) is not int or not 1 <= stars <= 5:
+            raise ValueError(f"Pick 1 to 5 stars for review {n}.")
+        out.append({"name": name, "stars": stars, "text": text})
+    return json.dumps(out, separators=(",", ":"), ensure_ascii=False)
+
+
 def _table(conn) -> str:
     return f'"{website_schema(conn)}"."SiteSetting"'
 
@@ -180,7 +210,7 @@ def clean(data: dict, defaults: dict = DEFAULTS) -> dict:
         if not isinstance(raw, str):
             raise ValueError(f"{label} must be text.")
         v = raw.strip()
-        limit = MAX_ANNOUNCEMENT if key == "announcement" else 4000 if key in ("hours", "closed_dates", "autocare_hidden") else MAX_LENGTH
+        limit = MAX_ANNOUNCEMENT if key == "announcement" else 4000 if key in ("hours", "closed_dates", "autocare_hidden") else 50000 if key == "reviews" else MAX_LENGTH
         if len(v) > limit:
             raise ValueError(f"{label} must be {limit} characters or fewer.")
         if not v and key in REQUIRED:
@@ -199,6 +229,8 @@ def clean(data: dict, defaults: dict = DEFAULTS) -> dict:
             v = _clean_hours(v)
         elif key == "closed_dates":
             v = _clean_closed(v)
+        elif key == "reviews":
+            v = _clean_reviews(v)
         elif key in SWITCHES and v not in ("on", "off"):
             raise ValueError(f"{label} must be on or off.")
         elif key == "announcement_style" and v not in ANNOUNCEMENT_STYLES:

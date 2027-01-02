@@ -9,7 +9,7 @@
 .phome .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
 /* shared type */
-.ph-h2, .ph-h3, .ph-title, .ph-band-title, .ph-card-name, .ph-stat-n, .ph-stat-l, .ph-review h3 {
+.ph-h2, .ph-h3, .ph-title, .ph-band-title, .ph-card-name, .ph-stat-n, .ph-stat-l {
   font-family: var(--font-logo); text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: var(--ph-tx);
 }
 .ph-h2 { font-size: clamp(1.9rem, 4vw, 2.9rem); line-height:1; margin:0; }
@@ -145,15 +145,17 @@
 .ph-panel .ph-solid { align-self:flex-start; margin-top:auto; }
 
 /* reviews */
-.ph-reviews { display:grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-@media (max-width: 900px) { .ph-reviews { grid-template-columns: 1fr; } }
-.ph-review { margin:0; background: var(--ph-panel); border:1px solid var(--ph-line); padding: 30px 28px; display:flex; flex-direction:column; gap: 12px; }
+.ph-reviews { margin-bottom: 44px; }
+.ph-review { width:100%; margin:0; background: var(--ph-panel); border:1px solid var(--ph-line); padding: 30px 28px; display:flex; flex-direction:column; gap: 12px; }
 .ph-stars { color: var(--ph-accent); letter-spacing: .2em; }
-.ph-review h3 { font-size: 1.35rem; margin:0; }
-.ph-rule { width: 60%; height:1px; background: var(--ph-line); }
-.ph-review blockquote { margin:0; color: var(--ph-soft); }
-.ph-review figcaption { color: var(--ph-dim); font-size: .9rem; margin-top:auto; }
-.ph-contact { display:flex; gap: 14px; justify-content:center; flex-wrap:wrap; margin-top: 44px; }
+.ph-stars span { color: rgba(255,255,255,.22); }
+.ph-review blockquote { margin:0; color: var(--ph-soft); line-height:1.6; white-space:pre-line; overflow-wrap:anywhere; }
+.ph-review .cut { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden; }
+.ph-more { align-self:flex-start; min-height:40px; margin:-6px 0; padding:0; border:0; background:none; color: var(--ph-accent); font:inherit; font-weight:600; cursor:pointer; }
+.ph-more:hover { text-decoration:underline; }
+.ph-more:focus-visible { outline:2px solid var(--ph-accent); outline-offset:3px; }
+.ph-review figcaption { color: var(--ph-tx); font-weight:600; margin-top:auto; padding-top:6px; overflow-wrap:anywhere; }
+.ph-contact { display:flex; gap: 14px; justify-content:center; flex-wrap:wrap; }
 
 @keyframes ph-rise { from { opacity:0; transform: translateY(18px); } to { opacity:1; transform:none; } }
 @keyframes ph-settle { to { transform: scale(1); } }
@@ -338,6 +340,10 @@
 .ph-car-track { display:flex; gap:22px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth;
   scrollbar-width:none; overscroll-behavior-x:contain; padding-bottom:4px; }
 .ph-car-track::-webkit-scrollbar { display:none; }
+/* reviews: 3 across, 2 on tablets, 1 on phones; centred when there are only one or two */
+.phome .ph-reviews .ph-car-slide:first-child { margin-left:auto; }
+.phome .ph-reviews .ph-car-slide:last-child { margin-right:auto; }
+@media (min-width: 1001px) { .phome .ph-reviews .ph-car-slide { flex-basis: calc((100% - 44px) / 3); } }
 /* full-width row: 4 across on big screens, 3 on laptops, 2 on tablets, swipe on phones */
 .ph-car-wide { padding-inline: clamp(20px, 2.4vw, 44px); }
 .ph-car-slide { flex: 0 0 calc((100% - 66px) / 4); min-width:0; scroll-snap-align:start; display:flex; }
