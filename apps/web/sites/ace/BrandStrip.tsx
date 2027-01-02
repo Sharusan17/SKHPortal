@@ -2,7 +2,7 @@ import Link from "next/link";
 import { siAudi, siBentley, siBmw, siFerrari, siLamborghini, siPorsche, siRollsroyce } from "simple-icons";
 import { useSite } from "@/shared/components/SiteProvider";
 
-// Prestige makes as a dark strip of logo tiles. Each opens the stock page for that make, or on the Autocare page
+// Prestige makes as a strip of logo tiles, sliding sideways in an endless loop. Each opens the stock page for that make, or on the Autocare page
 // its own care page (`link`; null leaves that make out).
 // Logos come from simple-icons. It has no Mercedes-Benz or Land Rover mark, so those two are drawn here.
 type Brand = { make: string; path?: string; draw?: JSX.Element };
@@ -43,18 +43,21 @@ export default function BrandStrip({ label = "Shop by make", link }: {
     return to ? [{ ...b, to }] : [];
   });
   if (!tiles.length) return null;
+  // The loop slides along by half its length, so each half must be the same and wider than the screen (9 tiles are).
+  const copies = 2 * Math.ceil(BRANDS.length / tiles.length);
   return (
     <section className="ph-brands" aria-label={label}>
       <div className="ph-brands-row">
-        {tiles.map((b) => (
-          <Link key={b.make} prefetch={false} className="ph-brand" href={b.to.href} aria-label={b.to.label} title={b.make}>
+        {Array.from({ length: copies }, (_, n) => tiles.map((b) => (
+          <Link key={b.make + n} prefetch={false} className={"ph-brand" + (n ? " copy" : "")} href={b.to.href} aria-label={b.to.label} title={b.make}
+            aria-hidden={n ? true : undefined} tabIndex={n ? -1 : undefined}>
             <span className={"ph-brand-logo" + (b.make === "Land Rover" ? " wide" : "")}>
               {b.draw ?? (
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={b.path} /></svg>
               )}
             </span>
           </Link>
-        ))}
+        )))}
       </div>
     </section>
   );
