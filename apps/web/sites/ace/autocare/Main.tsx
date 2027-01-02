@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSite } from "@/shared/components/SiteProvider";
 import BrandStrip from "../BrandStrip";
 import { Visit } from "../HomeExtras";
+import ReviewRow from "../ReviewRow";
+import type { Review } from "@/shared/lib/api";
 import { bookPath, MAIN_FAQ, MAKES, pagePath } from "./data";
 import { RegBox } from "./FindCar";
 import { BookLink, Pic, Questions, useOffered, useServiceHref } from "./parts";
@@ -60,7 +62,7 @@ function Hero() {
   );
 }
 
-export default function Main() {
+export default function Main({ reviews }: { reviews: Review[] }) {
   const site = useSite();
   const { pages, makes } = useOffered();
   const tiles = pages.filter((p) => TILES[p.slug]);
@@ -116,6 +118,11 @@ export default function Main() {
               <Link className="ph-solid" href={site.href(pagePath("upgrades"))}>See upgrades</Link>
             </div>
           </div>
+        </section>
+      )}
+      {reviews.length > 0 && (
+        <section className="ph-section ac-reviews">
+          <div className="wrap"><ReviewRow title="What customers say" reviews={reviews} /></div>
         </section>
       )}
       <section className="ac-owner">

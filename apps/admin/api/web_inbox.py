@@ -20,6 +20,7 @@ from datetime import timezone
 from fastapi import Depends, HTTPException
 from fastapi.responses import Response
 
+import reviews
 import site_info as site
 from listings import website_schema
 
@@ -150,13 +151,15 @@ def _reservations(conn) -> list[dict]:
 
 def counts(conn) -> dict:
     """What the badge shows: enquiries still marked new, and reservations waiting to be confirmed
-    (pending). Replied and viewing enquiries no longer count."""
+    (pending). Replied and viewing enquiries no longer count. Reviews waiting to be checked count too."""
     if not ready(conn):
         return {"ready": False, "open": 0, "by_kind": {}}
     by: dict[str, int] = {}
     for m in _enquiries(conn) + _reservations(conn):
         if (m["type"] == "enquiry" and m["status"] == "new") or (m["type"] == "reservation" and m["open"]):
             by[m["kind"]] = by.get(m["kind"], 0) + 1
+    if n := reviews.waiting(conn):
+        by["review"] = n
     return {"ready": True, "open": sum(by.values()), "by_kind": by}
 
 

@@ -60,6 +60,19 @@ export async function getInstagramPosts(site: Site): Promise<InstaPost[]> {
   }
 }
 
+export type Review = { id: string; area: "motors" | "autocare"; service: string | null; name: string; stars: number; text: string };
+
+/** The customer reviews the dealer kit has put on ACE's website, newest first. Never throws: none just hides the section. */
+export async function getReviews(site: Site, area: Review["area"]): Promise<Review[]> {
+  if (site.business !== "ace") return [];
+  try {
+    const res = await fetch(apiUrl(site, "/reviews"), { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    return res.ok ? ((await res.json()) as Review[]).filter((r) => r.area === area) : [];
+  } catch {
+    return [];
+  }
+}
+
 // ── Writes (used in the browser from client components) ──
 
 export type EnquiryInput = {
@@ -80,6 +93,25 @@ export async function createEnquiry(site: Site, input: EnquiryInput): Promise<vo
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new Error("Could not send enquiry");
+}
+
+export type ReviewInput = {
+  area: Review["area"]; service: string; name: string; stars: number; text: string; contact: string; agreed: boolean;
+  /** a box people can't see, so only robots fill it in */
+  website: string;
+};
+
+/** Sends a review. Returns what to tell the customer if it wasn't taken, or "" when it was. Throws if it didn't get there. */
+export async function sendReview(site: Site, input: ReviewInput): Promise<string> {
+  const res = await fetch(apiUrl(site, "/reviews"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (res.ok) return "";
+  const { error } = await res.json().catch(() => ({ error: "" }));
+  if (res.status >= 500 || res.status === 404 || !error) throw new Error("Could not send review");
+  return error;
 }
 
 export type ReservationInput = {

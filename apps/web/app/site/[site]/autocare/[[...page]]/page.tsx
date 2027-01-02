@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CarNav from "@/shared/components/CarNav";
 import CarFooter from "@/shared/components/CarFooter";
+import { getReviews } from "@/shared/lib/api";
 import { pageMeta, pageSite } from "@/shared/lib/page";
 import { getSettings } from "@/shared/lib/settings-server";
 import BookForm from "@/sites/ace/autocare/BookForm";
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function AutocarePage({ params, searchParams }: Props) {
-  const { slug, now } = (await find(params)) ?? notFound();
+  const { site, slug, now } = (await find(params)) ?? notFound();
   const one = (v?: string | string[]) => (typeof v === "string" ? v : "");
   const service = one(searchParams.service);
   const page = now.pages.find((p) => p.slug === slug);
@@ -38,7 +39,7 @@ export default async function AutocarePage({ params, searchParams }: Props) {
     <>
       <CarNav />
       <main className="phome autocare">
-        {!slug && <Main />}
+        {!slug && <Main reviews={await getReviews(site, "autocare")} />}
         {slug === "services" && <ServicesPage start={one(searchParams.group)} />}
         {slug === "book" && <BookForm key={service} start={now.has(service) ? service : undefined} />}
         {page && <ServicePage page={page} />}

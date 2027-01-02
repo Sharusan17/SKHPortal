@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import ComingSoon from "@/shared/components/ComingSoon";
 import FinanceCalc from "@/shared/components/FinanceCalc";
@@ -9,12 +9,13 @@ import Star from "@/shared/components/Star";
 import { Visit, Welcome } from "./HomeExtras";
 import AutocareTeaser from "./autocare/Teaser";
 import BrandStrip from "./BrandStrip";
+import Carousel from "./Carousel";
 import InstagramGrid from "./InstagramGrid";
-import type { InstaPost } from "@/shared/lib/api";
+import ReviewRow from "./ReviewRow";
+import type { InstaPost, Review } from "@/shared/lib/api";
 import BodyTypes from "@/shared/pages/BodyTypes";
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { fmt, fmtMiles, isJustArrived, priceCut, stockQuery, type Filters, type Vehicle } from "@/shared/lib/cars";
-import type { Review } from "@/shared/lib/settings";
 import { photoProps } from "@/shared/lib/photo";
 import { bestPack, highlights } from "@/shared/lib/features";
 import "@/shared/components/sold.css";
@@ -123,103 +124,6 @@ function SpotlightCard({ car }: { car: Vehicle }) {
         </div>
       </div>
     </Link>
-  );
-}
-
-// Sideways rolling row of cards (cars, reviews): moves on by one card every few seconds, pauses while hovered,
-// focused or touched, and stays still for people who ask for reduced motion. Swipe, arrows or dots move it by hand.
-// With roll={false} it only moves by hand.
-type Slide = { key: string; node: ReactNode };
-function Carousel({ slides, label, noun, roll = true }: { slides: Slide[]; label: string; noun: string; roll?: boolean }) {
-  const count = slides.length;
-  const track = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const [atEnd, setAtEnd] = useState(false);
-  const [stops, setStops] = useState(count);   // one dot per position the row can stop at
-  const paused = useRef(false);
-  const resumeAt = useRef(0);
-
-  const step = () => {
-    const t = track.current;
-    const card = t?.firstElementChild as HTMLElement | null;
-    return card && t ? card.offsetWidth + parseFloat(getComputedStyle(t).columnGap || "0") : 0;
-  };
-  const go = useCallback((dir: 1 | -1) => {
-    const t = track.current;
-    if (!t) return;
-    const end = t.scrollLeft + t.clientWidth >= t.scrollWidth - 4;
-    const s = step();
-    const last = s ? Math.max(0, Math.ceil((t.scrollWidth - t.clientWidth) / s - 0.05)) : 0;
-    const now = s ? Math.round(t.scrollLeft / s) : 0;
-    let next = now + dir;
-    if (dir === 1 && end) next = 0;                     // back to the start
-    else if (dir === -1 && t.scrollLeft <= 4) next = last;
-    next = Math.min(Math.max(next, 0), last);
-    setActive(next);
-    t.scrollTo({ left: next * s, behavior: "smooth" });
-  }, []);
-  const goTo = (i: number) => { setActive(i); track.current?.scrollTo({ left: i * step(), behavior: "smooth" }); };
-  const hold = () => { resumeAt.current = Date.now() + 6000; };
-
-  useEffect(() => {
-    const t = track.current;
-    if (!t) return;
-    const onScroll = () => {
-      const s = step();
-      const end = t.scrollLeft + t.clientWidth >= t.scrollWidth - 4;
-      const n = s ? Math.max(1, count - Math.round((t.clientWidth + 1) / s) + 1) : count;
-      setStops(n);
-      setActive(end ? n - 1 : s ? Math.round(t.scrollLeft / s) : 0);
-      setAtEnd(end);
-    };
-    onScroll();
-    t.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    if (!roll || window.matchMedia("(prefers-reduced-motion: reduce)").matches || count < 2) {
-      return () => { t.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
-    }
-    const timer = window.setInterval(() => {
-      if (paused.current || document.hidden || Date.now() < resumeAt.current) return;
-      const r = t.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > window.innerHeight) return;                      // only roll while on screen
-      go(1);
-    }, 3800);
-    return () => { t.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); window.clearInterval(timer); };
-  }, [count, go, roll]);
-
-  const fits = atEnd && active === 0; // every card already visible: no controls needed
-  return (
-    <div
-      className="ph-carousel"
-      role="region"
-      aria-roledescription="carousel"
-      aria-label={label}
-      onMouseEnter={() => { paused.current = true; }}
-      onMouseLeave={() => { paused.current = false; }}
-      onFocus={() => { paused.current = true; }}
-      onBlur={() => { paused.current = false; }}
-      onPointerDown={hold}
-      onTouchStart={hold}
-    >
-      <div className="ph-car-track" ref={track}>
-        {slides.map((s, i) => (
-          <div className="ph-car-slide" key={s.key} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${count}`}>
-            {s.node}
-          </div>
-        ))}
-      </div>
-      {!fits && (
-        <div className="ph-car-ctrl">
-          <button className="ph-car-arrow" onClick={() => { hold(); go(-1); }} aria-label={`Previous ${noun}`}>‹</button>
-          <div className="ph-car-dots">
-            {slides.slice(0, stops).map((s, i) => (
-              <button key={s.key} className={i === active ? "on" : ""} onClick={() => { hold(); goTo(i); }} aria-label={`Go to position ${i + 1} of ${stops}`} aria-current={i === active} />
-            ))}
-          </div>
-          <button className="ph-car-arrow" onClick={() => { hold(); go(1); }} aria-label={`Next ${noun}`}>›</button>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -360,36 +264,14 @@ function FinanceAndPx() {
 }
 
 /* ---------- reviews ---------- */
-// A long review is cut to five lines until it is opened, so it can't make the whole row tall.
-function ReviewCard({ name, stars, text }: Review) {
-  const long = text.length > 200;
-  const [open, setOpen] = useState(false);
-  return (
-    <figure className="ph-review">
-      <span className="ph-stars" role="img" aria-label={`${stars} out of 5 stars`}>{"★".repeat(stars)}<span>{"★".repeat(5 - stars)}</span></span>
-      <blockquote className={long && !open ? "cut" : undefined}>{text}</blockquote>
-      {long && <button type="button" className="ph-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Read less" : "Read more"}</button>}
-      <figcaption>{name}</figcaption>
-    </figure>
-  );
-}
-
-// Real customers' reviews, added on the dealer kit's Website page. With none yet, only the buttons show.
-function Reviews() {
+// With no reviews yet, only the buttons show.
+function Reviews({ reviews }: { reviews: Review[] }) {
   const site = useSite();
-  const { phone: PHONE, tel: TEL, reviews } = useSettings();
+  const { phone: PHONE, tel: TEL } = useSettings();
   return (
     <section className="ph-section" id="contact" aria-label={reviews.length ? undefined : "Get in touch"}>
       <div className="wrap">
-        {reviews.length > 0 && (
-          <div className="ph-reviews">
-            <h2 className="ph-h2 center">Our customers</h2>
-            <Carousel label="Customer reviews" noun="review" roll={false} slides={reviews.map((r, i) => ({
-              key: String(i),
-              node: <ReviewCard {...r} />,
-            }))} />
-          </div>
-        )}
+        <ReviewRow title="Our customers" reviews={reviews} />
         <div className="ph-contact">
           <a className="ph-solid" href={TEL}>Call {PHONE}</a>
           <Link className="ph-outline" href={site.href("/stock")}>Browse all stock</Link>
@@ -400,7 +282,7 @@ function Reviews() {
 }
 
 /* ---------- home ---------- */
-export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [] }: { vehicles: Vehicle[]; sold?: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[] }) {
+export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [], reviews = [] }: { vehicles: Vehicle[]; sold?: Vehicle[]; groupPhoto: string | null; instagram?: InstaPost[]; reviews?: Review[] }) {
   const site = useSite();
   const { autocare } = useSettings();
   const router = useRouter();
@@ -425,7 +307,7 @@ export default function AceHome({ vehicles, sold = [], groupPhoto, instagram = [
       {/* Autocare carries straight on from the band, so the two share one background */}
       {autocare ? <div className="ac-flow"><Band /><AutocareTeaser /></div> : <Band />}
       <FinanceAndPx />
-      <Reviews />
+      <Reviews reviews={reviews} />
       <InstagramGrid posts={instagram} />
       <Visit />
     </div>
