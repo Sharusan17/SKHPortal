@@ -21,6 +21,7 @@ const TILE_PIC: Record<string, string> = { "paint-protection-film": "ppf" };
 
 /** The car in the opening picture: pick a part of it to see what can be done there. */
 function Hero() {
+  const site = useSite();
   const { spots } = useOffered();
   const href = useServiceHref();
   const [id, setId] = useState("paint");
@@ -30,6 +31,7 @@ function Hero() {
       <div className="wrap ac-hero-copy">
         <h1>Prestige care,<br />done properly.</h1>
         <p>Looking after cars in Ilford, inside, outside and underneath. Pick a part of the car to see what we can do.</p>
+        <Link className="ph-solid ac-all" href={site.href(pagePath("services"))}>See every service</Link>
         <div className="ac-chips">
           {spots.map((x) => <button key={x.id} type="button" aria-pressed={x === spot} onClick={() => setId(x.id)}>{x.label}</button>)}
         </div>

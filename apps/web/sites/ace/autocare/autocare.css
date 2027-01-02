@@ -256,3 +256,4 @@ button.ac-link{background:none;border:0;padding:0;margin-top:8px;font:700 1rem v
 .autocare .ph-insta{color:#0D1B33;border-color:var(--ph-line)}.autocare .ph-insta span:last-child{color:#44526A}
 /* the "we've got your request" panel */
 .autocare{--c-deep:#0038FF;--c-tint:#E8EDFF;--c-ink-4:#0D1B33}.autocare .sp-next li b{background:#0038FF;color:#fff}
+@media(max-width:820px){.ac-all{margin-bottom:22px}}
