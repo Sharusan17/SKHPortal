@@ -17,7 +17,7 @@ import { cleanReg } from "./vehicleLookup";
 
 const router = Router();
 
-const DEFAULT_URL = "https://uk.api.vehicledataglobal.com/r2/lookup";
+export const DEFAULT_URL = "https://uk.api.vehicledataglobal.com/r2/lookup";
 const env = (k: string) => process.env[k]?.trim() || "";
 const key = () => env("VDG_API_KEY");
 const figureKey = () => env("INSTANT_VALUE_FIGURE") || "PartExchange";
@@ -131,7 +131,7 @@ export function readReply(status: number, body: unknown, ends: Ends, less: numbe
 const codeOf = (o: unknown) => (o && typeof o === "object" ? (o as Record<string, unknown>).StatusCode : undefined);
 
 /** A reply as the dealer kit saves it. */
-function toSave(body: unknown, reg: string): Saved {
+export function toSave(body: unknown, reg: string): Saved {
   const results = find(body, "Results");
   if (!results || typeof results !== "object") return `Vehicle Data Global has nothing for ${reg}.`;
   const codes = [codeOf(find(body, "ResponseInformation")), ...Object.values(results).map(codeOf)];
@@ -139,7 +139,7 @@ function toSave(body: unknown, reg: string): Saved {
 }
 
 /** A saved reply, back in the shape Vehicle Data Global sends. */
-const asReply = (saved: Saved) => (typeof saved === "string" ? { ResponseInformation: { StatusCode: NONE_CODES[0] } }
+export const asReply = (saved: Saved) => (typeof saved === "string" ? { ResponseInformation: { StatusCode: NONE_CODES[0] } }
   : { ResponseInformation: { StatusCode: saved.retained ? RETAINED : 0 }, Results: saved.results });
 
 /** What a lookup cost in pounds, less any refund, or null if the reply doesn't say (as _billing in lookups.py). */
@@ -156,7 +156,7 @@ export function cleanMiles(raw: unknown): number | null {
   return Number.isInteger(n) && n >= 0 && n <= 500_000 ? n : null;
 }
 
-function visitor(req: Request) {
+export function visitor(req: Request) {
   const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
   return fwd || req.socket.remoteAddress || "unknown";
 }

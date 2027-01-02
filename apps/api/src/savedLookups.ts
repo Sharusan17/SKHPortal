@@ -1,8 +1,8 @@
-// The dealer kit's saved Vehicle Data Global lookups, so "Sell your car" doesn't pay for a value the business
-// already has, and the dealer sees the ones paid for here. The tables belong to the admin
+// The dealer kit's saved Vehicle Data Global lookups, so "Sell your car" and Autocare's "Find my car" don't pay
+// for what the business already has, and the dealer sees the ones paid for here. The tables belong to the admin
 // (apps/admin/api/lookup_store.py) in the business's own section of the database; keep the two in step.
 //
-// A problem here never stops a customer getting a price: nothing is found or saved, and the lookup goes ahead.
+// A problem here never stops a customer getting an answer: nothing is found or saved, and the lookup goes ahead.
 import type { Site } from "./businesses";
 
 /** What's saved: the reply's results, or the words for nothing on record. */
@@ -40,22 +40,45 @@ export async function findValue(site: Site | undefined, reg: string, miles: numb
          AND left(at, 10)::date >= (now() AT TIME ZONE 'Europe/London')::date - ${DAYS} ORDER BY id DESC LIMIT 1`,
       reg, miles - NEAR, miles + NEAR);
     if (!row) return null;
-    await cost(s, prisma, reg, 0, true);
+    await cost(s, prisma, "valuation", reg, 0, true);
     return JSON.parse(row.reply) as Saved;
   });
 }
 
-const cost = (s: string, prisma: Site["prisma"], reg: string, paid: number | null, reused: boolean) => prisma.$executeRawUnsafe(
-  `INSERT INTO ${s}.lookup_costs (at, kind, term, who, cost, reused) VALUES (${NOW}, 'valuation', $1, 'Website', $2::float8, $3::int)`,
-  reg, paid, reused ? 1 : 0);
+export type Found = { at: string; reply: Saved };
 
-export async function saveValue(site: Site | undefined, reg: string, miles: number, answer: Saved): Promise<void> {
-  await trying(site, (s, prisma) => prisma.$executeRawUnsafe(
-    `INSERT INTO ${s}.lookup_saved (at, kind, term, miles, reply) VALUES (${NOW}, 'valuation', $1, $2::int, $3)`,
-    reg, miles, JSON.stringify(withoutIds(answer))));
+/** The newest saved answer of a kind for this reg, however old. */
+export async function findSaved(site: Site | undefined, reg: string, kind: string): Promise<Found | null> {
+  return trying(site, async (s, prisma) => {
+    const [row] = await prisma.$queryRawUnsafe<{ at: string; reply: string }[]>(
+      `SELECT at, reply FROM ${s}.lookup_saved WHERE term = $1 AND kind = $2 ORDER BY id DESC LIMIT 1`, reg, kind);
+    return row ? { at: row.at, reply: JSON.parse(row.reply) as Saved } : null;
+  });
 }
 
-/** Adds a paid lookup to the business's cost record. */
-export async function recordCost(site: Site | undefined, reg: string, paid: number | null): Promise<void> {
-  await trying(site, (s, prisma) => cost(s, prisma, reg, paid, false));
+/** How many of these kinds the website has paid for today (UK date). */
+export async function paidToday(site: Site | undefined, kinds: string[]): Promise<number> {
+  return (await trying(site, async (s, prisma) => {
+    const [row] = await prisma.$queryRawUnsafe<{ n: number }[]>(
+      `SELECT count(*)::int AS n FROM ${s}.lookup_costs WHERE who = 'Website' AND reused = 0 AND kind = ANY($1)
+         AND left(at, 10) = to_char(now() AT TIME ZONE 'Europe/London', 'YYYY-MM-DD')`, kinds);
+    return row.n;
+  })) ?? 0;
+}
+
+const cost = (s: string, prisma: Site["prisma"], kind: string, reg: string, paid: number | null, reused: boolean) => prisma.$executeRawUnsafe(
+  `INSERT INTO ${s}.lookup_costs (at, kind, term, who, cost, reused) VALUES (${NOW}, $4, $1, 'Website', $2::float8, $3::int)`,
+  reg, paid, reused ? 1 : 0, kind);
+
+export const saveValue = (site: Site | undefined, reg: string, miles: number, answer: Saved) => saveAnswer(site, "valuation", reg, miles, answer);
+
+export async function saveAnswer(site: Site | undefined, kind: string, reg: string, miles: number | null, answer: Saved): Promise<void> {
+  await trying(site, (s, prisma) => prisma.$executeRawUnsafe(
+    `INSERT INTO ${s}.lookup_saved (at, kind, term, miles, reply) VALUES (${NOW}, $4, $1, $2::int, $3)`,
+    reg, miles, JSON.stringify(withoutIds(answer)), kind));
+}
+
+/** Adds a lookup to the business's cost record: one paid for, or a saved one used again. */
+export async function recordCost(site: Site | undefined, reg: string, paid: number | null, kind = "valuation", reused = false): Promise<void> {
+  await trying(site, (s, prisma) => cost(s, prisma, kind, reg, paid, reused));
 }

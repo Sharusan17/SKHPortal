@@ -180,3 +180,35 @@ export function recordView(site: Site, slug: string): void {
     // private mode or blocked storage: skip
   }
 }
+
+/** Whether Autocare's "Find my car" is switched on (ACE only, needs its key on the API). */
+export async function autocareCarEnabled(site: Site): Promise<boolean> {
+  try {
+    const res = await fetch(apiUrl(site, "/autocare-car"), { cache: "no-store" });
+    return res.ok && (await res.json()).enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+export type AutocareCar = {
+  reg: string; name: string; colour: string; fuel: string; year: number | null;
+  motDue: string | null; // YYYY-MM-DD
+  lastMot: { date: string; miles: number | null; passed: boolean } | null;
+  suggestions: { id: string; why: string }[]; // ids in sites/ace/autocare/services.ts
+};
+
+/** The car behind a reg and what may be worth booking for it. error: not_found, invalid, busy, off or unavailable. */
+export async function findAutocareCar(site: Site, reg: string): Promise<{ car: AutocareCar } | { error: string }> {
+  try {
+    const res = await fetch(apiUrl(site, "/autocare-car"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reg }),
+    });
+    const body = await res.json();
+    return res.ok && body.name ? { car: body } : { error: String(body.error || "unavailable") };
+  } catch {
+    return { error: "unavailable" };
+  }
+}

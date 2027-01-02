@@ -55,6 +55,7 @@ def test_clean_accepts_and_trims():
     ({"alert_enquiry": "yes"}, "on or off"),
     ({"customer_emails": ""}, "on or off"),
     ({"autocare": "yes"}, "on or off"),
+    ({"autocare_lookup": "yes"}, "on or off"),
     ({"autocare_hidden": "remap, <b>"}, "didn't come through"),
     ({"reviews": "not json"}, "didn't come through"),
     ({"reviews": '["text"]'}, "didn't come through"),
@@ -189,6 +190,13 @@ def test_autocare_starts_off_and_saves(conn):
     assert rows == {"autocare": "on", "autocare_hidden": "remap,ppf-full"}
     ss.save(conn, {"autocare": "off", "autocare_hidden": ""})
     assert not conn.execute(f'SELECT 1 FROM "{conn.biz.site_schema}"."SiteSetting"').fetchall()
+
+
+def test_find_my_car_is_on_until_switched_off(conn):
+    assert ss.DEFAULTS["autocare_lookup"] == "on"
+    ss.save(conn, {"autocare_lookup": "off"})
+    rows = {r["key"]: r["value"] for r in conn.execute(f'SELECT key, value FROM "{conn.biz.site_schema}"."SiteSetting"').fetchall()}
+    assert rows == {"autocare_lookup": "off"}
 
 
 def test_the_admin_and_the_website_list_the_same_autocare_services():
