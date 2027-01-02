@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSite } from "@/shared/components/SiteProvider";
 import BrandStrip from "../BrandStrip";
 import { Visit } from "../HomeExtras";
-import { MAIN_FAQ, MAKES, pagePath } from "./data";
+import { bookPath, MAIN_FAQ, MAKES, pagePath } from "./data";
 import { BookLink, Pic, Questions, useOffered, useServiceHref } from "./parts";
 import { serviceName, SERVICES } from "./services";
 
@@ -68,7 +68,8 @@ export default function Main() {
       <Hero />
       <BrandStrip label="Makes we look after" link={(make) => {
         const page = MAKES.find((m) => m.make === (make === "Land Rover" ? "Range Rover" : make));
-        return page && makes.some((m) => m.slug === page.slug) ? { href: site.href(pagePath(page.slug)), label: `${page.make} care` } : null;
+        if (!page) return { href: site.href(bookPath()), label: `Book your ${make} in` };
+        return makes.some((m) => m.slug === page.slug) ? { href: site.href(pagePath(page.slug)), label: `${page.make} care` } : null;
       }} />
       {tiles.length > 0 && (
         <section className="ph-section">
