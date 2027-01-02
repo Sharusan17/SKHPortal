@@ -23,10 +23,10 @@
 @media(max-width:800px){.ac-top{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- main page: point at the car ---------- */
-.ac-hero{position:relative;overflow:hidden;background:radial-gradient(46vw 30vw at 68% 40%,rgba(255,255,255,.95),transparent 75%),linear-gradient(105deg,#fff 34%,#DFE7F2 78%,#D3DEEC);min-height:calc(38vw + 112px);display:flex;flex-direction:column;justify-content:space-between}
+.ac-hero{position:relative;overflow:hidden;background:radial-gradient(46vw 30vw at 68% 40%,rgba(255,255,255,.95),transparent 75%),linear-gradient(105deg,#fff 34%,#DFE7F2 78%,#D3DEEC);min-height:calc(33.5vw + 112px);display:flex;flex-direction:column;justify-content:space-between}
 .ac-car{position:absolute;right:-3vw;top:6.5vw;width:74vw;aspect-ratio:1790/738}
 .ac-car img{display:block;width:100%;height:100%}
-.ac-hero-copy{position:relative;z-index:1;padding:clamp(36px,6vh,72px) 0 0;pointer-events:none}
+.ac-hero-copy{position:relative;z-index:1;padding:clamp(28px,4.5vh,60px) 0 0;pointer-events:none}
 .ac-hero-copy>*{pointer-events:auto}
 .ac-hero h1{font:700 clamp(2.9rem,4.6vw,4.4rem)/.95 var(--font-logo);text-transform:uppercase;letter-spacing:.03em;color:var(--ph-tx)}
 .ac-hero-copy p{max-width:min(18em,27vw);margin:18px 0 24px;color:var(--ph-soft)}
@@ -38,7 +38,7 @@
 .ac-spot.left{transform:translate(calc(-100% + 19px),-50%);flex-direction:row-reverse}
 /* on a narrow screen "Engine and exhaust" reaches as far as Paint, so Paint sits on the other side of its dot */
 @media(max-width:1360px){.ac-spot[data-spot=paint]{transform:translate(calc(-100% + 19px),-50%);flex-direction:row-reverse}}
-.ac-pick{position:relative;margin-top:40px;background:#fff;border-top:1px solid var(--ph-line);border-bottom:1px solid var(--ph-line)}
+.ac-pick{position:relative;margin-top:24px;background:#fff;border-top:1px solid var(--ph-line);border-bottom:1px solid var(--ph-line)}
 .ac-pick .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.5fr) auto;gap:14px 36px;align-items:center;min-height:112px;padding:16px 0}
 .ac-pick h2{font:700 1.7rem/1.05 var(--font-logo);text-transform:uppercase;letter-spacing:.03em;color:var(--ph-accent)}
 .ac-pick p{color:var(--ph-soft);font-size:1rem;line-height:1.45;margin-top:4px}
@@ -46,11 +46,13 @@
 .ac-tags a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--ph-edge);font-weight:600;font-size:.95rem;transition:border-color .2s,color .2s}
 .ac-tags a:hover{border-color:var(--ph-accent);color:var(--ph-accent)}
 .ac-chips{display:none}
+/* the copy is taller than the car here, so the car sits lower, by the strip */
+@media(min-width:821px) and (max-width:1200px){.ac-car{top:11vw}}
 @media(max-width:1000px){.ac-pick .wrap{grid-template-columns:minmax(0,1fr) auto}.ac-pick .ac-tags{grid-row:2;grid-column:1/-1}}
 @media(max-width:820px){
  .ac-hero{min-height:0}
  .ac-hero-copy{padding-top:34px}.ac-hero-copy p{max-width:24em}
- .ac-car{position:relative;right:auto;top:auto;width:114vw;margin:22px 0 0 -7vw}
+ .ac-car{position:relative;right:auto;top:auto;width:114vw;margin:22px 0 -6vw -7vw}
  .ac-spot span{display:none}
  .ac-chips{display:flex;flex-wrap:wrap;gap:8px;position:relative;margin-bottom:0}
  .ac-chips button{min-height:44px;padding:0 13px;background:var(--ph-panel);border:1px solid var(--ph-edge);color:var(--ph-tx);font:600 .95rem var(--font-body);cursor:pointer}
@@ -283,4 +285,4 @@ button.ac-link{background:none;border:0;padding:0;margin-top:8px;font:700 1rem v
 .ac-regbox{display:grid;gap:8px;max-width:min(300px,27vw);margin-bottom:10px}.ac-regbox .ac-plate{margin:0;height:58px}.ac-regbox .ac-plate span{width:36px;font-size:.9rem;padding-bottom:6px}
 .ac-regbox .ac-plate input{font-size:1.9rem}.ac-regbox button{width:100%;justify-content:center}
 .ac-hero .ac-all{width:100%;max-width:min(300px,27vw);justify-content:center}
-@media(max-width:820px){.ac-regbox,.ac-hero .ac-all{max-width:none}}
+@media(max-width:820px){.ac-regbox,.ac-hero .ac-all{max-width:420px}.ac-regbox .ac-plate{max-width:none}}
