@@ -208,8 +208,8 @@
 .ph-brands { position:relative; overflow:hidden; background:#050506; padding: clamp(28px,4vw,44px) 0; }
 .ph-brands::before { content:""; position:absolute; inset:-40% -10%; pointer-events:none;
   background: repeating-linear-gradient(115deg, transparent 0 22%, rgba(255,255,255,0.045) 22% 27%, transparent 27% 33%); }
-.ph-brands-row { position:relative; display:grid; grid-template-columns: repeat(9, minmax(0,1fr)); gap:8px; padding: 0 clamp(12px,2vw,30px); }
-.ph-brand { display:grid; place-items:center; aspect-ratio: 1; background: rgba(20,21,24,0.82); border:1px solid rgba(255,255,255,0.05);
+.ph-brands-row { position:relative; display:flex; overflow-x:auto; scrollbar-width:none; padding:3px 0; }
+.ph-brand { flex:none; width:max(118px,11vw); margin-right:8px; display:grid; place-items:center; aspect-ratio: 1; background: rgba(20,21,24,0.82); border:1px solid rgba(255,255,255,0.05);
   color:#e9ecee; transition: transform .2s cubic-bezier(.2,.7,.2,1), color .2s, border-color .2s, background .2s; }
 .ph-brand:hover { transform: translateY(-2px); color:#2CD4E6; border-color: rgba(44,212,230,0.35); background: rgba(24,26,30,0.95); }
 .ph-brand:active { transform: translateY(0) scale(.98); }
@@ -217,11 +217,9 @@
 .ph-brand-logo { display:block; width:42%; max-width:84px; }
 .ph-brand-logo.wide { width:52%; max-width:96px; }
 .ph-brand-logo svg { display:block; width:100%; height:auto; }
-@media (max-width: 900px){ .ph-brands-row { grid-template-columns: repeat(3, minmax(0,1fr)); } .ph-brand { aspect-ratio: 4/3; } .ph-brand-logo { width:34%; } .ph-brand-logo.wide { width:46%; } }
-/* The logos slide past without stopping, and wait while pointed at. For the keyboard, or with motion turned off, they stand still in rows. */
+/* The logos slide past without stopping, and wait while pointed at. For the keyboard, or with motion turned off, they are one still row that scrolls. */
 @media (prefers-reduced-motion: no-preference){
-  .ph-brands:not(:has(:focus-visible)) .ph-brands-row { display:flex; gap:0; padding:0; width:max-content; animation: ph-slide 45s linear infinite; }
-  .ph-brands:not(:has(:focus-visible)) .ph-brand { flex:none; width:max(118px,11vw); margin-right:8px; aspect-ratio:1; }
+  .ph-brands:not(:has(:focus-visible)) .ph-brands-row { width:max-content; overflow:visible; animation: ph-slide 160s linear infinite; }
   .ph-brands:hover .ph-brands-row { animation-play-state:paused; }
 }
 @media (prefers-reduced-motion: reduce){ .ph-brand.copy { display:none; } }
