@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import ComingSoon from "@/shared/components/ComingSoon";
 import FinanceCalc from "@/shared/components/FinanceCalc";
@@ -14,6 +14,7 @@ import type { InstaPost } from "@/shared/lib/api";
 import BodyTypes from "@/shared/pages/BodyTypes";
 import { useSettings, useSite } from "@/shared/components/SiteProvider";
 import { fmt, fmtMiles, isJustArrived, priceCut, stockQuery, type Filters, type Vehicle } from "@/shared/lib/cars";
+import type { Review } from "@/shared/lib/settings";
 import { photoProps } from "@/shared/lib/photo";
 import { bestPack, highlights } from "@/shared/lib/features";
 import "@/shared/components/sold.css";
@@ -125,14 +126,16 @@ function SpotlightCard({ car }: { car: Vehicle }) {
   );
 }
 
-// Sideways rolling row of car cards: moves on by one card every few seconds, pauses while hovered,
+// Sideways rolling row of cards (cars, reviews): moves on by one card every few seconds, pauses while hovered,
 // focused or touched, and stays still for people who ask for reduced motion. Swipe, arrows or dots move it by hand.
 // With roll={false} it only moves by hand.
-function CarCarousel({ cars, label, roll = true }: { cars: Vehicle[]; label: string; roll?: boolean }) {
+type Slide = { key: string; node: ReactNode };
+function Carousel({ slides, label, noun, roll = true }: { slides: Slide[]; label: string; noun: string; roll?: boolean }) {
+  const count = slides.length;
   const track = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [atEnd, setAtEnd] = useState(false);
-  const [stops, setStops] = useState(cars.length);   // one dot per position the row can stop at
+  const [stops, setStops] = useState(count);   // one dot per position the row can stop at
   const paused = useRef(false);
   const resumeAt = useRef(0);
 
@@ -164,7 +167,7 @@ function CarCarousel({ cars, label, roll = true }: { cars: Vehicle[]; label: str
     const onScroll = () => {
       const s = step();
       const end = t.scrollLeft + t.clientWidth >= t.scrollWidth - 4;
-      const n = s ? Math.max(1, cars.length - Math.round((t.clientWidth + 1) / s) + 1) : cars.length;
+      const n = s ? Math.max(1, count - Math.round((t.clientWidth + 1) / s) + 1) : count;
       setStops(n);
       setActive(end ? n - 1 : s ? Math.round(t.scrollLeft / s) : 0);
       setAtEnd(end);
@@ -172,7 +175,7 @@ function CarCarousel({ cars, label, roll = true }: { cars: Vehicle[]; label: str
     onScroll();
     t.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    if (!roll || window.matchMedia("(prefers-reduced-motion: reduce)").matches || cars.length < 2) {
+    if (!roll || window.matchMedia("(prefers-reduced-motion: reduce)").matches || count < 2) {
       return () => { t.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
     }
     const timer = window.setInterval(() => {
@@ -182,7 +185,7 @@ function CarCarousel({ cars, label, roll = true }: { cars: Vehicle[]; label: str
       go(1);
     }, 3800);
     return () => { t.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); window.clearInterval(timer); };
-  }, [cars.length, go, roll]);
+  }, [count, go, roll]);
 
   const fits = atEnd && active === 0; // every card already visible: no controls needed
   return (
@@ -199,26 +202,30 @@ function CarCarousel({ cars, label, roll = true }: { cars: Vehicle[]; label: str
       onTouchStart={hold}
     >
       <div className="ph-car-track" ref={track}>
-        {cars.map((c, i) => (
-          <div className="ph-car-slide" key={c.id} aria-roledescription="slide" aria-label={`${i + 1} of ${cars.length}`}>
-            <SpotlightCard car={c} />
+        {slides.map((s, i) => (
+          <div className="ph-car-slide" key={s.key} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${count}`}>
+            {s.node}
           </div>
         ))}
       </div>
       {!fits && (
         <div className="ph-car-ctrl">
-          <button className="ph-car-arrow" onClick={() => { hold(); go(-1); }} aria-label="Previous car">‹</button>
+          <button className="ph-car-arrow" onClick={() => { hold(); go(-1); }} aria-label={`Previous ${noun}`}>‹</button>
           <div className="ph-car-dots">
-            {cars.slice(0, stops).map((c, i) => (
-              <button key={c.id} className={i === active ? "on" : ""} onClick={() => { hold(); goTo(i); }} aria-label={`Go to position ${i + 1} of ${stops}`} aria-current={i === active} />
+            {slides.slice(0, stops).map((s, i) => (
+              <button key={s.key} className={i === active ? "on" : ""} onClick={() => { hold(); goTo(i); }} aria-label={`Go to position ${i + 1} of ${stops}`} aria-current={i === active} />
             ))}
           </div>
-          <button className="ph-car-arrow" onClick={() => { hold(); go(1); }} aria-label="Next car">›</button>
+          <button className="ph-car-arrow" onClick={() => { hold(); go(1); }} aria-label={`Next ${noun}`}>›</button>
         </div>
       )}
     </div>
   );
 }
+
+const CarCarousel = ({ cars, ...rest }: { cars: Vehicle[]; label: string; roll?: boolean }) => (
+  <Carousel noun="car" slides={cars.map((c) => ({ key: c.id, node: <SpotlightCard car={c} /> }))} {...rest} />
+);
 
 function Spotlight({ cars }: { cars: Vehicle[] }) {
   const site = useSite();
@@ -353,30 +360,36 @@ function FinanceAndPx() {
 }
 
 /* ---------- reviews ---------- */
+// A long review is cut to five lines until it is opened, so it can't make the whole row tall.
+function ReviewCard({ name, stars, text }: Review) {
+  const long = text.length > 200;
+  const [open, setOpen] = useState(false);
+  return (
+    <figure className="ph-review">
+      <span className="ph-stars" role="img" aria-label={`${stars} out of 5 stars`}>{"★".repeat(stars)}<span>{"★".repeat(5 - stars)}</span></span>
+      <blockquote className={long && !open ? "cut" : undefined}>{text}</blockquote>
+      {long && <button type="button" className="ph-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Read less" : "Read more"}</button>}
+      <figcaption>{name}</figcaption>
+    </figure>
+  );
+}
+
+// Real customers' reviews, added on the dealer kit's Website page. With none yet, only the buttons show.
 function Reviews() {
   const site = useSite();
-  const { phone: PHONE, tel: TEL } = useSettings();
-  // Placeholder quotes carried over from the previous page: replace with real reviews.
-  const quotes: [string, string, string][] = [
-    ["Spotless on collection", "Car was clearly valeted properly and the finance side was painless.", "Danielle R."],
-    ["Exactly what I wanted", "Found me the Golf I was after and sorted the part-ex the same day.", "Marcus T."],
-    ["No pressure", "Genuinely the easiest car purchase I've made. Straight answers throughout.", "Priya S."],
-  ];
+  const { phone: PHONE, tel: TEL, reviews } = useSettings();
   return (
-    <section className="ph-section" id="contact">
+    <section className="ph-section" id="contact" aria-label={reviews.length ? undefined : "Get in touch"}>
       <div className="wrap">
-        <h2 className="ph-h2 center">Our customers</h2>
-        <div className="ph-reviews">
-          {quotes.map(([t, q, a]) => (
-            <figure key={a} className="ph-review">
-              <span className="ph-stars" aria-label="5 out of 5">★★★★★</span>
-              <h3>{t}</h3>
-              <span className="ph-rule" />
-              <blockquote>{q}</blockquote>
-              <figcaption>{a}</figcaption>
-            </figure>
-          ))}
-        </div>
+        {reviews.length > 0 && (
+          <div className="ph-reviews">
+            <h2 className="ph-h2 center">Our customers</h2>
+            <Carousel label="Customer reviews" noun="review" roll={false} slides={reviews.map((r, i) => ({
+              key: String(i),
+              node: <ReviewCard {...r} />,
+            }))} />
+          </div>
+        )}
         <div className="ph-contact">
           <a className="ph-solid" href={TEL}>Call {PHONE}</a>
           <Link className="ph-outline" href={site.href("/stock")}>Browse all stock</Link>

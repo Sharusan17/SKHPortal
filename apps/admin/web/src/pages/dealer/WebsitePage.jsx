@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CalendarX, Clock, ExternalLink, Mail, Megaphone, Monitor, Phone, Plus, RotateCw, Save, Share2, Smartphone, Trash2, Undo2, Wrench,
+  CalendarX, ChevronDown, ChevronUp, Clock, ExternalLink, Mail, Megaphone, Monitor, Phone, Plus, RotateCw, Save, Share2, Smartphone, Star, Trash2, Undo2, Wrench,
 } from "lucide-react";
 import { api } from "../../api.js";
 import { useApp } from "../../context.js";
@@ -29,6 +29,9 @@ const STYLES = [
   { value: "red", label: "Red", bg: "#E5484D", fg: "#fff" },
 ];
 const ANNOUNCEMENT_MAX = 160;
+const REVIEW_MAX = 600; // characters, as in site_settings.py
+const REVIEWS_MAX = 30;
+const STARS = [5, 4, 3, 2, 1].map((n) => ({ value: n, label: `${n} star${n === 1 ? "" : "s"}` }));
 
 const CONTACT = [
   { key: "phone", label: "Phone", hint: "Numbers, spaces and a + sign only." },
@@ -101,6 +104,12 @@ const CSS = `
   .web-closed-row span { flex: 1; color: var(--muted); }
   .web-closed-add { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 8px; align-items: end; }
   @media (max-width: 560px) { .web-closed-add { grid-template-columns: 1fr; } }
+
+  .web-review { display: grid; gap: 10px; padding: 12px; border-radius: 10px; background: var(--panel-2, #f6f6f6); }
+  .web-review-top { display: flex; align-items: center; justify-content: space-between; }
+  .web-review-who { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 10px; }
+  .web-icon-btn:disabled { opacity: .35; cursor: default; }
+  @media (max-width: 860px) { .web-review .web-icon-btn { min-width: 40px; min-height: 40px; } }
 
   .web-swatches { display: flex; gap: 8px; }
   .web-swatch { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 2px solid transparent;
@@ -268,6 +277,15 @@ export default function WebsitePage() {
     setNewClosed({ date: "", note: "" });
   };
 
+  const reviews = parse(form.reviews, []);
+  const setReviews = (list) => set("reviews", JSON.stringify(list));
+  const setReview = (i, part) => setReviews(reviews.map((r, n) => (n === i ? { ...r, ...part } : r)));
+  const moveReview = (i, by) => {
+    const list = [...reviews];
+    [list[i], list[i + by]] = [list[i + by], list[i]];
+    setReviews(list);
+  };
+
   const payloadOf = (f, on) => ({ ...f, announcement: on ? f.announcement : "" });
   const dirty = JSON.stringify(payloadOf(form, announcementOn)) !== JSON.stringify(d.settings);
   const style = STYLES.find((s) => s.value === form.announcement_style) || STYLES[0];
@@ -429,6 +447,44 @@ export default function WebsitePage() {
               {ace && social}
             </div>
           </Card>
+
+          {ace && (
+            <Card title="Reviews" icon={Star}>
+              <div className="stack">
+                <p className="small muted" style={{ margin: 0 }}>
+                  Customers slide through these on the home page. Only add real reviews, in the customer's own words, from people
+                  happy to be shown. With none here, the website leaves the section out.
+                </p>
+                {reviews.map((r, i) => (
+                  <div key={i} className="web-review" role="group" aria-label={`Review ${i + 1}`}>
+                    <div className="web-review-top">
+                      <strong>Review {i + 1}</strong>
+                      <div className="row" style={{ gap: 2 }}>
+                        <button type="button" className="web-icon-btn" aria-label={`Move review ${i + 1} up`} disabled={i === 0}
+                          onClick={() => moveReview(i, -1)}><ChevronUp size={16} /></button>
+                        <button type="button" className="web-icon-btn" aria-label={`Move review ${i + 1} down`} disabled={i === reviews.length - 1}
+                          onClick={() => moveReview(i, 1)}><ChevronDown size={16} /></button>
+                        <button type="button" className="web-icon-btn" aria-label={`Delete review ${i + 1}`}
+                          onClick={() => setReviews(reviews.filter((_, n) => n !== i))}><Trash2 size={15} /></button>
+                      </div>
+                    </div>
+                    <div className="web-review-who">
+                      <Field label="Customer's name"><Input value={r.name} maxLength={60} placeholder="First name is enough"
+                        onChange={(e) => setReview(i, { name: e.target.value })} /></Field>
+                      <Field label="Stars"><Select value={r.stars} options={STARS} onChange={(v) => setReview(i, { stars: Number(v) })} /></Field>
+                    </div>
+                    <Field label="What they said" hint={`${r.text.length} of ${REVIEW_MAX} characters.`}>
+                      <Textarea rows={3} maxLength={REVIEW_MAX} value={r.text} onChange={(e) => setReview(i, { text: e.target.value })} />
+                    </Field>
+                  </div>
+                ))}
+                <div>
+                  <Button icon={Plus} disabled={!d.ready || reviews.length >= REVIEWS_MAX}
+                    onClick={() => setReviews([...reviews, { name: "", stars: 5, text: "" }])}>Add a review</Button>
+                </div>
+              </div>
+            </Card>
+          )}
 
           {ace && (
             <Card title="Autocare" icon={Wrench}>

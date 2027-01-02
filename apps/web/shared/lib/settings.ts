@@ -14,6 +14,8 @@ const DAY_LONG: Record<Day, string> = {
 export type Week = Record<Day, [string, string] | null>;
 export type ClosedDate = { date: string; note: string }; // date "YYYY-MM-DD"
 
+export type Review = { name: string; stars: number; text: string };
+
 export type SiteSettings = {
   week: Week;
   hoursLines: string[]; // grouped for display, e.g. ["Mon–Sat 08:00–20:00", "Sun 10:00–16:00"]
@@ -32,6 +34,7 @@ export type SiteSettings = {
   announcementStyle: "dark" | "cyan" | "red";
   autocare: boolean; // ACE only: whether its Autocare pages show
   autocareHidden: string[]; // services ACE has switched off there (ids in sites/ace/autocare/services.ts)
+  reviews: Review[]; // real customers' reviews, in the order to show them
 };
 
 /** What a brand must bring; anything else is blank until it is set in the admin. */
@@ -40,7 +43,7 @@ export type SettingDefaults = { hours: Week; phone: string; email: string; whats
 const BLANK = {
   facebook: "", tiktok: "", youtube: "",
   announcement: "", announcement_link: "", announcement_style: "dark", announcement_from: "", announcement_until: "",
-  autocare: "off", autocare_hidden: "",
+  autocare: "off", autocare_hidden: "", reviews: "[]",
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -66,6 +69,18 @@ function parseClosed(raw: unknown, today: string): ClosedDate[] {
     return (Array.isArray(list) ? list : [])
       .filter((x) => x && typeof x.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date >= today)
       .map((x) => ({ date: x.date, note: typeof x.note === "string" ? x.note : "" }));
+  } catch {
+    return [];
+  }
+}
+
+/** Leaves out any review still missing its name or words (one being typed in the dealer kit's preview). */
+function parseReviews(raw: string): Review[] {
+  try {
+    const list = JSON.parse(raw);
+    return (Array.isArray(list) ? list : [])
+      .filter((x) => typeof x?.name === "string" && x.name.trim() && typeof x.text === "string" && x.text.trim())
+      .map((x) => ({ name: x.name.trim(), stars: Math.min(5, Math.max(1, Math.round(Number(x.stars)) || 1)), text: x.text.trim() }));
   } catch {
     return [];
   }
@@ -142,6 +157,7 @@ export function toSettings(brand: Brand, raw: Record<string, string> = {}, at = 
     announcementStyle: style === "cyan" || style === "red" ? style : "dark",
     autocare: brand.key === "ace" && v("autocare") === "on" && SERVICES.some((x) => !hidden.includes(x.id)),
     autocareHidden: hidden,
+    reviews: parseReviews(v("reviews")),
   };
 }
 
