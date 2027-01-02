@@ -9,6 +9,7 @@ import instagram from "./routes/instagram";
 import settings from "./routes/settings";
 import vehicleLookup from "./routes/vehicleLookup";
 import instantValuation from "./routes/instantValuation";
+import autocareCar from "./routes/autocareCar";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -51,6 +52,7 @@ app.use("/api/instagram", instagram);
 app.use("/api/settings", settings);
 app.use("/api/vehicle-lookup", vehicleLookup);
 app.use("/api/instant-valuation", instantValuation);
+app.use("/api/autocare-car", autocareCar);
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`${SERVICE} listening on :${PORT}`);

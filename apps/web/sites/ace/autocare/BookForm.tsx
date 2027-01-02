@@ -9,6 +9,7 @@ import { otherWays, ukNow, waLink, type SiteSettings } from "@/shared/lib/settin
 import { MAX_PHOTOS, shrink } from "@/shared/lib/shrink";
 import { WhatsAppIcon } from "@/shared/components/SocialIcons";
 import { pagePath } from "./data";
+import { carLines, FoundCar, Suggestions, suggestionLines, useCar } from "./FindCar";
 import { Crumb, useOffered } from "./parts";
 import { serviceName } from "./services";
 
@@ -44,19 +45,27 @@ export default function BookForm({ start }: { start?: string }) {
   const [sent, setSent] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const work = useRef<HTMLFieldSetElement>(null);
+  const plate = useRef<HTMLInputElement>(null);
+  const look = useCar(f.reg, (reg) => setF((s) => ({ ...s, reg })));
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
   const every = groups.flatMap((g) => g.items.map((i) => i.id));
   const chosen = picked.filter(has);
-  const pills = all ? every : [...new Set([...chosen, ...COMMON.filter(has)])];
+  // the car they've said is theirs, with only the services ACE offers
+  const car = look.mine && look.car ? { ...look.car, suggestions: look.car.suggestions.filter((s) => has(s.id)) } : null;
+  const listed = (id: string) => !car?.suggestions.some((s) => s.id === id); // suggested ones have their own list
+  const pills = (all ? every : [...new Set([...chosen, ...COMMON.filter(has)])]).filter(listed);
+  const pick = (id: string, on: boolean) => { setError(""); setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id))); };
   const jobs = chosen.map(serviceName).join(", ");
   const when = day === "any" ? "Any day" : `${say(day, { weekday: "long", day: "numeric", month: "long" })}, ${time}`;
 
   const summary = (chat = false) => [
     "Autocare booking request",
     f.reg.trim() && `Reg: ${f.reg.trim().toUpperCase()}`,
+    ...(car ? carLines(car) : []),
     jobs && `Work: ${jobs}`,
     `Preferred day: ${when}`,
+    ...(car && !chat ? suggestionLines(car) : []),
     f.notes.trim() && `Notes: ${f.notes.trim()}`,
     f.name.trim() && `Name: ${f.name.trim()}`,
     f.phone.trim() && `Phone: ${f.phone.trim()}`,
@@ -122,21 +131,25 @@ export default function BookForm({ start }: { start?: string }) {
           <fieldset>
             <legend>Your reg</legend>
             <div className="ac-plate"><span aria-hidden="true">UK</span>
-              <input required maxLength={9} value={f.reg} onChange={set("reg")} placeholder="YOUR REG" aria-label="Registration" autoComplete="off" />
+              <input ref={plate} required maxLength={9} value={f.reg} onChange={(e) => { look.forget(); set("reg")(e); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && look.on) { e.preventDefault(); if (f.reg.trim() && !look.busy && !look.car) void look.find(); } }} placeholder="YOUR REG" aria-label="Registration" autoComplete="off" />
             </div>
+            {look.on && !look.car && <button type="button" className="ph-solid ac-find-car" disabled={look.busy || !f.reg.trim()} onClick={() => void look.find()}>Find my car</button>}
+            <FoundCar at={look} onNo={() => { look.forget(); plate.current?.focus(); plate.current?.select(); }} />
           </fieldset>
           <fieldset ref={work}>
             <legend>What would you like done?</legend>
+            {car && <Suggestions car={car} chosen={chosen} onPick={pick} />}
+            {!!car?.suggestions.length && <h3 className="ac-else">Anything else?</h3>}
             <div className="ac-pills">
               {pills.map((id) => (
                 <label key={id}>
-                  <input type="checkbox" checked={chosen.includes(id)}
-                    onChange={(e) => { setError(""); setPicked((p) => (e.target.checked ? [...p, id] : p.filter((x) => x !== id))); }} />
+                  <input type="checkbox" checked={chosen.includes(id)} onChange={(e) => pick(id, e.target.checked)} />
                   {serviceName(id)}
                 </label>
               ))}
             </div>
-            {every.length > pills.length || all ? <button type="button" className="ac-link" onClick={() => setAll(!all)}>{all ? "Show fewer" : "Show every service"}</button> : null}
+            {every.filter(listed).length > pills.length || all ? <button type="button" className="ac-link" onClick={() => setAll(!all)}>{all ? "Show fewer" : "Show every service"}</button> : null}
           </fieldset>
           <fieldset>
             <legend>Which day suits you?</legend>
@@ -186,7 +199,7 @@ export default function BookForm({ start }: { start?: string }) {
         <aside className="ac-sum">
           <h2 className="ph-h3">Your booking</h2>
           <dl>
-            <div><dt>Car</dt><dd>{f.reg.trim().toUpperCase() || "Add your reg"}</dd></div>
+            <div><dt>Car</dt><dd>{car && <>{car.name}<br /></>}{f.reg.trim().toUpperCase() || "Add your reg"}</dd></div>
             <div><dt>Work</dt><dd>{jobs || "Pick at least one"}</dd></div>
             <div><dt>When</dt><dd>{when}</dd></div>
             <div><dt>Price</dt><dd>Agreed with you before we start</dd></div>

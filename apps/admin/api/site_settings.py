@@ -54,6 +54,7 @@ DEFAULTS = {
     # ACE Autocare: whether its pages show, and the services ACE doesn't do (their ids, with commas between)
     "autocare": "off",
     "autocare_hidden": "",
+    "autocare_lookup": "on",  # "Find my car" on its booking form: each new car costs a few pence
     # Customer reviews on ACE's home page: JSON list of {"name": "Jo", "stars": 5, "text": "..."}, in the order shown
     "reviews": "[]",
 }
@@ -83,9 +84,10 @@ LABELS = {
     "alert_email": "Send alerts to", "alert_enquiry": "Enquiry alerts", "alert_reservation": "Reservation alerts",
     "alert_valuation": "Valuation alerts", "alert_aftersale": "Aftersale alerts", "alert_sourcing": "Sourcing alerts", "customer_emails": "Customer emails",
     "alert_autocare": "Autocare alerts", "autocare": "Autocare", "autocare_hidden": "Autocare services",
+    "autocare_lookup": "Find my car",
     "reviews": "Reviews",
 }
-SWITCHES = ("alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "alert_sourcing", "alert_autocare", "customer_emails", "autocare")
+SWITCHES = ("alert_enquiry", "alert_reservation", "alert_valuation", "alert_aftersale", "alert_sourcing", "alert_autocare", "customer_emails", "autocare", "autocare_lookup")
 LINKS = ("instagram", "facebook", "tiktok", "youtube")
 REQUIRED = ("hours", "phone", "email")  # the website can't show these blank
 MAX_LENGTH = 200

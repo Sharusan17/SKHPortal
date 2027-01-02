@@ -497,6 +497,14 @@ export default function WebsitePage() {
                   <Toggle checked={form.autocare === "on"} label={form.autocare === "on" ? "On" : "Off"}
                     onChange={(on) => set("autocare", on ? "on" : "off")} disabled={!d.ready} />
                 </div>
+                <div className="web-switch">
+                  <div>
+                    <strong>Find my car</strong>
+                    <span className="small muted">Customers type their reg to see their car and what's worth checking. Each car costs about 6p + VAT the first time (21p if it has no MOT yet), at most 50 paid lookups a day. Off: they type the reg and book as normal.</span>
+                  </div>
+                  <Toggle checked={form.autocare_lookup !== "off"} label={form.autocare_lookup !== "off" ? "On" : "Off"}
+                    onChange={(on) => set("autocare_lookup", on ? "on" : "off")} disabled={!d.ready} />
+                </div>
                 <span className="small muted">Tick the services you offer. The rest aren't listed and can't be booked.</span>
                 <div className="web-care">
                   {AUTOCARE.map((g) => (
