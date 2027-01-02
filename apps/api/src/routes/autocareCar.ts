@@ -73,10 +73,12 @@ const docOf = (results: Record<string, unknown> | null, name: string) => {
 
 /** Pays for one lookup and saves the answer. Throws Stop when there's no answer to be had today. */
 async function buy(site: Site | undefined, kind: Kind, reg: string): Promise<Saved> {
+  // the record outlives a restart; the count in memory covers one that isn't recorded yet
+  const recorded = await paidToday(site, ["mot", "check"]);
+  // nothing may wait between here and spent++, or presses at the same moment could all pass the limit
   const today = ukToday();
   if (day !== today) { day = today; spent = 0; }
-  // the record outlives a restart; the count in memory covers one that couldn't be recorded
-  spent = Math.max(spent, await paidToday(site, ["mot", "check"]));
+  spent = Math.max(spent, recorded);
   if (spent >= dailyCap()) throw new Stop("busy");
   spent++;
   const url = new URL(env("VDG_API_URL") || DEFAULT_URL);

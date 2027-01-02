@@ -101,9 +101,9 @@ before(async () => {
     const u = new URL(q.url!, "http://x"), pack = u.searchParams.get("PackageName")!, reg = u.searchParams.get("Vrm")!;
     calls.push(`${pack} ${reg}`);
     const mot = pack === "MotHistoryDetails";
-    const code = reg === "RT11AAA" ? 21 : reg === "NC11AAA" ? 3 : reg === "ZZ11AAA" || (mot && reg === "NW26AAA") ? 2 : 0;
+    const code = reg === "RT22AAA" ? 1 : reg === "RT11AAA" ? 21 : reg === "NC11AAA" ? 3 : reg === "ZZ11AAA" || (mot && reg === "NW26AAA") ? 2 : 0;
     res.end(JSON.stringify({ ResponseInformation: { StatusCode: code }, BillingInformation: code === 3 ? {} : { BillingResult: 0, TransactionCost: mot ? 0.06 : 0.15 },
-      Results: code === 2 || code === 3 ? null : mot ? { MotHistoryDetails: { ...MOT, MotDueDate: iso(200) } } : { VehicleDetails: VEHICLE } }));
+      Results: code === 2 || code === 3 ? null : mot ? { MotHistoryDetails: { ...MOT, MotDueDate: iso(200), StatusCode: reg === "RT22AAA" ? 21 : 0 } } : { VehicleDetails: VEHICLE } }));
   });
   process.env.VDG_API_URL = `http://127.0.0.1:${await listen(vdg)}/`;
   process.env.VDG_API_KEY = "test";
@@ -162,9 +162,12 @@ test("the dealer kit's full check is used first", { skip }, async () => {
 
 test("a plate that's off its car never shows the last one, and no record says so", { skip }, async () => {
   assert.deepEqual(await ask("RT11AAA"), { status: 404, body: { error: "not_found" } });
+  // the warning can be on the document only
+  assert.equal((await ask("RT22AAA")).status, 404);
+  assert.equal((await ask("RT22AAA")).status, 404);
   assert.deepEqual(await ask("ZZ11AAA"), { status: 404, body: { error: "not_found" } });
   assert.deepEqual(await ask("ZZ11AAA"), { status: 404, body: { error: "not_found" } });
-  assert.deepEqual(calls, ["MotHistoryDetails RT11AAA", "MotHistoryDetails ZZ11AAA", "VehicleDetails ZZ11AAA"]);
+  assert.deepEqual(calls, ["MotHistoryDetails RT11AAA", "MotHistoryDetails RT22AAA", "MotHistoryDetails ZZ11AAA", "VehicleDetails ZZ11AAA"]);
 });
 
 test("no credit is tried again next time", { skip }, async () => {
@@ -180,4 +183,12 @@ test("each visitor and each day has a limit, and saved cars still work past it",
   assert.equal((await ask("VV17AAA", "two")).status, 429);
   assert.equal((await ask("VV11AAA", "one")).status, 200);
   assert.equal(calls.length, 5);
+});
+
+test("presses at the same moment can't pass the day's limit", { skip }, async () => {
+  const paid = (await costs()).filter((c) => !c.reused).length;
+  process.env.AUTOCARE_LOOKUP_DAILY_CAP = String(paid + 1);
+  const all = await Promise.all([1, 2, 3, 4, 5, 6].map((i) => ask(`CC1${i}AAA`, `v${i}`)));
+  assert.equal(calls.length, 1);
+  assert.equal(all.filter((r) => r.status === 200).length, 1);
 });
