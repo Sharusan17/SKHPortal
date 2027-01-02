@@ -19,6 +19,13 @@
 .acb header .muted { font-size: 13px; }
 .acb-reg { flex: none; padding: 5px 10px; border-radius: 6px; background: #FFD307; color: #0B0B0B; font-weight: 800; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
 :root[data-theme] .acb .acb-status { width: 132px; flex: none; }
+.acb-car { display: grid; gap: 2px; font-size: 14px; color: var(--muted); }
+.acb-car b { font-size: 16px; color: var(--ink); }
+.acb-why summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 4px 0; }
+.acb-why ul { display: grid; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+.acb-why li { font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.acb-why li b { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.acb-why em { padding: 1px 7px; border-radius: 6px; background: var(--good-bg); color: var(--good); font-size: 12px; font-style: normal; }
 .acb-day { display: flex; align-items: center; gap: 11px; margin: 0; padding: 11px 13px; border-radius: 11px; background: var(--panel-2); color: var(--ink); font-weight: 600; }
 .acb-day svg { flex: none; }
 .acb-day small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); }

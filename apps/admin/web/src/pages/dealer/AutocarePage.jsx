@@ -24,9 +24,11 @@ const ALL = AUTOCARE.reduce((n, g) => n + g.services.length, 0);
 
 // The booking form's message, back into its parts (BookForm.tsx on the website writes it, a line for each).
 function read(message) {
-  const get = (name) => new RegExp(`^${name}: (.+)$`, "m").exec(message || "")?.[1] || "";
+  const top = (message || "").split("\nNotes: ")[0]; // the customer's own words come after
+  const get = (name) => new RegExp(`^${name}: (.+)$`, "m").exec(top)?.[1] || "";
   const notes = /^Notes: ([\s\S]*?)(?=\nName: |$(?![\s\S]))/m.exec(message || "")?.[1] || "";
-  return { reg: get("Reg"), work: get("Work"), day: get("Preferred day"), notes };
+  return { reg: get("Reg"), work: get("Work"), day: get("Preferred day"), notes, car: get("Car"), mot: get("Last MOT"), due: get("MOT due"),
+    why: [...top.matchAll(/^Suggested: (.+?): (.+)$/gm)].map(([, name, reason]) => ({ name, reason })) };
 }
 const sentAt = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -34,6 +36,8 @@ function Booking({ m, busy, onState, onReply }) {
   const { site, me } = useApp();
   const us = site?.reply_name;
   const b = read(m.message);
+  const [car, ...facts] = b.car.split(", ");
+  const work = b.work.split(/, (?=[A-Z])/);
   const phone = waNumber(m.phone);
   const mail = `mailto:${m.email}?subject=${encodeURIComponent(replySubject(m, us))}&body=${encodeURIComponent(replyText(m, us, me?.signature || us).replace(/\n/g, "\r\n"))}`;
   return (
@@ -44,8 +48,22 @@ function Booking({ m, busy, onState, onReply }) {
         <Select className="input acb-status" aria-label={`Status of ${m.name}'s booking`} value={m.status === "done" ? "replied" : m.status}
           disabled={busy} options={AUTOCARE_STATUS} onChange={(v) => onState(m, v)} />
       </header>
+      {car && (
+        <div className="acb-car">
+          <b>{car}</b>
+          {facts.length > 0 && <span>{facts.join(" · ")}</span>}
+          {b.mot && <span>Last MOT: {b.mot}</span>}
+          {b.due && <span>MOT due: {b.due}</span>}
+        </div>
+      )}
       {b.day && <p className="acb-day"><CalendarDays size={18} aria-hidden="true" /><span><small>They asked for</small>{b.day}</span></p>}
-      {b.work ? <ul className="acb-work" aria-label="Work wanted">{b.work.split(/, (?=[A-Z])/).map((w) => <li key={w}>{w}</li>)}</ul> : <p className="acb-notes">{m.message}</p>}
+      {b.work ? <ul className="acb-work" aria-label="Work wanted">{work.map((w) => <li key={w}>{w}</li>)}</ul> : <p className="acb-notes">{m.message}</p>}
+      {b.why.length > 0 && (
+        <details className="acb-why">
+          <summary>{plural(b.why.length, "service")} suggested, {b.why.filter((w) => work.includes(w.name)).length} picked</summary>
+          <ul>{b.why.map((w) => <li key={w.name}><b>{w.name}{work.includes(w.name) && <em>Picked</em>}</b>{w.reason}</li>)}</ul>
+        </details>
+      )}
       {b.notes && <p className="acb-notes">{b.notes}</p>}
       {m.photos?.length > 0 && (
         <div className="acb-pics">

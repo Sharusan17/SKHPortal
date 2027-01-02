@@ -266,3 +266,21 @@ button.ac-link{background:none;border:0;padding:0;margin-top:8px;font:700 1rem v
 .ac-reviews .ph-car-dots button{background:var(--ph-edge)}
 .ac-reviews .ph-car-dots button.on{background:var(--ph-accent)}
 .ac-reviews :is(.ph-car-arrow,.ph-car-dots button):focus-visible{outline-color:var(--ph-accent)}
+
+/* "Find my car": the found car, what's worth checking on it, and the main page's reg box */
+.ac-find-car{margin-top:12px;width:100%;max-width:380px;justify-content:center}.ac-find-car:disabled{opacity:.55;cursor:default}
+.ac-hint{margin:12px 0 0;max-width:34em;color:var(--ph-soft);font-weight:600}
+.ac-found{margin-top:16px;max-width:560px;padding:20px 22px;background:var(--ph-panel);border:1px solid var(--ph-edge);border-left:4px solid var(--ph-accent)}
+.ac-found h3{margin:0;font:700 1.55rem/1.1 var(--font-logo);letter-spacing:.02em}
+.ac-found dl{display:flex;flex-wrap:wrap;gap:12px 28px;margin:14px 0 0}.ac-found dt{color:var(--ph-soft);font-size:.92rem}.ac-found dd{margin:0;font-weight:600}
+.ac-ask{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}.ac-ask p{margin:0;flex:1 0 100%;font-weight:700}
+.ac-yes{margin:14px 0 0;font-weight:600}.ac-yes .ac-link{margin:0 0 0 6px}
+.ac-sugg{display:grid;gap:8px;margin:14px 0 20px}.ac-sugg h3{margin:0;font-size:1.1rem;font-weight:700}.ac-sugg>p{margin:0 0 4px;color:var(--ph-soft)}
+.ac-sugg label{display:flex;align-items:flex-start;gap:13px;padding:14px 16px;background:var(--ph-panel);border:1px solid var(--ph-edge);cursor:pointer;line-height:1.45}
+.ac-sugg label:hover,.ac-sugg label:has(:checked){border-color:var(--ph-accent)}.ac-sugg label:has(:checked){box-shadow:inset 0 0 0 1px var(--ph-accent)}
+.ac-sugg input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--ph-accent)}.ac-sugg label:has(:focus-visible){outline:2px solid var(--ph-accent);outline-offset:2px}
+.ac-sugg b{display:block}.ac-else{margin:0;font-size:1.1rem;font-weight:700}
+.ac-regbox{display:grid;gap:8px;max-width:min(300px,27vw);margin-bottom:10px}.ac-regbox .ac-plate{margin:0;height:58px}.ac-regbox .ac-plate span{width:36px;font-size:.9rem;padding-bottom:6px}
+.ac-regbox .ac-plate input{font-size:1.9rem}.ac-regbox button{width:100%;justify-content:center}
+.ac-hero .ac-all{width:100%;max-width:min(300px,27vw);justify-content:center}
+@media(max-width:820px){.ac-regbox,.ac-hero .ac-all{max-width:none}}

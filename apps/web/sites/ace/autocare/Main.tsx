@@ -8,6 +8,7 @@ import { Visit } from "../HomeExtras";
 import ReviewRow from "../ReviewRow";
 import type { Review } from "@/shared/lib/api";
 import { bookPath, MAIN_FAQ, MAKES, pagePath } from "./data";
+import { RegBox } from "./FindCar";
 import { BookLink, Pic, Questions, useOffered, useServiceHref } from "./parts";
 import { serviceName, SERVICES } from "./services";
 
@@ -33,7 +34,8 @@ function Hero() {
       <div className="wrap ac-hero-copy">
         <h1>Prestige care,<br />done properly.</h1>
         <p>Looking after cars in Ilford, inside, outside and underneath. Pick a part of the car to see what we can do.</p>
-        <Link className="ph-solid ac-all" href={site.href(pagePath("services"))}>See every service</Link>
+        <RegBox />
+        <Link className="ph-outline ac-all" href={site.href(pagePath("services"))}>See every service</Link>
         <div className="ac-chips">
           {spots.map((x) => <button key={x.id} type="button" aria-pressed={x === spot} onClick={() => setId(x.id)}>{x.label}</button>)}
         </div>
